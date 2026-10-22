@@ -119,3 +119,16 @@ Wave docs append further entries below.
 | 20 `VMRunner.invoke` sites in library code | `invoke` returns null in this build | Sites in AndroidX, ExoPlayer, Facebook, Fyber, GMS Ads | Use upstream libraries |
 | Mod dialogs in `p438s` | All native, no callers | Build Dialog/LinearLayout | Mod-only; ignore |
 | `s.lame` / `s.qr` / `s.UmvMp4` | Relocated; JADX cannot resolve the imports | MP3 decode, QR decode, MP4 helper | Not needed for the rebuild |
+
+## From docs 22–23
+
+| Area | Cause | What is known | Workaround |
+|---|---|---|---|
+| `C7428n.m49855uG` (computeActiveLicenses) and two helpers | JADX region overflow | Pipeline from log strings | Rebuild from doc 22 §3.4 |
+| RewardedAdUnlockUseCase `p154Q/C2653eO` | PairIP | Durations 168 h / 24 h / 7 days | Plain `(projectId, featureId, expiresAt)` table |
+| CrisperManager trigger/init | PairIP | await-IAP → evaluate → act → `block_flow` contract | Reimplement the contract |
+| UI benefit checks discarded at 15 sites | Mod rewrite | Stock conditions are visible | Implement real gates |
+| SKU catalogue and benefits per SKU | Server data | `getIAPSkus` DTO shape | Define your own catalogue |
+| Shared-project download callable name, alt bucket | Mod string encryption | DTOs | Choose your own names |
+| Readers of Remote Config `large_bg_watermark` / `extra_feed_content` | PairIP or encrypted | Defaults | One settings source |
+| 10 `QmE` event classes without `toString` | R8 | Constructor params | Inferred names in the catalog |
