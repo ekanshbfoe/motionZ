@@ -81,7 +81,7 @@ Paths are relative to `analysis/ultra-motion-6.6.6/jadx/sources/`. The audit doc
 | `XoT/AbstractC3559C` | Lazy debug logger | C | |
 | `XoT/AbstractC3562Xo` | Float sanitize (NaN or infinity → default) | C | |
 | `p482yc/C17917M` | Pair of `ElementTag` colours | C | |
-| `p482yc/nKE` | User preview mode | I | |
+| `p482yc/nKE` | UserPreviewMode (scale, pan, grid, camera preview, hideEffects, selected-layer mode) | C | Confirmed in doc 12 |
 | `p484z/AbstractC18069V` | GL transform matrix builder | C | |
 | `p401oA/InterfaceC16141j`, `p401oA/C16142n` | Property lens types (`com.alightcreative.lens`) | C | |
 | `p320d/AbstractC13580j` | Path helpers (moveTo, lineTo, quadTo) | I | |
@@ -238,3 +238,37 @@ Paths are relative to `analysis/ultra-motion-6.6.6/jadx/sources/`. The audit doc
 | `p085I/AbstractC1364aC` | V8Convert (Vector/SolidColor ↔ V8) | C | |
 | `HI0/rv6` | List rotate | C | |
 | `XoT/AbstractC3559C.m13266nr` | Crashlytics breadcrumb log | C | |
+
+## Additions from docs 12–13 (timeline, playback, panels)
+
+| Obfuscated path | Role | Conf. | Notes |
+|---|---|---|---|
+| `activities/edit/widgets/AbstractC7756n` | Timeline overlay mode (playhead, frame-change marker, keyframe marker) | C | |
+| `TimelineLayoutManager$j` (`C7752j`) | Timeline LayoutParams (start, end, row, placement) | C | |
+| `p480yU/InterfaceC17870vd`, `InterfaceC17869u` | Timeline time/zoom and playing-state listeners | C | |
+| `p482yc/C17986mz` | Whole-scene timeline adapter | C | |
+| `p482yc/C17955cF` | Selected-element timeline adapter (trim, move, retime, keyframe drag) | C | |
+| `p482yc/InterfaceC17908J`, `AbstractC17958d`, `C17899Fo`, `C17890Ch`, `Z5b`, `ZX7` | Timeline adapter contract and ViewHolders | C | |
+| `p482yc/fhj` | Layer-reorder drag helper | C | |
+| `p482yc/AbstractC17993oJ` | Clip colours per element type | C | |
+| `p482yc/Kk1` | Preview pan/pinch handler | C | |
+| `p482yc/EnumC17994op` | Selected-layer mode NORMAL/SOLO/REDUCED_OPACITY | C | |
+| `p482yc/C17947Y5` | Add-element popup controller | C | |
+| `p076HW/InterfaceC1310o` | Drag time HUD | C | |
+| `p076HW/AbstractC1305C`, `p076HW/I28` | Editor extensions, EditorHost | I | |
+| `b1P/*` | Snap guides (types, axis, edges, builder) | C | |
+| `p177Si/fuX`, `InterfaceC3029Xo`, `C3042qz`, `C3027Pl`, `AbstractC3028QJ`, `l3D` | ScenePlayer impl, API, flow wrapper, composition instruction, registry, factory | C | |
+| `Sbr/InterfaceC3020j`, `Sbr/AbstractC3021n` | Fellini previewer API and factory (256 MB, 3 decoders, 48 kHz stereo) | C | |
+| `p010B7/C0113z` | Fellini Previewer core | C | |
+| `p010B7/C0095Xo`, `AbstractC0101eO`, `InterfaceC0093Q` | CompositionTimestamp, frame ticker | C | |
+| `Bn1/Dsr`, `C0236n` | Choreographer ticker | C | |
+| `Bn1/C0237w6` | Fellini audio player (master clock) | C | |
+| `Bn1/I28`, `C0235j` | AudioTrack wrapper (PCM16, buffer 5× min) | C | |
+| `p391mF/C15984j`, `C15983Ml` | FMCompositionRequest, FMRenderRequest | C | |
+| `p340fX/` | GL thread executor for the player | I | |
+| `p108Kp/I28`, `Dsr`, `C1947w6` | Scene-to-Fellini asset mapping, surface-texture provider, logger | I | |
+| `Fw3/Dsr` | Fellini resource budget | C | |
+| `mediacore/naxyasync/AbstractC8273o` | Single-thread worker base | C | |
+| `f0P/*` panels | C13939M5 BlendingOpacity, C14233oC MoveTransform, C14128cF ColorAndFill, C14014V BorderAndShadow, C13901I CameraOptions, C14104ZJ Effects, C14237oU LiveShape, C14200kI ElementProperties, YSR SpeedKeyframe, mnr VolumeEdit, C13965P AnimationCurve, Wqz EditPoints, mAi TextEdit, C14185iP ProjectSettings, C14280tC ElementEdit | C/I | Full table in doc 13 |
+| `activities/C7627VS` | EditAddDelegate | I | |
+| `p428r/UGc` | NumericKeypadFragment | I | |

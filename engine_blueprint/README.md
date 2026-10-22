@@ -36,7 +36,7 @@ An architectural audit of **Ultra Motion 6.6.6**, a modded build of Alight Motio
 
 ### Wave 3: editor
 - [ ] [11-editor-architecture.md](11-editor-architecture.md)
-- [ ] [12-timeline-and-playback.md](12-timeline-and-playback.md)
+- [x] [12-timeline-and-playback.md](12-timeline-and-playback.md)
 - [ ] [13-property-panels-and-tools.md](13-property-panels-and-tools.md)
 - [x] [14-element-types-deep-dive.md](14-element-types-deep-dive.md)
 - [x] [15-scripting-v8.md](15-scripting-v8.md)
