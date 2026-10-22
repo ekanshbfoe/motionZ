@@ -98,3 +98,15 @@ Wave docs append further entries below.
 | Paste-style application (`p098Je/C1581Ml`) | PairIP | 8 categories, entry signature | Copy category fields; retime keyframes proportionally |
 | `C18716.m88076` strings | Native mod string encryption | XOR pools are decodable statically | Leave as Unknown |
 | Prefs with no readers (`grayTheme`, `watermark`, `testEEA`, `iapPrompt*`, `useTestAds`) | Native or dead code | Keys, defaults, titles | Treat as optional |
+
+## From docs 18–19
+
+| Area | Cause | What is known | Workaround |
+|---|---|---|---|
+| giflib encoder internals | Stripped lib (R3) | JNI, writeGLFrame and quantizers decompiled | giflib 5.2 plus a median-cut quantizer |
+| Encrypted strings in `p449tu/AbstractC17290r` | Mod string encryption | Ints decoded; codec MIMEs found by hashCode | Choose labels |
+| VolumeShaper `p108Kp/C1936C` | PairIP stub | Evaluated at 50 ms segment edges | Evaluate `gain` at element time |
+| AudioListFragment `audiobrowser/C7662j` | 38 PairIP stubs | Modes, MediaStore queries | Rebuild with MediaStore and an ExoPlayer preview |
+| Audio `loop` in the Fellini path | Not visible | `loop` is ignored | Implement explicitly |
+| Speed-changed audio is silent | By design (`p108Kp/I28:197-204`) | Items with speed ≠ 1 are dropped | Add resampling or time-stretch |
+| Legacy texture and PTS caches | Stubbed bodies return null | Tier sizes and budgets | Drop them |
