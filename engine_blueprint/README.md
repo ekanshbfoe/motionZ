@@ -19,7 +19,7 @@ An architectural audit of **Ultra Motion 6.6.6**, a modded build of Alight Motio
 - [x] [README.md](README.md): this index
 - [x] [00-glossary.md](00-glossary.md): obfuscated name to role mapping
 - [x] [99-roadblocks.md](99-roadblocks.md): unrecoverable or opaque areas
-- [ ] [01-overview.md](01-overview.md): stack, module map, layering
+- [x] [01-overview.md](01-overview.md): stack, module map, layering
 
 ### Wave 1: app lifecycle (launch to home screen)
 - [ ] [02-manifest-and-components.md](02-manifest-and-components.md)
