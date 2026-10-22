@@ -42,7 +42,7 @@ An architectural audit of **Ultra Motion 6.6.6**, a modded build of Alight Motio
 - [x] [15-scripting-v8.md](15-scripting-v8.md)
 
 ### Wave 4: rendering and native libraries
-- [ ] [16-rendering-pipeline.md](16-rendering-pipeline.md)
+- [x] [16-rendering-pipeline.md](16-rendering-pipeline.md)
 - [ ] [17-native-nanovg.md](17-native-nanovg.md)
 - [ ] [18-native-other-libs.md](18-native-other-libs.md)
 - [ ] [19-media-decode-and-audio.md](19-media-decode-and-audio.md)

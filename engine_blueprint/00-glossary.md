@@ -272,3 +272,31 @@ Paths are relative to `analysis/ultra-motion-6.6.6/jadx/sources/`. The audit doc
 | `f0P/*` panels | C13939M5 BlendingOpacity, C14233oC MoveTransform, C14128cF ColorAndFill, C14014V BorderAndShadow, C13901I CameraOptions, C14104ZJ Effects, C14237oU LiveShape, C14200kI ElementProperties, YSR SpeedKeyframe, mnr VolumeEdit, C13965P AnimationCurve, Wqz EditPoints, mAi TextEdit, C14185iP ProjectSettings, C14280tC ElementEdit | C/I | Full table in doc 13 |
 | `activities/C7627VS` | EditAddDelegate | I | |
 | `p428r/UGc` | NumericKeypadFragment | I | |
+
+## Additions from docs 16–17 (rendering, NanoVG)
+
+| Obfuscated path | Role | Conf. | Notes |
+|---|---|---|---|
+| `WzY/C3476QJ` | NanoVG facade (native handle, loads `alight-nanovg`) | C | One per GL context |
+| `WzY/AbstractC3472OU` | Path draw helper and command float-count table | C | |
+| `WzY/Sis` | Drawable-path interface | C | |
+| `WzY/EnumC3487j` | drawWithCache mode Normal/Erase | C | |
+| `p087IB/C1385n` | GLContext (EGL wrapper, surface switching, swap) | C | |
+| `p087IB/C1377Ml` | Render-texture pool (RAM-scaled budget) | C | |
+| `p087IB/C1388s4` | Keyed LRU resource cache | C | |
+| `p087IB/C1384j` | GLSimpleTexture2D (texture plus stencil/depth) | C | |
+| `p484z/InterfaceC18049KH` | GL render-context interface (FBO stack, pool, programs) | C | Impl `p087IB/C1390z` |
+| `p484z/InterfaceC18090mz` | GLContext interface | C | |
+| `p484z/AbstractC18081fg`, `l4Z`, `C18059OU`, `xZD` | Render targets (dummy pbuffer, sized pbuffer, window surface) | C | |
+| `p484z/Pmq` | TextureSpec | C | |
+| `p484z/EnumC18044DC` | Texture format enum (10 values) | C | |
+| `p484z/g9s`, `InterfaceC18073Z`, `Dsr` | Render texture, sampled texture, bitmap texture | C | |
+| `p484z/C18102tI`, `psW`, `Ogx` | Video texture cache (dead in this build), base, registry | C | |
+| `p484z/rv6` | GL resource tracer | C | |
+| `p484z/AbstractC18092o`, `AbstractC18071Xo` | GL error check, GL OOM handler | C | |
+| `p484z/AbstractC18045Ew` | GL object helpers | C | |
+| `p484z/YzO` | Legacy SurfaceTexture thread | I | |
+| `o7R/C16137j` | RenderThread factory | C | |
+| `p485z8/Wre` | Device info (total RAM) | C | |
+| `p482yc/iwV` | Out-of-frame display mode | C | |
+| `cBL/C7276j` | Watermark/overlay options | I | |
