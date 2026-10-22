@@ -327,3 +327,45 @@ Paths are relative to `analysis/ultra-motion-6.6.6/jadx/sources/`. The audit doc
 | `SJ0/MKd` | MainActivity drawer settings panel | C | |
 | `p466wQ/AbstractC17611w6` | Dynamic-link resolver | C | |
 | `p270bH/CN3`, `p270bH/C7158aC` | Bending Spoons secret menu API and implementation | C | |
+
+## Additions from docs 18–19 (native libs, media and audio)
+
+| Obfuscated path | Role | Conf. | Notes |
+|---|---|---|---|
+| `p223XK/C3553j` | GifEncoderHandle | C | |
+| `p223XK/EnumC3554n` | GifQuantizer: FixedPalette, Octree, MedianCut | C | App uses MedianCut |
+| `p160Qk/g9s` | GifExportContext (PBuffer target, centisecond delays) | C | |
+| `p160Qk/AbstractC2752Ew` | External export context factory by ExportFormat | C | |
+| `p484z/C18059OU` | PBufferRenderTarget | C | |
+| `p449tu/AbstractC17290r` | MediaProbe (Fellini probe, MediaExtractor fallback) | C | |
+| `p449tu/C17281aC`, `C17292u`, `C17275Ml`, `Dsr`, `DAz`, `C17273C` | MediaInfo, VideoInfo, AudioInfo, ImageInfo, SubtitleInfo, ProbeFailure | C | |
+| `p449tu/CN3`, `fuX`, `nKK`, `EnumC17286j`, `EnumC17287n` | File magic table, matcher, OMX colour formats, AVC level and profile | C | |
+| `p449tu/AbstractC17283ci`, `C17280Z`, `afx`, `g9s`, `EnumC17274Ew` | MediaStore queries and media types | C | |
+| `p082Hr/AbstractC1351aC`, `p082Hr/Wre` | MediaFormat accessors, MediaExtractor wrapper | C/I | |
+| `p128N1/Wre`, `p128N1/AbstractC2355j`, `p383lD/*` | Fellini media resource info and probes | C | |
+| `MoG/*` | Fellini assets and composition (video, audio, GIF, image, items, tracks) | C | |
+| `uPp/*` | Asset stream info, track validation, decoder errors | C | |
+| `p108Kp/I28` | Scene → FMComposition builder | C | Refines earlier row |
+| `p108Kp/Dsr` | SurfaceTexture provider (OES → RGB texture) | C | Refines earlier row |
+| `p108Kp/C1936C` | Element gain shaper | I | PairIP |
+| `Ouh/C2522n` | Fellini VideoDecoder (ExoPlayer2 renderer) | C | |
+| `VoG/C3384Ml`, `VoG/C3386n` | VideoTrackReader (seek strategy), output-frame handover | C/I | |
+| `Fw3/C1041j`, `Fw3/Wre`, `Fw3/CN3` | Fellini ResourceManager, image loader, factory | C | |
+| `p235Z4/I28` | Resource-manager factory (MEMORY_SAVING/HIGH_PERFORMANCE) | C | |
+| `mg/C16034j`, `mg/C16036w6`, `f6d/*` | GIF asset reader, frame provider, GIF decoder | C/I | |
+| `p464w9/AbstractC17573n` | Bitmap decode with sampling and EXIF | C | |
+| `ICC/AbstractC1393aC` | Per-URI PTS floor table | C | |
+| `p249aO/C3858Pl`, `AbstractC3870z`, `C3869w6`, `I28`, `C3865n` | Video thumbnail maker, extraction, cached thumb, gate, disk writer | C/I | |
+| `qcD/CN3` | Live video-codec registry | C | |
+| `p029Di/CN3`, `C0530vd`, `C0531w6`, `AbstractC0510Lu` | Legacy AudioGraph (waveforms only) | C | |
+| `Mgn/C2247s4`, `EnumC2242j`, `EnumC2244o`, `EnumC2240c`, `UGc`, `AbstractC2231C`, `AbstractC2238Xo` | libsamplerate port (PCM converter, SRC types and modes, sinc, linear, ZOH) | C | |
+| `YHx/*`, `p184Tc/C3166n` | Fellini linear SRC, speed resampler | C | |
+| `p322dC/C13610w6`, `C13609n`, `C13608j` | Audible-item processor, saturating mixer, channel converter | C | |
+| `p040Ea/AbstractC0776j`, `p461v9/I28` | Gain ramp, int16 saturate | C | |
+| `NtE/CN3`, `fuX`, `C2417j`, `C2419w6` | Sound blocks converter, 50 ms instructions, audio pipeline, data retriever | C | |
+| `p156Q6/*`, `xkG/C17777j`, `as/C7099j` | Sound instructions, amplification ramp, audio constants | C | |
+| `sz/C17098j`, `sz/InterfaceC17099n` | FMAudibleOptions, VolumeShaper | C | |
+| `p335ey/C13808w6`, `p335ey/CN3` | Fellini AudioDecoder (media3), range decoder | C | |
+| `p063GP/*`, `widget/psW` | Waveform helpers, cache and executor | C | |
+| `D5a/Dsr` | Audio-browser bucket mode | C | |
+| `p424qO/AbstractC16533n` | MediaFormat builder helpers | C | |
