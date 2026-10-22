@@ -29,3 +29,14 @@ Wave docs append further entries below.
 | `td9/C17189vd` MonorepoInitializer | PairIP native `n()` | Fields, Pico user-property lambdas, Oracle response handler signature | Reimplement as remote-config and analytics-identity setup |
 | `C7838ci` MainViewModel and MainActivity intent helpers | PairIP native | State and effect types, fragment-result keys | Rebuild routing from the effect list |
 | Ad manifest components missing | Probably stripped by the mod | SDK code is present; only the Fyber activities remain | Rebuild without ads, or declare the components |
+
+## From docs 09–10
+
+| Area | Cause | What is known | Workaround |
+|---|---|---|---|
+| Effect browser category membership | Predicates in `p482yc/AbstractC17893DT` are PairIP stubs | Category ids and labels; XML `category` values | Map XML `category` to a category id (doc 09 §3.3) |
+| Effect signature check | Comparison sits in PairIP-protected MainActivity | SHA-256("AMVESIG" + every effect XML in sorted order) | Use a signed manifest checked at load |
+| Mod effect thumbnails and content | Mod naming; blobs decrypted natively | 510 names grouped by folder | Use the 301 plaintext effects only |
+| `srcType="user"` texture | `C18072Y5` throws NotImplemented | UI support exists | Implement as a media-picker texture |
+| Raw videos and sample media | Not shipped in the APK | Names and ids | Substitute media |
+| Resource names renamed by the mod | Mod/apktool renaming | Ids and contents | Rebuild string keys from content |

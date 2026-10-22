@@ -32,7 +32,7 @@ An architectural audit of **Ultra Motion 6.6.6**, a modded build of Alight Motio
 - [ ] [07-project-xml-format.md](07-project-xml-format.md)
 - [ ] [08-storage-packages-backup.md](08-storage-packages-backup.md)
 - [x] [09-effects-xml-format.md](09-effects-xml-format.md)
-- [ ] [10-other-assets.md](10-other-assets.md)
+- [x] [10-other-assets.md](10-other-assets.md)
 
 ### Wave 3: editor
 - [ ] [11-editor-architecture.md](11-editor-architecture.md)
