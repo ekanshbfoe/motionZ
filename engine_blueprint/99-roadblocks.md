@@ -53,3 +53,16 @@ Wave docs append further entries below.
 | `am-internal:///SHA1.ext` URIs in bundled presets | No readable handler | `sig` = SHA-1; 38 occurrences | Map to bundled assets by SHA-1, or treat as missing |
 | `p113LM/Dsr.m7052nr`, `backup/.../fuX.m52104J2`, `psW` name generator | JADX region overflow | Purpose clear from callers | smali or `rea inspect-android-method` |
 | XOR-hidden constants (autosave debounce 400 ms, scene bounds 16..4096, fphs 1200..192000) | Mod-injected statics | Decoded from initial field values | Verify at runtime |
+
+## From docs 14–15
+
+| Area | Cause | What is known | Workaround |
+|---|---|---|---|
+| `SceneElementRenderingKt.renderGeneralElementSelectionAndEditMode` | JADX type-inference failure | Draws the motion path and transform overlays; helpers are readable | smali or `rea inspect-android-method` |
+| `TextElementTypeImpl.render` | JADX block duplication | Vector-versus-bitmap triggers and texttransform formulas (partly inferred) | Compare against a device; smali |
+| MASK/EXCLUDE on opaque targets | Program shaders not inspected | Scene background and a 25 px checker as inputs | See doc 16 |
+| Free-path knot editing gestures | Probably in EditActivity (PairIP) | Only drawing code is readable | Rebuild from `SceneSelection` |
+| `ScriptExecutorKt.runScriptsInternal` control flow | JADX artefact | Filter rules are clear | smali or rea |
+| Scripts inside encrypted effects | R2 | Fixed env/el/AM surface | Out of scope |
+| Javet/V8 build | Stripped lib (R3) | Javet 4.1.4, V8 12.1.285.26 | — |
+| JS failure behaviour | No try/catch on the JS thread | The caller blocks; a Crashlytics timeout fires after 15–30 s | Add timeouts and cancellation in the rebuild |

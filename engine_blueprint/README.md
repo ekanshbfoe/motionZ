@@ -39,7 +39,7 @@ An architectural audit of **Ultra Motion 6.6.6**, a modded build of Alight Motio
 - [ ] [12-timeline-and-playback.md](12-timeline-and-playback.md)
 - [ ] [13-property-panels-and-tools.md](13-property-panels-and-tools.md)
 - [x] [14-element-types-deep-dive.md](14-element-types-deep-dive.md)
-- [ ] [15-scripting-v8.md](15-scripting-v8.md)
+- [x] [15-scripting-v8.md](15-scripting-v8.md)
 
 ### Wave 4: rendering and native libraries
 - [ ] [16-rendering-pipeline.md](16-rendering-pipeline.md)
