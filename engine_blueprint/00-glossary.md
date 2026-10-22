@@ -300,3 +300,30 @@ Paths are relative to `analysis/ultra-motion-6.6.6/jadx/sources/`. The audit doc
 | `p485z8/Wre` | Device info (total RAM) | C | |
 | `p482yc/iwV` | Out-of-frame display mode | C | |
 | `cBL/C7276j` | Watermark/overlay options | I | |
+
+## Additions from docs 04 and 11 (home screens, editor core)
+
+| Obfuscated path | Role | Conf. | Notes |
+|---|---|---|---|
+| `p103KC/C1726Q` | CreateProjectFragment | C | 65 natives; binding `SJ0/C2968mz` |
+| `p103KC/z3w`, `AbstractC1699DT`, `AbstractC1700Dt` | MainActivityContent, MainTabsRow, BottomSelectionNavbar | C | |
+| `p103KC/AbstractC1772r` | Resolution list builder (`kPg/EnumC15340aC` RES_2160…RES_180) | C | |
+| `p103KC/nKK`, `ys8`, `AbstractC1764nr` | Tutorial cards, next-step cards, rating dialog | C | |
+| `D3C/C0398Ml`, `C0401QJ`, `AbstractC0399Pl`, `InterfaceC0407n` | HomeFragment, HomeViewModel, HomeScreenContent, home effects | C | |
+| `p120M/Sis`, `kO4`, `qYU` | Project list fragment, view model, state | C/I | |
+| `p120M/C2128S`, `C2184qf`, `xTb`, `Ogx` | Your-Templates, home feed, tutorials, ranking tabs | C | |
+| `p120M/CN3` | Main tab enum (Home/Tutorial/Ranking/Projects/Templates) | C | |
+| `six/CN3`, `six/fuX`, `KA9/EnumC1689u` | Project-list filter, delete type, sort | C | |
+| `f52/*`, `p012BQ/*`, `p146PB/*`, `Pjo/*`, `p066GW/*`, `nz/*` | Templates tab, filters, tag carousel, Stories/Reels previews, preview chrome | C | |
+| `main/C7859r`, `main/SPz`, `main/InterfaceC7837c` | MainBottomSheet VM, states, actions | C | |
+| `main/AbstractC7822Ml`, `main/C7861w6` | Element-library recommendations loader and model | C | |
+| `activities/kO4` | Dropdown base (fps, resolution, colour) | C | |
+| `activities/C7977zP` | FontBrowser grid adapter | C | |
+| `activities/nSC` | EditActionDelegate | C/I | 36 natives |
+| `p089IG/C1408Ml`, `Wre`, `InterfaceC1411n`, `EnumC1410j` | EditViewModel, state, effects, bottom-sheet collection | C | |
+| `p098Je/C1581Ml`, `widget/EnumC8407U4` | Paste style to layers, its 8 categories | C | Body is PairIP |
+| `SJ0/CN3`, `Dsr`, `C2972o`, `C2947aC`, `fuX`, `Wre`, `C2895C`, `C2900Dt` | Editor view bindings (root, nav, select bar, play bar, info bar, add popup, multi bar, zoom) | C | |
+| `qHw/C16506Md`, `qHw/C16526vd` | SettingsFragment, DevSettingsFragment | C | |
+| `SJ0/MKd` | MainActivity drawer settings panel | C | |
+| `p466wQ/AbstractC17611w6` | Dynamic-link resolver | C | |
+| `p270bH/CN3`, `p270bH/C7158aC` | Bending Spoons secret menu API and implementation | C | |
