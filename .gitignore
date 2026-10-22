@@ -1,0 +1,26 @@
+# Target binaries (never commit the original app)
+apk/
+*.apk
+*.xapk
+*.apks
+*.aab
+*.dex
+*.so
+
+# Bulky decompiler output; regenerate with scripts/decompile.sh
+analysis/*/jadx/
+analysis/*/apktool/
+analysis/*/ghidra/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Build output
+node_modules/
+build/
+.gradle/
+local.properties
+*.log
