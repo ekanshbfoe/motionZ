@@ -85,3 +85,63 @@ Paths are relative to `analysis/ultra-motion-6.6.6/jadx/sources/`. The audit doc
 | `p484z/AbstractC18069V` | GL transform matrix builder | C | |
 | `p401oA/InterfaceC16141j`, `p401oA/C16142n` | Property lens types (`com.alightcreative.lens`) | C | |
 | `p320d/AbstractC13580j` | Path helpers (moveTo, lineTo, quadTo) | I | |
+
+## Additions from docs 01–03 (overview, manifest, startup)
+
+| Obfuscated path | Role | Conf. | Notes |
+|---|---|---|---|
+| `td9/lej` | AppInitializer interface `suspend n(): Either<AppError,Unit>` | C | |
+| `td9/C17168Pl` | FirebaseAppCheckInitializer | C | Phase 1, #1 |
+| `td9/C17191z` | FirebaseCrashlyticsInitializer | C | |
+| `td9/psW` | SplitInstallInitializer (loads alight-nanovg, alight-giflib) | C | |
+| `td9/C17190w6` | AppVersionInitializer | C | |
+| `td9/l3D` | FirebaseEmulatorInitializer plus "alt" staging FirebaseApp | C | |
+| `td9/fuX` | EngineDataInitializer (fonts, initVisualEffects, initLiveShapes) | C | |
+| `td9/C17174aC` | FacebookSdkInitializer | C | |
+| `td9/SPz` | FirebaseFunctionsInitializer | C | |
+| `td9/C17158Ew` | FirebaseInstanceIdInitializer | C | |
+| `td9/C17188u` | FirebaseRemoteConfigInitializer | C | |
+| `td9/C17163Ln` | FrescoInitializer | C | |
+| `td9/C17173Zs` | UsageCountInitializer | C | |
+| `td9/C17183o` | FetchRewardPricesInitializer | C | |
+| `td9/C17167Ml` | CleanupInitializer (export and share cache, orphan media) | C | Phase 2, #1 |
+| `td9/C17189vd` | MonorepoInitializer | C | PairIP stubs |
+| `td9/C17165M` | MonetizationInitializer | C | |
+| `td9/I28` | CrisperInitializer (`crisper/mnt.js`) | C | |
+| `td9/C17164Lu` | PrivacyLibraryInitializer | C | |
+| `gpz/AbstractC14625j` | Hilt module with the phase-1 (13) and phase-2 (5) initializer lists | C | |
+| `Asx/C0055w6`, `Asx/EnumC0053j` | SetupAppUseCase and its state enum | C | |
+| `p357i6/C14822Ml`, `p357i6/Wre` | AppSetupFragment and AppSetupViewModel | C | |
+| `activities/main/C7838ci` | MainViewModel | C | 16 natives |
+| `p103KC/s6u` | MainActivity fragment-routing helpers | C | |
+| `IvA/AbstractC1497qz` | Hilt SingletonC component | C | |
+| `IvA/AbstractC1495n` | Global APP static accessor | C | |
+| `IvA/AbstractC1488C` | AlightMotionApplication MembersInjector | C | |
+| `sMY/C17031j` | ApplicationContextModule | C | |
+| `BGJ/C0148Ml` | Hilt ApplicationComponentManager | I | |
+| `D23/C0392j`, `D23/AbstractC0394w6` | Dagger DoubleCheck and Preconditions | I | |
+| `zIC/AbstractC18140qz` | MonorepoHiltModule (Bending Spoons SDKs) | C | |
+| `ga6/C14600j` | AppError | C | |
+| `x0X/AbstractC17678n`, `x0X/AbstractC17679w6` | Either type and runCatching helpers | C | |
+| `p121M3/AbstractC2205j` | AppError → EventLogger | C | |
+| `QmE/InterfaceC2792iF` | EventLogger interface | C | |
+| `ao/C7088j` | Composite EventLogger | C | |
+| `lfy/AbstractC15901j` | Native library loader | C | |
+| `Hwc/AbstractC1362w6`, `y5Y/C17808w6` | Fresco init and native loader | C | |
+| `kuA/C15851Ml` | Crisper implementation (Javet V8) | C | |
+| `p085I/Dsr` | JSWrapper (V8 runtime thread) | C | |
+| `xAo/C17694Ml` | Crisper action JSON parser | C | |
+| `CHm/AbstractC0306j`, `CHm/AbstractC0307n` | Runtime permission sets | C | |
+| `XoT/fuX` | Context utils | C | |
+| `p056Fg/afx` | Share-link importer and Firebase callable wrapper | I | |
+| `p358j/C15137Ml` | CapabilityChecker | C | |
+| `p358j/C15140aC` | Capability benchmark runner | C | |
+| `p358j/C15145qz` | DeviceCapabilities value | C | |
+| `p358j/C15141eO` | Mock capability checker | C | |
+| `p017C6/l3D`, `p017C6/C0284s4` | CodecTest runner and config | C | |
+| `nYs/I28` | GetAlightSettingsUseCase | C | |
+| `cg/C7363qz` | RewardPricesRepository | C | |
+| `aui/fuX`, `p404oP/fuX` | AdOrable factory (AdMob, AppLovin MAX) | C | |
+| `ScC/`, `NuI/` | Interstitial and rewarded ad launchers and selectors | C | |
+| `p433rB`, `p030Dk`, `Fyf`, `p427qu`, `CZF`, `nKt`, `p101K0`, `cKn`, `p230YV`, `p270bH`, `p372kP`, `p044Eu`, `Dm5` | BS SDK facades: SpiderSense, Concierge, InstallManager, Oracle, Pico, PicoX, Legal, Theirs, Monopoly, SecretMenu, Injet, Ads, ForceUpdater | C/I | |
+| `p438s/C16755`, `C16775`, `C16777`, `C16767`, `ActivityC16756` | Mod providers and mod activity | C (declared) | Bodies native |

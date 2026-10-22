@@ -23,7 +23,7 @@ An architectural audit of **Ultra Motion 6.6.6**, a modded build of Alight Motio
 
 ### Wave 1: app lifecycle (launch to home screen)
 - [x] [02-manifest-and-components.md](02-manifest-and-components.md)
-- [ ] [03-startup-and-di.md](03-startup-and-di.md)
+- [x] [03-startup-and-di.md](03-startup-and-di.md)
 - [ ] [04-onboarding-home-projects.md](04-onboarding-home-projects.md)
 
 ### Wave 2: data model and formats
