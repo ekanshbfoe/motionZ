@@ -110,3 +110,12 @@ Wave docs append further entries below.
 | Audio `loop` in the Fellini path | Not visible | `loop` is ignored | Implement explicitly |
 | Speed-changed audio is silent | By design (`p108Kp/I28:197-204`) | Items with speed ≠ 1 are dropped | Add resampling or time-stretch |
 | Legacy texture and PTS caches | Stubbed bodies return null | Tier sizes and budgets | Drop them |
+
+## From doc 24
+
+| Area | Cause | What is known | Workaround |
+|---|---|---|---|
+| Attribution of 4,581 `native` stubs (stock PairIP vs mod) | No `Java_*` exports; encoded strings in libpairipcore | Only `JNI_OnLoad` can register them | Irrelevant for the rebuild; treat all as unreadable |
+| 20 `VMRunner.invoke` sites in library code | `invoke` returns null in this build | Sites in AndroidX, ExoPlayer, Facebook, Fyber, GMS Ads | Use upstream libraries |
+| Mod dialogs in `p438s` | All native, no callers | Build Dialog/LinearLayout | Mod-only; ignore |
+| `s.lame` / `s.qr` / `s.UmvMp4` | Relocated; JADX cannot resolve the imports | MP3 decode, QR decode, MP4 helper | Not needed for the rebuild |

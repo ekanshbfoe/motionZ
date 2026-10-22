@@ -369,3 +369,17 @@ Paths are relative to `analysis/ultra-motion-6.6.6/jadx/sources/`. The audit doc
 | `p063GP/*`, `widget/psW` | Waveform helpers, cache and executor | C | |
 | `D5a/Dsr` | Audio-browser bucket mode | C | |
 | `p424qO/AbstractC16533n` | MediaFormat builder helpers | C | |
+
+## Additions from doc 24 (protection and mod)
+
+| Obfuscated path | Role | Conf. | Notes |
+|---|---|---|---|
+| `p438s/C18716` | Mod number and string obfuscation (`m88076` String, `m88077` long, `m88078` int) | C | Used in 42 non-mod files |
+| `p438s/C16854` | Mod "Ultra" render hooks | C/I | Called from `p484z/C18072Y5`, `WzY/C3473P` |
+| `p438s/C16889`, `C16843`, `C16819`, `C16799`, `C16763` | Mod dialogs | I | All native |
+| `p438s/Wre` | Relocated stock Compose component | I | Used by `Vil/`, `p036E/` |
+| `p438s/C16766` | EditActivity back-press callback (relocated) | C | |
+| `p246aD/AbstractC3848w6` | Compose colour and design tokens (128 getters) | I | Stubs |
+| `p002AB/AbstractC0013eO` | Dialog and Task helper (`u_check_result`) | I | 31 stubs |
+| `p450u` | Compose UI helper lambdas | I | 36 stubs |
+| `com/googleac/zxing` | Relocated ZXing exceptions | I | |
