@@ -66,3 +66,15 @@ Wave docs append further entries below.
 | Scripts inside encrypted effects | R2 | Fixed env/el/AM surface | Out of scope |
 | Javet/V8 build | Stripped lib (R3) | Javet 4.1.4, V8 12.1.285.26 | — |
 | JS failure behaviour | No try/catch on the JS thread | The caller blocks; a Crashlytics timeout fires after 15–30 s | Add timeouts and cancellation in the rebuild |
+
+## From docs 12–13
+
+| Area | Cause | What is known | Workaround |
+|---|---|---|---|
+| TimelineLayoutManager layout, draw, scroll and pinch (93 stubs) | PairIP | Fields, dimens, LayoutParams, overlays, readable adapters | Rebuild from doc 12 §2–4 |
+| EditActivity timeline and player glue | PairIP | Field names | Rebuild from the callbacks in doc 12 |
+| Audio clock anchoring | Not fully traced | CompositionTimestamp is system-time based | Use the audio position as the clock |
+| AudioThumbnailView constants | Mod integer XOR | Keys in `p438s/C187xx` | Decode statically if needed |
+| ElementEditFragment (97), EffectsFragment (110), ProjectSettingsFragment (108) | PairIP | Layouts, ids, signatures, lambdas | Rebuild from layouts and the data model |
+| Renamed layout and menu resources | Mod renaming | View ids intact | Map in doc 13 §3.1 |
+| Effect browser, template-import and preset-preview hosts, AudioBucketFragment | PairIP | Compose/MVI state names | Rebuild as MVI screens |
