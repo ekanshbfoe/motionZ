@@ -87,3 +87,14 @@ Wave docs append further entries below.
 | Legacy video texture cache `p484z/C18102tI` | Dead code (entry type never instantiated) | Live video comes via `overrideVideoTextures` from Fellini | Implement only the override path |
 | NanoVG tessellator internals | Stripped native code | API, shaders, blend tables and stencil patch compared to upstream | Use upstream NanoVG plus the documented stencil patch |
 | 23 exported JNI functions with no Java declarations | Older wrapper or R8 removal | Exports and target nvg calls known | Ignore; unreachable |
+
+## From docs 04 and 11
+
+| Area | Cause | What is known | Workaround |
+|---|---|---|---|
+| `EditActivity` wiring (onCreate, click handlers, action dispatch, popup menus, clipboard) | 619 PairIP natives | Fields, inner classes, view ids, action-id vocabulary, readable helpers | Rebuild from the state model (doc 11 §2.5, §8) |
+| `MainActivity` tab factories, project open/rename/duplicate/delete, intent dispatch | 326 PairIP natives | Signatures, callbacks, intent extras | Reimplement from doc 04 §3, §5, §7 |
+| CreateProject size math, premium limits, default names | 65 natives plus an encrypted string | Option lists and defaults | Short side × aspect; validate against device caps |
+| Paste-style application (`p098Je/C1581Ml`) | PairIP | 8 categories, entry signature | Copy category fields; retime keyframes proportionally |
+| `C18716.m88076` strings | Native mod string encryption | XOR pools are decodable statically | Leave as Unknown |
+| Prefs with no readers (`grayTheme`, `watermark`, `testEEA`, `iapPrompt*`, `useTestAds`) | Native or dead code | Keys, defaults, titles | Treat as optional |
