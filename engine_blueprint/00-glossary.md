@@ -145,3 +145,34 @@ Paths are relative to `analysis/ultra-motion-6.6.6/jadx/sources/`. The audit doc
 | `ScC/`, `NuI/` | Interstitial and rewarded ad launchers and selectors | C | |
 | `p433rB`, `p030Dk`, `Fyf`, `p427qu`, `CZF`, `nKt`, `p101K0`, `cKn`, `p230YV`, `p270bH`, `p372kP`, `p044Eu`, `Dm5` | BS SDK facades: SpiderSense, Concierge, InstallManager, Oracle, Pico, PicoX, Legal, Theirs, Monopoly, SecretMenu, Injet, Ads, ForceUpdater | C/I | |
 | `p438s/C16755`, `C16775`, `C16777`, `C16767`, `ActivityC16756` | Mod providers and mod activity | C (declared) | Bodies native |
+
+## Additions from docs 09–10 (effects, assets)
+
+| Obfuscated path | Role | Conf. | Notes |
+|---|---|---|---|
+| `p438s/C18709`…`C18715` | Mod string decryptors (XOR over short arrays) | C | |
+| `p438s/C18708` | Mod asset-open hook; decrypts `DC C5 A1 01` effect XMLs | C (call) / I (decrypt) | |
+| `p438s/C16826` | Effect fragment-shader preamble holder | C | `ac*` uniforms, `texture2DCv`, mod `acUltra*` |
+| `p438s/C16854` | Mod hook setting `acUltra*` uniforms | C | Called from `p484z/C18072Y5:361` |
+| `p484z/AbstractC18069V` | Effect shader source assembler; GL transform matrix builder | C | |
+| `p484z/C18072Y5` | EffectShaderProgram (binds param and built-in uniforms) | C | Maximum 8 texture params |
+| `p484z/l3D` | ShaderProgram base | C | |
+| `p484z/C18091n` | AssetShaderSourceLoader | C | |
+| `p087IB/AbstractC1389w6` | EGL context factory | I | |
+| `p087IB/C1390z` | GLResources and program cache | I | |
+| `WzY/C3473P` | Layer canvas and compositor (effect chain, passes, buffers, iterations) | C | |
+| `p482yc/EnumC17942V` | Effect tag enum (66 tags) | C | |
+| `p482yc/AbstractC17893DT` | Effect browser category list | C (list) / I (rules) | |
+| `p482yc/C17935S` | Effect category record | C | |
+| `kgE/AbstractC15412Md` | List of 81 premium ("member") effect ids | C | |
+| `kgE/fuX` | IAP manager; `mo49881rl` = isStaffUser | C | |
+| `kgE/EnumC15408K` | Entitlement feature bits (RemoveWatermark=1 … CloudStorageHigh=1024) | C | |
+| `p466wQ/AbstractC17607j` | Staff email-domain check | C | |
+| `p092Iy/C1500n` | Effect localized string table | C | |
+| `p092Iy/AbstractC1501w6` | `<strings>` reader and `@string/` resolver | C | |
+| `HI0/C1272Q` | Asset and content resolver | I | |
+| `HI0/YzO` | XmlPull helpers | C | |
+| `HI0/gnv` | Hash and hex utils | I | |
+| `Mgn/I28`, `Mgn/AbstractC2245qz` | Sinc table loader; libsamplerate port | I | |
+| `fonts/CN3` | FontManager | I | |
+| `p347gP/*` | Font model (AMFontInfo, FontVariant, FontCategory) | I | |
