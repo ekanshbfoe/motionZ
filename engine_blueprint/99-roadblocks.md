@@ -19,3 +19,13 @@ Wave docs append further entries below.
 | `TimeMappingKt.interpolatedKeyframes` | JADX failure (`JadxOverflowException`) | Samples Bézier speed segments every ≤50 ms, at most 250 intervals | Sample eased segments at 50 ms |
 | `BlendingMode.EXCLUDE` id, `StrokeEnd.FilledSquare` id, `<media>` `infoUpdated` attribute | Mod string encryption | Likely `exclude`, `square-filled`, `infoUpdated` | Confirm from sample project XMLs |
 | `KeyableKt.smoothedVector2DAtTime` | Garbled branches | quadTo motion path with arc-length mapping | Optional; verify on device |
+
+## From docs 01–03
+
+| Area | Cause | What is known | Workaround |
+|---|---|---|---|
+| `com.pairip.application.Application.attachBaseContext` / `getPackageName` | PairIP native | They run before the providers | Integrity and licensing layer; leave it out of the rebuild |
+| Mod providers `s.ۖۗ`/`s.ۗۛ`/`s.ۗ۟`/`s.ۖۨ` and activity `s.ۖۘ` | Every method is `native`; no mod `.so` found | Authorities, initOrder; they run before `Application.onCreate` | Mod-only; ignore |
+| `td9/C17189vd` MonorepoInitializer | PairIP native `n()` | Fields, Pico user-property lambdas, Oracle response handler signature | Reimplement as remote-config and analytics-identity setup |
+| `C7838ci` MainViewModel and MainActivity intent helpers | PairIP native | State and effect types, fragment-result keys | Rebuild routing from the effect list |
+| Ad manifest components missing | Probably stripped by the mod | SDK code is present; only the Fyber activities remain | Rebuild without ads, or declare the components |
