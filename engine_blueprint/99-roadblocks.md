@@ -132,3 +132,15 @@ Wave docs append further entries below.
 | Shared-project download callable name, alt bucket | Mod string encryption | DTOs | Choose your own names |
 | Readers of Remote Config `large_bg_watermark` / `extra_feed_content` | PairIP or encrypted | Defaults | One settings source |
 | 10 `QmE` event classes without `toString` | R8 | Constructor params | Inferred names in the catalog |
+
+## From docs 20–21
+
+| Area | Cause | What is known | Workaround |
+|---|---|---|---|
+| `SceneExporterKt` (16 stubs) | PairIP | Signatures, lock call sites | Defaults reconstructed (doc 20) |
+| `p119Lv/AbstractC2089n.fuX` (MP4 coroutine) | PairIP | Captured fields and every callee | Pseudocode in doc 20 §5.3 |
+| `SceneKt.checkCanExport` | PairIP | The 5 `ExportProblem` values and messages | Thresholds from capability prefs |
+| ExportListFragment and EditActivity export dispatch | PairIP | Bindings, helper maths | Menu id → params mapping Unknown |
+| `aUP/CN3` inner lambdas, audio feeder | JADX "Method not decompiled" | Interfaces and MediaFormat | smali or rea |
+| `ChooserResultReceiver.onReceive` callback | Missing invoke in decompile | Label resolution | Confirm via smali |
+| GIF palette and disposal | Native lib | MedianCut, loop 0 | See doc 18 |

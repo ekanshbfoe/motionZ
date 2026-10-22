@@ -49,7 +49,7 @@ An architectural audit of **Ultra Motion 6.6.6**, a modded build of Alight Motio
 
 ### Wave 5: export and share
 - [x] [20-export-pipeline.md](20-export-pipeline.md)
-- [ ] [21-share-and-links.md](21-share-and-links.md)
+- [x] [21-share-and-links.md](21-share-and-links.md)
 
 ### Wave 6: supporting systems
 - [x] [22-account-iap-monetization.md](22-account-iap-monetization.md)
