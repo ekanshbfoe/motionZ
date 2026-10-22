@@ -42,7 +42,7 @@ Paths are relative to `analysis/ultra-motion-6.6.6/jadx/sources/`. The audit doc
 | `p337f2/`, `p054Fb/` | Room DAO for `unlock_feature`, migration 1→2 | C | |
 | `kgE/` | IAP manager (`fuX`) passed to the effect parser for gating | I | |
 | `td9/` | Effect initialization call site (`fuX:59`) | I | |
-| `Igx/`, `nLb/` | Retrofit interfaces (BS setup and events) | C | |
+| `Igx/InterfaceC1475j`, `nLb/InterfaceC16067n` | Retrofit APIs: SpiderSense, Pico | C | Corrected in doc 23 |
 | `p369k/` | Mod: Application subclass with a signature killer (`ApplicationC15285`) | C | |
 | `p438s/` (package `s.*`) | Mod: string encryption, asset hook `C18708`, injected components | C | Class names use unprintable characters |
 | `GJW/` | kotlinx.coroutines | I | Third-party |
@@ -383,3 +383,40 @@ Paths are relative to `analysis/ultra-motion-6.6.6/jadx/sources/`. The audit doc
 | `p002AB/AbstractC0013eO` | Dialog and Task helper (`u_check_result`) | I | 31 stubs |
 | `p450u` | Compose UI helper lambdas | I | 36 stubs |
 | `com/googleac/zxing` | Relocated ZXing exceptions | I | |
+
+## Additions from docs 22–23 (account, monetization, backend)
+
+| Obfuscated path | Role | Conf. | Notes |
+|---|---|---|---|
+| `account/C7428n` | IAPManager (implements `kgE.fuX`): merges licences, emits PurchaseState | C | |
+| `account/C7429o` | PurchaseState snapshot | C | |
+| `account/AbstractC7415C` | Licence helpers (benefit mask, cloud tier, period parser) | C | |
+| `account/AbstractC7430qz` | VerifyPurchaseResult | C | |
+| `kgE/Sis`, `EnumC15421Zs`, `Wre`, `C15429j`, `psW`, `CN3`, `l4Z` | PurchaseState observers, query state, account-info source, available/past purchase, error, observer | C | |
+| `p230YV/Wre` | Monopoly facade (BS billing) | C | |
+| `cd/g9s` | PurchaseBillingManager | C | |
+| `cd/C7347u`, `cd/DAz` | Timed-discount card ViewModel and state | C | |
+| `Zzk/InterfaceC3815j` | IsEligibleForFreeTrialUseCase | I | |
+| `xAo/I28` | CrisperManager (hooks, actions, ad preload) | C | 4 PairIP natives |
+| `xAo/Wre` | Benefit → Crisper name mapper | C | |
+| `xAo/C17709qf` | Export pro-feature ads flow | C | |
+| `xAo/*` (hook objects) | One object per Crisper hook string | C | Table in doc 22 §5.2 |
+| `p336f/*` | Crisper action models and executors (paywall, ad, survey, popup, navigate, unlock) | C | |
+| `p336f/AbstractC13816Pl`, `AbstractC13812Ew`, `EnumC13826eO` | Paywall launcher, unlock parser, PaywallType | C | |
+| `monetization/p289ui/I28` | Paywall ViewModel | C | |
+| `p154Q/C2653eO`, `C2650Pl`, `C2659w6`, `EnumC2655j` | Rewarded-ad unlock use case, pro-feature gateway, popup, AdType | C/I | |
+| `p044Eu/I28`, `p044Eu/C0794Ml` | Injet trigger enum; AlightMonetizationModule | C | |
+| `xhQ/I28` | ExportProFeatureChecker | C | |
+| `fVJ/C14440Ml` | GetWatermarkOptionsUseCase | C | |
+| `nYs/C16091j`, `nYs/AbstractC16092n` | AlightSettings and its mapper | C | |
+| `NuI/C2429n`, `Wre`, `fuX`, `C2420Ml` | Ad launcher selectors; GetAdUnitId | C | |
+| `activities/VCI` | My Account licence-card adapter | C | |
+| `PJ9/DAz` | FirebaseUI sign-in and re-auth helpers | C | |
+| `rN0/C16699j`, `HPn/C1301Ml` | gzip interceptor, request signer | C | |
+| `p422qE/*`, `KPz/C1796j` | Oracle client | C | |
+| `Dm5/InterfaceC0618n` | ForceUpdater | C | |
+| `v5Z/C17507j` | Templates API | C | |
+| `Jfs/C1597n`, `Jfs/CN3` | Get/set creator ranking | C | |
+| `cg/EnumC7361n` | Campaign ids | C | |
+| `p366jg/*` | Pico analytics sink | C | |
+| Other doc-23 rows | `GjB`, `PMG`, `Yd3`, `p468wV`, `p187U2`, `p441sP`, `p000/VersioningFile`, `p176Sa` (Volley), `p435rO`, `p466wQ/C17603QJ`, `mCM`, `p467wR`, `Cs3`, `jXF`, `rWZ`, `Zo7` (legal), `p057Fl`, `k9D` | C/I | Details in doc 23 |

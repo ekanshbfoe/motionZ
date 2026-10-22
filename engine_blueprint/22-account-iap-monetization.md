@@ -1,0 +1,746 @@
+# 22. Account, IAP, entitlements and monetization
+
+This document explains how Ultra Motion 6.6.6 (stock Alight Motion 5.0.273 build 1028425 with a mod layer) models accounts, licences, entitlements, paywalls, ads and feature gates. It is written to help design the rebuild's own account and monetization layer. It records structure and data contracts only. It gives no instructions for bypassing licence checks, purchase verification or ads. Secrets such as ad-unit IDs, SDK keys and API keys exist in configuration, but their values are not recorded here.
+
+## Scope & sources
+
+| Area | Primary sources (paths relative to `analysis/ultra-motion-6.6.6/`) |
+|---|---|
+| IAP manager | `jadx/sources/com/alightcreative/account/C7428n.java` (4,223 lines), interface `jadx/sources/kgE/fuX.java` |
+| Backend and middleware | `jadx/sources/com/alightcreative/account/IAPBackend.java`, `IAPMiddleware.java` |
+| Licence and SKU model | `account/{LicenseInfo,BackendLicenseInfo,LicenseType,LicenseStore,IAPItemType,PurchasePeriod,SKUInfo,CachedSkuInfo,AccountDoc,Campaigns,CreatorProgram,RankingProgram,SocialsData,CloudStorage*,CloudBenefitValues,AbstractC7415C,AbstractC7430qz,C7429o}.java` |
+| Entitlement bits | `jadx/sources/kgE/EnumC15408K.java`, `apktool/smali_classes8/kgE/K.smali` (static initialiser) |
+| Monopoly (Bending Spoons billing) | `jadx/sources/p230YV/*`, `jadx/sources/cd/g9s.java` |
+| Paywalls | `jadx/sources/com/alightcreative/monetization/**`, `jadx/sources/p336f/*` |
+| Remote settings | `jadx/sources/com/alightcreative/monorepo/settings/*`, `jadx/sources/nYs/*` |
+| Crisper decision script | `apktool/assets/crisper/mnt.js` (script version 8.10.0), Java side `jadx/sources/xAo/*` |
+| Rewarded unlock and gates | `jadx/sources/p154Q/*`, `jadx/sources/p094JK/*`, `jadx/sources/xhQ/I28.java`, `jadx/sources/fVJ/C14440Ml.java` |
+| Ads | `jadx/sources/NuI/*`, `ScC/*`, `aui/fuX.java`, `p404oP/fuX.java`, `com/bendingspoons/adorable/**`, `com/applovin/mediation/adapters/**` |
+| Sign-in | `jadx/sources/PJ9/DAz.java`, `p466wQ/AbstractC17607j.java` |
+
+Related docs, linked rather than repeated:
+
+- [03](03-startup-and-di.md): the DI graph, `MonetizationInitializer`, `CrisperInitializer` and `MonorepoInitializer`.
+- [04 §8.3–8.5, §8.12](04-onboarding-home-projects.md): the My Account, Manage Account, delete-account, Edit Profile and creator program screens.
+- [08](08-storage-packages-backup.md): the account and IAP preferences and the `unlock_feature` Room table.
+- [09 §3.4](09-effects-xml-format.md): the 81 member effect IDs and the staff flag.
+- [23](23-backend-network-analytics.md): the wire format of every Firebase callable, the Firestore documents, Remote Config and the analytics events.
+- [24](24-protection-and-mod.md): the PairIP and mod layers.
+
+---
+
+## 1. Architecture overview
+
+```mermaid
+flowchart LR
+  subgraph Sources of truth
+    FS[(Firestore account/&lt;uid&gt;)]
+    CF[(Firestore client_config/cloud_storage)]
+    FN[Firebase callables<br/>getIAPSkus · getAccountStatusAndLicenses<br/>verifyPurchase · userSessionBegan]
+    GP[Google Play Billing<br/>via BS Monopoly]
+    OR[BS Oracle settings<br/>AlightSettings]
+  end
+  FN --> MW[IAPMiddleware]
+  MW --> IAP[IAPManager C7428n]
+  FS --> IAP
+  CF --> IAP
+  GP --> MON[Monopoly p230YV.Wre] --> IAP
+  IAP --> PS[PurchaseState C7429o<br/>activeBenefits, activeLicenses, …]
+  PS --> OBS[observers kgE.Sis]
+  PS --> CR[Crisper context<br/>active_benefits]
+  OR --> CR
+  CR -->|actions| ACT[paywall · ad · popup · survey · navigate · unlock_pro_features]
+  ACT --> PW[PaywallActivity / StackedOffersPaywallActivity]
+  ACT --> ADS[AdOrable: AdMob or AppLovin MAX]
+  ACT --> UNL[RewardedAdUnlockUseCase → Room unlock_feature]
+  PS & UNL --> GATES[Feature gates and export blockers xhQ.I28]
+```
+
+**Layers (Confirmed):**
+
+1. **Backend contract.** Four Firebase callables in `IAPBackend` handle SKUs, licences, purchase verification and session start. A Firestore document `account/{uid}` carries the licences the server has granted. **Monopoly**, a Bending Spoons SDK wrapping Google Play Billing, makes purchases and reports purchase state.
+2. **IAPMiddleware.** A thin adapter. It builds the request DTOs, tracks server time (`msTime`) and throttles `userSessionBegan`.
+3. **IAPManager (`C7428n`, interface `kgE.fuX`).** The single source of entitlement truth. It merges account licences, verified local purchases and Monopoly state into an immutable `PurchaseState` and notifies observers.
+4. **Decision engine.** Crisper runs the `mnt.js` script (or a remote override) in V8. For each UI **hook** it decides whether to show a paywall, a popup, an ad or a survey, or nothing at all. Injet is a Bending Spoons web-based alternative, switched on by a setting.
+5. **Gates.** UI panels, the effect browser, the export checker and the watermark options read `activeBenefits` plus per-project rewarded unlocks.
+
+---
+
+## 2. Entitlement model
+
+### 2.1 Benefit bits: `Benefit (kgE/EnumC15408K)`
+
+Each value has a wire name, which is the string used in backend licences and SKUs, and a bit value. Values are listed in declaration order (`apktool/smali_classes8/kgE/K.smali:57-213`). **Confirmed**
+
+| # | Enum | Wire name (`m77109J2`) | Bit (`m77110nr`) | Crisper name (`xAo/Wre.m84567n`) | UI label (`res/values/strings.xml`) | Where it is consumed |
+|---|---|---|---|---|---|---|
+| 0 | RemoveWatermark | `RemoveWatermark` | 1 | `remove_watermark` | "• Remove Watermark" | Watermark options (§7) |
+| 1 | PremiumFeatures | `PremiumFeatures` | 2 | (mapped, value not read) | "• Premium Features" | Labels only. Not part of either tier set |
+| 2 | MemberEffects | `MemberEffects` | 4 | `member_effects` | "• Membership Effect Pack" | 81 member effects ([09 §3.4](09-effects-xml-format.md)), export blockers |
+| 3 | ProjectPackageSharing (obf `f102824g`) | `ProjectPackageSharing` | 8 | `project_package_sharing` | "• Project Package Sharing" | Package share and import (`p056Fg/afx.java:1604`, `UO6/C3218Md.java:371`) |
+| 4 | FutureMemberFeatures | `FutureMemberFeatures` | 16 | `future_member_features` | "• Future Members-Only Features" | Labels only |
+| 5 | InfiniteProjectSharing | `InfiniteProjectSharing` | 32 | `infinite_project_sharing` | "• Infinite Project Package Sharing" | Labels. Not in the tier sets |
+| 6 | AdvancedEasing | `AdvancedEasing` | 64 | `advanced_easing` | "• Advanced Easing" | Easing panel `f0P/C13965P`, export blockers |
+| 7 | LayerParenting | `LayerParenting` | 128 | `layer_parenting` | "• Layer Parenting" | `f0P/C14173gn`, export blockers |
+| 8 | CameraObjects | `CameraObjects` | 256 | `camera_objects` | "• Camera Objects" | Camera element, export blockers |
+| 9 | CloudStorageLow | `CloudStorageLowTier` | 512 | `cloud_storage_low` | "• Cloud storage (%1$s)" | Cloud quota tier 1 |
+| 10 | CloudStorageHigh | `CloudStorageHighTier` | 1024 | `cloud_storage_high` | same | Cloud quota tier 2 |
+
+Helpers in `account/AbstractC7415C.java`:
+
+- `m49692O(benefits)` ORs the bits into a `long` mask.
+- `m49693n(benefits)` returns the cloud tier: 2 if High, 1 if Low, otherwise 0. **Confirmed**
+
+Benefit strings are parsed by exact name match. Unknown names are dropped silently (`AbstractC7415C.java:186-205`), with one exception: Moshi's `LicenseBenefitAdapter` throws on them. **Confirmed**
+
+### 2.2 Membership tiers
+
+`EnumC15408K` has two companion sets, built in the smali static initialiser (`K.smali:237-263`):
+
+| Set | Members | Meaning |
+|---|---|---|
+| `STANDARD` (`j.m77111n()`, field `J2`) | RemoveWatermark, MemberEffects, AdvancedEasing, FutureMemberFeatures, ProjectPackageSharing, CameraObjects, LayerParenting, CloudStorageLowTier | "Premium" (Pro) |
+| `ULTRA` (`j.m77112rl()`, field `r`) | STANDARD + CloudStorageHighTier | "Premium Ultra" (Pro with high cloud tier) |
+
+The tiers are derived, never stored. In the Pico user properties, `is_premium_user` is true when `activeBenefits ⊇ STANDARD`, and `is_premium_ultra_user` is true when `activeBenefits ⊇ ULTRA` (`td9/C17189vd.java:196-199`). **Confirmed**
+
+Elsewhere the app treats **any** non-empty `activeBenefits` as "has a membership". For example, `mnt.js` routes non-members, members and `cloud_storage_high` holders through different hook trees (§5.4). **Confirmed**
+
+Benefits a licence carries come from the backend per SKU and per licence. The client hard-codes no SKU → benefit mapping. The "Premium Lite" naming on paywall cards is a cosmetic remote setting (`cloud_cards_and_playful_use_premium_lite_names`). **Confirmed / Inferred** (naming)
+
+### 2.3 Staff flag
+
+`IAPManager.isStaffUser()` (`kgE.fuX.mo49881rl`, implemented at `C7428n.java:4195`) returns `f63820Z`:
+
+- The field starts as **true** (`:2948`).
+- On each auth change it is reset to `AbstractC17607j.m84199n(auth)`, which checks for a signed-in user with a verified email on an `@alightmotion.com`, `@alightcreative.com` or `@bendingspoons.com` domain (`:4035`, [09 §3.4](09-effects-xml-format.md)).
+
+It does two things:
+
+- **Effect parsing:** it reveals internal and experimental effects.
+- **IAPMiddleware:** it enables sending the `acctTestMode` preference (dev "sign-in simulation") instead of the literal `"normal"` (`IAPMiddleware.java:285-288`, `:4036`).
+
+It grants **no** benefits. **Confirmed**
+
+### 2.4 Licence and SKU data contracts
+
+| Type | Fields | Notes |
+|---|---|---|
+| `LicenseType` | `subscription`, `pass`, `promotional` | Wire ids (`LicenseType.java`) |
+| `LicenseStore` | `google_play_store`, `apple_app_store`, `none` | A null store maps to `none` |
+| `IAPItemType` | `sub`, `pass`, `consumable`, `item` | `item` → licence type Promotional; `consumable` → no licence (`AbstractC7415C.m49694nr`) |
+| `PurchasePeriod(unit, count)` | Unit = Year, Month, Day, Hour, Minute, Week. Constants ONE_WEEK, ONE_MONTH, ONE_YEAR | Parsed from `"<n><U>"`: D/d, W/w, M/m, Y/y, H/h, I/i (minutes) (`AbstractC7415C.m49695rl`) |
+| `BackendLicenseInfo` (Firestore/JSON) | valid?, type?, store?, productId?, autoRenewing?, orderNumber?, period? (string), label? (map locale→text), details? (map), expires? (ms), benefits? (string list) | All nullable |
+| `LicenseInfo` (client) | valid, type, store, productId, autoRenewing, orderNumber, period?, expires?, benefits:Set | Converted by `AbstractC7415C.m49696t`. An unknown type or store drops the licence |
+| `SKUInfo` | type, period, sku, expires (duration ms), benefits | From `getIAPSkus` |
+| `CachedSkuInfo` | skus: List<SKUInfo> | JSON in pref `skuList` |
+| `AccountDoc` (Firestore `account/{uid}`) | documentFormatVersion (long, must be ≥1), accountCreated (Timestamp), licenses: List<BackendLicenseInfo>, campaigns: Campaigns, cloud: CloudStorageStatus | `AccountDoc.java` |
+| `Campaigns` | creatorProgram: CreatorProgram, creatorRankingProgram: RankingProgram | |
+| `CreatorProgram` | tokenCount (double), downloadCount (long) | |
+| `RankingProgram` | status (string), rank (Integer?), downloads (int), socials: SocialsData | |
+| `SocialsData` | tiktok?, instagram?, youtube? | |
+| `CloudStorageStatus` | allowedStorage, usedStorage, availableStorage (bytes) | |
+| `CloudStorageConfig` (Firestore `client_config/cloud_storage`) | benefitValues: CloudBenefitValues(highTier, lowTier, default) | Quota per tier, shown on licence cards (`activities/VCI.java:317-335`) |
+
+A licence is **active** when `valid && !(expires != null && expires < serverNow) && benefits.isNotEmpty()` (`C7428n.java:2617-2622`). Here `serverNow = max(lastServerMsTime, System.currentTimeMillis())` (`:4107`). Because the client clock is clamped from below, rolling the clock back cannot extend a licence. **Confirmed**
+
+### 2.5 `PurchaseState (account/C7429o)`
+
+`PurchaseState` is an immutable snapshot published to observers (`kgE/Sis.java`; a weak-reference observer list, updated on the main dispatcher only when the value changes):
+
+| Field | Type | Meaning |
+|---|---|---|
+| activeBenefits | Set<Benefit> | Union of the benefits of all active licences |
+| activeLicenses | List<LicenseInfo> | |
+| availablePurchases | Map<sku, AvailablePurchase> | `kgE/C15429j`: sku, skuTitle, skuDescription, itemType, trialDays, period, price, priceAmountMicros, priceCurrencyCode, introPeriod?, introPrice?, introPriceAmountMicros? |
+| queryState | `kgE/EnumC15421Zs`: None, Busy, Failed, Success | Derived from the task tracker (§3.3) |
+| accountSignedIn | bool | |
+| accountInfoSource | `kgE/Wre`: None, Cache, Server | |
+| accountCreated | Long? | |
+| errors | List<Throwable> | Rendered as `"<code>[-E<sub>]: <message>"` with a NoNetwork variant (`kgE/Sis.m77116KN`) |
+| pendingPurchases | List<PastPurchase> | `kgE/psW`: sku, store, itemType, period, priceAmountMicros, currency, price |
+| isEligibleToFreeTrial | bool | |
+
+`IAPManager` also exposes these flows: account creator program (`mo49872XQ`), ranking program (`nr`), cloud status (`o`), cloud benefit values (`Z`), signed-in (`ck`), eligible-to-free-trial (`WPU`) and uid (`getUid`).
+
+Note: `ck()` is the **signed-in** flag (`C7428n.java:4034`, `f63805Ik ← firebaseUser != null`), not "premium". [02](02-manifest-and-components.md) calls it premium. The link-import path in fact asks for sign-in. **Confirmed**
+
+---
+
+## 3. IAP manager (`IAPManager (account/C7428n)`)
+
+### 3.1 Dependencies
+
+The constructor (`C7428n.java:2914`) takes: IAPMiddleware, Crisper, Monopoly (`p230YV.Wre`), PurchaseBillingManager (`cd/g9s`), SetDeviceIdUseCase (`p435rO/C16701n`), IsEligibleForFreeTrialUseCase (`Zzk/InterfaceC3815j`), GetAlightSettingsUseCase and EventLogger. **Confirmed**
+
+### 3.2 Lifecycle
+
+| Entry (interface method) | Behaviour | Evidence |
+|---|---|---|
+| `init()` (`n`), called by `MonetizationInitializer` | Main-thread check, run once. Registers a network-state callback (on reconnect: re-run tasks, re-verify if a purchase flow is pending). Calls `refreshPurchaseState` and `fetchSkus` (`mUb`), starts the **Monopoly purchase-state collector** and a second collector (`s4`) | `:4135-4162` |
+| `onAuthChanged(auth)` (`O`) | Detaches the Firestore listeners. Sets signedIn, the staff flag, middleware test mode and uid. Re-runs `p0N`. If signed in: `D76(uid)` (`userSessionBegan`), marks the `GetAccountDocument` task busy, and listens to `account/{uid}`. If signed out: pushes `is_creator_program_active=false` to Crisper and clears the creator, ranking and cloud flows. Always listens to `client_config/cloud_storage` | `:4019-4069` |
+| `onActivityCreate` / `onActivityResume` | Re-query. On resume, if a subscription was just bought, shows the dialog "Welcome / You are now an Alight Motion member! Please check My Account for details." (`HI`), then clears the flag | `:3969-3976`, `strings.xml:1952-1953` |
+| `fetchAvailablePurchases(productIds, type=Subscription)` (`J2`) | Skips SKUs already fetched. Otherwise queries Monopoly for prices and trials (task `FetchAvailablePurchase`) | `:3985-4000` |
+| `refreshPurchaseState` (`qie`), `retryAllFailedIAPTasks`, `clearAndRefreshIAPStatus` (`xMQ`), `updatePurchasesFromGooglePlay` (`S`), `mo49882t`, `KN` | Variants of "re-run the pipeline". `xMQ` also resets the middleware session cache | `:4072-4212` |
+| `awaitReady` (`r`) | Suspends until the first state is computed. Crisper waits on it before evaluating any hook (`xAo/I28.java:514`) | `:4188` |
+
+### 3.3 Task tracker
+
+`C7428n$Ml` (`:508-686`) is a static registry of named tasks. Each has a state (`w6`: None, Success, Failure), an in-flight counter and errors:
+
+| Task | Initial state | Counts toward "required" |
+|---|---|---|
+| GetSkuList | Success | no |
+| GetAccountDocument | None | yes |
+| GetCloudConfig | None | yes |
+| VerifyPurchases | Success | no |
+| FetchAvailablePurchase | Success | no |
+
+`queryState` (`m49862y`, `:3891-3961`) works as follows:
+
+- **Busy** if any task is in flight, a purchase is being made, or Google Play purchases are being updated.
+- Otherwise **Failed** if any task failed.
+- Otherwise **None** if any task is not Success.
+- Otherwise **Success**.
+
+When signed out, only the required tasks count. **Confirmed**
+
+### 3.4 Computing active licences
+
+The body of the central `computeActiveLicenses` coroutine (`m49855uG`) failed to decompile (JADX overflow). Its log strings give the pipeline (`:3279, 3454, 3464, 3872, 3020`):
+
+1. **localLicenses.** Google Play purchases from Monopoly, mapped through the SKU list. For each SKU it takes the type, period and benefits; the item type gives the licence type.
+2. **validLocalPurchases.** Local purchases that have a verified expiry in pref `verifiedPurchaseExpirationTime[sku]`, recorded under the same uid (`verifiedPurchaseUid[sku]`).
+3. **activeLocalLicenses.** Valid local licences that pass the active predicate (§2.4).
+4. **activeAccountLicenses.** Licences from the Firestore account document, or from `getAccountStatusAndLicenses`, that pass the active predicate.
+5. **allActiveLicenses** = 3 ∪ 4. `activeBenefits` is the union of their benefits.
+6. Publish the new `PurchaseState`. Push `{"active_benefits":[crisper names]}` to Crisper and log it as an analytics event (`LPV`, `:3282-3295`). Persist the licences to the cache (`setLicenseInfo` JSON, `:3684`).
+
+**Inferred** from strings and surrounding code.
+
+**Caches** (preferences, [08](08-storage-packages-backup.md)):
+
+- **Licence cache:** valid when `licenseCacheVersion == 1`, `accountInfoCacheDate` is within **15 days** (1,296,000,000 ms) and `licenseUid` equals the current uid (`:3314`). It feeds `accountInfoSource = Cache` until the server answers.
+- **SKU cache:** reused when non-blank, same uid, younger than **1 h** (`f63799D = 3600000`) and the same build code 1028425 (`:885`). It is written at `:980-987`.
+
+**Confirmed**
+
+### 3.5 Account document handling
+
+The `account/{uid}` snapshot is handled by `C7428n$Wre`, `:1188-1483`.
+
+- **Valid** (exists and `documentFormatVersion ≥ 1`):
+  1. Deserialise `AccountDoc`. Set the `accountCreated` pref.
+  2. Convert the licences and drop the expired ones.
+  3. Store them as account licences (`uQ`). Push `is_creator_program_active=true` to Crisper.
+  4. Publish `campaigns.creatorProgram`, `campaigns.creatorRankingProgram` (mapped) and `cloud`.
+- **Invalid or missing:** call `userSessionBegan(expectedAccountVersion=1)` **once** per process (`f63824eF`). This asks the backend to create or upgrade the document; the listener then fires again.
+- **Middleware result codes** map to errors on the GetAccountDocument task (`account/IAPMiddleware$n`):
+
+  | Result | Error |
+  |---|---|
+  | SUCCESS | none |
+  | ERROR | `IAPAccountDocError` |
+  | TRANSIENT_ERROR | `IAPAccountDocTransientError` |
+  | UNKNOWN or NOT_SIGNED_IN | `IAPAccountDocLogicError` |
+  | THROTTLED | `IAPAccountDocThrottled` |
+
+**Confirmed**
+
+### 3.6 IAPMiddleware
+
+| Method | Callable | Request built | Response handling | Evidence |
+|---|---|---|---|---|
+| `getSkus(apiVersion, iaptest, acctTestMode)` (`gh`) | `getIAPSkus` | `SKUInfoRequest(apiVersion, iaptest, acctTestMode)` | Records `msTime` as server time (pref `latestServerTimeMillis`). Maps each `SkuInfo{type, period, sku, expires, benefits, can_purchase, main_option, show, default_priority}` to `SKUInfo`, dropping unknown types or periods | `IAPMiddleware.java:558-652` |
+| `getAccountStatusAndLicenses(acctTestMode)` (`xMQ`) | `getAccountStatusAndLicenses` | `AccountStatusRequest(acctTestMode, platform="android", amVersionCode, amVersionName, amBuildCode=1028425, amBuildName="5.0.273.1028425", appInstance, appDay)` | Records `msTime`. Returns licences plus `accountCreatedMillis` | `:660-718` |
+| `verifyPurchase(purchase, sku)` (`aYN`) | `verifyPurchase` | `VerifyPurchaseRequest(productId, token, skuType = "subs" or "inapp", orderId)` | `status:"success"` → store expiry and uid per SKU, return `Verified(expiryTimeMillis)`. `"invalid-token"` → `InvalidToken`. Anything else → `IAPVerifyPurchaseError` | `:382-449` |
+| `userSessionBegan(expectedAccountVersion, acctTestMode)` (`ck`) | `userSessionBegan` | `UserSessionBeginRequest(expectedAccountVersion, acctTestMode, platform, versions…, appInstance, appDay)` | Returns NOT_SIGNED_IN without a uid. A non-transient response is cached per uid. Throttle: a call is refused while `now - lastCall < n² s` (n = call count). Result `success`, `error` or `transient-error`, otherwise UNKNOWN | `:458-555` |
+
+The full DTOs, including `VerifyPurchaseResponse{status, source, cached, msTime, startTimeMillis, expiryTimeMillis, autoRenewing, cancelReason, valid, accountLinkStatus, testPurchase}`, are in [23](23-backend-network-analytics.md). The callables come from a pre-warmed pool (log tag `FFuncPool`, `IAPBackend.java:3430-3457`). **Confirmed**
+
+### 3.7 Purchase flow (Monopoly)
+
+```mermaid
+sequenceDiagram
+  participant UI as Paywall VM (monetization/ui/I28)
+  participant PBM as PurchaseBillingManager cd/g9s
+  participant MON as Monopoly (p230YV.Wre)
+  participant IAP as IAPManager C7428n
+  participant BE as verifyPurchase / account doc
+  UI->>PBM: purchase(activity, AvailablePurchase, hook, paywallType…)
+  alt Subscription
+    PBM->>MON: subscribe(activity, sku, replace=DIFFERENT_ID, proration default WITH_TIME_PRORATION)
+  else Pass / item
+    PBM->>MON: purchase(activity, sku)
+  end
+  MON-->>PBM: PURCHASED / USER_CANCELLED / PENDING
+  PBM-->>UI: analytics (purchase, cancel, pending events)
+  MON-->>IAP: purchase-state flow (PURCHASED, USER_CANCELLED, ERROR, UNDEFINED, PENDING)
+  IAP->>IAP: subscription bought → set welcome flag, refresh free-trial eligibility
+  IAP->>BE: refresh purchase state (verify local purchases, re-read licences)
+  BE-->>IAP: licences → PurchaseState
+```
+
+Monopoly types:
+
+- `PurchaseResult (p230YV/fuX)`: PURCHASED, USER_CANCELLED, PENDING.
+- `MonopolyPurchaseState (p230YV/Dsr)`: PURCHASED, USER_CANCELLED, ERROR, UNDEFINED, PENDING.
+- `Purchase (p230YV/C3686o)`: orderId, packageName, productId, purchaseTime, purchaseToken, state (PENDING, PURCHASED, UNSPECIFIED_STATE), isAcknowledged, autoRenewing.
+- `ProrationMode (p230YV/EnumC3676Pl)`.
+- `RestoreResult (EnumC3681Xo)`: CONNECTION_ERROR, RESTORED, NOTHING_TO_RESTORE.
+- `UserInfo (p230YV/C3677QJ)` from Oracle: isFreeUser, activeSubscriptionIds, activeNonConsumableIds, activeBundleSubscriptions (`BundleSubscription{features, expiry, productId, planId}`), availableConsumableCredits, otherActiveSubscriptions (`{id, vendor}`).
+- `MonopolyError(code, message)` (`p230YV/CN3`).
+
+The state collector is at `C7428n.java:1611-1846` and the billing manager at `cd/g9s.java:100-200`. **Confirmed**
+
+"Manage subscription" opens `https://play.google.com/store/account/subscriptions?sku=<sku>&package=com.alightcreative.motion` (PaywallActivity). The My Account timed-discount card (`cd/C7347u`, state `DAz`: Gone or Visible(secondsLeft, discountPercent)) is driven by the countdown use cases. **Confirmed**
+
+---
+
+## 4. Sign-in and account screens
+
+| Item | Detail | Evidence |
+|---|---|---|
+| Provider list | FirebaseUI `AuthUI` with Email (email-link sign-in, `ActionCodeSettings` continue URL on the alightcreative.com domain), Google and Facebook. Credential Manager on. Theme `FirebaseAlightLoginTheme`. Request code 12001 | `PJ9/DAz.java:459-466`, `:478-482` |
+| Offline guard | Shows a dialog when there is no network | `PJ9/DAz.java:465-475` |
+| Result | `FirebaseAuthUIActivityResultContract` → analytics and `iapManager.onAuthChanged` | `:478-500` |
+| Device-id link | `SetDeviceIdUseCase`: Concierge device ID → callable `setAccountProperty{devid}`. Failure events `unable_to_set_device_id` / `unable_to_get_device_id` | `p435rO/C16701n.java:51-65` |
+| Screens | My Account (licence cards `activities/VCI`, creator and ranking cards), Manage Account (profile, email change, provider unlink, sign out), delete account (Agree screen, PairIP), Edit Profile | [04 §8.3–8.5](04-onboarding-home-projects.md) |
+| Licence card | Per licence: type label (subscription, "Non-Renewing Membership", "Promotional Membership"), period plurals (n-week, n-month … n-hour, n-minute pass), benefits list, cloud quota from `CloudBenefitValues` by tier | `activities/VCI.java:280-340` |
+| Linked-elsewhere warning | "You have a membership that is linked to a different Alight Motion account…" (from `verifyPurchase.accountLinkStatus`) | `strings.xml:2566` |
+
+Delete account warns that "Deleting your account will not cancel your subscription". The store subscription and the account are independent. **Confirmed** (strings)
+
+---
+
+## 5. Decision engine: Crisper and `mnt.js`
+
+### 5.1 Runtime contract (Java side)
+
+- **Script source:** Oracle setting `crisper_script_v8`, falling back to asset `crisper/mnt.js` ([03](03-startup-and-di.md) `td9/I28`).
+- **Context JSON:** `{platform, is_first_session, session_number, install_date_timestamp, settings:<Oracle settings>}` plus dynamic providers:
+  - `server_time_millis`
+  - `active_benefits`, `is_creator_program_active` (pushed by IAPManager, §3.4–3.5)
+  - `is_eligible_to_free_trial`, `current_project`
+- **Script API:** `getAppInfo()` returns context and settings. `Crisper.storage` is a scoped integer key-value store (`setScope`, `intForKey`, `setIntForKey`). The script returns a JS function that is called with `{hook, getAppInfo}`.
+- **Hook trigger:** `CrisperManager.trigger(hook, onContinue)` (`xAo/I28.m84561r`, a PairIP stub). The readable coroutine (`xAo/I28.java:504-560`) does the following:
+  1. Awaits IAP readiness.
+  2. Logs the hook.
+  3. Evaluates the script, which yields an action or `null`.
+  4. Runs the action, then calls `onContinue` **unless** the final result value is `"block_flow"`.
+- **Action parser** `xAo/C17694Ml` dispatches on `__type`:
+
+  | `__type` | Model (`p336f`) | Executor |
+  |---|---|---|
+  | `paywall` | `C13809C` (`AbstractC13816Pl.m71482O`) | §6 |
+  | `ad` | `C13828n` (`AbstractC13815Ml`) | §8 |
+  | `survey` | `C13825ci` | `SurveyActivity` ([04 §8.10](04-onboarding-home-projects.md)) |
+  | `popup` | `C13834z` (`AbstractC13831r`) | Compose popup with elements and buttons |
+  | `navigate` | `p336f.fuX` (`Dsr`) | `my_account`, `v5_carousel` |
+  | `unlock_pro_features` | `p336f.nKK` (`AbstractC13812Ew`) | §8.3 |
+
+  Each action's `onFinish(result)` may return a further action. These chain until `null` or `block_flow`. **Confirmed**
+
+- **Crisper initialisation** also pre-loads one rewarded and one interstitial ad (location `crisper_initialization`, `xAo/I28.java:609-720`). **Confirmed**
+
+### 5.2 Hooks
+
+The Java hook objects are in `xAo/*`. Each is a `sqD.CN3` whose value is the hook string. The script's hook enum lists the same values:
+
+| Hook | Java emitter | Notes |
+|---|---|---|
+| `on_intro_flow_completed` | `C17693M` | First launch and after onboarding |
+| `did_tap_create_project` | `C17704eO` | |
+| `did_tap_main_editor_present_export_dialog` | `SPz` | Watermark v2 popup |
+| `did_tap_project_list_export/<format>` | `afx` (format ∈ `xAo/DAz`: video, image_sequence, project_package, cloud_backup, …) | |
+| `did_tap_main_editor_export/<format>` | `C17696Q` | |
+| `did_tap_res_alert_on_create/membership_options`, `did_tap_res_alert_on_export/membership_options` | resolution alerts | Premium resolution or fps |
+| `did_tap_export_project_membership_options` | `l3D` | |
+| `did_tap_project_package_import/alert/membership_options` | `nKK` | |
+| `did_tap_watermark/delete` (+ `/membership_options`, `/watch_ad`, `/try`) | `C17684Ew` | |
+| `did_tap_premium_effect/<effectId>` (+ `/try/`, `/membership_options/`, `/watch_ad/`) | `g9s(effectName)` | |
+| `did_tap_advanced_easing` (+ `/try`, `/membership_options`, `/watch_ad`, `/menu/copy_advanced_easing`) | `C17701aC`, `C17683C` | |
+| `did_tap_layer_parenting` (+ the same suffixes) | `UGc` | |
+| `did_tap_camera_object` (+ the same suffixes) | `C17708o` | |
+| `did_tap_account/membership_options` | `fuX` | |
+| `did_tap_account_get_discount` | `CN3` | Timed discount |
+| `did_tap_effects_panel/menu/copy_premium_effects` | `C17697QJ` | |
+| `did_tap_home_screen_tab/<home, tutorials, projects, templates>` | `C17712s4` | |
+| `did_tap_home_screen_plus_button`, `did_tap_open_project`, `did_tap_main_editor_plus_button`, `did_tap_effect_panel_add_button`, `did_tap_add_keyframe_button` | `C17702c`, `C17703ci`, `C17711r`, `C17716z`, `Dsr` | Interstitial opportunities |
+| `did_tap_share_page_close` | `C17700Z` | |
+| `did_tap_cloud_get_more_space`, `did_tap_cloud_project_upload`, `did_tap_cloud_project_download` | `C17710qz`, `C17699Xo`, `C17695Pl` | |
+| `on_export_completed` | `rv6` | Defined, not routed by 8.10.0 |
+
+### 5.3 Action shapes (script → Java)
+
+| Action | Fields |
+|---|---|
+| paywall | `hook`, `paywallType`. Product IDs `{normal, freeTrial, secondNormal, secondFreeTrial}` × `{base, Upsell, Discounted}`, `defaultSelectionIndex`, `tiers` (int list, order of tier cards), `isDismissedWithRewardedAd` (0/1), `dismissButtonDelaySeconds`, `arrowBeforeDismissible`, `webPagePaywallHtml`. Results: `paywall/purchased`, `paywall/dismissed`, `paywall/dismissedWithAd`, `paywall/error` |
+| ad | `hook`, `adType` (`reward` or `interstitial`). Results: `ad/watched`, `ad/dismissed`, `ad/error` |
+| unlock_pro_features | `unlockedFeatures: [{project_id, feature_id, duration_hours}]`. Result `unlock_pro_features/success` |
+| popup | `hook`, `isDismissible`, `isDismissibleWithBackButton`, `elements: [{type: image\|title\|description, key, default \| resource}]`, `buttons: [{type: primary\|secondary\|tertiary\|quaternary\|tagged, id, key, default, tagKey?, tagDefault?}]`, `localization`. Results: `popup/dismissed`, `popup/buttonTapped/<id>` |
+| survey | `hook`, `questions`, `localization`. Results: `survey/completed`, `survey/skipped` |
+| navigate | `hook`, `destination` (`my_account`, `v5_carousel`). Result `navigate/success` |
+
+Feature IDs: `advancedEasing`, `layerParenting`, `cameraObject`, `watermarkRemoval`, `premiumEffect/<effectId>`. **Confirmed** (`mnt.js`; `p336f/AbstractC13812Ew.java:183-212`)
+
+### 5.4 Decision logic summary (`mnt.js` 8.10.0)
+
+This is a summary of the script's behaviour, not a copy.
+
+**Top-level routing** by `active_benefits`:
+
+| User | Behaviour |
+|---|---|
+| Has `cloud_storage_high` | Only `on_intro_flow_completed` runs (the survey flow). Every other hook does nothing |
+| Any other benefit (member) | `on_intro_flow_completed` → survey flow. `did_tap_cloud_get_more_space` and `did_tap_account/membership_options` → **upsell** paywall. Everything else does nothing |
+| No benefits (free) | Full table below |
+
+**Free-user hook handling:**
+
+| Hook(s) | Outcome |
+|---|---|
+| `on_intro_flow_completed` | (1) Advance the **price-decrease-over-sessions** counter (at most once per 24 h, only when the price bucket would change). (2) Attribution survey (first session, if a descriptor is configured) or user-intent survey (once), placed before or after the paywall per `*_survey_placement`. (3) Intro paywall (below). (4) Then the "Alight 5" popup or the creator-program popup |
+| `did_tap_create_project` | Paywall (dismissable). On dismiss, possibly an interstitial |
+| `did_tap_main_editor_present_export_dialog` | If `watermark_v2_enabled`: watermark popup ("Want to remove the watermark before exporting?") with "Remove Watermark" (→ paywall), "Watch an ad to remove" (Android, when `watermark_v2_popup_with_ads`) and "Continue with watermark" |
+| `did_tap_project_list_export/*`, `did_tap_main_editor_export/*` | Ends in `project_package` or `cloud_backup` → paywall (blocking). Otherwise a **rewarded ad** (blocking on dismiss) |
+| Resolution, export, package-import, account and copy-premium-effects membership options | Paywall |
+| `did_tap_watermark/delete` | Android with `ads_experience == "watermark_premium_feature_export"` → pro-feature popup. Otherwise paywall |
+| `did_tap_<feature>` (advanced easing, layer parenting, camera object, premium effect) | **Pro-feature popup** v1 or v2 (`monetization_alert_version`): "Start Free Trial" / "Unlock All Pro Features" (optional "Try Free" badge), "Watch an Ad", "Try it first" |
+| `…/watch_ad` variants | Rewarded ad → unlock that feature for the current project |
+| `…/try` variants, home tabs, plus buttons, open project, add keyframe, add effect | **Interstitial frequency check** |
+| `did_tap_share_page_close` | Interstitial |
+| Cloud hooks | Paywall |
+| `did_tap_account_get_discount` | Paywall |
+
+**Intro paywall selection.** On the first session, when the user is eligible for a free trial and `playful_unlock_ft_enabled` or `inverted_checkbox_at_intro_paywall` is set:
+
+- A **playful unlock** paywall (or checkbox), with design `playful_unlock_design`.
+- Optionally preceded by a no-trial cloud-tiers paywall (`no_trial_before_playful`).
+
+Otherwise:
+
+- On iOS with `is_web_page_paywall_enabled`, a web-page paywall.
+- Otherwise the **cloud / timed-discount** chain:
+  - If `cloud_backup_enabled` is off: a **yearly** paywall of type `yearly_paywall_type` (default `checkbox`), with an optional rewarded-ad dismiss on the first-session comparison or options types.
+  - If it is on: a **cloud tiers** paywall. The type depends on the timed-discount phase:
+
+    | Phase | Paywall type |
+    |---|---|
+    | 0 | `cloud_cards_tiers` |
+    | 1 | `cloud_cards_tiers_cloud_discounted` |
+    | 2 | `cloud_countdown_24hrs_paywall` |
+    | 3 | `cloud_one_chance` |
+
+    The tier order puts the high tier first when the hook is cloud-related or it is the first session.
+
+**Timed discounts** (`timed_discounts_enabled`):
+
+- **Phases 0→4 are stored per user.** A phase advances only when its conditions hold:
+
+  | Platform | Phase 0 → 1 | Phases 1 and 2 → next | Phase 3 → 4 |
+  |---|---|---|---|
+  | Android | Session ≥ 50, ≥ 10 sessions in the phase and ≥ 7 days in it | ≥ 10 sessions and ≥ 7 days in the phase | Phase has started |
+  | iOS | Session ≥ 30 and ≥ 5 sessions in the phase | ≥ 5 sessions and ≥ 7 days in the phase | Phase has started |
+
+- **Display windows:**
+  - Phase 1 always shows.
+  - Phase 2 shows on its first day.
+  - Phase 3 shows only on the intro hook.
+- **Optional limit:** `timed_discounts_only_phase_1` restricts discounts to phase 1.
+- **Prices:** discounted product IDs come from `timed_discounts_{weekly,yearly}_price.phase_N`.
+
+**Pricing experiments:**
+
+- **Default weekly product pair:** on Android, a `1w` no-trial SKU and a `1w` free-trial SKU (`alightcreative.motion.1w_crisper_aud` / `…1w_1w_crisper_aud`).
+- **Override:** `yearly_paywall_weekly_price` replaces the default pair.
+- **Price decrease:** `price_decrease_pattern` is a list of `{from, until, products}` session buckets.
+- **Yearly and high-tier prices:** `yearly_paywall_yearly_price`, `cloud_high_tier_{weekly,yearly}_price`.
+
+**Interstitials:**
+
+- **Frequency keys:** `interstitial_ads_frequency` (N triggers), `seconds_between_interstitial_ads`, `hours_from_install_no_ads` (grace period) and `interstitial_hook_counter_threshold` (per-hook sub-counters).
+- **Show rule:** an interstitial shows when triggers ≥ N **and** the time since the last one is greater than the interval. Both counters then reset.
+- **After a paywall dismissal:** `ads_after_paywalls` (`all_paywalls_eligible`, `all_paywalls_except_app_launch` or `never`) with `ads_after_paywalls_frequency`.
+
+**Popups:**
+
+- **Creator program** (`creator_program_enabled`, not standby, user not already active): at most `creator_program_popup_cap` (default 6) shows, at least 48 h apart. Three rotating designs. CTA navigates to `my_account`.
+- **"Alight Motion 5.0 is here!"** (`alight_five_popup_enabled`): at most 2 shows, at least 48 h apart. CTA navigates to `v5_carousel`.
+
+**Experiment and storage scopes:** `interstitial_ads_first_experiment`, `interstitial_ads_second_experiment`, `price_decrease_over_sessions`, `yearly_subscriptions`, `intro_flow_survey`, `incentive_program_popup`, `alight_five_popup`, `timed_discount_paywall`. **Confirmed**
+
+**Remote keys read by the script** (from Oracle `settings`): `hours_from_install_no_ads`, `interstitial_ads_frequency`, `seconds_between_interstitial_ads`, `interstitial_hook_counter_threshold`, `ads_after_paywalls`, `ads_after_paywalls_frequency`, `yearly_paywall_type`, `yearly_paywall_weekly_price`, `yearly_paywall_yearly_price`, `price_decrease_pattern`, `comparison_paywall_default_index`, `is_rewarded_ad_paywall_enabled`, `paywall_dismiss_button_delay_seconds`, `cloud_backup_enabled`, `arrow_paywall_dismiss`, `cloud_high_tier_weekly_price`, `cloud_high_tier_yearly_price`, `timed_discounts_enabled`, `timed_discounts_only_phase_1`, `timed_discounts_weekly_price`, `timed_discounts_yearly_price`, `playful_unlock_ft_enabled`, `inverted_checkbox_at_intro_paywall`, `playful_unlock_design`, `no_trial_before_playful`, `is_web_page_paywall_enabled`, `web_page_paywall_html`, `attribution_survey_descriptor` / `_localization` / `_placement`, `user_intent_survey_descriptor` / `_localization` / `_placement`, `pro_feature_monetization_localization`, `monetization_alert_version`, `is_try_free_badge_enabled`, `watermark_v2_enabled`, `watermark_v2_localization`, `new_watermark_design`, `watermark_v2_popup_with_ads`, `ads_experience`, `creator_program_enabled`, `creator_program_standby`, `creator_program_popup_cap`, `creator_program_remote_localization`, `alight_five_popup_enabled`, `alight_five_localization`. **Confirmed**
+
+### 5.5 Injet alternative
+
+When AlightSettings `is_injet_enabled` is true, the pro-feature entry points do not trigger Crisper hooks. `ProFeatureGateway (p154Q/C2650Pl)` instead shows `ProFeaturePopup (p154Q/C2659w6)`, with buttons `get_all_pro_features`, `watch_ad` and `try_it_first`, and fires Injet triggers (`p044Eu/I28`: 27 values, for example `DID_TAP_ADVANCED_EASING_SUBSCRIBE`, `…_WATCH_AD`, `DID_TAP_WATERMARK_DELETE`, `ON_INTRO_FLOW_COMPLETED`).
+
+`AlightMonetizationModule (p044Eu/C0794Ml)` is the JS-bridge module Injet's web paywalls call. It replies with `{type:"success"|"error", data}`. **Confirmed** (`p154Q/C2650Pl.java:111-300`)
+
+---
+
+## 6. Paywalls
+
+### 6.1 Launch (`p336f/AbstractC13816Pl`)
+
+1. Increment pref `paywallNumber`.
+2. Build an Intent to `PaywallActivity` with the `hook` and the paywall bundle (`AbstractC13816Pl.java:595-600`). The product IDs become extras `product{1,2}{NoTrial,FreeTrial,UpsellNoTrial,UpsellFreeTrial,DiscountedNoTrial,DiscountedFreeTrial}Id`, plus `tiers`, `defaultSelectionIndex`, `canBeDismissedWithAd`, `isCloseButtonDelayed`, `delayMillis` and `paywallType`.
+3. If AlightSettings `stacked_intro_offers.isEnabled` is set and the user is eligible for a free trial, launch `StackedOffersPaywallActivity` instead (`:602-640`).
+4. Map the activity result to `paywall/purchased`, `paywall/dismissed` or `paywall/dismissedWithAd`, and feed it to the action's `onFinish`.
+
+**Confirmed**
+
+### 6.2 `PaywallType (p336f/EnumC13826eO)`
+
+CHECKBOX, CHECKBOX_COMPARISON, CHECKBOX_OPTIONS, CLOUD_CARDS_TIERS, CLOUD_CARDS_TIERS_NO_TRIAL, CLOUD_UPSELL, CLOUD_CARDS_DISCOUNT, CLOUD_COUNTDOWN, CLOUD_ONE_CHANCE, PLAYFUL_UNLOCK_FT. The script's `web_page` type has no Android enum value; it is used on iOS only. **Confirmed**
+
+### 6.3 `PaywallActivity` and its ViewModel (`monetization/ui/PaywallActivity`, `…/I28`)
+
+| Aspect | Detail |
+|---|---|
+| ViewModel inputs | 12 product-ID strings, the default selection index, tiers, canBeDismissedWithAd, isCloseButtonDelayed, paywallType, hook, Monopoly, IAPManager, QueryPurchaseStateUseCase, PurchaseBillingManager, AlightSettings, FirebasePaywallTracker, countdown seconds-left and card-discount use cases, EventLogger (`I28.java:660`) |
+| UI callbacks | `onSubscriptionClicked(i)`, `onTierSelected(i)`, `onCloseButtonClicked`, `onCloseAttemptConfirmed`, `onCloseAttemptCancelled`, `onCancelButtonClicked`, `onRetryButtonClicked`, `onManageSubscriptionClicked`, `onWatchAnAdClicked`, `onBoxChosen(PlayfulState.InGame.Chosen.ChosenBox)`, `onPhaseEnded` |
+| Playful unlock | A "choose a box" mini-game that reveals a free-trial offer. Styles CALM_OLD, CALM, CARDS_HORIZONTAL, CARDS_VERTICAL (`monorepo/settings/PlayfulUnlockStyle`) |
+| Errors | "PurchaseQueryState is Failed"; "User closed the paywall before setup completed" (both technical events) |
+| Countdown | `countdownPaywallStartTime` and `countdownDiscountPercent` prefs drive the 24 h countdown variant |
+
+### 6.4 `StackedOffersPaywallActivity`
+
+- **Configuration:** `StackedIntroOffersEntity{isEnabled, weeklyProductId, weeklyNoTrialProductId, yearlyProductId, yearlyNoTrialProductId, treatment}` plus `ARG_CAN_BE_DISMISSED_WITH_AD`.
+- **State:** `Content(isFreeTrialSelected, treatment, periodicity, price, introOffer, isLoading)`. Effect `ClosePaywall(hasPurchased)`.
+- **Callbacks:** `onFreeTrialChanged`, `onPeriodicityChanged`, `onPurchaseClicked`, `onRestorePurchasesClicked`, `onExitClicked`.
+- **Pico events:** `paywall_shown`, `paywall_free_trial_selected`, `paywall_dismissed` (with `is_first_paywall`).
+
+**Confirmed** (`monetization/stackedintro/*`)
+
+---
+
+## 7. Watermark rules
+
+- **Options:** `WatermarkOptions (cBL/C7276j)` holds `shouldHide` and `newDesign`.
+- **Producer:** `GetWatermarkOptionsUseCase (fVJ/C14440Ml)`.
+  - **Preview / editor** (`mo73285n(projectId)`): `shouldHide = hasRemoveWatermark(projectId) || settings.watermark_v2_enabled`. `newDesign = settings.new_watermark_design`.
+  - **Export** (`mo73286rl(projectId)`): `shouldHide = hasRemoveWatermark(projectId)`. `newDesign` as above.
+- **`hasRemoveWatermark` (stock, Inferred):** returns `activeBenefits ∋ RemoveWatermark` or a live rewarded `Watermark removal` unlock for the project. The use case receives `RewardedAdUnlockUseCase` for this purpose.
+- **Unlock routes:**
+  - **Remove Watermark** paywall (`did_tap_watermark/delete`).
+  - **v2 export popup** offering "Watch an ad to remove" (24 h unlock, §8.3).
+- **Persistence:** export metadata records `watermark` ([08](08-storage-packages-backup.md) `ExportMetadata`).
+- **Settings:** the user-facing preference `watermark` ("Show Watermark on Projects") exists in `preferences.xml`, but this build removes it from the UI ([04 §8.1](04-onboarding-home-projects.md)).
+
+---
+
+## 8. Ads and rewarded unlocks
+
+### 8.1 Ad stack
+
+| Layer | Detail | Evidence |
+|---|---|---|
+| Mediation choice | AlightSettings `ad_mediation_provider`: `"admob"` → ADMOB, otherwise **MAX** (the default) | `nYs/AbstractC16092n.java:294-298` |
+| Ad units | `admob_{interstitial,rewarded}_ad_unit_id`, `max_{interstitial,rewarded}_ad_unit_id` come from remote settings. The MAX SDK key is a constructor input. Values not recorded | `AlightSettingsEntity.java:68`, `p404oP/fuX.java` |
+| AdOrable | Bending Spoons ad abstraction. Factories `aui/fuX` (AdMob) and `p404oP/fuX` (AppLovin MAX) receive config, Legal (consent), SecretMenu (debuggers), `trackEvent` and `trackAdRevenueEvent`. Internal `HardcodedAdActivity` | `com/bendingspoons/adorable/**` |
+| Selectors | `GetAdOrable (NuI/C2429n)`, `GetInterstitialLauncher (NuI/Wre)` and `GetRewardedLauncher (NuI/fuX)` pick AdMob or MAX per setting. `GetAdUnitId (NuI/C2420Ml)` | `NuI/*` |
+| Launch locations | `ScC/InterfaceC3023n.n(location, additionalInfo)` (interstitial) and `ScC/InterfaceC3024w6.n(location, hook, additionalInfo)` (rewarded) | `ScC/*` |
+| MAX adapters bundled | AppLovin, Facebook (Meta Audience Network), Google (AdMob), Google Ad Manager, Inneractive (DT Exchange / Fyber), Vungle (Liftoff) | `com/applovin/mediation/adapters/` |
+| Consent | AdMob CMP popup when `admob_cmp_enabled` (`showAdMobCMPPopupIfNeededUseCase`) | [04](04-onboarding-home-projects.md) |
+| Ad type enum | `p154Q/EnumC2655j`: INTERSTITIAL, REWARDED | |
+
+Most ad SDK manifest components were stripped (roadblock in [99](99-roadblocks.md)).
+
+### 8.2 Unlockable features
+
+| `UnlockableFeature (p094JK/AbstractC1523w6)` | Room `featureId` label | Crisper feature ID | Benefit it substitutes for |
+|---|---|---|---|
+| `I28(projectId)` WatermarkRemoval | "Watermark removal" | `watermarkRemoval` | RemoveWatermark |
+| `Ml(projectId, effectId)` PremiumEffect | "Premiun effect : <effectId>" (sic) | `premiumEffect/<effectId>` | MemberEffects (one effect) |
+| `j(projectId)` AdvancedEasing | "Advanced easing" | `advancedEasing` | AdvancedEasing |
+| `n(projectId)` CameraObject | "Camera object" | `cameraObject` | CameraObjects |
+| `w6(projectId)` LayerParenting | "Layer parenting" | `layerParenting` | LayerParenting |
+
+Unlocks are always **per project**. Storage is the `unlock_feature` table (`projectId`, `featureId`, `expirationMillis`); see [08](08-storage-packages-backup.md).
+
+### 8.3 Rewarded-unlock flow
+
+```mermaid
+sequenceDiagram
+  participant UI as Editor panel / export
+  participant GW as ProFeatureGateway p154Q/C2650Pl
+  participant CM as CrisperManager xAo/I28
+  participant JS as mnt.js
+  participant AD as Rewarded launcher (AdOrable)
+  participant RU as RewardedAdUnlockUseCase p154Q/C2653eO
+  participant DB as Room unlock_feature
+  UI->>GW: e.g. advancedEasing(activity, onUnlock)
+  GW->>CM: trigger("did_tap_advanced_easing")
+  CM->>JS: evaluate hook
+  JS-->>CM: popup (Unlock all / Watch an ad / Try it first)
+  CM-->>JS: popup/buttonTapped/button_watch_an_ad
+  JS-->>CM: ad{adType:reward}
+  CM->>AD: show rewarded ad
+  AD-->>CM: ad/watched
+  CM-->>JS: onFinish(ad/watched)
+  JS-->>CM: unlock_pro_features[{project_id, feature_id, duration_hours:168 or 24}]
+  CM->>RU: unlock(feature, hours×3,600,000 ms)
+  RU->>DB: INSERT OR REPLACE (projectId, featureId, now+duration)
+  CM-->>UI: onContinue / onUnlock
+```
+
+**Durations:**
+
+- **Crisper path:** 168 h (7 days) for every feature, but **24 h for `watermarkRemoval`** (`mnt.js` function `n`; Java multiplies `duration_hours × 3600000`, `p336f/AbstractC13812Ew.java:155-157`).
+- **Export "watch N ads" path:** `ExportProFeatureAdsFlow (xAo/C17709qf)` unlocks every blocker for **604,800,000 ms (7 days)** (`:150`).
+- **Room migration 1→2:** also used 7 days for old rows ([08](08-storage-packages-backup.md)).
+
+**`RewardedAdUnlockUseCase (p154Q/C2653eO)`** is constructed from `UnlockFeatureRepository` and IAPManager (`IvA/AbstractC1497qz.java:1685`). All 8 methods are **PairIP stubs** (`C2653eO.java:36-50`). Reconstruction from callers (**Inferred**):
+
+| Method | Meaning (caller) |
+|---|---|
+| `O(feature, durationMs)` suspend | Insert an unlock expiring at `iap.serverNow() + durationMs` |
+| `rl(feature)` | Is this feature unlocked for its project? (export blocker filter `xhQ/I28.java:274,295`) |
+| `KN(projectId)` | Advanced easing unlocked (`p154Q/C2650Pl.java:169`, used by `f0P/C13965P:667`) |
+| `J2(projectId)` | Camera object unlocked (`C2650Pl.java:179`) |
+| `t(projectId)` | Layer parenting unlocked (`C2650Pl.java:189`, `f0P/C14173gn:851,931`) |
+| `nr(projectId, effectId)` | Premium effect unlocked (`C2650Pl.java:291`) |
+| `Uo(projectId)` | Export may proceed: watermark unlocked or all blockers unlocked (`xAo/C17709qf.java:279`) |
+| `n()` suspend | Load or purge the cache (repository purges expired rows on read using the IAP clock, [08](08-storage-packages-backup.md)) |
+
+**Export "watch N ads" flow (`xAo/C17709qf`):**
+
+1. Per-project counter `adsWatchedForProject[projectId]` (pref).
+2. Ads required: `min(#blockers, settings.share_eligibility_watch_ads_cap)`.
+3. While the count is below that, open the editor's trial dialog (`com.alightcreative.app.motion.action.OPEN_TRIAL_DIALOG` with `adsEnabled`, `numAdsWatched`, `numAdsToWatch`).
+4. When complete, unlock all blockers for 7 days, reset the counter and open the export page (`…action.OPEN_EXPORT_PAGE`).
+5. The rewarded location is `did_tap_export_pro_feature_watch_ad` / `export_pro_feature`.
+
+**Confirmed** (except the step-3 UI)
+
+---
+
+## 9. Feature gates and export blockers
+
+### 9.1 Gate list
+
+| Gate | Benefit | Free-user behaviour ("try it first") | Hooks | Evidence |
+|---|---|---|---|---|
+| Premium effects (81 IDs) | MemberEffects | Can be added and edited. Badge in browser and list. Blocks export | `did_tap_premium_effect/<id>` | `kgE/AbstractC15412Md`, `p226Y/C3607iF:108`, `f0P/C13991SF:115,195` |
+| Advanced easing (`EasingKt.getAdvanced(easing)`) | AdvancedEasing | Editable; blocks export. Copy-easing menu hook | `did_tap_advanced_easing*` | `f0P/C13965P:379,474,670,807-816,1095` |
+| Layer parenting (`element.parent != null`) | LayerParenting | Editable; blocks export | `did_tap_layer_parenting*` | `f0P/C14173gn:727,930` |
+| Camera object (`type == Camera`) | CameraObjects | Editable; blocks export | `did_tap_camera_object*` | `xhQ/I28.java:197` |
+| Watermark | RemoveWatermark | Watermark drawn | `did_tap_watermark/delete*` | §7 |
+| Project package share / import | ProjectPackageSharing | Paywall. Free users may download packages only up to the `getProjectPackageFreeUserMaxDownloadSize` limit ("An Alight Motion membership is required to download packages larger than %s"). An "alternate version … using placeholder media" is offered | `did_tap_*export*/project_package`, `…package_import/alert/membership_options` | `p056Fg/afx.java:1604`, `UO6/C3218Md:371`, `strings.xml:2573,2990` |
+| Cloud backup quota | CloudStorageLow / High | Default quota (`CloudBenefitValues.default`) | `did_tap_cloud_*` | `VCI.java:317-335` |
+| Resolution / fps above the free cap | (licence-driven, badges) | Alert, then membership options | `did_tap_res_alert_on_{create,export}/membership_options` | [04 §7](04-onboarding-home-projects.md) |
+| Staff-only effects | staff flag | Hidden | — | §2.3 |
+
+The product policy shown to users is: "You are welcome to try it in your project first, but a membership will be required if you want to export or share the project" (`strings.xml:2559`, also `:636`, `:638`). **Confirmed**
+
+### 9.2 Export blocker computation (`ExportProFeatureChecker (xhQ/I28)`)
+
+For each scene, including nested scenes (labels joined with " ▸ "), it collects blockers (`m84735nr`, `:155-220`):
+
+- `C17769n(effectId, label, MemberEffects, PremiumEffect unlock)` for every effect whose ID is in the member list.
+- `C17768j(easing, label, AdvancedEasing, AdvancedEasing unlock)` for keyframes with advanced easing.
+- `C17774w6(icon, label, LayerParenting | CameraObjects, unlock)` for parented layers and camera elements.
+
+The result is the blockers whose benefit is **not** in `activeBenefits` **and** whose unlock is not live in Room (`:260-300`). Each blocker shows in the export pro-feature dialog with "watch N ads" or paywall options. **Confirmed**
+
+---
+
+## 10. Creator program, ranking, tokens and gifts
+
+| Item | Detail | Evidence |
+|---|---|---|
+| Enrolment | Callable `setAccountProperty{campaign:"ccip_2023"}` (creator program); `{campaign:"iar_2023", data:{accepted, socials}}` (ranking) | [04 §8.3–8.5](04-onboarding-home-projects.md), `Jfs/CN3.java:273-337` |
+| Status | Firestore `account/{uid}.campaigns.creatorProgram{tokenCount, downloadCount}` and `.creatorRankingProgram{status, rank, downloads, socials}`, exposed as IAPManager flows | §3.5 |
+| Crisper flag | `is_creator_program_active` (true when an account document exists) suppresses the creator popup | `C7428n.java:3589` |
+| Reward prices | `FetchRewardPricesInitializer (td9/C17183o)` calls `fetchGifts{campaign, platform:"android"}`. Result `success` → `gifts` map (giftId → token price, as long); `campaign-not-found` → error. Stored by `RewardPricesRepository (cg/C7363qz)` | `td9/C17183o.java:155-191` |
+| Reward list | AlightSettings `creator_program_reward_list` (gift IDs). Screen `CreatorRewardListActivity` | [04 §8.12](04-onboarding-home-projects.md) |
+| Redeem | `redeemTokens{campaign, gift ∈ AMP2W, AMP1M, AMP3M, AMP6M, AMZ10, AMZ50, TOK10, TOK50, platform, email, region?, phone?}`. AMP* gifts grant Alight Motion Pro time, presumably as a backend `promotional` licence (Inferred) | `activities/creatorprogram/redeem/fuX.java` |
+| Ranking | `getRanking{campaign:"iar_2023"}` | `Jfs/C1597n.java` |
+| Gates | AlightSettings `creatorProgramEnabled/Standby`, `creatorRankingEnabled/Standby` | `nYs/AbstractC16092n` |
+
+The full DTOs are in [23](23-backend-network-analytics.md).
+
+---
+
+## 11. Remote monetization settings (`AlightSettingsEntity`)
+
+These are Oracle settings (`monorepo/settings/AlightSettingsEntity.java:68`), mapped to `AlightSettings (nYs/C16091j)` with defaults from `nYs/AbstractC16092n.java:120-300`. Only the monetization-relevant keys are listed:
+
+| JSON key | Default | Use |
+|---|---|---|
+| `crisper_script_v8` | null (use the asset) | Decision script |
+| `is_try_it_first_available` | false | Shows "Try it first" |
+| `ads_experience` | `"control"` | Script variants such as `watermark_premium_feature_export` |
+| `sign_in_disabled_pp_import` | false | Package import without sign-in |
+| `share_eligibility_watch_ads_enabled` / `_cap` | false / 0 | Export "watch N ads" |
+| `template_export_toggle_enabled` | true | |
+| `exported_video_attachment` | NONE (`qr_code_intro` / `qr_code_outro`) | Branding attachment |
+| `new_watermark_design`, `watermark_v2_enabled` | false, false | §7 |
+| `creator_program_enabled`, `_standby`, `_reward_list`, `creator_ranking_enabled`, `_standby` | false / empty | §10 |
+| `upsell_paywall_show_price_differences`, `cloud_cards_and_playful_use_premium_lite_names`, `cloud_cards_and_playful_price_in_cards` | false | Paywall copy |
+| `playful_unlock_design` | CALM (`calm_old`, `calm`, `cards_horizontal`, `cards_vertical`) | |
+| `playful_unlock_can_dismiss_early` | false | |
+| `should_hide_homepage_until_first_paywall_is_shown` | false | |
+| `special_event_licenses_enabled` | false | |
+| `admob_cmp_enabled` | false | Consent |
+| `stacked_intro_offers` | null | §6.4 |
+| `ad_mediation_provider` | MAX | §8.1 |
+| `admob_*_ad_unit_id`, `max_*_ad_unit_id` | null | Ad units (values not recorded) |
+| `is_injet_enabled`, `injet_versioning_file_url` | false / null | §5.5 |
+| `technical_events`, `profiling_events`, `analytics_logs_enabled` | empty / false | Analytics filtering ([23](23-backend-network-analytics.md)) |
+
+Other keys (onboarding, landing tab, export menu items, templates, Korean onboarding) are covered in [04](04-onboarding-home-projects.md) and [23](23-backend-network-analytics.md). **Confirmed**
+
+---
+
+## 12. What the mod changed (descriptive)
+
+These observations explain why the decompiled behaviour differs from stock. They are not a recipe.
+
+- **UI gate checks neutralised.** In 15 places the benefit test `iapManager.activeBenefits.contains(X)` is still evaluated, but its result is discarded. In stock it decided whether to show a lock, a badge or a hook. Affected:
+  - Effect browser and effect list: MemberEffects (`p226Y/C3607iF:108`, `C3577K:91`, `C3599Zs:96`, `f0P/C13991SF:115,195`).
+  - Easing panel: AdvancedEasing (`f0P/C13965P:379,474,670,1095`).
+  - Layer and parenting panel: LayerParenting and MemberEffects (`f0P/C14173gn:727,846,930`).
+  - Package sharing and import (`p056Fg/afx:1604`, `UO6/C3218Md:371`).
+  - Watermark (`fVJ/C14440Ml:47`, whose helper now always reports "hide").
+
+  These sites sit next to the mod's string decryptor calls (`p438s/C187xx`). The rebuild should implement these gates as real conditions.
+- **Branding and settings:** the About and drawer branding, and the removed watermark preference ([04](04-onboarding-home-projects.md)).
+- **Pre-application layer:** a signature killer and PairIP shim run before the app ([24](24-protection-and-mod.md)).
+- **Unchanged:** the IAP manager, middleware, backend contract, Crisper script and export blocker computation are unmodified in this build. **Inferred** (no mod markers found in those classes).
+
+---
+
+## 13. PairIP stubs and decompilation gaps in this area
+
+| Location | Stubs / gap | Reconstruction |
+|---|---|---|
+| `p154Q/C2653eO` RewardedAdUnlockUseCase | 8 `native` | §8.3 table (**Inferred**) |
+| `xAo/I28` CrisperManager | `m84559HI(String)` (log or set the current project), `m84560Ik(activity)` (attach), `m84561r(hook, onContinue)` (trigger), `m84562ty()` (init) | §5.1 (**Inferred**) |
+| `MyAccountActivity` (58), `AgreeDeleteAccountActivity` (30) | PairIP | [04](04-onboarding-home-projects.md) |
+| `C7428n.m49855uG` (computeActiveLicenses), `m49793EN`, `m49821UF`, `p336f/AbstractC13812Ew$j.invokeSuspend` | JADX region overflow (not PairIP) | §3.4 from logs; smali available |
+
+---
+
+## Rebuild notes
+
+1. **Keep one entitlement authority.** An `EntitlementService` should merge three sources: server licences (authoritative), store purchases pending server verification, and short-lived per-project grants. Expose an immutable `EntitlementState{benefits, licences, queryState, errors, source}` as a `StateFlow`. Keep the benefit bitset model. It is compact, makes tiers easy to express as supersets, and serialises cleanly.
+2. **Server-verified purchases only.** Verify store tokens server-side, issue licences (type, store, period, expiry, benefits) from the server, and treat client caches as display hints with a TTL. The original uses 15 days for licences and 1 h for SKUs. Clamp time with the server's `msTime` as the original does.
+3. **Keep the SKU-to-benefit mapping on the server.** Return it with the SKU list (`benefits`, `can_purchase`, `main_option`, `show`, `default_priority`) so tiers and pricing change without an app release.
+4. **Gates as data.** Store the premium effect list, feature-to-benefit mapping and unlock durations as remote config. The checks are: the editor allows "try it first", while export and share are blocked by a computed blocker list (§9.2). This makes the policy consistent across the UI and export.
+5. **Per-project rewarded grants.** Use a table keyed by `(projectId, featureId)` with an `expiresAt` set from server time, and purge expired rows on read. Durations should be config, not script constants.
+6. **Decision engine.** Replace the V8 script with a declarative rules engine, or a sandboxed JS engine with a typed action schema (`paywall`, `ad`, `popup`, `survey`, `navigate`, `grant`) and explicit `block_flow` semantics. Keep hooks as stable string IDs. Persist frequency-cap counters per scope.
+7. **Ads optional.** Keep the ad layer behind an interface (`AdsProvider.showRewarded(location) → watched|dismissed|error`) so a build without ads, or with a different mediator, is a configuration choice.
+8. **Accounts.** Use an auth provider with email link, Google and Facebook (or equivalents). Create the server account document lazily (`userSessionBegan` with `expectedAccountVersion`) and throttle with backoff. Make clear in the UI that account deletion does not cancel store subscriptions.
+9. **Do not reproduce the mod** (§12) or Bending Spoons-internal SDKs (Monopoly, Oracle, Injet, AdOrable). Use the platform billing library directly, or a vendor-neutral wrapper.
+
+## Open questions
+
+- The exact merge order and conflict rules inside `computeActiveLicenses` (`m49855uG`). For example: does an account licence for the same SKU override a local purchase? Does `PremiumFeatures` or `InfiniteProjectSharing` ever reach a client? (Readable via smali.)
+- The bodies of `RewardedAdUnlockUseCase`, especially `Uo(projectId)`: does it mean "watermark unlocked" or "all export blockers unlocked"?
+- The SKU catalogue (`getIAPSkus`) and which SKUs grant `CloudStorageHighTier`. These are server data and are not in the APK.
+- How redeemed `AMP*` gifts appear: as a `promotional` licence in `account/{uid}.licenses` (Inferred), or through another path.
+- Whether the playful-unlock game outcome affects price or only the presentation.
+- The trigger point and filtering of `on_export_completed`. Script 8.10.0 has no branch for it.

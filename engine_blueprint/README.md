@@ -52,7 +52,7 @@ An architectural audit of **Ultra Motion 6.6.6**, a modded build of Alight Motio
 - [ ] [21-share-and-links.md](21-share-and-links.md)
 
 ### Wave 6: supporting systems
-- [ ] [22-account-iap-monetization.md](22-account-iap-monetization.md)
+- [x] [22-account-iap-monetization.md](22-account-iap-monetization.md)
 - [ ] [23-backend-network-analytics.md](23-backend-network-analytics.md)
 - [x] [24-protection-and-mod.md](24-protection-and-mod.md)
 
