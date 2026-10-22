@@ -78,3 +78,12 @@ Wave docs append further entries below.
 | ElementEditFragment (97), EffectsFragment (110), ProjectSettingsFragment (108) | PairIP | Layouts, ids, signatures, lambdas | Rebuild from layouts and the data model |
 | Renamed layout and menu resources | Mod renaming | View ids intact | Map in doc 13 §3.1 |
 | Effect browser, template-import and preset-preview hosts, AudioBucketFragment | PairIP | Compose/MVI state names | Rebuild as MVI screens |
+
+## From docs 16–17
+
+| Area | Cause | What is known | Workaround |
+|---|---|---|---|
+| Backing-store trigger loop in `renderWithGpu` (`SceneRenderingKt.java:376-418`) | Garbled control flow | Triggered by backdrop blends, COMPOSITION textures, overdraw margin | Treat as "any element needs a backdrop" |
+| Legacy video texture cache `p484z/C18102tI` | Dead code (entry type never instantiated) | Live video comes via `overrideVideoTextures` from Fellini | Implement only the override path |
+| NanoVG tessellator internals | Stripped native code | API, shaders, blend tables and stencil patch compared to upstream | Use upstream NanoVG plus the documented stencil patch |
+| 23 exported JNI functions with no Java declarations | Older wrapper or R8 removal | Exports and target nvg calls known | Ignore; unreachable |
