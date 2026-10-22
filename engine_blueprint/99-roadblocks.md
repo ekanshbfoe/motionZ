@@ -9,3 +9,13 @@ These are areas a static audit could not fully recover. Each entry gives what is
 | R3 | All native libraries are stripped | No local symbols | Dynamic JNI exports for nanovg, giflib and javet | Disassemble with Ghidra where it matters; upstream NanoVG and giflib are open source | [17](17-native-nanovg.md), [18](18-native-other-libs.md) |
 
 Wave docs append further entries below.
+
+## From docs 05–06
+
+| Area | Cause | What is known | Workaround |
+|---|---|---|---|
+| `TimeKt` (21 time and frame conversion functions) | All PairIP stubs | Timeline in ms; fphs = fps × 100; call sites use `n·100000/fphs` and `t·fphs/100000` | Reimplement with integer math (doc 06 §2.1) |
+| `SceneKt` (99 stubs) | PairIP | Format versions 106/107/108, standard frame-rate list, signatures | Reconstruct from callers (doc 05 §2.1) |
+| `TimeMappingKt.interpolatedKeyframes` | JADX failure (`JadxOverflowException`) | Samples Bézier speed segments every ≤50 ms, at most 250 intervals | Sample eased segments at 50 ms |
+| `BlendingMode.EXCLUDE` id, `StrokeEnd.FilledSquare` id, `<media>` `infoUpdated` attribute | Mod string encryption | Likely `exclude`, `square-filled`, `infoUpdated` | Confirm from sample project XMLs |
+| `KeyableKt.smoothedVector2DAtTime` | Garbled branches | quadTo motion path with arc-length mapping | Optional; verify on device |
