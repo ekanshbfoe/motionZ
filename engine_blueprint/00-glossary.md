@@ -176,3 +176,38 @@ Paths are relative to `analysis/ultra-motion-6.6.6/jadx/sources/`. The audit doc
 | `Mgn/I28`, `Mgn/AbstractC2245qz` | Sinc table loader; libsamplerate port | I | |
 | `fonts/CN3` | FontManager | I | |
 | `p347gP/*` | Font model (AMFontInfo, FontVariant, FontCategory) | I | |
+
+## Additions from docs 07–08 (project XML, storage)
+
+| Obfuscated path | Role | Conf. | Notes |
+|---|---|---|---|
+| `HI0/YzO` | XML helpers (skipTag, readText, write attributes) | C | Used by every serializer |
+| `HI0/DAz` | Float formatters (`Locale.ROOT`) | C | |
+| `HI0/AbstractC1296u` | Any value to XML string | C | |
+| `HI0/AbstractC1292qf` | Color int to and from `#aarrggbb` | C | |
+| `HI0/gnv` | Hash and hex utils (SHA-1) | C | |
+| `HI0/AbstractC1295s4` | Deflate and inflate helpers (undo snapshots) | C | |
+| `HI0/afx` | FileUtils: projects/, media/, userfonts/, dlfonts/, temp/, videothumbs/; .xml/.xmlbak/.xmltmp | C | |
+| `HI0/C1272Q` | ContentResolver wrapper (`am:` URIs, android_asset) | C | |
+| `HI0/AbstractC1262Lu` | App Moshi instance | C | |
+| `project/AbstractC7992j` | ProjectListRefresher (pcache.json) | C | |
+| `project/ProjectInfo$n` / `$j` | ProjectInfo.Local / ProjectInfo.Cloud | C | |
+| `persist/C7985Ml`, `CN3`, `I28`, `Wre`, `C7989w6`, `AbstractC7988n` | Pref delegates (plain, signed, map), SharedPrefsMap, MRU list, helpers | C | |
+| `p113LM/Wre` | ProjectDocument: crash-safe autosave and restore | C | |
+| `p113LM/psW` | Package utils (SHA-1 copy, cleanUnusedInternalMedia) | C | |
+| `p113LM/Dsr` | MissingMediaResolver | I | |
+| `p113LM/C1994Md`, `C2021n`, `C2018j`, `C2009aC` | ProjectToPackage, ProjectDependency, ManifestEntry, ProjectImportResult | C | |
+| `GWY/AbstractC1193j` | Project duplicate and delete | C | |
+| `Ko8/UGc`, `C1922QJ`, `I28`, `EnumC1924Xo` | Project write/import repo, read repo, delete use case, ImportType | C | |
+| `r53/C16663Xo`, `CN3`, `C16659C`, `C16669w6` | Server XML validator, XML sanitizer, zip XML import, post-import copy | C | |
+| `p215X/C3507j` | ISceneSerializer implementation | C | |
+| `p384lK/AbstractC15891n` | Share project as plain XML | C | |
+| `gIX/AbstractC14541h` | Share thumbnail composer (1200/512/256/128) | C | |
+| `gIX/Dsr` | Share-package UI launcher | I | |
+| `p466wQ/AbstractC17606eO` | Firebase Storage path helpers | C | |
+| `six/AbstractC17059w6` | Project thumbnail disk cache | C | |
+| `backup/.../C8217Ml`, `C8223eO`, `C8212C`, `UGc`, `fuX`, `l3D` | Cloud upload, download, delete, link, interrupted-upload registry, Firestore listener | C | |
+| `okd/EnumC16242n` | CloudSyncStatus | C | |
+| `p160Qk/Dsr`, `p160Qk/AbstractC2767r` | Export meta.json, export cache cleaner | C | |
+| `fgG/C14451j` | Room DB builder (`alight_motion_database.db`) | C | |
+| `p094JK/C1520Ml`, `AbstractC1523w6`, `C1522n` | UnlockFeature entity, feature types, repository | C | |
