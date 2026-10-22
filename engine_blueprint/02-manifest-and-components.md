@@ -146,7 +146,7 @@ Hilt injection also covers `ColorPickerWidget` (a View), `AlightMotionApplicatio
 | Firebase Auth | `GenericIdpActivity` (291, exported, `genericidp://firebase.auth/`), `RecaptchaActivity` (299, exported, `recaptcha://firebase.auth/`) | `onCreate/onResume` are restored by PairIP `StartupLauncher` (`com/pairip/StartupLauncher.java:97-110`) |
 | Google | `auth.api.signin.internal.SignInHubActivity` (311), `common.api.GoogleApiActivity` (322), `play.core.common.PlayCoreDialogWrapperActivity` (411) | |
 | Credentials | `androidx.credentials.playservices.HiddenActivity` (310) | Credential Manager |
-| Facebook | `FacebookActivity` (141), `CustomTabActivity` (142, **exported**, schemes `fb1736402916450835`, `@string/…0x7f140776` = placeholder "fb_your_app_id", `fbconnect://cct.com.alightcreative.motion`), `CustomTabMainActivity` (315) | The placeholder scheme is a leftover from a build template |
+| Facebook | `FacebookActivity` (141), `CustomTabActivity` (142, **exported**, schemes `fb<facebook-app-id>`, `@string/…0x7f140776` = placeholder "fb_your_app_id", `fbconnect://cct.com.alightcreative.motion`), `CustomTabMainActivity` (315) | The placeholder scheme is a leftover from a build template |
 | Play Billing | `ProxyBillingActivity` (317), `ProxyBillingActivityV2` (318) | |
 | Fyber (DT Exchange) | `InneractiveInternalBrowserActivity`, `InneractiveFullscreenAdActivity`, `InneractiveRichMediaVideoPlayerActivityCore`, `InternalStoreWebpageActivity`, `FyberReportAdActivity` (412-416) | The only ad activities left in the manifest |
 | Compose tooling | `androidx.compose.ui.tooling.PreviewActivity` (325, **exported**) | A debug artifact shipped in release. It can be launched externally (low risk; it only renders composable previews by FQN) |
@@ -250,7 +250,7 @@ Note: the FileProvider authority is `com.alightcreative.app.motion.fileprovider`
 | `OracleCallbackActivity` | `myapp://callback` (Oracle OAuth return) |
 | `GenericIdpActivity` | `genericidp://firebase.auth/` |
 | `RecaptchaActivity` | `recaptcha://firebase.auth/` |
-| `CustomTabActivity` | `fb1736402916450835://`, `fb_your_app_id://`, `fbconnect://cct.com.alightcreative.motion` |
+| `CustomTabActivity` | `fb<facebook-app-id>://`, `fb_your_app_id://`, `fbconnect://cct.com.alightcreative.motion` |
 
 ## 6. FileProvider paths
 
@@ -275,7 +275,7 @@ Note: the FileProvider authority is `com.alightcreative.app.motion.fileprovider`
 | `com.facebook.sdk.AutoLogAppEventsEnabled` / `AdvertiserIDCollectionEnabled` | false | 77-78 | Facebook auto-logging is off |
 | `com.facebook.sdk.ApplicationId` | `@string/…0x7f140774` = `1736402916450835` | ~242 | |
 | `com.facebook.sdk.ClientToken` | `@string/…0x7f140775` (redacted) | 140 | |
-| `com.google.android.gms.ads.APPLICATION_ID` | `ca-app-pub-6708589877934833~…` | 85 | AdMob app ID |
+| `com.google.android.gms.ads.APPLICATION_ID` | `ca-app-pub-<admob-app-id>…` | 85 | AdMob app ID |
 | `com.google.android.gms.ads.DELAY_APP_MEASUREMENT_INIT` | true | 79 | |
 | `com.google.android.gms.ads.flag.OPTIMIZE_INITIALIZATION` / `OPTIMIZE_AD_LOADING` | true | 225-226 | |
 | `com.google.android.gms.ads.AD_MANAGER_APP` | true | ~240 | |
