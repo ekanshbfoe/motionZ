@@ -420,3 +420,41 @@ Paths are relative to `analysis/ultra-motion-6.6.6/jadx/sources/`. The audit doc
 | `cg/EnumC7361n` | Campaign ids | C | |
 | `p366jg/*` | Pico analytics sink | C | |
 | Other doc-23 rows | `GjB`, `PMG`, `Yd3`, `p468wV`, `p187U2`, `p441sP`, `p000/VersioningFile`, `p176Sa` (Volley), `p435rO`, `p466wQ/C17603QJ`, `mCM`, `p467wR`, `Cs3`, `jXF`, `rWZ`, `Zo7` (legal), `p057Fl`, `k9D` | C/I | Details in doc 23 |
+
+## Additions from docs 20–21 (export, share)
+
+| Obfuscated path | Role | Conf. | Notes |
+|---|---|---|---|
+| `UO6/C3238qf` | ExportListFragment (export settings sheet) | C | Body mostly PairIP |
+| `UO6/C3218Md`, `C3243vd`, `C3244w6` | ExportModeAdapter, ExportModeItem, ExportInfo (persisted per-mode settings) | C | |
+| `UO6/C3234j`, `AbstractC3236n` | BitrateTable, BitrateCalculator | C | |
+| `UO6/AbstractC3232iF` | FrameRateReducer | C | |
+| `UO6/AbstractC3235m` | FileSizeEstimator | C | |
+| `UO6/AbstractC3219Ml`, `iwV` | ExportInfo parse, resolution options | C | |
+| `UO6/AbstractC3220P` | Share info dialog | C | |
+| `kPg/EnumC15340aC` | ExportResolution enum (2160…180) | C | |
+| `p358j/C15138Pl` | SupportedExportResolutions | C | |
+| `p160Qk/AbstractC2763j` | ExportFlow (checks, cache, run, analytics) | C | |
+| `p160Qk/AbstractC2767r` | ExportLauncher and cache cleaner | C | |
+| `p160Qk/C2765o`, `fuX`, `DialogC2751C`, `EnumC2769u` | ExportResult, ExportFlowResult, progress dialog, watermark placement | C | |
+| `p160Qk/SPz`, `DAz`, `C2758Z` | External export context, image-sequence ZIP context, single-image context | C | |
+| `p119Lv/Wre`, `CN3`, `AbstractC2089n` | SceneExporter impl, export composition instruction, Fellini export pipeline | C | Inner MP4 coroutine is PairIP |
+| `k9w/C15302n`, `AbstractC15301j`, `AbstractC15300Ml`, `I28`, `InterfaceC15303w6` | FMExportSettings, Fellini video exporter, codec param mapper, progress, settings adjuster | C | |
+| `H64/C1246j` | Default export settings adjuster | C | |
+| `p190UP/AbstractC3253w6`, `AbstractC3251j` | Video/audio support-checker factories | C | |
+| `bEC/C7146n`, `bEC/C7145j` | Video/Audio params support checkers | C | |
+| `p402oC/Wre`, `C16149n`, `I28`, `EnumC16148j`, `CN3`, `AbstractC16150w6` | VideoParams, AudioParams, video/audio MIME, MediaFormat mappers | C | |
+| `aUP/C3894Xo`, `C3904j`, `Wre` | Video/audio encoder providers, candidate score | C | |
+| `aUP/fuX` | MediaExporter (encoders plus muxer) | C | |
+| `aUP/CN3`, `I28`, `C3906o`, `Dsr`, `C3892Ml`, `AbstractC3908w6` | Encoder runner with fallback, codec failure, muxer track coordinator, muxer factory, codec callback, audio capability helpers | C | |
+| `Sr2/AbstractC3061w6` | Image-path frame driver | I | |
+| `Y48/AbstractC3635eO` | ExportPreviewLauncher | C | |
+| `rWZ/C16716n` | ExportSnapshot | C | |
+| `xAo/rv6` | Crisper hook `on_export_completed` | C | |
+| `QmE/C2772C`, `Dsr`, `C2787aC`, `fuX` | Export started/completed/failed/cancelled events | C | |
+| `share/AbstractC8322j`, `share/AbstractC8323n` | ShareHelper, ShareResult | C | |
+| `Ken/EnumC1869n` | ShareEventLogType | C | |
+| `gIX/afx`, `nKK`, `rv6` | TemplateExportFlow, QR/link image composer, QR style | C | |
+| `gIX/C14529M`, `C14524C`, `C14535Z` | Package share result adapter, upload result, save item | C | |
+| `gIX/Dsr` | ProjectPackageShareLauncher (login gate) | C | Upgrades earlier I row |
+| `p017C6/RzR` | CodecTest encoder (benchmark only) | C | |

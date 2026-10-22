@@ -48,7 +48,7 @@ An architectural audit of **Ultra Motion 6.6.6**, a modded build of Alight Motio
 - [x] [19-media-decode-and-audio.md](19-media-decode-and-audio.md)
 
 ### Wave 5: export and share
-- [ ] [20-export-pipeline.md](20-export-pipeline.md)
+- [x] [20-export-pipeline.md](20-export-pipeline.md)
 - [ ] [21-share-and-links.md](21-share-and-links.md)
 
 ### Wave 6: supporting systems
