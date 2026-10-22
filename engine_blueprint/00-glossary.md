@@ -129,7 +129,7 @@ Paths are relative to `analysis/ultra-motion-6.6.6/jadx/sources/`. The audit doc
 | `lfy/AbstractC15901j` | Native library loader | C | |
 | `Hwc/AbstractC1362w6`, `y5Y/C17808w6` | Fresco init and native loader | C | |
 | `kuA/C15851Ml` | Crisper implementation (Javet V8) | C | |
-| `p085I/Dsr` | JSWrapper (V8 runtime thread) | C | |
+| `p085I/Dsr` | JSWrapper: a thread plus a lazy V8Runtime for scene scripting (Crisper builds its own runtime) | C | Corrected in doc 15 |
 | `xAo/C17694Ml` | Crisper action JSON parser | C | |
 | `CHm/AbstractC0306j`, `CHm/AbstractC0307n` | Runtime permission sets | C | |
 | `XoT/fuX` | Context utils | C | |
@@ -211,3 +211,30 @@ Paths are relative to `analysis/ultra-motion-6.6.6/jadx/sources/`. The audit doc
 | `p160Qk/Dsr`, `p160Qk/AbstractC2767r` | Export meta.json, export cache cleaner | C | |
 | `fgG/C14451j` | Room DB builder (`alight_motion_database.db`) | C | |
 | `p094JK/C1520Ml`, `AbstractC1523w6`, `C1522n` | UnlockFeature entity, feature types, repository | C | |
+
+## Additions from docs 14–15 (element types, scripting)
+
+| Obfuscated path | Role | Conf. | Notes |
+|---|---|---|---|
+| `WzY/InterfaceC3496s4` | LayerCanvas interface (save/restore, drawPath, stencil clip, fill with bitmap or texture, begin/end layer) | C | |
+| `WzY/C3473P` | GLLayerCanvas implementation (point-sprite stroke rasteriser, blend modes) | C | |
+| `WzY/C3501z` | PolyPath (flattened path, bounds, contour split, transform) | C | |
+| `WzY/C3500yg` | Paint | C | |
+| `WzY/l4Z` | Path utils (flatten, trim by arc length) | C/I | |
+| `WzY/SPz` | Canvas helpers (transformPath, selection outline) | C | |
+| `WzY/EnumC3482c` | SelectionStyle (13 values) | C | |
+| `p482yc/C17909Ji` | LiveShapeHandleController | C | |
+| `f0P/J2L` | DrawingFragment | C | |
+| `p484z/UGc` | Textured-quad builders for crop modes | C | |
+| `p484z/C18057N` | Mesh / quad | C | |
+| `p484z/C18058O` | Round point-sprite program | I | |
+| `p484z/C18041B` | Colour-tint-by-coverage program | I | |
+| `p484z/RzR`, `C18095pq`, `xuv` | Linear, radial and sweep gradient texture programs | I | |
+| `p484z/C18065R6`, `C18046Fl` | MASK and EXCLUDE compositing programs | I | |
+| `fonts/C7984w6` | AMTypeface (googlefonts / imported / systemfonts URIs) | C | |
+| `fonts/CN3` | FontManager (`m51626S` getTypeface with timeout) | C | |
+| `HI0/iwV` | Group-adjacent helpers | C | |
+| `p085I/C1366n` | V8Scope | C | |
+| `p085I/AbstractC1364aC` | V8Convert (Vector/SolidColor ↔ V8) | C | |
+| `HI0/rv6` | List rotate | C | |
+| `XoT/AbstractC3559C.m13266nr` | Crashlytics breadcrumb log | C | |
