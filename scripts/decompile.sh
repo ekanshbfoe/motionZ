@@ -13,7 +13,7 @@ out="$root/analysis/$name"
 mkdir -p "$out"
 
 sha256sum "$apk" | tee "$out/apk.sha256"
-jadx --deobf --show-bad-code -d "$out/jadx" "$apk" || echo "jadx finished with errors (partial output kept)"
+jadx --deobf --show-bad-code -j "${JADX_THREADS:-2}" -d "$out/jadx" "$apk" || echo "jadx finished with errors (partial output kept)"
 apktool d -f -o "$out/apktool" "$apk"
 rea inspect-android-package "$apk" --format json > "$out/package.json"
 rea identify-flutter-build "$apk" --format json > "$out/flutter.json" 2>/dev/null || rm -f "$out/flutter.json"
