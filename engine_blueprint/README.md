@@ -27,7 +27,7 @@ An architectural audit of **Ultra Motion 6.6.6**, a modded build of Alight Motio
 - [ ] [04-onboarding-home-projects.md](04-onboarding-home-projects.md)
 
 ### Wave 2: data model and formats
-- [ ] [05-scene-model.md](05-scene-model.md)
+- [x] [05-scene-model.md](05-scene-model.md)
 - [ ] [06-keyframes-easing-animators.md](06-keyframes-easing-animators.md)
 - [ ] [07-project-xml-format.md](07-project-xml-format.md)
 - [ ] [08-storage-packages-backup.md](08-storage-packages-backup.md)

@@ -61,3 +61,27 @@ Paths are relative to `analysis/ultra-motion-6.6.6/jadx/sources/`. The audit doc
 | `com/alightcreative/app/motion/activities/EditActivity.java` | Main editor (mostly PairIP stubs) |
 | `com/alightcreative/nanovg/NanoVGWrapper.java` | JNI to `libalight-nanovg.so` |
 | `com/alightcreative/giflib/GIFLibWrapper.java` | JNI to `libalight-giflib.so` |
+
+## Additions from docs 05–06 (scene model, keyframes)
+
+| Obfuscated path | Role | Conf. | Notes |
+|---|---|---|---|
+| `d2n/C13582Ml` | Time value class, a `long` in nanoseconds | C | Fellini time |
+| `d2n/C13584j` | Duration value class, a `long` in nanoseconds | C | |
+| `H7v/` | Fellini fmfoundation speed library | C | `com.bendingspoons.fellini.fmfoundation.domain.speed` |
+| `H7v/C1248j` | FMSpeedFunction: sorted time → speed points plus interpolation type | C | |
+| `H7v/C1247Ml` | Read-only sorted map from Time to value | C | |
+| `H7v/AbstractC1249n` | sourceTimeAt / itemTimeAt (integrates speed and inverts it) | C | |
+| `H7v/EnumC1250w6` | Speed interpolation: NONE, LINEAR | C | |
+| `H7v/Wre` | TimedValue (time, value) | I | |
+| `p271bK/AbstractC7174n` | Speed time helpers for trimming and nested timing | C | |
+| `HI0/AbstractC1297vd` | Math: `mix`, `smoothstep` | C | |
+| `p480yU/AbstractC17842O` | Next power of two | C | Nested-scene fps boost |
+| `nCS/C16050j` | Global counter for engine track ids | C | |
+| `XoT/AbstractC3559C` | Lazy debug logger | C | |
+| `XoT/AbstractC3562Xo` | Float sanitize (NaN or infinity → default) | C | |
+| `p482yc/C17917M` | Pair of `ElementTag` colours | C | |
+| `p482yc/nKE` | User preview mode | I | |
+| `p484z/AbstractC18069V` | GL transform matrix builder | C | |
+| `p401oA/InterfaceC16141j`, `p401oA/C16142n` | Property lens types (`com.alightcreative.lens`) | C | |
+| `p320d/AbstractC13580j` | Path helpers (moveTo, lineTo, quadTo) | I | |
