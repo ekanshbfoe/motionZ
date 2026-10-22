@@ -40,3 +40,16 @@ Wave docs append further entries below.
 | `srcType="user"` texture | `C18072Y5` throws NotImplemented | UI support exists | Implement as a media-picker texture |
 | Raw videos and sample media | Not shipped in the APK | Names and ids | Substitute media |
 | Resource names renamed by the mod | Mod/apktool renaming | Ids and contents | Rebuild string keys from content |
+
+## From docs 07–08
+
+| Area | Cause | What is known | Workaround |
+|---|---|---|---|
+| `SceneKt.hasUniqueIds` / `uniquifyIds` / `externalMediaSequence` / `copyUpdatingElement` | PairIP stubs (R1) | Called around every load and save; the serializer throws on duplicate ids | Unique long ids across nested scenes with remapped `parent` |
+| Effect attribute literals in `VisualEffectKt`, `infoUpdated`/`src` writer constants | Mod string encryption | Names confirmed by 275 sample occurrences | Use the sample-derived names |
+| `SceneUpgraderKt` step to ffver 106 | Decompiled code discards the `copyUpdatingElement` result | Effectively a version bump | Treat as a no-op |
+| Persist (`persist/C7987j`) accessors | 326 PairIP stubs | Delegates, defaults, types, key scheme | Reimplement as plain delegates |
+| Encrypted pref defaults and editor Intent keys | Mod string encryption | Only lengths known | Choose new names |
+| `am-internal:///SHA1.ext` URIs in bundled presets | No readable handler | `sig` = SHA-1; 38 occurrences | Map to bundled assets by SHA-1, or treat as missing |
+| `p113LM/Dsr.m7052nr`, `backup/.../fuX.m52104J2`, `psW` name generator | JADX region overflow | Purpose clear from callers | smali or `rea inspect-android-method` |
+| XOR-hidden constants (autosave debounce 400 ms, scene bounds 16..4096, fphs 1200..192000) | Mod-injected statics | Decoded from initial field values | Verify at runtime |
