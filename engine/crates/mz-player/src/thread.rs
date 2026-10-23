@@ -52,6 +52,7 @@ enum Cmd {
     Resize(u32, u32),
     Policy(Knobs),
     AudioSources(HashMap<Id, PathBuf>),
+    MediaPaths(HashMap<Id, PathBuf>),
     /// Reads one pixel (top-down coordinates) of the next rendered frame.
     Probe(u32, u32, Sender<[u8; 4]>),
     Quit,
@@ -124,6 +125,11 @@ impl Player {
         self.send(Cmd::AudioSources(sources))
     }
 
+    /// Where the document's image and video files are (enables media layers in the preview).
+    pub fn set_media_paths(&self, paths: HashMap<Id, PathBuf>) -> Result<(), PlayerError> {
+        self.send(Cmd::MediaPaths(paths))
+    }
+
     /// Applies new preview knobs (device profile, heat or memory pressure changed).
     pub fn set_policy(&self, knobs: Knobs) -> Result<(), PlayerError> {
         self.send(Cmd::Policy(knobs))
@@ -154,6 +160,18 @@ impl Drop for Player {
     }
 }
 
+/// The media provider in use: Android decoders when set up, otherwise image files only.
+#[cfg(target_os = "android")]
+fn provider<'a>(
+    android: &'a mut Option<mz_media::android::AndroidMediaProvider>,
+    images: &'a mut Box<dyn ImageProvider>,
+) -> &'a mut dyn ImageProvider {
+    match android {
+        Some(p) => p,
+        None => images.as_mut(),
+    }
+}
+
 struct Loop {
     ctx: EglContext,
     renderer: Renderer,
@@ -180,6 +198,8 @@ struct Loop {
     audio_sources: HashMap<Id, PathBuf>,
     #[cfg(target_os = "android")]
     audio: Option<crate::audio_out::AudioOut>,
+    #[cfg(target_os = "android")]
+    android_media: Option<mz_media::android::AndroidMediaProvider>,
     av_offsets: FrameTimes,
 }
 
@@ -250,6 +270,8 @@ impl Loop {
             audio_sources: HashMap::new(),
             #[cfg(target_os = "android")]
             audio: None,
+            #[cfg(target_os = "android")]
+            android_media: None,
             av_offsets: FrameTimes::default(),
         })
     }
@@ -319,6 +341,10 @@ impl Loop {
                 self.anchor = Instant::now();
                 self.dirty = true;
                 self.restart_audio();
+            }
+            Cmd::MediaPaths(paths) => {
+                self.set_media_provider(paths);
+                self.dirty = true;
             }
             Cmd::AudioSources(src) => {
                 self.audio_sources = src;
@@ -438,6 +464,34 @@ impl Loop {
         }
     }
 
+    fn set_media_provider(&mut self, paths: HashMap<Id, PathBuf>) {
+        #[cfg(target_os = "android")]
+        {
+            if let Some(old) = self.android_media.as_mut() {
+                old.release(&self.renderer.gpu);
+            }
+            match mz_gpu::android_image::HardwareBufferImporter::new(&self.ctx) {
+                Ok(importer) => {
+                    self.android_media = Some(mz_media::android::AndroidMediaProvider::new(
+                        importer, paths,
+                    ));
+                    return;
+                }
+                Err(e) => {
+                    if let Ok(mut s) = self.stats.lock() {
+                        s.last_error = Some(format!("media import: {e}"));
+                    }
+                }
+            }
+            return;
+        }
+        #[allow(unreachable_code)]
+        {
+            let max = self.renderer.gpu.caps().max_texture_size;
+            self.images = Box::new(mz_media::images::FileImages::new(paths, max));
+        }
+    }
+
     /// (Re)starts audio at the playhead when playing a document that has audio sources.
     fn restart_audio(&mut self) {
         self.stop_audio();
@@ -487,7 +541,16 @@ impl Loop {
             };
             return self
                 .renderer
-                .render(&req, self.offscreen.as_ref(), self.images.as_mut())
+                .render(&req, self.offscreen.as_ref(), {
+                    #[cfg(target_os = "android")]
+                    {
+                        provider(&mut self.android_media, &mut self.images)
+                    }
+                    #[cfg(not(target_os = "android"))]
+                    {
+                        self.images.as_mut()
+                    }
+                })
                 .map(|_| ())
                 .map_err(|e| e.to_string());
         }
@@ -518,7 +581,16 @@ impl Loop {
             output: (rw, rh),
         };
         self.renderer
-            .render(&req, Some(work), self.images.as_mut())
+            .render(&req, Some(work), {
+                #[cfg(target_os = "android")]
+                {
+                    provider(&mut self.android_media, &mut self.images)
+                }
+                #[cfg(not(target_os = "android"))]
+                {
+                    self.images.as_mut()
+                }
+            })
             .map_err(|e| e.to_string())?;
         let gpu = &mut self.renderer.gpu;
         gpu.bind_target(self.offscreen.as_ref(), (fw, fh));
