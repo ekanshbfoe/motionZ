@@ -90,6 +90,21 @@ void main() {
 }
 "#;
 
+const QUAD_EXTERNAL_FS: &str = r#"#version 300 es
+#extension GL_OES_EGL_image_external_essl3 : require
+precision highp float;
+uniform samplerExternalOES u_tex;
+uniform bool u_premultiply;
+uniform vec4 u_tint;
+in vec2 v_uv;
+out vec4 o_color;
+void main() {
+    vec4 c = texture(u_tex, v_uv);
+    if (u_premultiply) c.rgb *= c.a;
+    o_color = c * u_tint;
+}
+"#;
+
 const QUAD_FS: &str = r#"#version 300 es
 precision highp float;
 uniform sampler2D u_tex;
@@ -104,6 +119,8 @@ void main() {
 }
 "#;
 
+pub(crate) const TEXTURE_EXTERNAL_OES: u32 = 0x8D65;
+
 pub struct Gpu {
     gl: glow::Context,
     caps: Caps,
@@ -111,6 +128,7 @@ pub struct Gpu {
     program_keys: HashMap<String, ProgramId>,
     quad_vao: glow::VertexArray,
     quad_program: ProgramId,
+    quad_external_program: Option<ProgramId>,
     white: Texture,
     target_size: (u32, u32),
 }
@@ -141,6 +159,7 @@ impl Gpu {
             format: Format::Rgba8,
             flipped: false,
             premultiplied: true,
+            external: false,
         };
         gl.pixel_store_i32(glow::UNPACK_ALIGNMENT, 1);
         gl.pixel_store_i32(glow::PACK_ALIGNMENT, 1);
@@ -151,10 +170,16 @@ impl Gpu {
             program_keys: HashMap::new(),
             quad_vao,
             quad_program: ProgramId(0),
+            quad_external_program: None,
             white,
             target_size: (1, 1),
         };
         gpu.quad_program = gpu.program("mz.quad", QUAD_VS, QUAD_FS)?;
+        if gpu.caps.external_images {
+            gpu.quad_external_program = gpu
+                .program("mz.quad.external", QUAD_VS, QUAD_EXTERNAL_FS)
+                .ok();
+        }
         Ok(gpu)
     }
 
@@ -216,6 +241,7 @@ impl Gpu {
             format: Format::Rgba8,
             flipped: false,
             premultiplied,
+            external: false,
         })
     }
 
@@ -256,6 +282,7 @@ impl Gpu {
                     format,
                     flipped: true,
                     premultiplied: true,
+                    external: false,
                 },
                 fbo,
             })
@@ -337,7 +364,19 @@ impl Gpu {
     /// Draws one textured quad into the bound target.
     pub fn draw_quad(&mut self, q: QuadDraw<'_>) {
         let (tw, th) = self.target_size;
-        let pid = self.quad_program;
+        let pid = if q.texture.external {
+            match self.quad_external_program {
+                Some(p) => p,
+                None => return,
+            }
+        } else {
+            self.quad_program
+        };
+        let tex_target = if q.texture.external {
+            TEXTURE_EXTERNAL_OES
+        } else {
+            glow::TEXTURE_2D
+        };
         let prog = &mut self.programs[pid.0];
         unsafe {
             let gl = &self.gl;
@@ -357,7 +396,7 @@ impl Gpu {
             gl.uniform_4_f32_slice(prog.uniform(gl, "u_tint").as_ref(), &q.tint);
             gl.uniform_1_i32(prog.uniform(gl, "u_tex").as_ref(), 0);
             gl.active_texture(glow::TEXTURE0);
-            gl.bind_texture(glow::TEXTURE_2D, Some(q.texture.raw));
+            gl.bind_texture(tex_target, Some(q.texture.raw));
         }
         self.apply_blend(q.blend);
         unsafe {
@@ -375,6 +414,7 @@ impl Gpu {
             format: Format::Rgba8,
             flipped: false,
             premultiplied: true,
+            external: false,
         };
         self.draw_quad(QuadDraw {
             texture: &white,

@@ -8,6 +8,8 @@
 //!
 //! On the host, Mesa's llvmpipe runs the same GLES code with no GPU, which is what golden tests use.
 
+#[cfg(target_os = "android")]
+pub mod android_image;
 pub mod egl;
 mod gpu;
 mod program;

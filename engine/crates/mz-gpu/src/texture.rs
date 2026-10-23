@@ -37,6 +37,8 @@ pub struct Texture {
     pub(crate) flipped: bool,
     /// Colour channels already multiplied by alpha.
     pub premultiplied: bool,
+    /// Sampled through `samplerExternalOES` (decoder frames imported from hardware buffers).
+    pub external: bool,
 }
 
 impl Texture {

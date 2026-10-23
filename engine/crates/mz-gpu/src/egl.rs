@@ -210,6 +210,11 @@ impl EglContext {
         self.make_current()
     }
 
+    /// The raw `EGLDisplay`, for extension calls.
+    pub fn raw_display(&self) -> *mut c_void {
+        self.display.as_ptr()
+    }
+
     pub fn get_proc_address(&self, name: &str) -> *const c_void {
         self.egl
             .get_proc_address(name)
