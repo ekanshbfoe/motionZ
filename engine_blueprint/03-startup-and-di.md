@@ -131,7 +131,7 @@ Interface: `td9.lej { suspend fun n(): Result<Unit, AppError> }` (`td9/lej.java:
 
 Every implementation wraps its body in `x0X.AbstractC17679w6.m84524n { … }` (try/catch into `Either`). It then maps a failure to `ga6.C14600j` (AppError: severity, category, domain) and logs it as an `InterfaceC2793j.xZD(error)` event through the EventLogger (`p121M3/AbstractC2205j.java:7-34`).
 
-The DI module lists the parameters in one order (`gpz/AbstractC14626n.java:33`). The **execution order is the list built in `gpz/AbstractC14625j.java:59`**:
+The DI module lists the parameters in one order (`gpz/AbstractC14626n.java:24-25`). The **execution order is the list built in `gpz/AbstractC14625j.java:59`**:
 
 | # | Initializer (obf) | Name (param) | Work | Severity on fail | Thread | Evidence |
 |---|---|---|---|---|---|---|
