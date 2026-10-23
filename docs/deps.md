@@ -13,6 +13,7 @@ Every direct dependency, with its licence and why it was chosen (ADR-0013). Tran
 | Package | Version | Licence | Why |
 |---|---|---|---|
 | flutter_rust_bridge | 2.13.0 | MIT | Runtime half of the generated bindings |
+| path_provider | ^2.1 | BSD-3-Clause | Resolves app files and cache directories for the per-user storage layout |
 | integration_test (SDK) | — | BSD-3-Clause | On-device tests driven by Test Lab |
 | flutter_lints (dev) | ^6.0.0 | BSD-3-Clause | Static analysis rules |
 
