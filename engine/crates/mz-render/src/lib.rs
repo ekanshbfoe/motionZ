@@ -5,6 +5,7 @@
 //! element's origin; a viewport transform scales scene pixels to target pixels, so the preview can
 //! render at a reduced scale while export renders at full size from the same code.
 
+pub mod bench;
 mod layout;
 mod renderer;
 
