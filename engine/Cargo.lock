@@ -898,6 +898,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "mz-project"
+version = "0.1.0"
+dependencies = [
+ "mz-edit",
+ "mz-format",
+ "mz-model",
+ "mz-time",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "mz-render"
 version = "0.1.0"
 dependencies = [

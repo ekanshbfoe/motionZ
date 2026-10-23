@@ -1,0 +1,813 @@
+use std::collections::BTreeSet;
+use std::path::Path;
+use std::sync::Arc;
+
+use mz_edit::{ops, EditError, Editor};
+use mz_model::content::{
+    AudioContent, Content, FontRef, Geometry, MediaContent, ShapeContent, TextContent, TextStyle,
+};
+use mz_model::paint::{Fill, Fit};
+use mz_model::{
+    ClipTiming, Color, Document, Element, Id, MediaItem, MediaKind, Track, Transform, Vec2, Vec3,
+};
+use mz_time::{Lifespan, Ms};
+
+use crate::store::{ProjectStore, StoreError};
+
+#[derive(Debug)]
+pub enum SessionError {
+    Store(StoreError),
+    Edit(EditError),
+    Io(std::io::Error),
+    Invalid(String),
+}
+
+impl std::fmt::Display for SessionError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            SessionError::Store(e) => e.fmt(f),
+            SessionError::Edit(e) => e.fmt(f),
+            SessionError::Io(e) => write!(f, "i/o: {e}"),
+            SessionError::Invalid(m) => f.write_str(m),
+        }
+    }
+}
+
+impl std::error::Error for SessionError {}
+
+impl From<StoreError> for SessionError {
+    fn from(e: StoreError) -> Self {
+        SessionError::Store(e)
+    }
+}
+
+impl From<EditError> for SessionError {
+    fn from(e: EditError) -> Self {
+        SessionError::Edit(e)
+    }
+}
+
+impl From<std::io::Error> for SessionError {
+    fn from(e: std::io::Error) -> Self {
+        SessionError::Io(e)
+    }
+}
+
+type Result<T> = std::result::Result<T, SessionError>;
+
+/// Facts about an imported file (from the platform probe).
+#[derive(Clone, Debug, PartialEq)]
+pub struct MediaFacts {
+    pub kind: MediaKind,
+    pub mime: String,
+    pub width: Option<u32>,
+    pub height: Option<u32>,
+    pub rotation: u16,
+    pub duration_ms: Option<Ms>,
+    pub fps: Option<f64>,
+    pub has_audio: bool,
+    pub hdr: bool,
+}
+
+/// Built-in shapes the add-layer menu offers.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ShapeKind {
+    Rectangle,
+    RoundedRectangle,
+    Ellipse,
+}
+
+/// Properties the inspector can set (and keyframe).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Property {
+    Position,
+    Anchor,
+    Scale,
+    Rotation,
+    Opacity,
+    FillColor,
+    TextSize,
+    Volume,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Value {
+    Scalar(f32),
+    Vec2(Vec2),
+    Color(Color),
+}
+
+pub struct Session {
+    store: ProjectStore,
+    id: String,
+    editor: Editor,
+    clock: fn() -> i64,
+}
+
+fn default_len(doc: &Document) -> Ms {
+    doc.root.duration.clamp(1000, 5000)
+}
+
+impl Session {
+    pub fn open(
+        store: ProjectStore,
+        id: &str,
+        undo_budget: usize,
+        clock: fn() -> i64,
+    ) -> Result<Session> {
+        let (doc, _from_backup) = store.open(id)?;
+        let editor = Editor::new(doc, undo_budget, clock);
+        Ok(Session {
+            store,
+            id: id.to_owned(),
+            editor,
+            clock,
+        })
+    }
+
+    pub fn id(&self) -> &str {
+        &self.id
+    }
+
+    pub fn document(&self) -> &Arc<Document> {
+        self.editor.document()
+    }
+
+    pub fn editor(&self) -> &Editor {
+        &self.editor
+    }
+
+    pub fn editor_mut(&mut self) -> &mut Editor {
+        &mut self.editor
+    }
+
+    /// Saves when there are unsaved changes; returns whether a write happened.
+    pub fn save(&mut self) -> Result<bool> {
+        if !self.editor.is_dirty() {
+            return Ok(false);
+        }
+        let doc = self.editor.document().clone();
+        self.store.save(&doc)?;
+        self.editor.mark_saved(doc.header.revision);
+        Ok(true)
+    }
+
+    // ------------------------------------------------------------- media
+
+    /// Copies `src` into the content-addressed media store (if new) and registers it in the project.
+    pub fn import_media(&mut self, src: &Path, name: &str, facts: MediaFacts) -> Result<Id> {
+        let sha = mz_format::package::sha256_file(src)?;
+        let ext = Path::new(name)
+            .extension()
+            .and_then(|e| e.to_str())
+            .unwrap_or("bin")
+            .to_ascii_lowercase();
+        let dir = self.store.media_dir();
+        std::fs::create_dir_all(&dir)?;
+        let dst = dir.join(format!("{sha}.{ext}"));
+        if !dst.exists() {
+            let tmp = dir.join(format!("{sha}.{ext}.part"));
+            std::fs::copy(src, &tmp)?;
+            std::fs::rename(&tmp, &dst)?;
+        }
+        if let Some(existing) = self.document().media.values().find(|m| m.sha256 == sha) {
+            return Ok(existing.id);
+        }
+        let byte_len = std::fs::metadata(&dst)?.len();
+        let id = Id::new();
+        let item = MediaItem {
+            id,
+            kind: facts.kind,
+            sha256: sha,
+            name: name.to_owned(),
+            mime: facts.mime,
+            byte_len,
+            width: facts.width,
+            height: facts.height,
+            rotation: facts.rotation,
+            duration_ms: facts.duration_ms,
+            frame_rate: facts.fps.and_then(|f| mz_time::FrameRate::from_f64(f).ok()),
+            has_audio: facts.has_audio,
+            hdr: facts.hdr,
+        };
+        self.editor.transact("Import media", None, |d, _| {
+            d.media.insert(id, item);
+            Ok(())
+        })?;
+        Ok(id)
+    }
+
+    /// Where a media item's file lives on this device.
+    pub fn media_path(&self, id: Id) -> Option<std::path::PathBuf> {
+        let m = self.document().media.get(&id)?;
+        let ext = Path::new(&m.name)
+            .extension()
+            .and_then(|e| e.to_str())
+            .unwrap_or("bin")
+            .to_ascii_lowercase();
+        Some(self.store.media_dir().join(format!("{}.{ext}", m.sha256)))
+    }
+
+    // ------------------------------------------------------------- adding layers
+
+    fn add(&mut self, label: &str, scope: &[Id], el: Element) -> Result<Id> {
+        let id = el.id;
+        self.editor.transact(label, None, |d, sel| {
+            ops::add_element(d, scope, None, el)?;
+            sel.elements = BTreeSet::from([id]);
+            Ok(())
+        })?;
+        Ok(id)
+    }
+
+    fn centred(&self, name: &str, at: Ms, len: Ms, content: Content) -> Element {
+        let doc = self.document();
+        let mut e = Element::new(name, Lifespan::new(at, at + len.max(1)), content);
+        e.transform = Transform::at(Vec3::new(
+            doc.root.width as f32 / 2.0,
+            doc.root.height as f32 / 2.0,
+            0.0,
+        ));
+        e
+    }
+
+    pub fn add_shape(&mut self, kind: ShapeKind, at: Ms) -> Result<Id> {
+        let doc = self.document().clone();
+        let s = doc.root.width.min(doc.root.height) as f32 * 0.4;
+        let (geometry, name) = match kind {
+            ShapeKind::Rectangle => (
+                Geometry::Rect {
+                    size: Track::fixed(Vec2::new(s, s)),
+                    radius: Track::fixed(0.0),
+                },
+                "Rectangle",
+            ),
+            ShapeKind::RoundedRectangle => (
+                Geometry::Rect {
+                    size: Track::fixed(Vec2::new(s, s)),
+                    radius: Track::fixed(s * 0.15),
+                },
+                "Rounded rectangle",
+            ),
+            ShapeKind::Ellipse => (
+                Geometry::Ellipse {
+                    size: Track::fixed(Vec2::new(s, s)),
+                },
+                "Ellipse",
+            ),
+        };
+        let el = self.centred(
+            name,
+            at,
+            default_len(&doc),
+            Content::Shape(ShapeContent {
+                geometry,
+                fill: Fill::solid(Color::rgba(0.42, 0.36, 0.91, 1.0)),
+            }),
+        );
+        self.add("Add shape", &[], el)
+    }
+
+    pub fn add_text(&mut self, text: &str, at: Ms) -> Result<Id> {
+        let doc = self.document().clone();
+        let mut style = TextStyle {
+            font: FontRef::default(),
+            ..Default::default()
+        };
+        style.size = Track::fixed(doc.root.width.min(doc.root.height) as f32 * 0.08);
+        let el = self.centred(
+            "Text",
+            at,
+            default_len(&doc),
+            Content::Text(TextContent {
+                text: text.to_owned(),
+                style,
+                fill: Fill::solid(Color::WHITE),
+            }),
+        );
+        self.add("Add text", &[], el)
+    }
+
+    /// Adds an imported image or video as a layer that fits the canvas.
+    pub fn add_media_layer(&mut self, media: Id, at: Ms) -> Result<Id> {
+        let doc = self.document().clone();
+        let m = doc
+            .media
+            .get(&media)
+            .ok_or_else(|| SessionError::Invalid("unknown media".into()))?
+            .clone();
+        let (mw, mh) = match (m.width, m.height) {
+            (Some(w), Some(h)) if m.rotation % 180 == 90 => (h as f32, w as f32),
+            (Some(w), Some(h)) => (w as f32, h as f32),
+            _ => (doc.root.width as f32, doc.root.height as f32),
+        };
+        let k = (doc.root.width as f32 / mw).min(doc.root.height as f32 / mh);
+        let len = match m.kind {
+            MediaKind::Video => m.duration_ms.unwrap_or(5000),
+            _ => default_len(&doc),
+        };
+        let content = match m.kind {
+            MediaKind::Video | MediaKind::Image | MediaKind::AnimatedImage => {
+                Content::Media(MediaContent {
+                    media,
+                    size: Vec2::new(mw * k, mh * k),
+                    fit: Fit::Fill,
+                    timing: ClipTiming::default(),
+                    volume: Track::fixed(1.0),
+                    muted: false,
+                })
+            }
+            MediaKind::Audio => Content::Audio(AudioContent {
+                media,
+                timing: ClipTiming::default(),
+                volume: Track::fixed(1.0),
+                preserve_pitch: true,
+                fade_in_ms: 0,
+                fade_out_ms: 0,
+            }),
+            MediaKind::Font => return Err(SessionError::Invalid("fonts are not layers".into())),
+        };
+        let name = Path::new(&m.name)
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or("Media")
+            .to_owned();
+        let el = self.centred(&name, at, len, content);
+        self.add("Add media", &[], el)
+    }
+
+    // ------------------------------------------------------------- edits
+
+    pub fn select(&mut self, ids: BTreeSet<Id>) {
+        let mut s = self.editor.selection().clone();
+        s.elements = ids;
+        self.editor.select(s);
+    }
+
+    pub fn delete(&mut self, ids: &BTreeSet<Id>) -> Result<()> {
+        self.editor.transact("Delete", None, |d, sel| {
+            ops::remove_elements(d, ids)?;
+            sel.elements.retain(|i| !ids.contains(i));
+            Ok(())
+        })?;
+        Ok(())
+    }
+
+    pub fn duplicate(&mut self, ids: &[Id]) -> Result<Vec<Id>> {
+        Ok(self.editor.transact("Duplicate", None, |d, sel| {
+            let new = ops::duplicate(d, ids)?;
+            sel.elements = new.iter().copied().collect();
+            Ok(new)
+        })?)
+    }
+
+    /// Moves clips in time. `gesture` coalesces a drag into one undo step.
+    pub fn move_by(&mut self, ids: &BTreeSet<Id>, delta: Ms, gesture: bool) -> Result<()> {
+        self.editor
+            .transact("Move", gesture.then_some("move"), |d, _| {
+                ops::move_by(d, ids, delta)
+            })?;
+        Ok(())
+    }
+
+    pub fn trim_start(&mut self, id: Id, at: Ms, gesture: bool) -> Result<()> {
+        self.editor
+            .transact("Trim", gesture.then_some("trim-start"), |d, _| {
+                ops::trim_start(d, id, at)
+            })?;
+        Ok(())
+    }
+
+    pub fn trim_end(&mut self, id: Id, at: Ms, gesture: bool) -> Result<()> {
+        self.editor
+            .transact("Trim", gesture.then_some("trim-end"), |d, _| {
+                ops::trim_end(d, id, at)
+            })?;
+        Ok(())
+    }
+
+    pub fn split(&mut self, id: Id, at: Ms) -> Result<Id> {
+        Ok(self.editor.transact("Split", None, |d, sel| {
+            let r = ops::split(d, id, at)?;
+            sel.elements = BTreeSet::from([r]);
+            Ok(r)
+        })?)
+    }
+
+    pub fn reorder(&mut self, id: Id, to: usize) -> Result<()> {
+        self.editor
+            .transact("Reorder", None, |d, _| ops::reorder(d, id, to))?;
+        Ok(())
+    }
+
+    pub fn rename(&mut self, id: Id, name: &str) -> Result<()> {
+        self.editor.transact("Rename", None, |d, _| {
+            ops::element_mut(d, id)?.name = name.to_owned();
+            Ok(())
+        })?;
+        Ok(())
+    }
+
+    pub fn set_hidden(&mut self, id: Id, hidden: bool) -> Result<()> {
+        self.editor
+            .transact(if hidden { "Hide" } else { "Show" }, None, |d, _| {
+                ops::element_mut(d, id)?.hidden = hidden;
+                Ok(())
+            })?;
+        Ok(())
+    }
+
+    pub fn set_text(&mut self, id: Id, text: &str) -> Result<()> {
+        self.editor.transact(
+            "Edit text",
+            Some("text"),
+            |d, _| match &mut ops::element_mut(d, id)?.content {
+                Content::Text(t) => {
+                    t.text = text.to_owned();
+                    Ok(())
+                }
+                _ => Err(EditError::Invalid("not a text layer".into())),
+            },
+        )?;
+        Ok(())
+    }
+
+    /// Lifespan fraction and half-frame tolerance for a timeline time on element `id`.
+    fn local(&self, id: Id, at: Ms) -> Result<(f64, f64)> {
+        let doc = self.document();
+        let (_, e) = doc.root.find_deep(id).ok_or(EditError::NotFound(id))?;
+        let half_frame_ms = 500.0 / doc.root.frame_rate.as_f64();
+        let dur = e.span.duration().max(1) as f64;
+        Ok((e.span.fraction(at), half_frame_ms / dur))
+    }
+
+    /// Sets a property at timeline time `at`. With `animate`, a keyframe is written (created on a
+    /// static track, updated if one sits on this frame); otherwise a static value is changed only
+    /// when the track has no keyframes.
+    pub fn set_property(
+        &mut self,
+        id: Id,
+        prop: Property,
+        value: Value,
+        at: Ms,
+        animate: bool,
+        gesture: bool,
+    ) -> Result<()> {
+        let (p, tol) = self.local(id, at)?;
+        self.editor
+            .transact("Change property", gesture.then_some("property"), |d, _| {
+                let e = ops::element_mut(d, id)?;
+                apply(e, prop, &value, p, tol, animate)
+            })?;
+        Ok(())
+    }
+
+    /// Adds a keyframe holding the current value of `prop` at `at`.
+    pub fn add_keyframe(&mut self, id: Id, prop: Property, at: Ms) -> Result<()> {
+        let (p, tol) = self.local(id, at)?;
+        self.editor.transact("Add keyframe", None, |d, _| {
+            let e = ops::element_mut(d, id)?;
+            with_track(e, prop, &mut |t| t.add(p, tol))
+        })?;
+        Ok(())
+    }
+
+    pub fn remove_keyframe(&mut self, id: Id, prop: Property, at: Ms) -> Result<()> {
+        let (p, tol) = self.local(id, at)?;
+        self.editor.transact("Remove keyframe", None, |d, _| {
+            let e = ops::element_mut(d, id)?;
+            with_track(e, prop, &mut |t| t.remove(p, tol))
+        })?;
+        Ok(())
+    }
+
+    pub fn undo(&mut self) -> bool {
+        self.editor.undo()
+    }
+
+    pub fn redo(&mut self) -> bool {
+        self.editor.redo()
+    }
+
+    pub fn end_gesture(&mut self) {
+        self.editor.end_gesture();
+    }
+
+    pub fn now(&self) -> i64 {
+        (self.clock)()
+    }
+}
+
+/// Type-erased add/remove keyframe over any track type.
+trait KeyOps {
+    fn add(&mut self, p: f64, tol: f64);
+    fn remove(&mut self, p: f64, tol: f64);
+}
+
+impl<T: mz_model::Interpolate + mz_model::track::Modulate> KeyOps for Track<T> {
+    fn add(&mut self, p: f64, tol: f64) {
+        self.add_key(p, tol);
+    }
+    fn remove(&mut self, p: f64, tol: f64) {
+        self.remove_key(p, tol);
+    }
+}
+
+fn with_track(
+    e: &mut Element,
+    prop: Property,
+    f: &mut dyn FnMut(&mut dyn KeyOps),
+) -> std::result::Result<(), EditError> {
+    match prop {
+        Property::Position => f(&mut e.transform.position),
+        Property::Anchor => f(&mut e.transform.anchor),
+        Property::Scale => f(&mut e.transform.scale),
+        Property::Rotation => f(&mut e.transform.rotation),
+        Property::Opacity => f(&mut e.transform.opacity),
+        Property::FillColor => match &mut e.content {
+            Content::Shape(ShapeContent {
+                fill: Fill::Solid { color },
+                ..
+            })
+            | Content::Text(TextContent {
+                fill: Fill::Solid { color },
+                ..
+            }) => f(color),
+            _ => return Err(EditError::Invalid("layer has no solid fill".into())),
+        },
+        Property::TextSize => match &mut e.content {
+            Content::Text(t) => f(&mut t.style.size),
+            _ => return Err(EditError::Invalid("not a text layer".into())),
+        },
+        Property::Volume => match &mut e.content {
+            Content::Audio(a) => f(&mut a.volume),
+            Content::Media(m) => f(&mut m.volume),
+            _ => return Err(EditError::Invalid("layer has no audio".into())),
+        },
+    }
+    Ok(())
+}
+
+fn set<T: mz_model::Interpolate + mz_model::track::Modulate>(
+    t: &mut Track<T>,
+    p: f64,
+    tol: f64,
+    v: T,
+    animate: bool,
+) {
+    if animate && t.keys().is_empty() {
+        t.add_key(p, tol);
+    }
+    t.set_at(p, tol, v);
+}
+
+fn apply(
+    e: &mut Element,
+    prop: Property,
+    value: &Value,
+    p: f64,
+    tol: f64,
+    animate: bool,
+) -> std::result::Result<(), EditError> {
+    let bad = || EditError::Invalid(format!("{prop:?} does not take {value:?}"));
+    match (prop, value) {
+        (Property::Position, Value::Vec2(v)) => {
+            let z = e.transform.position.keyframed(p).z;
+            set(
+                &mut e.transform.position,
+                p,
+                tol,
+                Vec3::new(v.x, v.y, z),
+                animate,
+            )
+        }
+        (Property::Anchor, Value::Vec2(v)) => set(&mut e.transform.anchor, p, tol, *v, animate),
+        (Property::Scale, Value::Vec2(v)) => set(&mut e.transform.scale, p, tol, *v, animate),
+        (Property::Scale, Value::Scalar(s)) => {
+            set(&mut e.transform.scale, p, tol, Vec2::new(*s, *s), animate)
+        }
+        (Property::Rotation, Value::Scalar(s)) => {
+            set(&mut e.transform.rotation, p, tol, *s, animate)
+        }
+        (Property::Opacity, Value::Scalar(s)) => {
+            set(&mut e.transform.opacity, p, tol, s.clamp(0.0, 1.0), animate)
+        }
+        (Property::FillColor, Value::Color(c)) => match &mut e.content {
+            Content::Shape(ShapeContent { fill, .. }) | Content::Text(TextContent { fill, .. }) => {
+                match fill {
+                    Fill::Solid { color } => set(color, p, tol, *c, animate),
+                    other => *other = Fill::solid(*c),
+                }
+            }
+            _ => return Err(bad()),
+        },
+        (Property::TextSize, Value::Scalar(s)) => match &mut e.content {
+            Content::Text(t) => set(&mut t.style.size, p, tol, s.max(1.0), animate),
+            _ => return Err(bad()),
+        },
+        (Property::Volume, Value::Scalar(s)) => match &mut e.content {
+            Content::Audio(a) => set(&mut a.volume, p, tol, s.max(0.0), animate),
+            Content::Media(m) => set(&mut m.volume, p, tol, s.max(0.0), animate),
+            _ => return Err(bad()),
+        },
+        _ => return Err(bad()),
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::store::{temp_store, NewProject};
+    use mz_model::EvalCtx;
+    use mz_time::FrameRate;
+
+    fn session(tag: &str) -> Session {
+        let store = temp_store(tag);
+        let doc = store
+            .create(
+                &NewProject {
+                    title: "T".into(),
+                    width: 1000,
+                    height: 1000,
+                    frame_rate: FrameRate::FPS_30,
+                    duration_ms: 10_000,
+                    background: Color::BLACK,
+                },
+                0,
+            )
+            .unwrap();
+        Session::open(store, &doc.header.id.to_string(), 1 << 20, || 7).unwrap()
+    }
+
+    #[test]
+    fn add_animate_undo_and_save() {
+        let mut s = session("anim");
+        let id = s.add_shape(ShapeKind::Rectangle, 0).unwrap();
+        assert!(s.editor().selection().elements.contains(&id));
+        s.set_property(
+            id,
+            Property::Position,
+            Value::Vec2(Vec2::new(100.0, 100.0)),
+            0,
+            true,
+            false,
+        )
+        .unwrap();
+        s.set_property(
+            id,
+            Property::Position,
+            Value::Vec2(Vec2::new(900.0, 100.0)),
+            4000,
+            true,
+            false,
+        )
+        .unwrap();
+        let doc = s.document().clone();
+        let e = doc.root.get(id).unwrap();
+        assert_eq!(e.transform.position.keys().len(), 2);
+        let mid = e
+            .transform
+            .position
+            .sample(EvalCtx::new(e.span.fraction(2000), 0.0));
+        assert!((mid.x - 500.0).abs() < 1.0, "{mid:?}");
+        // A change within half a frame of a keyframe updates it instead of adding another.
+        s.set_property(
+            id,
+            Property::Position,
+            Value::Vec2(Vec2::new(800.0, 100.0)),
+            4010,
+            true,
+            false,
+        )
+        .unwrap();
+        assert_eq!(
+            s.document()
+                .root
+                .get(id)
+                .unwrap()
+                .transform
+                .position
+                .keys()
+                .len(),
+            2
+        );
+        assert!(s.undo());
+        assert!(s.save().unwrap());
+        assert!(!s.save().unwrap());
+        let root = s.store.root().to_path_buf();
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn static_edits_and_keyframe_toggle() {
+        let mut s = session("static");
+        let id = s.add_text("Hello", 1000).unwrap();
+        s.set_property(
+            id,
+            Property::Opacity,
+            Value::Scalar(0.5),
+            1500,
+            false,
+            false,
+        )
+        .unwrap();
+        assert_eq!(
+            s.document().root.get(id).unwrap().transform.opacity.value,
+            0.5
+        );
+        s.add_keyframe(id, Property::Rotation, 1000).unwrap();
+        s.add_keyframe(id, Property::Rotation, 3000).unwrap();
+        assert_eq!(
+            s.document()
+                .root
+                .get(id)
+                .unwrap()
+                .transform
+                .rotation
+                .keys()
+                .len(),
+            2
+        );
+        s.remove_keyframe(id, Property::Rotation, 3000).unwrap();
+        assert_eq!(
+            s.document()
+                .root
+                .get(id)
+                .unwrap()
+                .transform
+                .rotation
+                .keys()
+                .len(),
+            1
+        );
+        assert!(s
+            .set_property(id, Property::Volume, Value::Scalar(1.0), 1000, false, false)
+            .is_err());
+        s.set_text(id, "World").unwrap();
+        s.set_property(
+            id,
+            Property::FillColor,
+            Value::Color(Color::rgba(1.0, 0.0, 0.0, 1.0)),
+            1000,
+            false,
+            false,
+        )
+        .unwrap();
+        std::fs::remove_dir_all(s.store.root()).unwrap();
+    }
+
+    #[test]
+    fn imports_media_once_and_adds_fitted_layers() {
+        let mut s = session("media");
+        let src = s.store.root().join("in.mp4");
+        std::fs::create_dir_all(s.store.root()).unwrap();
+        std::fs::write(&src, b"fake video bytes").unwrap();
+        let facts = MediaFacts {
+            kind: MediaKind::Video,
+            mime: "video/avc".into(),
+            width: Some(1920),
+            height: Some(1080),
+            rotation: 0,
+            duration_ms: Some(3000),
+            fps: Some(30.0),
+            has_audio: true,
+            hdr: false,
+        };
+        let a = s.import_media(&src, "clip.mp4", facts.clone()).unwrap();
+        let b = s.import_media(&src, "clip again.mp4", facts).unwrap();
+        assert_eq!(a, b, "same bytes are the same media");
+        assert!(s.media_path(a).unwrap().exists());
+        let layer = s.add_media_layer(a, 500).unwrap();
+        let doc = s.document().clone();
+        let e = doc.root.get(layer).unwrap();
+        assert_eq!(e.span, Lifespan::new(500, 3500));
+        let Content::Media(m) = &e.content else {
+            panic!()
+        };
+        assert!(
+            (m.size.x - 1000.0).abs() < 1e-3 && (m.size.y - 562.5).abs() < 1e-3,
+            "{:?}",
+            m.size
+        );
+        std::fs::remove_dir_all(s.store.root()).unwrap();
+    }
+
+    #[test]
+    fn timeline_edits_with_gestures() {
+        let mut s = session("tl");
+        let id = s.add_shape(ShapeKind::Ellipse, 0).unwrap();
+        for _ in 0..5 {
+            s.move_by(&BTreeSet::from([id]), 100, true).unwrap();
+        }
+        s.end_gesture();
+        assert_eq!(s.document().root.get(id).unwrap().span.start, 500);
+        assert_eq!(s.editor().undo_info().undo.as_deref(), Some("Move"));
+        let r = s.split(id, 2000).unwrap();
+        assert_eq!(s.document().root.elements.len(), 2);
+        s.trim_end(r, 3000, false).unwrap();
+        s.delete(&BTreeSet::from([id])).unwrap();
+        assert_eq!(s.document().root.elements.len(), 1);
+        std::fs::remove_dir_all(s.store.root()).unwrap();
+    }
+}
