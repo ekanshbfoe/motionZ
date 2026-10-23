@@ -13,7 +13,7 @@ This document gives the big picture of Ultra Motion 6.6.6 (a modded Alight Motio
 Per-subsystem detail is in the wave docs (02 to 26).
 
 Sources (paths are relative to `analysis/ultra-motion-6.6.6/`):
-- `apktool/apktool.yml`, `apktool/AndroidManifest.xml`, `apktool/unknown/META-INF/*` (library version files, `app-metadata.properties`), `apktool/lib/*/`.
+- `apktool/apktool.yml`, `apktool/AndroidManifest.xml`, `apktool/unknown/META-INF/*` (library version files, `com/android/build/gradle/app-metadata.properties`), `apktool/lib/*/`.
 - `jadx/sources/**` (JADX 0.7.1 bridge; `package.json` records 36,754 classes and 5,404 resources).
 - Counts below come from `find … -name '*.java' | wc -l`, `cat … | wc -l`, and a grep for `native` method declarations (`^\s+(public|private|protected)? (static)? (final)? native `). They were run on 2026-10-22 over `jadx/sources/`.
 
@@ -26,7 +26,7 @@ Sources (paths are relative to `analysis/ultra-motion-6.6.6/`):
 | min / target / compile SDK | 24 / 36 / 36 (Android 16) | `apktool/apktool.yml` `sdkInfo`; manifest `compileSdkVersion="36"` | Confirmed |
 | App label | "Ultra Motion" (the mod renamed it; stock is "Alight Motion") | `apktool/res/values/strings.xml` `APKTOOL_RENAMED_0x7f140069` | Confirmed |
 | Build flavor / type | `productionRelease` (Kotlin module `app_productionRelease`); the code checks the flavor with `"production".contains("maestro")`, which is always false | `apktool/unknown/META-INF/app_productionRelease.kotlin_module`; `jadx/sources/com/alightcreative/app/motion/activities/main/MainActivity.java:869` | Confirmed |
-| Toolchain | AGP 8.9.1, Kotlin metadata 2.0.0, Hilt/Dagger 2.56 | `apktool/unknown/META-INF/app-metadata.properties`; `@Metadata(mv={2,0,0})`; `com.google.dagger_hilt-android.version` | Confirmed |
+| Toolchain | AGP 8.9.1, Kotlin metadata 2.0.0, Hilt/Dagger 2.56 | `apktool/unknown/META-INF/com/android/build/gradle/app-metadata.properties:2` (`androidGradlePluginVersion=8.9.1`; same file at `jadx/resources/META-INF/com/android/build/gradle/app-metadata.properties`); `@Metadata(mv={2,0,0})`; `com.google.dagger_hilt-android.version` | Confirmed |
 | Dex count | 9 (`smali` … `smali_classes9`) | `apktool/` | Confirmed |
 | ABIs | `arm64-v8a`, `armeabi-v7a` (16 `.so` each), `extractNativeLibs=false` | `apktool/lib/`; manifest line 66 | Confirmed |
 | Store build | Single fused base APK (`com.android.dynamic.apk.fused.modules=base`), with language splits merged (`res/xml/splits0.xml`) | manifest line 417 | Confirmed |
@@ -41,7 +41,7 @@ Sources (paths are relative to `analysis/ultra-motion-6.6.6/`):
 | UI | A mix of classic Views + ViewBinding (`SJ0/`, 166 binding classes) and Jetpack Compose 1.8.3 with Material3 (`Dj7/` design system, `D3C/`, `KA9/`, `p491zT/` …). Navigation 2.8.6, Fragment 1.8.8, AppCompat 1.7.1 | `androidx.compose.ui_ui.version`, `material3_release.kotlin_module` | Confirmed |
 | DI | Hilt 2.56 (`@HiltAndroidApp`-style generated `Hilt_AlightMotionApplication` = `IvA/AbstractApplicationC1491Xo`, component = `IvA/AbstractC1497qz`) | [03](03-startup-and-di.md) | Confirmed |
 | Persistence | SharedPreferences "Persist" object (`com/alightcreative/app/motion/persist/C7987j`, PairIP-stubbed), Room 2.7.2 (`AlightDatabase`, `unlock_feature`), DataStore 1.1.7, project files under `filesDir/projects` and `filesDir/media` | `com/alightcreative/room/AlightDatabase.java`; `HI0/afx.java:154` | Confirmed |
-| Rendering | OpenGL ES 2.0+ (`uses-feature glEsVersion 0x20000`), custom EGL (`com/alightcreative/gl`), shader assets (`assets/shaders`), NanoVG via JNI (`libalight-nanovg.so`) | manifest line 16; [16](16-rendering-pipeline.md), [17](17-native-nanovg.md) | Confirmed |
+| Rendering | OpenGL ES 2.0+ (`uses-feature glEsVersion 0x20000`), custom EGL (`com/alightcreative/p285gl`, source package `com.alightcreative.gl`), shader assets (`assets/shaders`), NanoVG via JNI (`libalight-nanovg.so`) | manifest line 16; [16](16-rendering-pipeline.md), [17](17-native-nanovg.md) | Confirmed |
 | Media | MediaCodec/MediaExtractor/MediaMuxer directly (`aUP/`, `p249aO/`, `p449tu/`), the Bending Spoons "Fellini" player (`p010B7/`, `Bn1/`), AndroidX Media3 1.7.1 (ExoPlayer, used for the export preview), libsamplerate (Kotlin port, `Mgn/`, `com/libsamplerate_kotlin`) | `androidx/media3/common/MediaLibraryInfo.java` (`VERSION="1.7.1"`); `ExportPreviewActivity` metadata | Confirmed |
 | Scripting | V8 through Javet 4.1.4 (`libjavet-v8-android.v.4.1.4.so`), used by expression scripting (`p085I/Dsr` "JSWrapper") and by the BS Crisper rules engine (`kuA/C15851Ml`) | `jadx/sources/p085I/Dsr.java:125`; `kuA/C15851Ml.java:27` | Confirmed |
 | Images | Fresco (image pipeline, animated GIF/WebP; SoLoader disabled), Coil (Compose), Glide (small, likely from an SDK), Lottie | `td9/C17163Ln.java:35`; manifest line 410 | Confirmed |
@@ -105,7 +105,7 @@ Counts are files / lines / `native` declarations. A native count on anything oth
 | `scene/timemapping/` | 4 | 390 | — | Speed ramps |
 | `scene/userparam/` | 14 | 7,021 | — | Effect user parameters |
 | `scene/visualeffect/` | 23 | 3,998 | — | Effect XML parser and registry (`VisualEffectKt.initVisualEffects`) |
-| `scene/bugfix/`, `scene/repeat/` | 2 | 444 | — | Scene fixes, repeater |
+| `scene/bugfix/`, `scene/repeat/` | 2 | 444 | — | Media-replacement orientation fix-ups (`bugfix/MediaOrientationUpdaterKt`, [07 §5.3](07-project-xml-format.md)), repeater |
 | (all of `scene/`) | 273 | 60,947 | 137 | |
 | `easing/` | 16 | 2,014 | 0 | Easing curves |
 | `persist/` | 7 | 2,181 | 326 | `C7987j` "Persist" preference store (every accessor is a PairIP stub) |
