@@ -92,6 +92,7 @@ void main() {
     final dir = await getTemporaryDirectory();
     final demo = '${dir.path}/demo.mp4';
     final copy = '${dir.path}/copy.mp4';
+    final proxy = '${dir.path}/proxy.mp4';
     final timesMs = [0.0, 1000.0, 2000.0, 2966.0];
     final report = <String, Object?>{};
     try {
@@ -105,6 +106,10 @@ void main() {
       report['copyExport'] = {'frames': e2.frames, 'encoder': e2.encoder, 'ms': e2.elapsedMs, 'bytes': e2.bytes, 'mediaErrors': e2.mediaErrors};
       final p2 = await media.checkExportPts(path: copy, fps: 30, durationMs: 3000);
       report['copyPts'] = {'frames': p2.frames, 'expected': p2.expectedFrames, 'maxErrorUs': p2.maxErrorUs, 'monotonic': p2.monotonic, 'ok': p2.ok};
+      final e3 = await media.makeProxy(srcPath: demo, dstPath: proxy, shortSide: 360);
+      final pv = await media.probeVideo(path: proxy);
+      final p3 = await media.checkExportPts(path: proxy, fps: 30, durationMs: 3000);
+      report['proxy'] = {'frames': e3.frames, 'ms': e3.elapsedMs, 'bytes': e3.bytes, 'size': '${pv.width}x${pv.height}', 'ptsOk': p3.ok};
 
       expect(e1.frames, 90);
       expect(p1.ok, isTrue);
@@ -114,12 +119,14 @@ void main() {
       expect(e2.frames, 90);
       expect(e2.mediaErrors, isEmpty);
       expect(p2.ok, isTrue);
+      expect([pv.width, pv.height], [640, 360]);
+      expect(p3.ok, isTrue);
     } catch (e) {
       report['error'] = e.toString();
       rethrow;
     } finally {
       await Report.write(binding, 'export', report);
-      for (final f in [demo, copy]) {
+      for (final f in [demo, copy, proxy]) {
         final file = File(f);
         if (file.existsSync()) file.deleteSync();
       }
