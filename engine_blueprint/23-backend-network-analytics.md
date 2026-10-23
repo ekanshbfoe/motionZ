@@ -274,7 +274,7 @@ Every callable follows the convention `result: "success" | "error"`, with `reaso
 | `userSessionBegan` | `UserSessionBeginRequest{platform, amVersionCode, amVersionName, amBuildCode, amBuildName, appInstance, appDay, expectedAccountVersion: Long, acctTestMode}` | `UserSessionBeginResponse{result}` | `IAPBackend.java:1119,1262,3448` | Confirmed |
 | `verifyPurchase` | `VerifyPurchaseRequest{productId, orderId, skuType, token}` | `VerifyPurchaseResponse{valid, status, expiryTimeMillis, startTimeMillis, autoRenewing?, cancelReason?, testPurchase, accountLinkStatus, source, cached?, msTime?}` | `IAPBackend.java:1312,1414,3457` | Confirmed |
 | `fetchGifts` | `{campaign: "ccip_2023", platform: "android"}` | `{result:"success", gifts: Map<giftId, Number>}` or `{result:"error", reason:"campaign-not-found"}` | `td9/C17183o.java:248,268-290` | Confirmed |
-| `redeemTokens` | `{campaign, gift: <giftId>, platform:"android", email, phone?, <one optional enum field lost in decompilation>}` | `{result:"success"}` or `{result:"error", reason ∈ {unauthenticated, insufficient-tokens, gift-not-found, campaign-not-found}}` | `activities/creatorprogram/redeem/fuX.java:95-143` | Confirmed (one field Unknown) |
+| `redeemTokens` | `{campaign, gift: <giftId>, platform:"android", email, phone?, region?}` (`region` = an Amazon marketplace domain, recovered from smali; see [22 §10](22-account-iap-monetization.md))`` | `{result:"success"}` or `{result:"error", reason ∈ {unauthenticated, insufficient-tokens, gift-not-found, campaign-not-found}}` | `activities/creatorprogram/redeem/fuX.java:95-143` | Confirmed |
 | `getRanking` | `{campaign: "iar_2023"}` | `{result, reason?, ranking: List<{downloads: Int, tiktok?, instagram?, youtube?}>}`; entries without any social handle are dropped | `Jfs/C1597n.java:115-194` | Confirmed |
 | `setAccountProperty` (ranking opt-in/out) | `{campaign:"iar_2023", data:{accepted: Boolean, socials?: Map<"tiktok"\|"youtube"\|"instagram", handle>}}` | `{result, reason?}` | `Jfs/CN3.java:273-355` | Confirmed |
 | `setAccountProperty` (creator program join) | `{campaign:"ccip_2023"}` | `{result}`; failure logged as `AcceptCreatorProgramUseCaseError("unable_to_set_campaign")` | `p435rO/C16700j.java:74-80` | Confirmed |
@@ -778,7 +778,7 @@ Bundle params are event-specific; examples: `share_projectpkg_begin_upload{uploa
 ## Open questions
 
 - The exact name of the encrypted download callable (`p056Fg/afx.java:2094`) and the alternative Storage bucket (`:2088`). Both are mod-encrypted literals. (Inferred: `requestProjectDownload`, staging bucket.)
-- The optional enum field in the `redeemTokens` request; decompilation emptied the `if` body (`redeem/fuX.java:140`).
+- ~~The optional enum field in the `redeemTokens` request.~~ **Resolved** from smali: it is `region`, an Amazon marketplace domain ([22 §10](22-account-iap-monetization.md)).
 - Where `large_bg_watermark` and `extra_feed_content` are read (probably PairIP-protected or encrypted call sites).
 - Where production Remote Config `fetch` happens.
 - The Perf trace name around preview rendering (encrypted).
