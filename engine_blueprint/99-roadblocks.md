@@ -144,3 +144,18 @@ Wave docs append further entries below.
 | `aUP/CN3` inner lambdas, audio feeder | JADX "Method not decompiled" | Interfaces and MediaFormat | smali or rea |
 | `ChooserResultReceiver.onReceive` callback | Missing invoke in decompile | Label resolution | Confirm via smali |
 | GIF palette and disposal | Native lib | MedianCut, loop 0 | See doc 18 |
+
+## Resolution pass (smali), part 1: rendering, text, time, scripting
+
+The rows below were caused by JADX decompilation failures. They have been re-read from smali (`apktool/smali*/`) and are now **Confirmed (smali)** in the owning doc.
+
+| Roadblock | Status | Result | Doc |
+|---|---|---|---|
+| `TimeMappingKt.interpolatedKeyframes` | Resolved | Sorted keys. For non-linear spans, n = min(ceil(span / 50 ms), 250) samples via `valueAtTime`. First key coerced to ≥ 0.001; following original keys uncoerced. | [06 §8.3](06-keyframes-easing-animators.md) |
+| `KeyableKt.smoothedVector2DAtTime` | Resolved | `Auto` keys are quadTo control points with midpoint end points; arc-length time map. No caller found in readable code (dead unless a PairIP stub calls it). | [06 §3.5](06-keyframes-easing-animators.md) |
+| `renderGeneralElementSelectionAndEditMode` | Resolved | Gradient endpoints / motion path and pivot / parent-connection arrow plus motion-path hint; the return value gates type-specific selection | [14 §11](14-element-types-deep-dive.md), [16 §7](16-rendering-pipeline.md) |
+| `TextElementTypeImpl.render` branches | Resolved | Exact vector-versus-bitmap triggers; smooth (Gaussian) and triangle texttransform formulas; the +1° rotation is real bytecode | [14 §2.2, §2.4](14-element-types-deep-dive.md) |
+| Backing-store trigger in `renderWithGpu` | Resolved | Overdraw margin, or any top-level element with a backing-store blend or a COMPOSITION texture parameter | [16 §4.2](16-rendering-pipeline.md) |
+| `ScriptExecutorKt.runScriptsInternal` control flow | Resolved | Every skip is a `continue`; only BeforeRepeat-after-repeat returns | [15 §4.2](15-scripting-v8.md) |
+| MASK/EXCLUDE on opaque targets | Resolved | Plaintext shaders `tex2d_checker_{in,out}.frag`. Exact mix formulas against background plus 25 px checker. | [14 §10.2](14-element-types-deep-dive.md), [16 §5](16-rendering-pipeline.md) |
+| JS failure behaviour | Resolved | No catch handlers on the JS thread. A throw skips the latch, so the caller spins after one timeout report. | [15 §7.4](15-scripting-v8.md) |
