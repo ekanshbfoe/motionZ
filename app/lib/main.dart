@@ -1,11 +1,22 @@
+import 'dart:async';
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 
+import 'app/services.dart';
 import 'src/rust/api/engine.dart' as engine;
 import 'src/rust/frb_generated.dart';
 
 Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
   await RustLib.init();
-  runApp(const MotionZApp());
+  final services = await AppServices.local();
+  FlutterError.onError = (details) => services.crashes.record(details.exception, details.stack ?? StackTrace.current);
+  PlatformDispatcher.instance.onError = (error, stack) {
+    services.crashes.record(error, stack, fatal: true);
+    return true;
+  };
+  runApp(ServicesScope(services: services, child: const MotionZApp()));
 }
 
 class MotionZApp extends StatelessWidget {
