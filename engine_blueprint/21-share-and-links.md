@@ -70,8 +70,9 @@ A failure to start the chooser is logged as an error result (§2.4). **Confirmed
 1. A null context, intent or extras → error `"Malformed intent or missing context"`.
 2. It scans every extra for a `ComponentName` (that is `Intent.EXTRA_CHOSEN_COMPONENT`).
 3. It resolves the app's **English** label: `getApplicationInfo(pkg, GET_META_DATA)`, then `getResourcesForApplication`, then `updateConfiguration(locale = ENGLISH)`, then `getString(labelRes)` (empty on failure).
-4. It logs `"Selected Application Name : packageName=… nonLocalizedLabel=… componentName=…"` and delivers `ShareResult.Success(packageName, nonLocalizedLabel, componentName.flattenToShortString(), mimeType)` to the weak callback. As decompiled, the final `invoke` call is missing (the method returns after fetching the callback). This is a decompilation artefact; delivery is **Inferred**.
-5. No component found → `"Could not resolve the app component name"`.
+4. It logs `"Selected Application Name : packageName=… nonLocalizedLabel=… componentName=…"` and delivers `ShareResult.Success(packageName, nonLocalizedLabel, componentName.flattenToShortString(), mimeType)` to the weak callback. **Confirmed (smali)**: after `share/j.o()` returns the `WeakReference` and `get()` is non-null, it builds `share/n$n(packageName, label, flatComponent, share/j.r())` (the static `pendingMime`) and calls `Function1.invoke` on it (`apktool/smali_classes5/com/alightcreative/share/ChooserResultReceiver.smali:340-366`). The JADX output dropped this `invoke`; the smali proves the callback is delivered. If the reference is null or cleared, nothing is delivered and nothing is logged as an error. The label lookup (`getApplicationInfo(pkg, 0x80)`, English `Configuration`, `getString(applicationInfo.labelRes)`) runs inside `runCatching`; any failure, including `labelRes == 0`, gives `""` (`:244-333`).
+5. No component found → `"Could not resolve the app component name"`. Both error messages go through the private helper `rl(message)`, which also really invokes the callback with `ShareResult.Error(message)` (`share/n$j`) when the weak reference is alive (`ChooserResultReceiver.smali:72-100`); JADX dropped that `invoke` too. **Confirmed (smali)**
+6. The scan takes the **first** extra whose value is a `ComponentName`, in `Bundle.keySet()` order (`:163-226`). It does not look up `Intent.EXTRA_CHOSEN_COMPONENT` by name. **Confirmed (smali)**
 
 `ShareResult (com/alightcreative/share/AbstractC8323n)`: `Success(packageName, nonLocalizedLabel, componentName, mimeType)` or `Error(message)`. **Confirmed**
 
@@ -313,7 +314,7 @@ Details (`p056Fg/afx.java`, **Confirmed (decoded)** unless noted):
 
 ## Open questions
 
-1. `ChooserResultReceiver` callback delivery: the decompiled body never invokes the callback. Confirm with smali or `rea inspect-android-method com.alightcreative.share.ChooserResultReceiver onReceive`.
+1. ~~`ChooserResultReceiver` callback delivery~~ **Resolved (smali)**: both the success and the error paths invoke the weak callback (§2.2, steps 4-5).
 2. The exact project-type rule in the link popup (`p056Fg/afx:1410-1440`): which types are refused in normal vs element context.
 3. How the public templates list is filtered or tagged server-side (only `tags` and paging are visible).
 4. Whether `SHARE_TEMPLATE` without the toggle also uploads a `video-preview.mp4` for the public catalogue (no client upload of that file was found; probably generated server-side).
