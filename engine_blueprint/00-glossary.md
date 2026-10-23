@@ -466,3 +466,7 @@ Paths are relative to `analysis/ultra-motion-6.6.6/jadx/sources/`. The audit doc
 | `p210WS/C3436w6` | QR multi-format writer (QR_CODE only) | C | Used by `gIX/nKK` |
 | `p218X5/C3523j` | QRCodeWriter | C | |
 | `ILm/j` | MediaCodec input helpers (queue PCM with PTS; queue EOS) | C | `smali_classes9/ILm/j.smali` |
+| `template/importpreview/p291ui/AbstractC8337aC` | Template-import media replacement helpers (find by URI, re-trim, crop mode, replace via MediaOrientationUpdaterKt) | C | |
+| `template/importpreview/p291ui/C8338j` | Replacement target record (parent path ids, element id) | C | |
+| `p493zd/AbstractC18209w6` | Media/scene helpers (media type from MIME, durations) | C | Partial role |
+| `f6d/I28`, `f6d/C14381Ml`, `f6d/InterfaceC14382j` | GifDecoder, GifHeaderParser, decoder interface (Glide ports) | C | Refines the `f6d/*` row |
