@@ -39,6 +39,21 @@ pub struct ElementInfo {
     pub text: Option<String>,
 }
 
+pub struct ElementProps {
+    pub x: f32,
+    pub y: f32,
+    pub scale_x: f32,
+    pub scale_y: f32,
+    pub rotation: f32,
+    pub opacity: f32,
+    /// RGBA 0..1 when the layer has a solid fill.
+    pub fill_rgba: Option<Vec<f32>>,
+    pub text_size: Option<f32>,
+    pub volume: Option<f32>,
+    pub keyed_here: Vec<String>,
+    pub animated: Vec<String>,
+}
+
 pub struct ProjectView {
     pub revision: u64,
     pub title: String,
@@ -273,6 +288,29 @@ pub fn project_close() -> Result<()> {
 /// Saves if there are unsaved changes (autosave). Returns whether a write happened.
 pub fn project_save() -> Result<bool> {
     with_session(|s, _| Ok(s.save()?))
+}
+
+/// Property values of an element at `at_ms` for the inspector.
+#[flutter_rust_bridge::frb(sync)]
+pub fn project_element_props(element_id: String, at_ms: i64) -> Result<ElementProps> {
+    let e = id(&element_id)?;
+    with_session(|s, _| {
+        let p = mz_project::view::element_props(s.document(), e, at_ms)
+            .ok_or_else(|| anyhow!("element not found"))?;
+        Ok(ElementProps {
+            x: p.position.0,
+            y: p.position.1,
+            scale_x: p.scale.0,
+            scale_y: p.scale.1,
+            rotation: p.rotation,
+            opacity: p.opacity,
+            fill_rgba: p.fill_rgba.map(|c| c.to_vec()),
+            text_size: p.text_size,
+            volume: p.volume,
+            keyed_here: p.keyed_here,
+            animated: p.animated,
+        })
+    })
 }
 
 #[flutter_rust_bridge::frb(sync)]
@@ -574,6 +612,9 @@ mod tests {
         let v =
             edit_set_property(el.clone(), "opacity".into(), vec![0.5], 0, false, false).unwrap();
         assert!(v.dirty);
+        let props = project_element_props(el.clone(), 0).unwrap();
+        assert_eq!((props.x, props.y, props.opacity), (100.0, 200.0, 0.5));
+        assert_eq!(props.keyed_here, vec!["position".to_string()]);
         let v = edit_add_text("Hi".into(), 500).unwrap();
         assert_eq!(v.elements.len(), 2);
         let v = edit_undo().unwrap();

@@ -108,3 +108,122 @@ pub fn parse_ids(ids: &[String]) -> Result<BTreeSet<Id>, String> {
         .map(|s| s.parse::<Id>().map_err(|e| format!("bad id {s}: {e}")))
         .collect()
 }
+
+/// Property values of one element at a timeline time, and which properties have a keyframe there.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PropsView {
+    pub position: (f32, f32),
+    pub scale: (f32, f32),
+    pub rotation: f32,
+    pub opacity: f32,
+    pub fill_rgba: Option<[f32; 4]>,
+    pub text_size: Option<f32>,
+    pub volume: Option<f32>,
+    /// Property names (as used by the edit API) with a keyframe on this frame.
+    pub keyed_here: Vec<String>,
+    /// Property names that are animated at all.
+    pub animated: Vec<String>,
+}
+
+pub fn element_props(doc: &Document, id: Id, at_ms: i64) -> Option<PropsView> {
+    use mz_model::paint::Fill;
+    let (_, e) = doc.root.find_deep(id)?;
+    let ctx = e.ctx_at(at_ms as f64);
+    let tv = e.transform.sample(ctx);
+    let tol = (500.0 / doc.root.frame_rate.as_f64()) / e.span.duration().max(1) as f64;
+    let mut keyed = Vec::new();
+    let mut animated = Vec::new();
+    let mut note = |name: &str, near: bool, anim: bool| {
+        if near {
+            keyed.push(name.to_owned());
+        }
+        if anim {
+            animated.push(name.to_owned());
+        }
+    };
+    let t = &e.transform;
+    note(
+        "position",
+        t.position.key_near(ctx.p, tol).is_some(),
+        t.position.is_animated(),
+    );
+    note(
+        "anchor",
+        t.anchor.key_near(ctx.p, tol).is_some(),
+        t.anchor.is_animated(),
+    );
+    note(
+        "scale",
+        t.scale.key_near(ctx.p, tol).is_some(),
+        t.scale.is_animated(),
+    );
+    note(
+        "rotation",
+        t.rotation.key_near(ctx.p, tol).is_some(),
+        t.rotation.is_animated(),
+    );
+    note(
+        "opacity",
+        t.opacity.key_near(ctx.p, tol).is_some(),
+        t.opacity.is_animated(),
+    );
+    let (mut fill_rgba, mut text_size, mut volume) = (None, None, None);
+    match &e.content {
+        Content::Shape(s) => {
+            if let Fill::Solid { color } = &s.fill {
+                let c = color.sample(ctx);
+                fill_rgba = Some([c.r, c.g, c.b, c.a]);
+                note(
+                    "fillColor",
+                    color.key_near(ctx.p, tol).is_some(),
+                    color.is_animated(),
+                );
+            }
+        }
+        Content::Text(x) => {
+            if let Fill::Solid { color } = &x.fill {
+                let c = color.sample(ctx);
+                fill_rgba = Some([c.r, c.g, c.b, c.a]);
+                note(
+                    "fillColor",
+                    color.key_near(ctx.p, tol).is_some(),
+                    color.is_animated(),
+                );
+            }
+            text_size = Some(x.style.size.sample(ctx));
+            note(
+                "textSize",
+                x.style.size.key_near(ctx.p, tol).is_some(),
+                x.style.size.is_animated(),
+            );
+        }
+        Content::Audio(a) => {
+            volume = Some(a.volume.sample(ctx));
+            note(
+                "volume",
+                a.volume.key_near(ctx.p, tol).is_some(),
+                a.volume.is_animated(),
+            );
+        }
+        Content::Media(m) => {
+            volume = Some(m.volume.sample(ctx));
+            note(
+                "volume",
+                m.volume.key_near(ctx.p, tol).is_some(),
+                m.volume.is_animated(),
+            );
+        }
+        _ => {}
+    }
+    Some(PropsView {
+        position: (tv.position.x, tv.position.y),
+        scale: (tv.scale.x, tv.scale.y),
+        rotation: tv.rotation,
+        opacity: tv.opacity,
+        fill_rgba,
+        text_size,
+        volume,
+        keyed_here: keyed,
+        animated,
+    })
+}

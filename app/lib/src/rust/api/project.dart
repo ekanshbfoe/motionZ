@@ -76,6 +76,15 @@ Future<void> projectClose() =>
 /// Saves if there are unsaved changes (autosave). Returns whether a write happened.
 Future<bool> projectSave() => RustLib.instance.api.crateApiProjectProjectSave();
 
+/// Property values of an element at `at_ms` for the inspector.
+ElementProps projectElementProps({
+  required String elementId,
+  required PlatformInt64 atMs,
+}) => RustLib.instance.api.crateApiProjectProjectElementProps(
+  elementId: elementId,
+  atMs: atMs,
+);
+
 ProjectView projectView() => RustLib.instance.api.crateApiProjectProjectView();
 
 /// Imports a file (copied into the media store) and adds it as a layer at `at_ms`.
@@ -264,6 +273,67 @@ class ElementInfo {
           keyframesMs == other.keyframesMs &&
           mediaId == other.mediaId &&
           text == other.text;
+}
+
+class ElementProps {
+  final double x;
+  final double y;
+  final double scaleX;
+  final double scaleY;
+  final double rotation;
+  final double opacity;
+
+  /// RGBA 0..1 when the layer has a solid fill.
+  final Float32List? fillRgba;
+  final double? textSize;
+  final double? volume;
+  final List<String> keyedHere;
+  final List<String> animated;
+
+  const ElementProps({
+    required this.x,
+    required this.y,
+    required this.scaleX,
+    required this.scaleY,
+    required this.rotation,
+    required this.opacity,
+    this.fillRgba,
+    this.textSize,
+    this.volume,
+    required this.keyedHere,
+    required this.animated,
+  });
+
+  @override
+  int get hashCode =>
+      x.hashCode ^
+      y.hashCode ^
+      scaleX.hashCode ^
+      scaleY.hashCode ^
+      rotation.hashCode ^
+      opacity.hashCode ^
+      fillRgba.hashCode ^
+      textSize.hashCode ^
+      volume.hashCode ^
+      keyedHere.hashCode ^
+      animated.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ElementProps &&
+          runtimeType == other.runtimeType &&
+          x == other.x &&
+          y == other.y &&
+          scaleX == other.scaleX &&
+          scaleY == other.scaleY &&
+          rotation == other.rotation &&
+          opacity == other.opacity &&
+          fillRgba == other.fillRgba &&
+          textSize == other.textSize &&
+          volume == other.volume &&
+          keyedHere == other.keyedHere &&
+          animated == other.animated;
 }
 
 class ProjectInfo {
