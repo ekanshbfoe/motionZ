@@ -14,6 +14,8 @@ Paths are relative to `analysis/ultra-motion-6.6.6/`. `scene/` means `jadx/sourc
 | Media fills | `scene/MediaFillKt.java`, `scene/ImageCacheKt.java`, `jadx/sources/p484z/UGc.java`, `jadx/sources/p484z/C18057N.java` |
 | Nested scenes and groups | `scene/NestedSceneElementTypeImpl.java`, `scene/NestedSceneElementKt.java`, `scene/NestedSceneClippingKt.java`, `scene/ElementGroupingKt.java` |
 | Audio, camera, null object | `scene/SceneElementType.java` (inline impls, `:32-884`), `scene/AudioElementKt.java`, `scene/CameraElementKt.java`, `scene/NullObjectElementKt.java` |
+| 3-D editing | `scene/TrackballKt.java`, `jadx/sources/p482yc/LIz.java`, `jadx/sources/f0P/C14233oC.java` (Z mode, camera FOV gesture), `jadx/sources/f0P/C13901I.java` (camera options) |
+| Repeat effects | specified in [16 §4.6](16-rendering-pipeline.md#46-repeat-effects-renderwithrepeat-scenerepeatrepeateasingkt) (`scene/rendering/SceneElementRenderingKt.java:612-1171`, `scene/repeat/RepeatEasingKt.java`) |
 | Parenting | `scene/LayerParentingKt.java` (bend parenting `:106-191`, `:310-445`, `:803-836`) |
 | Masks, clipping, blending | `scene/rendering/SceneElementRenderingKt.java:258-504`, `scene/rendering/SceneRenderingKt.java:425-442, 1187-1205`, `jadx/sources/WzY/C3473P.java:1236-1290, 1496-1600, 1780-1790`; `apktool/assets/effects/blend-*.xml` |
 | Bounds and hit testing | `scene/SceneElementKt.java:297-450, 1131-1170, 1338-1356` |
@@ -53,7 +55,7 @@ Canvas methods on `LayerCanvas (WzY/InterfaceC3496s4)`, implemented by `GLLayerC
    - it has shader effects or edge decorations, and its opacity is below 1.
 5. Otherwise, if it has shader effects or edge decorations, it gets a layer that carries the effect list and the evaluated edge decorations (`:446-491`). The element is then drawn with opacity forced to 1 inside the layer, and the layer applies the opacity.
 6. Otherwise it is drawn directly (`:493-500`).
-7. Every path goes through `renderWithRepeat` (repeat effects, [16](16-rendering-pipeline.md)), which ends in `type.render(...)`.
+7. Every path goes through `renderWithRepeat`, which expands the repeat effects (`repeat`, `repeat.line`, `.grid`, `.radial`, `.scatter`, `.path`, `.echokf`) into transformed or time-shifted copies, then applies parenting and camera to each copy, runs `AfterRepeat` scripts and ends in `type.render(...)`. The full algorithm (copy transforms, `repeatWithEasing` profiles, colour blend, echo timing) is specified in [16 §4.6](16-rendering-pipeline.md#46-repeat-effects-renderwithrepeat-scenerepeatrepeateasingkt). Every element type that `render`s is repeated the same way; a type sees only one copy at a time.
 8. After content, `type.renderOutline(...)` draws vector outlines that the layer compositor cannot do. Only Shape implements it (centred borders, §3.3).
 
 Each type's `render` uses the **un-baked** `el.transform.valueAtTime(env)` for its own geometry. Parenting and camera are already folded into the element copy passed in (`:297-299`, the copy keeps the baked effects).
@@ -375,13 +377,69 @@ Clipping of nested scenes with `reTimingMethod OFF` (`NestedSceneClippingKt`) is
 
 `AudioElementTypeImpl` (`SceneElementType.java:32-212`): `render`, `renderOutline` and `renderSelection` are all empty (`:156-180`), and it is not renderable, so it never takes part in hit testing (§11). All behaviour is in the audio engine ([19](19-media-decode-and-audio.md)): `src`, the `inTime`/`outTime`/`loop`/`speedMap` media-time mapping ([06 §6](06-keyframes-easing-animators.md#6-media-time-trim-and-loop)), and the keyable `gain`. The factory `AudioElement(start, end, inTime, outTime, id, loop, label, gain, src)` gives it a fresh engine track id (`AudioElementKt.java`). `hasAnyAudio` is true for Audio, for Shapes with a video fill, and recursively for nested scenes (`SceneElementKt.java:1314-1324`). Text and Drawing with video fills are **not** counted. This is a quirk of the `when` mapping.
 
-## 8. Camera
+## 8. Camera and 3D
 
-Projection, fog, focus blur and the active-camera rules are in [05 §6.7](05-scene-model.md#67-camera). Edit-time behaviour (`CameraElementTypeImpl`, `SceneElementType.java:349-428`), **Confirmed**:
+Projection maths, fog, focus blur and the active-camera rule are specified in [05 §6.7](05-scene-model.md#67-camera) and are not repeated here. This section covers how the 3-D path is wired through rendering and editing.
+
+### 8.1 What "3D" means in this engine
+
+There is no 3-D mesh pipeline. A layer is always a flat 2-D drawing; `location.z` only feeds the camera. `Transform.matrix` ignores z ([05 §6.1](05-scene-model.md#61-transform)), and the only per-element rotation is the 2-D `rotation` (plus static `orientation`). `bakeCamera` turns depth into a 2-D scale, a 2-D offset and injected effects, so every downstream stage (layers, effects, blend modes) stays 2-D. **Confirmed** (`CameraElementKt.java:72-174`). Quaternions exist only as effect parameter values (`<orientation>` user parameters, `DataType.QUAT` uploaded as a `mat4` uniform, `userparam/DataType.java:17`) for shader effects that do their own 3-D maths (§8.5).
+
+### 8.2 The 3-D path per frame
+
+| Step | What happens | Evidence |
+|---|---|---|
+| Active camera | `renderWithGpu` sets `env.activeCamera = getActiveCameraAtTime(scene, t)` when the user camera preview is on, else `makeDefaultCamera(scene)` | [16 §4.2](16-rendering-pipeline.md#42-step-by-step) step 3, `SceneRenderingKt.java:291` |
+| Background | With camera preview and fog on, the clear colour is `fogColor(t)` composited over `scene.background` | 16 §4.2 step 4 (`:310-312`) |
+| Z sort | Non-clipped elements are stable-sorted by descending `location.z` after parenting and scripts; a top MASK/EXCLUDE layer stays last | §10.4, `SceneRenderingKt.java:429-442`, `:1187-1207` |
+| Projection | Each element (and each repeat copy, [16 §4.6](16-rendering-pipeline.md#46-repeat-effects-renderwithrepeat-scenerepeatrepeateasingkt)) is projected by `bakeCamera(applyLayerParenting(el))` just before `type.render`. Camera elements are returned unchanged; the active camera itself is hidden in camera preview; an element with `z ≤ camera z` is hidden | `SceneElementRenderingKt.java:727`, `CameraElementKt.java:83-88`, `:116-118` |
+| Depth effects | Focus blur, fog and camera motion blur are appended as effect instances with ids `max(existing ids) + 1, +2, …` in that order (`gaussianblur`, then `solidcolor`, then a copy of `motionblur4`) | `CameraElementKt.java:136-172` |
+| Velocity | For motion blur the previous-frame transform is also camera-baked (script path when the camera has `motionblur4`) | [16 §4.4](16-rendering-pipeline.md#44-parent-transforms-camera-and-scripts) |
+| Nested scenes | A nested scene has its own cameras: `bakeCamera` uses `env.scene`, which is the nested scene while it renders. The parent camera only sees the group as one flat layer (**Inferred** from `renderWithGpu` being re-entered for each nested scene, 16 §3.4) | `CameraElementKt.java:66-70`, `NestedSceneElementTypeImpl` (§6.1) |
+
+`bakeCamera` has two overloads: the renderer's `(el, env, t)` uses `env.activeCamera` and runs the camera's scripts with the environment (`CameraElementKt.java:66-70`, `:89-90`); the editor's `(el, scene, userPreviewMode, t)` picks the camera from the preview flag itself (`:59-64`). `applyCameraAndParenting` is `bakeCamera(applyLayerParenting(el))` for both (`:46-57`). **Confirmed.**
+
+### 8.3 Camera element: render, selection, bounds
+
+Edit-time behaviour (`CameraElementTypeImpl`, `SceneElementType.java:349-428`), **Confirmed**:
 
 - **Render.** Never in EXPORT. It is also hidden when the user preview mode is "through camera" (`nKE.m85415nr()`) and this is the active camera, or the render mode is PLAY. Otherwise it draws the camera's view rectangle at its own distance (`calcCameraDimensions(scene, fov@t, −z)`, centred), plus both diagonals for Perspective. The shape is transformed by the camera transform and drawn twice: a grey background stroke (`cameraBoundsStrokeBgWidth`, alpha 0.75) and a foreground stroke in the tag colour or black (`cameraBoundsStrokeFgWidth`).
 - **Selection.** For the active camera, the whole scene frame `(0, 0, W, H)` is outlined. Otherwise the view rectangle is outlined after camera and parenting.
 - **Bounds / hit test.** The view rectangle at distance `−z`, enclosed by the transform (`SceneElementKt.java:315-317`).
+- **Creation.** "Add camera" builds `CameraElement` at `(W/2, H/2, −zoom(60))` with DEFAULT properties except `focusDistance = zoom`, `focusDepthOfField = zoom/10`, `fogNearZ = zoom`, `fogFarZ = 2·zoom`, starting at the playhead (clamped to `totalTime − 1`) (`activities/C7627VS.java:1024-1034`). Factory defaults: label from a mod-encrypted constant, start 0, end `Int.MAX_VALUE`, fresh engine state id (`CameraElementKt.java:35-44`).
+
+### 8.4 Editing in 3-D
+
+| Interaction | Rule | Evidence |
+|---|---|---|
+| Screen drag → scene delta | `LIz.n(delta, scene, el, frame, preview, withElementRotation)`: with camera preview on, the delta is rotated by `camRot − parentRot (− el.rotation)` and multiplied by the camera scale `getCameraTransform(cam, scene, frame, el.z).scale = (el.z − cam.z)/zoom(fov)` (Perspective; 1 for Orthographic), so a drag moves a deep layer by the right scene distance. The camera's own z counts as 0 when it is the active camera | `p482yc/LIz.java:18-48`, `CameraElementKt.java:212-223` |
+| Z drag | In the Move/Transform panel's Z mode (`f13412HI` activated), vertical finger motion maps to `location.z −= dy`, clamped to the parameter range | `f0P/C14233oC.java:1153-1158` |
+| Z snapping | Z mode snaps to z = 0 (`SCREEN` guide), to the active camera's focus plane `cam.z + focusDistance` when focus blur is on (`SCREEN`), and to every other visible layer's z (`NORMAL`) | `f0P/C14233oC.java:1509-1545`; [12 §5.2](12-timeline-and-playback.md#52-canvas-snapping-preview) |
+| Camera FOV as zoom | The camera options panel shows FOV and an equivalent "zoom" (`calcCameraZoom`, range `zoom(179.9)…zoom(0.1)`, default `zoom(60)`) and converts back with `calcCameraFov` | `f0P/C13901I.java:246`, `:1677`, `:1791-1792`, `:2135-2136`, `:2217` |
+| Camera scale gesture | Scaling a camera in Move/Transform changes FOV, not scale: `newFov = calcCameraFovForSize(d, calcCameraLargeDimension(fov, d) + Δ)` with `d = −z` (dolly-zoom style: the view rectangle at the camera's distance grows by Δ) | `f0P/C14233oC.java:400-420`, `:884-895` |
+| Snap guides under a camera | Guides are drawn in scene space; `b1P.I28.O` receives the camera transform but only logs it (the mapping hook is identity) | `b1P/I28.java:78-142`, `SceneRenderingKt.java:928-931` |
+
+### 8.5 Orientation trackball (`scene/TrackballKt.java`)
+
+A classic virtual trackball (the SGI `trackball.c` algorithm) that turns a drag from `p1` to `p2` (normalised view coordinates, roughly −1..1) into a rotation quaternion. **Confirmed** (maths):
+
+```
+TRACKBALLSIZE = 0.8                                            # :12
+projectToSphere(r, p):                                         # :20-30
+    d = |p|
+    z = d < r·0.70710677 ? sqrt(r² − d²)                       # on the sphere
+                         : (r/1.4142135)² / d                  # on the hyperbolic sheet
+    return (p.x, p.y, z)
+axisToQuat(a, φ): v = normalize(a)·sin(φ/2); return Quaternion(v.x, v.y, v.z, cos(φ/2))   # :14-18
+trackball_3d(p1, p2):                                          # :32-41
+    if p1 == p2: return IDENTITY
+    s1 = projectToSphere(0.8, p1); s2 = projectToSphere(0.8, p2)
+    axis = normalize(cross(s2, s1))
+    t = clamp(|s1 − s2| / 1.6, −1, 1)                          # 1.6 = 2·TRACKBALLSIZE
+    return axisToQuat(axis, 2·asin(t)).normalize()
+```
+
+Callers: none in readable Java or smali (`grep trackball_3d` finds only `TrackballKt` itself and its smali, `apktool/smali_classes4/com/alightcreative/app/motion/scene/TrackballKt.smali`). R8 kept the public function, so it is either kept by a rule or called from PairIP-protected code. The only quaternion-valued editable values are `<orientation>` effect parameters (`UserParameter.Orientation`, parsed by `UserParamParserKt.readOrientationParam`, `userparam/UserParamParserKt.java:165-190`); their panel row (layout `0x7f0d009b`) shows pitch/yaw/roll spinners and a keypad (`f0P/C14104ZJ.java:3378-3436`), and the canvas parameter editor in Move/Transform treats `Orientation` like `Point` (`f0P/C14233oC.java:1199`, `:1267`, `:1667`). The trackball is therefore the drag gizmo for orientation parameters on the canvas, with the gesture code in PairIP stubs. **Inferred.** A rebuild applies `q = trackball_3d(prev, cur) · q` on each move event (composition order **Inferred**, standard for this algorithm).
 
 ## 9. Null object
 
@@ -440,7 +498,7 @@ The mask layer's own colour never reaches the output. With a transparent or part
 
 ### 10.3 Shader blend modes (`usesBackingStore = true`)
 
-All other modes (MULTIPLY, DIFF, OVERLAY, HUE and so on; list in [05 §6.3](05-scene-model.md#63-blending-blendingmode-scenebelendingmodejava12-72)) carry `blendEffect = com.alightcreative.blend.<name>`. In `renderWithEffectsInternal` (`:323-344`), such an element's layer is opened with `effects = [VisualEffectRef(blendEffect)]` and `NORMAL` compositing. When the element's opacity is below 1, a second nested layer is used: the outer layer applies opacity and the inner one applies the blend effect.
+All other modes (MULTIPLY, DIFF, OVERLAY, HUE and so on; list in [05 §6.3](05-scene-model.md#63-blending-blendingmode-sceneblendingmodejava12-72)) carry `blendEffect = com.alightcreative.blend.<name>`. In `renderWithEffectsInternal` (`:323-344`), such an element's layer is opened with `effects = [VisualEffectRef(blendEffect)]` and `NORMAL` compositing. When the element's opacity is below 1, a second nested layer is used: the outer layer applies opacity and the inner one applies the blend effect.
 
 Each blend effect is an internal effect XML (`apktool/assets/effects/blend-*.xml`, `internal="true"`) with two textures:
 
@@ -603,6 +661,7 @@ Both return `null` when the new duration is under 1 ms. With `allowExtend = fals
 - **Compositing.** Use premultiplied alpha throughout. Clipping = source-atop into the base layer. MASK = destination-in, EXCLUDE = destination-out. When the output has no alpha, composite masks against the background explicitly. Shader blend modes need a copy of the backdrop (read-back or ping-pong).
 - **Hit testing.** Exact path for shapes, oriented box for everything else, after scripts, parenting and camera. A modern rebuild can add alpha-based hit testing for text and drawings, but should keep the box as a fallback.
 - **Bounds over lifetime.** Sampling only at keyframes misses scripted motion. A rebuild should sample per frame, or at least add script-time samples.
+- **Camera and 3D.** Keep the "2.5-D" model: flat layers, depth only through `bakeCamera` (scale, offset, injected blur/fog/motion-blur effects) and a descending-z sort (§8). Map screen drags through the camera scale (`LIz`) so depth editing feels right, and keep the classic trackball (§8.5) for orientation parameters. A true 3-D pipeline (per-layer 3-D rotation, depth buffer) would be a new feature, not a reimplementation.
 
 ## Open questions
 
@@ -612,3 +671,4 @@ Both return `null` when the new duration is under 1 ms. With `allowExtend = fals
 4. ~~What `C18065R6` and `C18046Fl` draw~~: resolved (§10.2; shaders `assets/shaders/tex2d_checker_{out,in}.frag`).
 5. The free-path editing gestures (add, delete and convert knots, drag handles) are not in the readable shape code. They are presumably in `EditActivity` (PairIP) or the `f0P`/`p482yc` controllers.
 6. Whether the stroke width is meant to ignore element scale (current reading), or whether the canvas matrix re-applies it.
+7. Who calls `TrackballKt.trackball_3d` (§8.5): no readable caller exists; confirm on device that dragging an `<orientation>` parameter on the canvas uses it, and the composition order.
