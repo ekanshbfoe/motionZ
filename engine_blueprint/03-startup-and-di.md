@@ -267,6 +267,8 @@ flowchart LR
    - None found: state = `COMPLETED`, log `QmE.C2795n` ("Completed"), return `Right(Unit)`.
    - Found: state = `FAILED`, log `QmE.C2803w6("Failed(appSetupError=<message or throwable>)")`, return `Left(error)`.
 
+Re-checked against smali (pass 2). **Confirmed (smali)**, with these details: the log comes before the state change (`apktool/smali_classes3/Asx/w6.smali:192-196`). Initializers are awaited **sequentially** through `td9/lej.n()`, and every one runs even if an earlier one returned `Left`; there is no short-circuit (`:202-265`). `t()` returns the first result whose left value has `ga6/j.nr() == ga6.j$w6.CRITICAL` (enum `INFO`, `WARNING`, `ERROR`, `CRITICAL`). `Left` results with a lower severity are ignored, and so the outcome is `COMPLETED` (`:47-105`). The failure message is `error.rl()` (message) or, when that is null, `error.O().toString()` (throwable) (`:325-350`). States map as `Asx/j.n=NOT_STARTED`, `t=STARTED`, `O=COMPLETED`, `J2=FAILED`.
+
 Phase-2 list (`gpz/AbstractC14625j.java:62-69`):
 
 | # | Initializer | Work | Evidence | Conf. |
