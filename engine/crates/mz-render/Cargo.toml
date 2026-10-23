@@ -11,6 +11,7 @@ publish.workspace = true
 mz-gpu = { path = "../mz-gpu" }
 mz-model = { path = "../mz-model" }
 mz-time = { path = "../mz-time" }
+mz-vector = { path = "../mz-vector" }
 
 [dev-dependencies]
 mz-testkit = { path = "../mz-testkit" }

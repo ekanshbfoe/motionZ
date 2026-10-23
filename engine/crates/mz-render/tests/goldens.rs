@@ -6,6 +6,7 @@ use std::sync::Arc;
 use mz_gpu::egl::{EglContext, Target};
 use mz_gpu::Gpu;
 use mz_model::content::{Content, Geometry, MediaContent, ShapeContent};
+use mz_model::effect::Param;
 use mz_model::paint::{Fill, Fit};
 use mz_model::*;
 use mz_render::{ImageProvider, RenderRequest, Renderer};
@@ -132,4 +133,133 @@ fn letterboxes_into_other_aspect() {
     assert_eq!(img.get(80, 10), [0, 0, 0, 0]);
     assert_eq!(img.get(80, 150), [0, 0, 0, 0]);
     assert_eq!(img.get(2, 80)[3], 255);
+}
+
+fn shape(name: &str, geometry: Geometry, at: (f32, f32), color: Color) -> Element {
+    let mut e = Element::new(
+        name,
+        Lifespan::new(0, 2000),
+        Content::Shape(ShapeContent {
+            geometry,
+            fill: Fill::solid(color),
+        }),
+    );
+    e.transform.position = Track::fixed(Vec3::new(at.0, at.1, 0.0));
+    e
+}
+
+fn parametric(id: &str, size: f32, params: &[(&str, f32)]) -> Geometry {
+    let mut p: std::collections::BTreeMap<String, Param> = params
+        .iter()
+        .map(|(k, v)| (k.to_string(), Param::Float(Track::fixed(*v))))
+        .collect();
+    p.insert(
+        "size".into(),
+        Param::Vec2(Track::fixed(Vec2::new(size, size))),
+    );
+    Geometry::Parametric {
+        shape: id.into(),
+        params: p,
+    }
+}
+
+#[test]
+fn vector_shapes_with_msaa() {
+    let ctx = EglContext::new(Target::Headless).unwrap();
+    let gpu = unsafe { Gpu::new(|n| ctx.get_proc_address(n)) }.unwrap();
+    let mut r = Renderer::new(gpu);
+    let mut doc = Document::new("shapes", 480, 270, FrameRate::FPS_30, 2000, 0, "test");
+    doc.root.background = Color::rgba(0.08, 0.08, 0.1, 1.0);
+    let mut rr = shape(
+        "rounded",
+        Geometry::Rect {
+            size: Track::fixed(Vec2::new(90.0, 60.0)),
+            radius: Track::fixed(14.0),
+        },
+        (70.0, 70.0),
+        Color::rgba(0.48, 0.42, 0.95, 1.0),
+    );
+    rr.transform.rotation = Track::fixed(20.0);
+    let mut bubble = shape(
+        "bubble",
+        parametric("bubble", 100.0, &[("tail", 0.25)]),
+        (400.0, 200.0),
+        Color::WHITE,
+    );
+    bubble.decorations.stroke = Some(mz_model::paint::Stroke::solid(
+        Color::rgba(1.0, 0.3, 0.4, 1.0),
+        4.0,
+    ));
+    let mut wave = shape(
+        "wave",
+        parametric("wave", 140.0, &[("cycles", 2.5)]),
+        (240.0, 225.0),
+        Color::TRANSPARENT,
+    );
+    if let Content::Shape(s) = &mut wave.content {
+        s.fill = Fill::None;
+    }
+    wave.decorations.stroke = Some(mz_model::paint::Stroke::solid(
+        Color::rgba(0.3, 0.9, 0.7, 1.0),
+        6.0,
+    ));
+    doc.root.elements = vec![
+        Arc::new(rr),
+        Arc::new(shape(
+            "star",
+            parametric("star", 100.0, &[("points", 5.0), ("inner", 0.42)]),
+            (190.0, 70.0),
+            Color::rgba(1.0, 0.8, 0.25, 1.0),
+        )),
+        Arc::new(shape(
+            "ring",
+            parametric("ring", 90.0, &[("inner", 0.55)]),
+            (300.0, 70.0),
+            Color::rgba(0.25, 0.65, 1.0, 1.0),
+        )),
+        Arc::new(shape(
+            "heart",
+            parametric("heart", 90.0, &[]),
+            (410.0, 70.0),
+            Color::rgba(1.0, 0.3, 0.45, 1.0),
+        )),
+        Arc::new(shape(
+            "gear",
+            parametric("gear", 100.0, &[("teeth", 12.0)]),
+            (80.0, 200.0),
+            Color::rgba(0.7, 0.7, 0.75, 1.0),
+        )),
+        Arc::new(shape(
+            "ellipse",
+            Geometry::Ellipse {
+                size: Track::fixed(Vec2::new(110.0, 60.0)),
+            },
+            (220.0, 160.0),
+            Color::rgba(0.9, 0.5, 0.2, 0.7),
+        )),
+        Arc::new(bubble),
+        Arc::new(wave),
+    ];
+    let req = RenderRequest {
+        document: &doc,
+        scene: &doc.root,
+        time: 0.0,
+        output: (480, 270),
+    };
+    let px = r.render_to_rgba8(&req, &mut Checker).unwrap();
+    let img = Rgba8Image {
+        width: 480,
+        height: 270,
+        pixels: px,
+    };
+    // The ring's centre is empty (hole), its band is blue.
+    assert!(img.get(300, 70)[2] < 60, "{:?}", img.get(300, 70));
+    assert!(img.get(300 + 37, 70)[2] > 200);
+    assert_golden(
+        Path::new(env!("CARGO_MANIFEST_DIR")),
+        "host",
+        "vector_shapes",
+        &img,
+        Tolerance::EXACT_ISH,
+    );
 }

@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
-use mz_gpu::{BlendState, Format, Gpu, GpuError, RenderTarget, Texture};
-use mz_model::content::{Content, Geometry};
+use mz_gpu::{BlendState, Format, Gpu, GpuError, MsaaTarget, RenderTarget, Texture};
+use mz_model::content::Content;
 use mz_model::paint::{Fill, Fit};
 use mz_model::{Affine2, Color, Document, Id, MediaKind, Scene, Vec2};
 
@@ -68,6 +68,9 @@ pub struct FrameStats {
 pub struct Renderer {
     pub gpu: Gpu,
     images: HashMap<Id, Texture>,
+    /// Multisampling for the composite (0 = off). Export keeps the default; preview follows the device policy.
+    msaa_samples: u32,
+    msaa: Option<MsaaTarget>,
 }
 
 impl Renderer {
@@ -75,7 +78,48 @@ impl Renderer {
         Renderer {
             gpu,
             images: HashMap::new(),
+            msaa_samples: 4,
+            msaa: None,
         }
+    }
+
+    pub fn set_msaa(&mut self, samples: u32) {
+        if samples != self.msaa_samples {
+            self.msaa_samples = samples;
+            if let Some(m) = self.msaa.take() {
+                self.gpu.delete_msaa_target(m);
+            }
+        }
+    }
+
+    /// Binds the multisampled composite target for `size` when enabled and supported.
+    fn bind_msaa(&mut self, size: (u32, u32)) -> bool {
+        if self.msaa_samples < 2 || self.gpu.caps().max_samples < 2 {
+            return false;
+        }
+        if self
+            .msaa
+            .as_ref()
+            .is_none_or(|m| (m.width, m.height) != size)
+        {
+            if let Some(m) = self.msaa.take() {
+                self.gpu.delete_msaa_target(m);
+            }
+            match self
+                .gpu
+                .create_msaa_target(size.0, size.1, self.msaa_samples, Format::Rgba8)
+            {
+                Ok(m) => self.msaa = Some(m),
+                Err(_) => {
+                    // Unsupported: fall back to drawing without multisampling from now on.
+                    self.msaa_samples = 0;
+                    return false;
+                }
+            }
+        }
+        let m = self.msaa.as_ref().unwrap();
+        self.gpu.bind_msaa(m);
+        true
     }
 
     /// Renders into `target`, or into the bound window when `target` is `None`.
@@ -88,7 +132,10 @@ impl Renderer {
         let mut stats = FrameStats::default();
         let scene = req.scene;
         let (ow, oh) = req.output;
-        self.gpu.bind_target(target, req.output);
+        let multisampled = self.bind_msaa(req.output);
+        if !multisampled {
+            self.gpu.bind_target(target, req.output);
+        }
         // Letterbox: scale scene px to output px uniformly, centred; outside is transparent.
         let k = (ow as f32 / scene.width as f32).min(oh as f32 / scene.height as f32);
         let ox = (ow as f32 - scene.width as f32 * k) / 2.0;
@@ -113,14 +160,38 @@ impl Renderer {
             let ctx = el.ctx_at(req.time);
             match &el.content {
                 Content::Shape(s) => {
-                    let Geometry::Rect { size, .. } = &s.geometry else {
-                        continue;
-                    };
-                    let size = size.sample(ctx);
+                    let (path, even_odd) = mz_vector::geometry_path(&s.geometry, ctx);
+                    // Flatten finely enough for a quarter-pixel error at the on-screen size.
+                    let screen_scale = m.determinant().abs().sqrt().max(1e-3);
+                    let tolerance = 0.25 / screen_scale;
                     if let Some(rgba) = solid(&s.fill, ctx, w.opacity) {
-                        self.gpu
-                            .fill_quad(affine6(centred(m, size)), rgba, BlendState::Over);
+                        let mesh = mz_vector::fill(&path, even_odd, tolerance);
+                        self.gpu.draw_mesh(
+                            &mesh.positions,
+                            &mesh.indices,
+                            affine6(m),
+                            rgba,
+                            BlendState::Over,
+                        );
                         stats.layers_drawn += 1;
+                    }
+                    if let Some(st) = &el.decorations.stroke {
+                        let c = st.color.sample(ctx);
+                        let a = (c.a * w.opacity).clamp(0.0, 1.0);
+                        let style = mz_vector::StrokeStyle {
+                            width: st.width.sample(ctx),
+                            cap: st.cap,
+                            join: st.join,
+                            miter_limit: 4.0,
+                        };
+                        let mesh = mz_vector::stroke(&path, style, tolerance);
+                        self.gpu.draw_mesh(
+                            &mesh.positions,
+                            &mesh.indices,
+                            affine6(m),
+                            [c.r * a, c.g * a, c.b * a, a],
+                            BlendState::Over,
+                        );
                     }
                 }
                 Content::Media(media)
@@ -176,6 +247,12 @@ impl Renderer {
                 }
                 _ => {}
             }
+        }
+        if multisampled {
+            if let Some(msaa) = self.msaa.as_ref() {
+                self.gpu.resolve(msaa, target);
+            }
+            self.gpu.bind_target(target, req.output);
         }
         Ok(stats)
     }

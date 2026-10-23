@@ -1060,6 +1060,7 @@ dependencies = [
  "mz-model",
  "mz-testkit",
  "mz-time",
+ "mz-vector",
 ]
 
 [[package]]
