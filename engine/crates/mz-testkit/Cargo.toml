@@ -1,0 +1,11 @@
+[package]
+name = "mz-testkit"
+description = "Test support: golden-image comparison and synthetic fixtures for engine tests."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+png = "0.17"

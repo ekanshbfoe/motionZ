@@ -27,3 +27,6 @@ local.properties
 
 # Rust
 engine/target/
+
+# Golden failures written by mz-testkit
+**/target-golden-failures/

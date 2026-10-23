@@ -7,6 +7,7 @@ Every direct dependency, with its licence and why it was chosen (ADR-0013). Tran
 | Crate | Version | Licence | Used by | Why |
 |---|---|---|---|---|
 | flutter_rust_bridge | =2.13.0 | MIT | mz-ffi | Generated Dart↔Rust bindings, streams and async (ADR-0002) |
+| png | 0.17 | MIT/Apache-2.0 | mz-testkit (tests only) | Reads and writes golden images |
 
 ## Dart / Flutter (app)
 
