@@ -11,7 +11,8 @@ Updated at the end of every work session (PLAN.md §0).
 | P3 Engine foundations | ✓ 2026-10-23 | n/a | mz-time, mz-model, mz-format, mz-edit: 94 tests, 86% line coverage |
 | P4 GPU core and preview surface | ✓ 2026-10-23 | ✓ smoke (2 virtual) | mz-gpu (EGL + GLES3, Mesa host goldens), mz-render v0, mz-player v0, SurfaceProducer bridge; 165–196 frames in 3 s on SwiftShader |
 | P5 Media and MVP export | ✓ code (FFmpeg path pending) | ◐ export ✓ on API 26 (90/90 frames, PTS within 1 µs); decode queued | mz-media (probe, frame-accurate decoder, YUV fallback), mz-export (plan, MediaCodec+muxer), API-26 symbol gate |
-| P6 Dynamic performance | in progress | — | |
+| P6 Dynamic performance | ◐ host ✓ (tiling, segment resume, foreground service moved to P12) | pending (physical pair running) | mz-perf scores/policy/governor; Kotlin DeviceProbe + thermal/trim; scaled preview with refine-on-idle; GPU benchmark; proxy policy, LRU index and transcoding |
+| P7 Player and audio | ◐ host ✓ | queued | mz-audio mixer (sinc, ramps, fades, limiter, block-size independent), PCM caches, Android audio decode, AAC export track, AAudio output as master clock, A/V sync fixture + analysis |
 
 ## Device findings
 - 2026-10-23: `AMediaCodec_getName` is API 28+; a strong import made `libmz_ffi.so` fail to load on API 26. Now resolved at runtime, and `tools/check-android-symbols.sh` blocks such imports at build time.
@@ -34,4 +35,5 @@ Updated at the end of every work session (PLAN.md §0).
 - Verified raw TCP through a Cloudflare quick tunnel with no account; phone scripts use it.
 - P3: own easing family and simplex noise; frame starts round up so every frame round-trips at 29.97 fps; canonical JSON with byte-stable re-encode; crash-safe saves with `.bak` fallback; `.mzp` packages with zip-slip and hash checks; snapshot undo with byte budget and drag coalescing.
 - Disk: `/data` filled up (20 GB). Moved decompiler output to `/opt/motion-analysis` (symlinked) and cut dev debug info; 4.4 GB free now.
+- P6/P7 design notes: export never sees device knobs (QualityPolicy::export); preview renders at the governor scale into an offscreen target and upscales, refining to full resolution when paused. Audio is decoded once into 16-bit PCM caches for sample-accurate random access; the mixer evaluates gains and positions on an absolute 10 ms grid so preview and export samples are identical.
 - Replaced FRB's cargokit with a cargo-ndk Gradle task (ADR-0002) after cargokit's armv7 C-compiler setup failed.
