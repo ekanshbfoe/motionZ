@@ -6,6 +6,9 @@
 //!
 //! P4 uses a monotonic clock as the playback clock; P7 replaces it with the audio clock.
 
+pub mod audio_clock;
+#[cfg(target_os = "android")]
+pub mod audio_out;
 mod stats;
 mod thread;
 

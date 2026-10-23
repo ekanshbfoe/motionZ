@@ -61,6 +61,12 @@ pub struct PlayerStats {
     pub preview_scale: f32,
     /// How often the governor changed the scale.
     pub scale_changes: u32,
+    /// Playback is clocked by the audio device.
+    pub audio_active: bool,
+    pub audio_underruns: u32,
+    /// |frame time − heard audio time| at present, ms (mean and 95th percentile).
+    pub av_offset_ms_mean: f32,
+    pub av_offset_ms_p95: f32,
     pub gpu_renderer: String,
     pub gpu_max_texture_size: u32,
     pub gpu_half_float: bool,

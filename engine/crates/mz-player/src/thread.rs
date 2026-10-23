@@ -6,7 +6,10 @@ use std::time::{Duration, Instant};
 
 use mz_gpu::egl::{EglContext, Target};
 use mz_gpu::{Format, Gpu, RenderTarget};
-use mz_model::Document;
+use std::collections::HashMap;
+use std::path::PathBuf;
+
+use mz_model::{Document, Id};
 use mz_perf::{Governor, GovernorConfig, Knobs};
 use mz_render::{ImageProvider, NoImages, RenderRequest, Renderer};
 
@@ -48,6 +51,7 @@ enum Cmd {
     Seek(f64),
     Resize(u32, u32),
     Policy(Knobs),
+    AudioSources(HashMap<Id, PathBuf>),
     /// Reads one pixel (top-down coordinates) of the next rendered frame.
     Probe(u32, u32, Sender<[u8; 4]>),
     Quit,
@@ -115,6 +119,11 @@ impl Player {
         self.send(Cmd::Seek(ms))
     }
 
+    /// Decoded-audio caches for the document's media (enables audio playback and the audio clock).
+    pub fn set_audio_sources(&self, sources: HashMap<Id, PathBuf>) -> Result<(), PlayerError> {
+        self.send(Cmd::AudioSources(sources))
+    }
+
     /// Applies new preview knobs (device profile, heat or memory pressure changed).
     pub fn set_policy(&self, knobs: Knobs) -> Result<(), PlayerError> {
         self.send(Cmd::Policy(knobs))
@@ -168,6 +177,10 @@ struct Loop {
     /// Reduced-resolution render target used while the governor scale is below 1.
     work: Option<RenderTarget>,
     scale_changes: u32,
+    audio_sources: HashMap<Id, PathBuf>,
+    #[cfg(target_os = "android")]
+    audio: Option<crate::audio_out::AudioOut>,
+    av_offsets: FrameTimes,
 }
 
 impl Loop {
@@ -234,10 +247,18 @@ impl Loop {
             ),
             work: None,
             scale_changes: 0,
+            audio_sources: HashMap::new(),
+            #[cfg(target_os = "android")]
+            audio: None,
+            av_offsets: FrameTimes::default(),
         })
     }
 
     fn now_ms(&self) -> f64 {
+        #[cfg(target_os = "android")]
+        if let (true, Some(a)) = (self.playing, &self.audio) {
+            return a.now_ms();
+        }
         if self.playing {
             self.base_ms + self.anchor.elapsed().as_secs_f64() * 1000.0
         } else {
@@ -278,22 +299,30 @@ impl Loop {
             Cmd::Document(d) => {
                 self.doc = Some(d);
                 self.dirty = true;
+                self.restart_audio();
             }
             Cmd::Play => {
                 if !self.playing {
                     self.anchor = Instant::now();
                     self.playing = true;
+                    self.restart_audio();
                 }
             }
             Cmd::Pause => {
                 self.base_ms = self.now_ms();
                 self.playing = false;
                 self.dirty = true;
+                self.stop_audio();
             }
             Cmd::Seek(ms) => {
                 self.base_ms = ms.max(0.0);
                 self.anchor = Instant::now();
                 self.dirty = true;
+                self.restart_audio();
+            }
+            Cmd::AudioSources(src) => {
+                self.audio_sources = src;
+                self.restart_audio();
             }
             Cmd::Resize(w, h) => {
                 self.size = (w.max(1), h.max(1));
@@ -338,6 +367,7 @@ impl Loop {
             t %= duration;
             self.base_ms = t;
             self.anchor = Instant::now();
+            self.restart_audio();
         }
         if let Some((w, h)) = self.ctx.surface_size() {
             self.size = (w as u32, h as u32);
@@ -361,6 +391,10 @@ impl Loop {
             self.renderer.gpu.finish();
         }
         let work_ms = started.elapsed().as_secs_f32() * 1000.0;
+        #[cfg(target_os = "android")]
+        if let (true, Some(a)) = (self.playing, &self.audio) {
+            self.av_offsets.push((t - a.now_ms()).abs() as f32);
+        }
         if self.playing && self.governor.frame(work_ms).is_some() {
             self.scale_changes += 1;
         }
@@ -394,6 +428,41 @@ impl Loop {
             s.output = self.size;
             s.preview_scale = scale;
             s.scale_changes = self.scale_changes;
+            s.av_offset_ms_mean = self.av_offsets.mean();
+            s.av_offset_ms_p95 = self.av_offsets.percentile(95.0);
+            #[cfg(target_os = "android")]
+            {
+                s.audio_active = self.audio.is_some();
+                s.audio_underruns = self.audio.as_ref().map_or(0, |a| a.underruns());
+            }
+        }
+    }
+
+    /// (Re)starts audio at the playhead when playing a document that has audio sources.
+    fn restart_audio(&mut self) {
+        self.stop_audio();
+        #[cfg(target_os = "android")]
+        if self.playing && !self.audio_sources.is_empty() {
+            if let Some(doc) = &self.doc {
+                if mz_audio::mixer::has_audio(doc) {
+                    let at = self.base_ms;
+                    match crate::audio_out::AudioOut::start(doc.clone(), &self.audio_sources, at) {
+                        Ok(a) => self.audio = Some(a),
+                        Err(e) => {
+                            if let Ok(mut s) = self.stats.lock() {
+                                s.last_error = Some(format!("audio: {e}"));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    fn stop_audio(&mut self) {
+        #[cfg(target_os = "android")]
+        {
+            self.audio = None;
         }
     }
 

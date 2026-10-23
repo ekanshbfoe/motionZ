@@ -1,0 +1,205 @@
+//! Preview audio output on Android: an AAudio low-latency stream whose callback only copies from
+//! a lock-free ring; a producer thread renders mixer blocks ahead into the ring. The stream's
+//! timestamps are the master clock (spec 12 §7.3).
+
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU32, Ordering};
+use std::sync::{Arc, Mutex};
+use std::thread::JoinHandle;
+use std::time::Duration;
+
+use mz_audio::mixer::Mixer;
+use mz_audio::pcmfile::PcmFile;
+use mz_audio::source::PcmFileProvider;
+use mz_audio::{CHANNELS, RATE};
+use mz_model::{Document, Id};
+use ndk::audio::{
+    AudioCallbackResult, AudioDirection, AudioFormat, AudioPerformanceMode, AudioSharingMode,
+    AudioStream, AudioStreamBuilder, Clockid,
+};
+
+use crate::audio_clock::{heard_timeline_ms, written_timeline_ms, DeviceTimestamp};
+
+/// Frames the producer keeps queued ahead of the device (≈ 60 ms).
+const AHEAD: usize = 2880;
+const BLOCK: usize = 480;
+
+struct Shared {
+    start_frame: AtomicI64,
+    running: AtomicBool,
+    underruns: AtomicU32,
+}
+
+pub struct AudioOut {
+    stream: AudioStream,
+    shared: Arc<Shared>,
+    producer: Option<JoinHandle<()>>,
+}
+
+fn monotonic_ns() -> i64 {
+    let mut ts = libc_timespec {
+        tv_sec: 0,
+        tv_nsec: 0,
+    };
+    unsafe { clock_gettime(1, &mut ts) };
+    ts.tv_sec * 1_000_000_000 + ts.tv_nsec
+}
+
+#[repr(C)]
+struct libc_timespec {
+    tv_sec: i64,
+    tv_nsec: i64,
+}
+
+extern "C" {
+    fn clock_gettime(clk: i32, ts: *mut libc_timespec) -> i32;
+}
+
+/// Renders mixer blocks into the ring while it has room.
+fn fill(
+    doc: &Document,
+    tx: &mut rtrb::Producer<f32>,
+    mixer: &mut Mixer,
+    next: &mut i64,
+    block: &mut [f32],
+    provider: &mut PcmFileProvider,
+) {
+    while tx.slots() >= BLOCK * CHANNELS {
+        mixer.render(doc, *next, block, provider);
+        if let Ok(chunk) = tx.write_chunk_uninit(BLOCK * CHANNELS) {
+            chunk.fill_from_iter(block.iter().copied());
+        }
+        *next += BLOCK as i64;
+    }
+}
+
+impl AudioOut {
+    /// Starts playing `doc` from timeline time `from_ms`, reading audio from the given PCM caches.
+    pub fn start(
+        doc: Arc<Document>,
+        sources: &HashMap<Id, PathBuf>,
+        from_ms: f64,
+    ) -> Result<AudioOut, String> {
+        let mut provider = PcmFileProvider::default();
+        for (id, p) in sources {
+            provider
+                .files
+                .insert(*id, PcmFile::open(p).map_err(|e| e.to_string())?);
+        }
+        let (mut tx, mut rx) = rtrb::RingBuffer::<f32>::new(AHEAD * CHANNELS * 2);
+        let start_frame = (from_ms * RATE as f64 / 1000.0).round() as i64;
+        let shared = Arc::new(Shared {
+            start_frame: AtomicI64::new(start_frame),
+            running: AtomicBool::new(true),
+            underruns: AtomicU32::new(0),
+        });
+        let cb_shared = shared.clone();
+        let stream = AudioStreamBuilder::new()
+            .map_err(|e| format!("AAudio builder: {e:?}"))?
+            .direction(AudioDirection::Output)
+            .format(AudioFormat::PCM_Float)
+            .channel_count(CHANNELS as i32)
+            .sample_rate(RATE as i32)
+            .performance_mode(AudioPerformanceMode::LowLatency)
+            .sharing_mode(AudioSharingMode::Shared)
+            .data_callback(Box::new(
+                move |_s: &AudioStream, data: *mut std::ffi::c_void, frames: i32| {
+                    let out = unsafe {
+                        std::slice::from_raw_parts_mut(data as *mut f32, frames as usize * CHANNELS)
+                    };
+                    let mut filled = 0;
+                    if let Ok(chunk) = rx.read_chunk(out.len().min(rx.slots())) {
+                        let (a, b) = chunk.as_slices();
+                        out[..a.len()].copy_from_slice(a);
+                        out[a.len()..a.len() + b.len()].copy_from_slice(b);
+                        filled = a.len() + b.len();
+                        chunk.commit_all();
+                    }
+                    if filled < out.len() {
+                        out[filled..].fill(0.0);
+                        if cb_shared.running.load(Ordering::Relaxed) {
+                            cb_shared.underruns.fetch_add(1, Ordering::Relaxed);
+                        }
+                    }
+                    AudioCallbackResult::Continue
+                },
+            ))
+            .open_stream()
+            .map_err(|e| format!("AAudio open: {e:?}"))?;
+        // Pre-fill before starting so the first callback has audio.
+        let mut mixer = Mixer::new();
+        let mut next = start_frame;
+        let mut block = vec![0.0f32; BLOCK * CHANNELS];
+        fill(
+            &doc,
+            &mut tx,
+            &mut mixer,
+            &mut next,
+            &mut block,
+            &mut provider,
+        );
+        stream
+            .request_start()
+            .map_err(|e| format!("AAudio start: {e:?}"))?;
+        let th_shared = shared.clone();
+        let producer = std::thread::Builder::new()
+            .name("mz-audio".into())
+            .spawn(move || {
+                while th_shared.running.load(Ordering::Relaxed) {
+                    fill(
+                        &doc,
+                        &mut tx,
+                        &mut mixer,
+                        &mut next,
+                        &mut block,
+                        &mut provider,
+                    );
+                    std::thread::sleep(Duration::from_millis(5));
+                }
+            })
+            .map_err(|e| e.to_string())?;
+        Ok(AudioOut {
+            stream,
+            shared,
+            producer: Some(producer),
+        })
+    }
+
+    /// Timeline time (ms) of the sample the listener hears now.
+    pub fn now_ms(&self) -> f64 {
+        let start = self.shared.start_frame.load(Ordering::Relaxed);
+        match self.stream.timestamp(Clockid::Monotonic) {
+            Ok(ts) => heard_timeline_ms(
+                start,
+                DeviceTimestamp {
+                    frame_position: ts.frame_position,
+                    time_ns: ts.time_nanoseconds,
+                },
+                monotonic_ns(),
+            ),
+            Err(_) => written_timeline_ms(
+                start,
+                self.stream.frames_read(),
+                self.stream.buffer_size_in_frames() as i64,
+            ),
+        }
+    }
+
+    pub fn underruns(&self) -> u32 {
+        self.shared.underruns.load(Ordering::Relaxed)
+    }
+}
+
+impl Drop for AudioOut {
+    fn drop(&mut self) {
+        self.shared.running.store(false, Ordering::Relaxed);
+        let _ = self.stream.request_stop();
+        if let Some(t) = self.producer.take() {
+            let _ = t.join();
+        }
+    }
+}
+
+/// Media id → decoded PCM cache paths, shared with the render thread.
+pub type AudioSources = Arc<Mutex<HashMap<Id, PathBuf>>>;
