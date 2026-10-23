@@ -10,6 +10,7 @@ use crate::android::ndkmedia::{
     Codec, Extractor, MediaError, Output, Seek, BUFFER_FLAG_END_OF_STREAM,
 };
 use crate::select::{Decision, FrameSelector};
+use crate::yuv::{yuv420_to_rgba, Matrix, Plane};
 
 /// How far ahead a request may be before seeking is cheaper than decoding forward.
 const SEEK_AHEAD_US: i64 = 2_000_000;
@@ -17,12 +18,22 @@ const IO_TIMEOUT: Duration = Duration::from_millis(10);
 const IMAGE_TIMEOUT: Duration = Duration::from_millis(500);
 const MAX_STALL: Duration = Duration::from_secs(5);
 
+/// How decoded pictures reach the GPU.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ReaderMode {
+    /// `PRIVATE` buffers imported as external textures (zero copy).
+    Hardware,
+    /// `YUV_420_888` buffers converted on the CPU and uploaded (devices that reject the above).
+    CpuYuv,
+}
+
 /// A decoded frame. The hardware buffer stays valid while this lives.
 pub struct DecodedFrame {
     pub image: Image,
     pub pts_us: i64,
     pub width: u32,
     pub height: u32,
+    pub mode: ReaderMode,
 }
 
 impl DecodedFrame {
@@ -30,6 +41,43 @@ impl DecodedFrame {
         self.image
             .hardware_buffer()
             .map_err(|e| MediaError(format!("hardware buffer: {e:?}")))
+    }
+
+    /// Converts a `CpuYuv` frame to RGBA8 into `out` (resized as needed).
+    pub fn to_rgba(
+        &self,
+        matrix: Matrix,
+        full_range: bool,
+        out: &mut Vec<u8>,
+    ) -> Result<(), MediaError> {
+        let err =
+            |what: &str, e: ndk::media_error::MediaError| MediaError(format!("{what}: {e:?}"));
+        let plane = |i: i32| -> Result<Plane<'_>, MediaError> {
+            Ok(Plane {
+                data: self.image.plane_data(i).map_err(|e| err("plane data", e))?,
+                row_stride: self
+                    .image
+                    .plane_row_stride(i)
+                    .map_err(|e| err("row stride", e))? as usize,
+                pixel_stride: self
+                    .image
+                    .plane_pixel_stride(i)
+                    .map_err(|e| err("pixel stride", e))? as usize,
+            })
+        };
+        let (w, h) = (self.width as usize, self.height as usize);
+        out.resize(w * h * 4, 0);
+        yuv420_to_rgba(
+            plane(0)?,
+            plane(1)?,
+            plane(2)?,
+            w,
+            h,
+            matrix,
+            full_range,
+            out,
+        );
+        Ok(())
     }
 }
 
@@ -47,6 +95,9 @@ pub struct VideoDecoder {
     /// pts of the last frame handed out.
     last_pts: Option<i64>,
     current: Option<DecodedFrame>,
+    mode: ReaderMode,
+    pub matrix: Matrix,
+    pub full_range: bool,
 }
 
 impl VideoDecoder {
@@ -64,15 +115,25 @@ impl VideoDecoder {
         let mime = format.str("mime").unwrap_or_default().to_owned();
         let width = format.i32("width").unwrap_or(0).max(1) as u32;
         let height = format.i32("height").unwrap_or(0).max(1) as u32;
+        let matrix = Matrix::from_standard(format.i32("color-standard"), height);
+        let full_range = format.i32("color-range") == Some(1);
         extractor.select(track)?;
-        let reader = ImageReader::new_with_usage(
+        // Zero copy where the platform allows it; some (e.g. API 26 emulators) reject PRIVATE
+        // readers, so fall back to CPU-readable YUV.
+        let (reader, mode) = match ImageReader::new_with_usage(
             width as i32,
             height as i32,
             ImageFormat::PRIVATE,
             HardwareBufferUsage::GPU_SAMPLED_IMAGE,
             4,
-        )
-        .map_err(|e| MediaError(format!("ImageReader: {e:?}")))?;
+        ) {
+            Ok(r) => (r, ReaderMode::Hardware),
+            Err(_) => (
+                ImageReader::new(width as i32, height as i32, ImageFormat::YUV_420_888, 4)
+                    .map_err(|e| MediaError(format!("ImageReader: {e:?}")))?,
+                ReaderMode::CpuYuv,
+            ),
+        };
         let window = reader
             .window()
             .map_err(|e| MediaError(format!("ImageReader window: {e:?}")))?;
@@ -91,7 +152,14 @@ impl VideoDecoder {
             pending: None,
             last_pts: None,
             current: None,
+            mode,
+            matrix,
+            full_range,
         })
+    }
+
+    pub fn mode(&self) -> ReaderMode {
+        self.mode
     }
 
     pub fn codec_name(&self) -> String {
@@ -191,6 +259,7 @@ impl VideoDecoder {
             pts_us,
             width: self.width,
             height: self.height,
+            mode: self.mode,
         });
         Ok(self.current.as_ref().unwrap())
     }

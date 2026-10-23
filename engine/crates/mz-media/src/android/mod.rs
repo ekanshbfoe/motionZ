@@ -5,6 +5,6 @@ pub mod ndkmedia;
 mod probe;
 mod provider;
 
-pub use decoder::{DecodedFrame, VideoDecoder};
+pub use decoder::{DecodedFrame, ReaderMode, VideoDecoder};
 pub use probe::probe;
 pub use provider::AndroidMediaProvider;

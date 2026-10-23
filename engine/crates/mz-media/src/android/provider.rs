@@ -8,13 +8,15 @@ use mz_gpu::{Gpu, Texture};
 use mz_model::Id;
 use mz_render::ImageProvider;
 
-use crate::android::decoder::VideoDecoder;
+use crate::android::decoder::{ReaderMode, VideoDecoder};
 
 pub struct AndroidMediaProvider {
     paths: HashMap<Id, PathBuf>,
     decoders: HashMap<Id, VideoDecoder>,
     imported: HashMap<Id, ImportedFrame>,
     importer: HardwareBufferImporter,
+    /// Uploaded textures and scratch buffers for the CPU (YUV) fallback.
+    uploads: HashMap<Id, (Texture, Vec<u8>)>,
     pub errors: Vec<String>,
 }
 
@@ -25,6 +27,7 @@ impl AndroidMediaProvider {
             decoders: HashMap::new(),
             imported: HashMap::new(),
             importer,
+            uploads: HashMap::new(),
             errors: Vec::new(),
         }
     }
@@ -33,6 +36,9 @@ impl AndroidMediaProvider {
     pub fn release(&mut self, gpu: &Gpu) {
         for (_, f) in self.imported.drain() {
             self.importer.release(gpu, f);
+        }
+        for (_, (t, _)) in self.uploads.drain() {
+            unsafe { glow::HasContext::delete_texture(gpu.gl(), raw_of(&t)) };
         }
     }
 }
@@ -56,6 +62,7 @@ impl ImageProvider for AndroidMediaProvider {
             }
         }
         let dec = self.decoders.get_mut(&media)?;
+        let (matrix, full) = (dec.matrix, dec.full_range);
         let frame = match dec.frame_at((media_time_ms * 1000.0).round() as i64) {
             Ok(f) => f,
             Err(e) => {
@@ -63,6 +70,32 @@ impl ImageProvider for AndroidMediaProvider {
                 return None;
             }
         };
+        if frame.mode == ReaderMode::CpuYuv {
+            let (w, h) = (frame.width, frame.height);
+            let entry = self.uploads.entry(media);
+            let slot = match entry {
+                std::collections::hash_map::Entry::Occupied(o) => o.into_mut(),
+                std::collections::hash_map::Entry::Vacant(v) => {
+                    let tex = match gpu.upload_rgba8(w, h, &vec![0; (w * h * 4) as usize], true) {
+                        Ok(t) => t,
+                        Err(e) => {
+                            self.errors.push(e.to_string());
+                            return None;
+                        }
+                    };
+                    v.insert((tex, Vec::new()))
+                }
+            };
+            if let Err(e) = frame.to_rgba(matrix, full, &mut slot.1) {
+                self.errors.push(e.to_string());
+                return None;
+            }
+            if let Err(e) = gpu.update_rgba8(&slot.0, &slot.1) {
+                self.errors.push(e.to_string());
+                return None;
+            }
+            return Some(slot.0.clone());
+        }
         let hb = frame.hardware_buffer().ok()?;
         let (w, h) = (frame.width, frame.height);
         if let Some(old) = self.imported.remove(&media) {
@@ -81,4 +114,8 @@ impl ImageProvider for AndroidMediaProvider {
             }
         }
     }
+}
+
+fn raw_of(t: &Texture) -> glow::Texture {
+    t.raw()
 }

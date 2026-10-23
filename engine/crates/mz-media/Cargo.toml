@@ -17,3 +17,4 @@ mz-time = { path = "../mz-time" }
 ndk = { version = "0.9", features = ["media", "api-level-26"] }
 ndk-sys = "0.6"
 libloading = "0.8"
+glow = "0.16"
