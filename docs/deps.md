@@ -14,6 +14,9 @@ Every direct dependency, with its licence and why it was chosen (ADR-0013). Tran
 | serde_path_to_error | 0.1 | MIT/Apache-2.0 | mz-format | Reports the JSON path of a decoding error |
 | sha2 | 0.10 | MIT/Apache-2.0 | mz-format | Content hashes for media (ADR-0010) |
 | zip | 2 (deflate only) | MIT | mz-format | `.mzp` packages |
+| glow | 0.16 | MIT/Apache-2.0/Zlib | mz-gpu | Thin OpenGL ES 3 bindings (ADR-0003) |
+| khronos-egl | 6 (dynamic) | MIT/Apache-2.0 | mz-gpu | EGL contexts on Android and on the host (Mesa) |
+| libloading | 0.8 | ISC | mz-gpu | Loads libEGL at runtime |
 | proptest | 1 | MIT/Apache-2.0 | dev-dependency | Property tests for time maths, easing and format round-trips |
 
 ## Dart / Flutter (app)
