@@ -5,6 +5,8 @@ use anyhow::{bail, Result};
 
 pub struct ExportSummary {
     pub frames: u32,
+    /// Audio frames (48 kHz) written; 0 when the export has no audio track.
+    pub audio_frames: u64,
     pub encoder: String,
     pub elapsed_ms: u64,
     pub bytes: u64,
@@ -23,6 +25,14 @@ pub struct VideoProbe {
     pub hdr: bool,
 }
 
+pub struct AvSyncReport {
+    pub flashes_ms: Vec<f64>,
+    pub onsets_ms: Vec<f64>,
+    /// Onset minus flash for each flash, ms.
+    pub offsets_ms: Vec<f64>,
+    pub max_abs_offset_ms: f64,
+}
+
 pub struct PtsSummary {
     pub frames: u32,
     pub expected_frames: u32,
@@ -37,18 +47,21 @@ mod imp {
     use std::path::Path;
 
     use anyhow::{anyhow, Result};
+    use mz_audio::pcmfile::{PcmFile, PcmWriter};
+    use mz_audio::source::PcmSource;
     use mz_export::android::{
-        decode_frames_rgba, export_mp4, sample_times_us, video_document, ExportReport,
+        decode_frames_rgba, export_mp4, sample_times_us, video_document, ExportReport, MediaFiles,
     };
-    use mz_export::verify::{check_pts, psnr_rgb};
+    use mz_export::verify::{av_offsets_ms, check_pts, flash_times_ms, onset_times_ms, psnr_rgb};
     use mz_export::ExportSettings;
     use mz_gpu::egl::{EglContext, Target};
     use mz_gpu::Gpu;
+    use mz_media::android::decode_audio_to_pcm;
     use mz_render::{NoImages, RenderRequest, Renderer};
     use mz_time::FrameRate;
 
-    use super::{ExportSummary, PtsSummary, VideoProbe};
-    use crate::demo::demo_document;
+    use super::{AvSyncReport, ExportSummary, PtsSummary, VideoProbe};
+    use crate::demo::{av_sync_document, beep_samples, demo_document};
     use mz_export::android::make_proxy;
 
     pub fn proxy(src: &str, dst: &str, short_side: u32) -> Result<ExportSummary> {
@@ -74,6 +87,7 @@ mod imp {
     fn summary(r: ExportReport) -> ExportSummary {
         ExportSummary {
             frames: r.frames,
+            audio_frames: r.audio_frames,
             encoder: r.encoder,
             elapsed_ms: r.elapsed_ms,
             bytes: r.bytes,
@@ -98,7 +112,7 @@ mod imp {
         let doc = demo_document(0);
         let s = ExportSettings::new(width, height, rate(fps)?, 0, ms);
         Ok(summary(
-            export_mp4(&doc, &s, Path::new(out), HashMap::new(), |_, _| true)
+            export_mp4(&doc, &s, Path::new(out), MediaFiles::default(), |_, _| true)
                 .map_err(|e| anyhow!("{e}"))?,
         ))
     }
@@ -112,10 +126,79 @@ mod imp {
             0,
             ms.min(doc.root.duration),
         );
-        let paths = HashMap::from([(id, src.into())]);
-        Ok(summary(
-            export_mp4(&doc, &s, Path::new(out), paths, |_, _| true).map_err(|e| anyhow!("{e}"))?,
-        ))
+        let mut media = MediaFiles {
+            video: HashMap::from([(id, src.into())]),
+            audio_pcm: HashMap::new(),
+        };
+        if doc.media[&id].has_audio {
+            let pcm = format!("{out}.audio.pcm");
+            decode_audio_to_pcm(Path::new(src), Path::new(&pcm)).map_err(|e| anyhow!("{e}"))?;
+            media.audio_pcm.insert(id, pcm.into());
+        }
+        let r =
+            export_mp4(&doc, &s, Path::new(out), media, |_, _| true).map_err(|e| anyhow!("{e}"));
+        let _ = std::fs::remove_file(format!("{out}.audio.pcm"));
+        Ok(summary(r?))
+    }
+
+    pub fn export_av_sync(out: &str, fps: u32, seconds: i64) -> Result<ExportSummary> {
+        let fr = rate(fps)?;
+        let (doc, id) = av_sync_document(fr, seconds);
+        let pcm = format!("{out}.beeps.pcm");
+        let mut w = PcmWriter::create(Path::new(&pcm), 48_000, 1)?;
+        w.write_f32(&beep_samples(seconds))?;
+        w.finish()?;
+        let s = ExportSettings::new(doc.root.width, doc.root.height, fr, 0, seconds * 1000);
+        let media = MediaFiles {
+            video: HashMap::new(),
+            audio_pcm: HashMap::from([(id, pcm.clone().into())]),
+        };
+        let r =
+            export_mp4(&doc, &s, Path::new(out), media, |_, _| true).map_err(|e| anyhow!("{e}"));
+        let _ = std::fs::remove_file(&pcm);
+        Ok(summary(r?))
+    }
+
+    pub fn analyze_av_sync(path: &str, fps: u32, seconds: i64) -> Result<AvSyncReport> {
+        let fr = rate(fps)?;
+        let frames = fr.frame_count(seconds * 1000);
+        let times: Vec<f64> = (0..frames)
+            .map(|n| fr.frame_pts_ns(n) as f64 / 1e6 + 1.0)
+            .collect();
+        let decoded =
+            decode_frames_rgba(Path::new(path), &times, (64, 36)).map_err(|e| anyhow!("{e}"))?;
+        let lumas: Vec<f32> = decoded
+            .iter()
+            .map(|px| {
+                px.chunks_exact(4)
+                    .map(|p| 0.2126 * p[0] as f32 + 0.7152 * p[1] as f32 + 0.0722 * p[2] as f32)
+                    .sum::<f32>()
+                    / (px.len() / 4) as f32
+            })
+            .collect();
+        let flashes = flash_times_ms(&lumas, 1000.0 / fr.as_f64(), 128.0);
+        let pcm = format!("{path}.check.pcm");
+        decode_audio_to_pcm(Path::new(path), Path::new(&pcm)).map_err(|e| anyhow!("{e}"))?;
+        let mut f = PcmFile::open(Path::new(&pcm))?;
+        let n = f.frames().unwrap_or(0) as usize;
+        let ch = f.channels();
+        let mut buf = vec![0.0f32; n * ch];
+        f.read(0, &mut buf);
+        let rate_hz = f.sample_rate();
+        let _ = std::fs::remove_file(&pcm);
+        let mono: Vec<f32> = buf
+            .chunks_exact(ch)
+            .map(|c| c.iter().sum::<f32>() / ch as f32)
+            .collect();
+        let onsets = onset_times_ms(&mono, rate_hz, 0.05, 200.0);
+        let offsets = av_offsets_ms(&flashes, &onsets);
+        let max_abs = offsets.iter().fold(0.0f64, |m, d| m.max(d.abs()));
+        Ok(AvSyncReport {
+            flashes_ms: flashes,
+            onsets_ms: onsets,
+            offsets_ms: offsets,
+            max_abs_offset_ms: max_abs,
+        })
     }
 
     pub fn check_export_pts(path: &str, fps: u32, ms: i64) -> Result<PtsSummary> {
@@ -166,8 +249,14 @@ mod imp {
 mod imp {
     use anyhow::{bail, Result};
 
-    use super::{ExportSummary, PtsSummary, VideoProbe};
+    use super::{AvSyncReport, ExportSummary, PtsSummary, VideoProbe};
 
+    pub fn export_av_sync(_: &str, _: u32, _: i64) -> Result<ExportSummary> {
+        bail!("export needs Android's codecs")
+    }
+    pub fn analyze_av_sync(_: &str, _: u32, _: i64) -> Result<AvSyncReport> {
+        bail!("decoding needs Android's codecs")
+    }
     pub fn proxy(_: &str, _: &str, _: u32) -> Result<ExportSummary> {
         bail!("proxies need Android's codecs")
     }
@@ -234,4 +323,14 @@ pub fn make_proxy(src_path: String, dst_path: String, short_side: u32) -> Result
 /// Size, rotation, duration and codec of a video file.
 pub fn probe_video(path: String) -> Result<VideoProbe> {
     imp::probe(&path)
+}
+
+/// Exports the A/V sync fixture (a flash and a beep every second) to `out_path`.
+pub fn export_av_sync(out_path: String, fps: u32, seconds: i64) -> Result<ExportSummary> {
+    imp::export_av_sync(&out_path, fps, seconds)
+}
+
+/// Finds flash frames and beep onsets in an exported fixture and measures their offsets.
+pub fn analyze_av_sync(path: String, fps: u32, seconds: i64) -> Result<AvSyncReport> {
+    imp::analyze_av_sync(&path, fps, seconds)
 }

@@ -72,8 +72,66 @@ Future<ExportSummary> makeProxy({
 Future<VideoProbe> probeVideo({required String path}) =>
     RustLib.instance.api.crateApiMediaProbeVideo(path: path);
 
+/// Exports the A/V sync fixture (a flash and a beep every second) to `out_path`.
+Future<ExportSummary> exportAvSync({
+  required String outPath,
+  required int fps,
+  required PlatformInt64 seconds,
+}) => RustLib.instance.api.crateApiMediaExportAvSync(
+  outPath: outPath,
+  fps: fps,
+  seconds: seconds,
+);
+
+/// Finds flash frames and beep onsets in an exported fixture and measures their offsets.
+Future<AvSyncReport> analyzeAvSync({
+  required String path,
+  required int fps,
+  required PlatformInt64 seconds,
+}) => RustLib.instance.api.crateApiMediaAnalyzeAvSync(
+  path: path,
+  fps: fps,
+  seconds: seconds,
+);
+
+class AvSyncReport {
+  final Float64List flashesMs;
+  final Float64List onsetsMs;
+
+  /// Onset minus flash for each flash, ms.
+  final Float64List offsetsMs;
+  final double maxAbsOffsetMs;
+
+  const AvSyncReport({
+    required this.flashesMs,
+    required this.onsetsMs,
+    required this.offsetsMs,
+    required this.maxAbsOffsetMs,
+  });
+
+  @override
+  int get hashCode =>
+      flashesMs.hashCode ^
+      onsetsMs.hashCode ^
+      offsetsMs.hashCode ^
+      maxAbsOffsetMs.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is AvSyncReport &&
+          runtimeType == other.runtimeType &&
+          flashesMs == other.flashesMs &&
+          onsetsMs == other.onsetsMs &&
+          offsetsMs == other.offsetsMs &&
+          maxAbsOffsetMs == other.maxAbsOffsetMs;
+}
+
 class ExportSummary {
   final int frames;
+
+  /// Audio frames (48 kHz) written; 0 when the export has no audio track.
+  final BigInt audioFrames;
   final String encoder;
   final BigInt elapsedMs;
   final BigInt bytes;
@@ -84,6 +142,7 @@ class ExportSummary {
 
   const ExportSummary({
     required this.frames,
+    required this.audioFrames,
     required this.encoder,
     required this.elapsedMs,
     required this.bytes,
@@ -96,6 +155,7 @@ class ExportSummary {
   @override
   int get hashCode =>
       frames.hashCode ^
+      audioFrames.hashCode ^
       encoder.hashCode ^
       elapsedMs.hashCode ^
       bytes.hashCode ^
@@ -110,6 +170,7 @@ class ExportSummary {
       other is ExportSummary &&
           runtimeType == other.runtimeType &&
           frames == other.frames &&
+          audioFrames == other.audioFrames &&
           encoder == other.encoder &&
           elapsedMs == other.elapsedMs &&
           bytes == other.bytes &&
