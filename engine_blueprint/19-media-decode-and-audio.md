@@ -189,7 +189,7 @@ Video rotation is applied by the layer transform from `MediaUriInfo.orientation`
 
 `RenderEnvironmentImpl.textureForVideoTrack` still contains the old path:
 - It converts the scene frame to media ms (`SceneElementKt.sceneFrameToMediaTimeMillis`).
-- It looks up a PTS with `getCachedVideoPtsLessOrEqual(uri, t − 500 µs)`, which **always returns null** (`SceneRenderingKt.java:179-186`). It then falls back to `ICC/AbstractC1393aC` (TreeMap floor of known PTS per URI, or −1) and converts to a frame number.
+- It looks up a PTS with `getCachedVideoPtsLessOrEqual(uri, t − 500 µs)`, which **always returns null** (`SceneRenderingKt.java:179-186`). **Confirmed (smali)**: under `synchronized(ptsCache)` it does `ptsCache.get(uri)`, passes the value to the R8 stub `android/support/v4/media/j.n` (which returns if the value is null and throws `ClassCastException` otherwise, because the value's class was stripped), then returns `null` unconditionally (`apktool/smali_classes5/com/alightcreative/app/motion/scene/rendering/SceneRenderingKt.smali:1372-1416`). `ptsCache` is only created in `<clinit>` (`:260`) and never written anywhere in the app's smali, so the map is always empty. It then falls back to `ICC/AbstractC1393aC` (TreeMap floor of known PTS per URI, or −1) and converts to a frame number.
 - Then it queries `videoTextureCache.n(uri, trackId, frame)`. In PLAY mode it also tries frame − 1, and in EXPORT mode frames −1 … −5.
 - The cache is `MultiTextureCache (z/Sis)` of five `z/C18102tI` tiers built by `p177Si/fuX.rl` (**Confirmed**):
 
@@ -201,7 +201,7 @@ Video rotation is applied by the layer transform from `MediaUriInfo.orientation`
 | 4 | 160×90 | RGB_565 | 25 / 15 / 10 / 8 / 4 / 3 / 3 MiB |
 | 5 | 80×45 | RGB_565 | 50 / 40 / 28 / 16 / 8 / 5 / 5 MiB |
 
-The base lookup `z/psW.n` computes a key, calls `nr(key)`, logs it and **always returns null** (`p484z/psW.java`). So the tiers never serve a frame, and only `overrideVideoTextures` produces video. A rebuild can drop this path.
+The base lookup `z/psW.n` computes a key, calls `nr(key)`, logs it and **always returns null** (`p484z/psW.java`). **Confirmed (smali)**: `n(uri, trackId, frame)` calls `Uo(uri, trackId, frame)` for the key and `nr(key)` for the tier entry, builds the log lambda `z/K(key, entry, null, uri)`, logs it, and returns a register that is only ever set by `const/4 v5, 0x0` (`apktool/smali_classes2/z/psW.smali:132-158`). Neither subclass (`z/CN3`, `z/tI`) overrides `n`, and `MultiTextureCache z/Sis.n` only forwards to each tier's `n` (`apktool/smali_classes9/z/Sis.smali:58-76`). So the tiers never serve a frame, and only `overrideVideoTextures` produces video. A rebuild can drop this path.
 
 ## 4. Thumbnails (`p249aO`, `videothumbs/`)
 
@@ -267,7 +267,7 @@ flowchart LR
 
 - Source: for `SceneElementType.Audio` it is `src` (`Uri.EMPTY` → none). For every other element it is `fillVideo`, so a Shape, Text or Drawing with a video fill plays its sound here. Compare the `hasAnyAudio` quirk in [14](14-element-types-deep-dive.md).
 - **Speed gate:** if any `speedMap` keyframe differs from 1.0 by more than 1e-4, the builder returns null, so **the clip makes no sound**. This is the only place audible items are created, and item speed is always 1.0 (`:197-204, 236`). There is no time-stretch and no pitch preservation. Sped-up or ramped clips are silent in preview and export.
-- `portionTimeRange = [clamp(inTime, 0, assetDur), clamp(outTime, start, assetDur)]` in Fellini ns. `loop` is **not** consulted. Looping audio probably plays its portion once in the Fellini path (**Inferred**; verify on a device).
+- `portionTimeRange = [clamp(inTime, 0, assetDur), clamp(outTime, start, assetDur)]` in Fellini ns. `loop` is **not** consulted. **Confirmed (smali)**: `apktool/smali_classes3/Kp/I28.smali` contains no `SceneElement.getLoop()` call in any method (audio builder `J2`, video builder `Uo`, composition builder `KN`), and `FMAudibleItem (MoG/I28)` has exactly five fields, `id`, `asset`, `portionTimeRange`, `speed` and `options`, with no loop flag (`apktool/smali_classes2/MoG/I28.smali:6-14`). The item is placed on the timeline as `MoG/fuX(item, [startTime, endTime])` (`Kp/I28.smali` `KN`). The only readers of `getLoop()` in the app are the legacy time-mapping helpers in `SceneElementKt` (`sceneTimeToMediaTime*`, `sceneFrameToMedia*`, used only by `RenderEnvironmentImpl`), XML serialization, and `yc/Fo.nr` (a helper that takes a `SceneThumbnailMaker`). So a looping audio clip plays its portion once in preview and export. What the Fellini mixer outputs for the rest of `[startTime, endTime]` is not visible here; silence is **Inferred**. A rebuild should implement looping explicitly.
 - Item id: `"<ancestor ids>_<id>-audio-<uri>"`. A missing asset logs "Null audio asset for uri …" to Crashlytics.
 - `audibleOptions = FMAudibleOptions(VolumeShaper (p108Kp/C1936C))`. `VolumeShaper.n(timeNs): Float`, `equals` and `hashCode` are **PairIP stubs**. Inferred body: `gain.valueAtTime(fractionalTime(element, t))`, the same evaluation the gain panel uses (`f0P/mnr.java:266,519`, shown ×100 %). Whether nested-scene parents' gain multiplies in is **Unknown**.
 
@@ -370,5 +370,5 @@ Details are in [03 §8](03-startup-and-di.md#8-device-capability-check). In summ
 4. How `MEMORY_SAVING` vs `HIGH_PERFORMANCE` is chosen (device class or preference).
 5. Whether animated WebP is supported as a layer by any path not found statically.
 6. The body of `VolumeShaper (p108Kp/C1936C)` (PairIP): whether parent nested-scene gain and opacity scale the audio.
-7. Whether a looping Audio element repeats in the Fellini path (the item builder ignores `loop`).
+7. Whether a looping Audio element repeats in the Fellini path. Partly resolved (smali): the builder and `FMAudibleItem` carry no loop information, so it cannot repeat (§6.2). Still open: what the mixer outputs after the portion ends (silence is expected; check on a device).
 8. The Fellini audio seek tolerance and prefetch (`AudioDataHint`) constants.
