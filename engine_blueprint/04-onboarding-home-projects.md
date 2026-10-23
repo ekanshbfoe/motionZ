@@ -28,7 +28,11 @@ Main sources:
 | Project list | `p120M/Sis` (MainTabProjectListFragment, 91 natives), `p120M/kO4` (ProjectListViewModel), `p491zT/*`, `KA9/*`, `six/*`, `com/alightcreative/app/motion/project/*` |
 | Templates | `f52/*`, `p012BQ/*`, `p146PB/*`, `Pjo/*` (Stories), `p066GW/*` (Reels), `nz/*`, `com/alightcreative/app/motion/templates/*`, `p120M/C2128S` |
 | Feed and tutorials | `p120M/C2184qf` (MainTabHomeFeedFragment), `p120M/xTb`, `com/alightcreative/app/motion/feed/*`, `com/alightcreative/app/motion/tutorial/*` |
-| Design system | `Dj7/*` (`com.alightcreative.common.compose.components` and `.theme`) |
+| Design system | `Dj7/*` (`com.alightcreative.common.compose.components` and `.theme`); token values in [10 §8](10-other-assets.md#8-design-system-tokens) |
+| Premade content | `zRY/*` (PremadeContentScreen and items), `p447tN/*` (models) |
+| Creator program and ranking UI | `p397nN/*`, `p007Ax/*`, `SNU/*`, `p123MO/*`, `p045F/*` |
+| Privacy and legal screens | `jEU/*` (privacy banner and settings), `p057Fl/*` (PP/TOS) |
+| Secret-menu debug screens | `pFG/*` (experiments), `iyp/*` and `p112LD/C1968w6` (timed discounts, free-trial switch) |
 | Secondary activities | `com/alightcreative/app/motion/activities/**` and the account, ranking and importer packages listed per section |
 | Preferences | `apktool/res/xml/preferences.xml`, `apktool/res/xml/dev_preferences.xml`, `com/alightcreative/app/motion/persist/C7987j.java` |
 
@@ -256,6 +260,8 @@ The **design system** is `Dj7`, `com.alightcreative.common.compose`:
 
 These names are taken from Compose source-location strings. **Confirmed**
 
+Colour, typography, shape and spacing values for both the Compose theme and the XML `AppTheme` are in [10 §8 Design system tokens](10-other-assets.md#8-design-system-tokens).
+
 ---
 
 ## 5. Projects tab and the project list
@@ -362,7 +368,7 @@ After any change, `projectListRefresher` runs again.
   | `NavigateToYourTemplates` | Projects tab → Your Templates |
 - **Preview screens** (`nz/*`): `HeaderSection`, `FooterSection` (`SwipeHint`), `ProgressSteps`, `ControlsOverlay`.
   - Callbacks: `onBackClicked`, `onSaveClicked`, `onSeeAllSavedClicked`, `onUseTemplateClicked`, `onCurrentTemplateChanged`, `onLeft/RightScreenHalfClicked`.
-  - Effects: `ImportTemplate(...)` → `MainActivity.KN(uri)` (`Pjo/Wre.java:281`, `GW/fuX.java:396`), `NavigateToSavedTemplates`, `Close`.
+  - Effects: `ImportTemplate(...)` → `MainActivity.KN(uri)` (`Pjo/Wre.java:281`, `p066GW/fuX.java:396`), `NavigateToSavedTemplates`, `Close`.
 - **Template model** (`templates/Template`, Moshi):
 
   | Field | JSON key |
@@ -459,6 +465,57 @@ This is a legacy news-feed fragment. Which tab hosts it in this version is **Unk
 2. After Yes: "Thank you!" — "By the way, you can reach us any time at support-android@alightmotion.com. Would you consider rating Alight Motion?" with **Ok, Rate now** / **No Thanks**.
 
 It reads the counters `export_count`, `share_count` and `create_count`. **Inferred**: the trigger thresholds are in natives. The response is stored in `reviewPopupResponse`.
+
+### 6.6 Premade content screen (`zRY/*`, package `com.alightcreative.app.motion.premade.ui`)
+
+"Premade content" is the curated catalogue of ready-made templates and presets. One Compose screen and one horizontal teaser list are reused in four places. **Confirmed** unless stated.
+
+**Hosts:**
+
+| Host | What it shows | Evidence |
+|---|---|---|
+| Projects tab, Templates list | `PremadeContentHorizontalList` with the header "Discover Templates & Presets" and "View all" | `p491zT/AbstractC18184Ln.java:439` (TemplateList.kt) |
+| Main bottom sheet, state `BrowsingPremadeContent` (§3.4) | Full `PremadeContentScreen` | `p103KC/eZk.java` |
+| Editor add sheet (`EditBottomSheet`) | Full screen, filtered to the sheet's collection | `p482yc/AbstractC18007t.java`; see [13 §6.3](13-property-panels-and-tools.md#63-add-template--project-picker-sheet-p188ub-p450u-vm-p089igc1408ml) |
+| Preset bottom sheet | Full screen, PRESET filter | `Vil/Dsr.java`; see [13 §6.1.1](13-property-panels-and-tools.md#611-preset-rename-and-delete-flows-vilfkk-vilabstractc3333c-vm-p288uifux) |
+
+The ViewModel is created by an assisted factory that takes the initial type filters: `MainActivity`, `EditActivity` and the preset preview each get one injected (`IvA/AbstractC1497qz.java:1935-1941`, `activities/AbstractC7618TP.java:58`).
+
+**Model** (`p447tN/*`):
+
+| Class | Fields |
+|---|---|
+| `PremadeContentCategory (p447tN/C17144w6)` → localized `LocalizedPremadeContentCategory (p447tN/C17142j)` | `id`, `text`, `items` (`C17144w6.java:60`, `C17142j.java:59`) |
+| `PremadeContentItem (p447tN/I28)` → `LocalizedPremadeContentItem (p447tN/C17143n)` | `id`, `text`, `linkUri`, `thumbnailUri`, `types: Set<Type>`, `tags` (`I28.java:90`, `C17143n.java:90`). Localization maps `text` through a translations table (`p447tN/Wre.java`) |
+| `PremadeContentType (p447tN/CN3)` | `TEMPLATE`, `PRESET` |
+| `PremadeContentTypeFilter (p447tN/fuX)` | `type`, `enabled` (`fuX.java:68`) |
+
+**ViewModel** `PremadeContentViewModel (zRY/g9s)`:
+
+- State `PremadeContentViewModelState(categories, selectedCategoryId, typeFilters)` (`zRY/C18165Z.java:81`).
+- On start it calls `getPremadeCategoriesUseCase`. On success it stores the list and selects the first category (`g9s.java`, `C18172w6.invokeSuspend`). A failure leaves the state empty.
+- `onCategorySelected(id)` logs the analytics event `InterfaceC2793j.Pmq(categoryId)` and updates the selection (`g9s.m85938Ik`).
+- `onTypeFilterSelected(filter)` toggles that filter. If it was the only enabled filter, turning it off turns all the other filters on, so at least one type is always shown (`g9s.m85940r`).
+
+**View state** (mapper `zRY/afx.m85921n`, sealed `zRY/InterfaceC18151Ew`):
+
+- `Empty` when no category survives filtering.
+- `Content(items, categories, selectedCategoryId, typeFilters)` otherwise. Category filtering: the category with id `category_transitions` is shown only while an enabled non-PRESET filter exists (**Inferred** from the decompiled loop). The selected category falls back to the first one. Items are those whose `types` intersect the enabled filters.
+
+**Composables:**
+
+| Composable | Source | Layout |
+|---|---|---|
+| `PremadeContentScreen` | `zRY/AbstractC18167c.java:159` (PremadeContentScreen.kt:39) | Header with a close button (drawable `0x7f080373`) and a title: "Templates", "Presets" or "Templates & Presets" (strings `0x7f140c5d`, `0x7f140ac1`, `0x7f140c5c`; which one is shown depends on the type filters, **Inferred**). Parameters: `viewModel`, `onItemClicked`, `onCloseButtonClicked` |
+| `PremadeContentList` | `AbstractC18167c.java:506` (:106) | Category tabs, then the type-filter row, then the item grid |
+| `PremadeContentTypeRow` / `PremadeContentTypeItem` | `zRY/SPz.java:233`, `:292` | One chip per filter: "Template" (`0x7f140761`) or "Preset" (`0x7f140760`) with an icon (`0x7f080494`/`0x7f080495`) and a selected state |
+| `PremadeContentItemGrid` | `zRY/AbstractC18157Pl.java:279` | `LazyVerticalGrid` with 2 fixed columns (`:322`). While loading it shows a 159 dp box with a 25 dp spinner (`:95`, `:352`) |
+| `PremadeContentItemCard` | `zRY/Dsr.java:272` | Thumbnail loaded through the injected image loader, 12 dp corners and padding, title, and the tag row. Tapping calls `onItemClicked(item)` |
+| `PremadeContentItemTagRow` | `zRY/AbstractC18169eO.java:82` | Type icon and tag labels |
+| `PremadeContentHorizontalList` / `HeaderRow` | `zRY/I28.java:265`, `:368` | `LazyRow` with 16 dp side padding; items 150 × 158 dp; header "Discover Templates & Presets" (`0x7f140c5a`) with a see-all action (`onSeeAllClicked`) |
+| `PremadeViewAllItem` | `zRY/AbstractC18179u.java:76` | Last tile of the row, "View all" (`0x7f140cc9`), 84 dp wide |
+
+Tapping an item imports its `linkUri`: the main bottom sheet maps `onPremadeItemClick(item)` to `Import(item.uri)` (§3.4). The editor sheet adds it as an element or a preset (doc 13 §6.3).
 
 ---
 
@@ -843,6 +900,46 @@ Re-authentication order: Google, then Facebook, then email link (`https://alight
 
 AlightSettings flags: `creatorProgramEnabled`, `creatorProgramStandby`, `creatorRankingEnabled`, `creatorRankingStandby`, `creatorProgramRewardList`.
 
+#### 8.12.1 Creator program Compose screens and cards
+
+All of these are Compose. Names come from the Compose source-location strings. The two cards are hosted in `MyAccountActivity` (§8.3). **Confirmed** unless stated.
+
+**Creator Program card** (`p397nN/*`, package `activities.creatorprogram.optin`):
+
+| Item | Source | Content |
+|---|---|---|
+| `CreatorProgramCardViewModel (p397nN/C16069Ml)` | `C16069Ml.java:183-198` | On start: `creatorProgramEnabled` false → `Hidden`; `creatorProgramStandby` true → `ProgramSuspended`; otherwise it combines a signed-in flow from the injected account/IAP manager (`ck()`, **Inferred** meaning) with `getCreatorProgramDataUseCase`: signed out → `SignedOut`; signed in with data → `Status(downloadCount, tokenCount)`; signed in without data → `OptedOut` (`:66-73`). Hilt key `"nN.Ml"` (`p397nN/CN3.java`, `p397nN/Wre.java`) |
+| Card state (`p397nN/fuX`) | `fuX.java:6-137` | `Status(downloadCount, tokenCount)`, `SignedOut`, `Hidden`, `OptedOut`, `ProgramSuspended` |
+| `CreatorCard` | `p397nN/AbstractC16083w6.java:52` | Dispatches on the state to one of the three cards below; `Hidden` draws nothing |
+| `CreatorOptInCard` + `Bullet` | `p397nN/AbstractC16082qz.java:913`, `:983` | "Creator Program" with a "BETA" badge; bullets "Share your templates", "Earn tokens with each import", "Get shopping vouchers and more!"; primary button "Start Earning Tokens" (signed in) or "Sign In to Join" (signed out); link "How does it work?" (`:633-776`) |
+| `CreatorStatusCard` + `StatusItem` | `p397nN/AbstractC16074eO.java:1010`, `:321` | "Creator Program" + "BETA", "Share your creativity and earn rewards with Alight Motion!", two stat items "Your template downloads" and "Your tokens", button "Claim your reward" (opens `CreatorRewardListActivity`), link "Frequently Asked Questions" (`:142-187`) |
+| `CreatorSuspendedCard` | `p397nN/AbstractC16071QJ.java:27`, text in `p397nN/C16079j.java:112-136` | "The Creator Program has been temporarily suspended. Thanks for your patience." |
+| `CreatorOptInBottomSheetContent` | `p397nN/AbstractC16073aC.java:69` | Title "Creator Program", legal text "By tapping “Accept and Continue” you accept the {tos}Additional Terms for the Creator Program{/tos} and acknowledge receipt of our {pp}Privacy Policy{/pp}", button "Accept and Continue" (`:98-109`) |
+
+**Creator Ranking card** (`p007Ax/*`, package `ranking.ui.card`):
+
+| Item | Source | Content |
+|---|---|---|
+| ViewModel `p007Ax/C0060Pl` | `C0060Pl.java:28` | Injected `getAlightSettingsUseCase`, `getCurrentCreatorRankingDataUseCase`, `iapManager` |
+| State (`p007Ax/InterfaceC0062QJ`) | `:11-116` | `Status(creatorRankingData)`, `Hidden`, `OptedOut(isBlacklisted)`, `SignedOut` |
+| `CreatorRankingCard` | `p007Ax/AbstractC0074w6.java:69` | Dispatcher; callbacks `onJoinButtonClick`, `onRankingButtonClick`, `onFaqButtonClick`, `onMenuClick` |
+| `CreatorRankingOptInCard` | `p007Ax/AbstractC0066c.java:207` | "Top Creators Ranking" + "BETA", "Boost your social media visibility and become a Top Creator!", button "Join the Ranking" or "Sign In to Join", "See the Ranking", "Frequently Asked Questions" (`:146-174`) |
+| `CreatorRankingStatusCard` / `CreatorRankingStatusSection` | `p007Ax/SPz.java:236`, `:279` | "Top Creators Ranking" + "BETA", "Create and share stunning templates to climb the monthly ranking!", "%1$d template downloads", "See the Ranking", FAQ (`:166-401`) |
+| `CreatorRankingCardMenu` | `p007Ax/AbstractC0070o.java:411` | Overflow popup anchored at the card's vertical position (`CreatorRankingCardMenuState(creatorRankingData, cardVerticalPositionInWindow)`, `p007Ax/C0071qz.java:48`); actions `onEditClicked` (Edit Profile, §8.5), `onFaqClicked`, `onOptOutClicked`, `onDismiss` |
+
+**Reward list** (`SNU/*`): Hilt glue for `CreatorRewardListActivity` (injector `SNU/InterfaceC3008n`, ViewModel key `rewardlist.I28` in `SNU/Dsr.java` and `SNU/AbstractC3006aC.java`) and the `ComposableSingletons` of `CreatorRewardListScreen` (`SNU/C3007j.java`). The screen itself is in the `activities/creatorprogram/rewardlist` package (§8.12 table). **Confirmed** (glue only).
+
+**`RedeemTokensScreen`** (`p123MO/Wre.java:964`, RedeemTokensScreen.kt:94):
+
+- View state `RedeemTokensViewState(rewards, selectedReward, emailError, confirmEmailError, phoneNumberError, confirmPhoneNumberError, isLoading, isRedeemEnabled)` (`p123MO/C2216eO.java:151`).
+- Header per reward type: "Alight Motion PRO", "Amazon Gift Card" or "Tokopedia Gift Card" (`:766-772`).
+- Option selector: "Duration of the PRO subscription" with "2 weeks / 1 month / 3 months / 6 months — %1$d tokens", or "Gift Card amount" with "$10 / $50 — %1$d tokens" (Amazon) or "Rp 130.000 / Rp 730.000 — %1$d tokens" (Tokopedia) (`:789-847`).
+- Fields: "Your email" / "Email" and "Confirm email" (`:605-641`); Amazon adds "Amazon website" ("Please specify the website from which you would like to receive the gift card", `:509`); Tokopedia adds "Phone" ("Make sure your phone number is connected to a Tokopedia and a GoPay account.") and "Confirm phone" (`:533-569`).
+- Button "Redeem" (`:694`), enabled by `isRedeemEnabled`; a loading overlay while `isLoading`.
+- Validation errors (`RedeemFormError (p123MO/EnumC2222z)`, `:10-16`): `EMAIL_IS_EMPTY` "Email is empty", `CONFIRM_EMAIL_NOT_MATCHING`, `CONFIRM_PHONE_NUMBER_NOT_MATCHING`, `INVALID_PHONE_NUMBER` "Please insert an Indonesian phone number", and `INVALID_TIKTOK_USERNAME` / `INVALID_INSTAGRAM_USERNAME` / `INVALID_YOUTUBE_USERNAME` (shared with Edit Profile).
+
+**`EditProfileScreen`** (`p045F/AbstractC0799C.java:654`, EditProfileScreen.kt:57) and `EditProfileContent` (`:763`): view state `EditProfileViewState(isNewUser, isLoading, isSuccessPopupShown, currentTiktokUsername, tiktokUsernameError, currentInstagramUsername, instagramUsernameError, currentYoutubeUsername, youtubeUsernameError…)` (`p045F/C0802Xo.java:162`). Three "username" fields labelled TikTok, Instagram and YouTube (`:271-330`); the texts and validation are in §8.5.
+
 ### 8.13 Bending Spoons secret menu
 
 - **Wiring:** `MainActivity.secretMenu` (`p270bH.CN3`, implementation `p270bH/C7158aC`), installed by `installSecretMenuUseCase` (`LD/C1968w6`).
@@ -850,9 +947,78 @@ AlightSettings flags: `creatorProgramEnabled`, `creatorProgramStandby`, `creator
 - **Public items:** app and device info, Redeem Gift Code, IDs, Send a Privacy Request, analytics opt-out.
 - **Developer items** (when Oracle reports `is_spooner_device`): pin the menu, clear / crash / quit the app, Force Free Trial Eligibility, timed-discount testing, Oracle overrides and experiments, force premium, legal resets, Injet testing, AdMob / AppLovin debuggers, SpiderSense. **Confirmed**
 
+#### 8.13.1 Experiments screen (`pFG/*`, BS library `com.bendingspoons.experiments.secretmenu`)
+
+Registered under the developer group as the folder **"Oracle: experiments" 🧪** with three entries: **"Set experiments" 🔬** (opens this screen), **"Exclude from experiments segmentation"** and **"Reset experiments segmentation"** (both one-shot actions on the Oracle service) (`p213Wc/AbstractC3453j.java:199`). The screen gets `experimentsUseCase` and `favouriteExperimentRepository`. **Confirmed.**
+
+| Part | Source | Detail |
+|---|---|---|
+| `ExperimentsScreen` | `pFG/afx.java:228` (ExperimentsScreen.kt:36) | Gets its ViewModel from the local `ViewModelStoreOwner` (`:234`). States (`pFG/AbstractC16325Z`): Loading ("Loading experiments...", `afx.java:606`), `Content(experiments, showAllSegments, showActiveExperiments, searchText)` (`AbstractC16325Z.java:73`), `Error(message)` (`:108`) |
+| `ExperimentsErrorScreen` | `pFG/afx.java:451` | Shows the error message |
+| `ExperimentsScreenContent` | `pFG/AbstractC16320Pl.java:467` | Search field "Search Experiments" and button "Save and Exit" (`pFG/C16332j.java:57`, `:122`); toggles "Show All Experiments" and "Show active experiments only" (`AbstractC16320Pl.java:199`, `:240`); the experiment list |
+| `Experiment` row | `pFG/Wre.java:160` | `ExperimentUIState(name, segment, subtitle, allSegments, state, isCompatible, isFavourite)` (`pFG/CN3.java:101`). State labels "Draft 📜", "Running ⚙️", "Observing 👀", "Completed ☑️"; "Compatible: ✅/❌" (`pFG/Wre.java:78-101`). Favourites are persisted by the favourite repository |
+| `SetSegmentDialog` | `pFG/lej.java:563` | Dialog state `Show(experiment)` / hidden (`pFG/AbstractC16345w6.java:53`). Text "Select the new segment below" (`lej.java:346`), buttons "Set segment", "Cancel", "De-segment from experiment" (`pFG/C16337n.java:55-120`) |
+| Effects (`pFG/DAz`) | `DAz.java:36-42` | `ForceSegmentsFailed(error)` and a success effect that shows the toast "Experiment segments successfully updated." (`afx.java:130`; success mapping **Inferred**) |
+
+#### 8.13.2 Timed discounts testing and free-trial switch (`iyp/*`, `p112LD/C1968w6`)
+
+The app adds two developer entries itself (`p112LD/C1968w6.java:99`): **"Force Free Trial Eligibility" 🆓** and **"Timed discounts testing" ⏲️**. **Confirmed.**
+
+- **Force Free Trial Eligibility** (`FTEligibilitySwitch`, `iyp/AbstractC15012w6.java:50`): a switch that writes `Persist.forceFreeTrialEligibility`, refreshes the IAP state and shows the toast "Forced / Disabled free trial eligibility" (`C1968w6.java:43-47`).
+- **`TimedDiscountsTestingScreen`** (`iyp/AbstractC15007C.java:266`): two `TimedDiscountsTestingItem` rows (`:139`), each a value with − and + buttons for several step sizes; decrements clamp at 0 (`AbstractC15007C.gh`, `.qie`):
+
+  | Row | Backing value | Steps | Display |
+  |---|---|---|---|
+  | "Session number" | `Persist.sessionNumber` (read `:272`, written `:106`) | 1, 10, 100 | the number |
+  | "Time offset" | `Persist.timeOffsetSeconds` (read `:280`, written `:56`) | 60 s, 3600 s, 86400 s | "D days, H hours, M min." (`:329`) |
+
+  Footer: "Don't forget to restart the app after modifying these values" (`:345`). These two values feed the timed-discount phase rules described in [22 §5.4](22-account-iap-monetization.md).
+
 ### 8.14 Media player failure
 
 `MediaPlayerCreateFailed` is **not a screen**. It is an exception thrown when `MediaPlayer.create` returns null in the audio mini browser. It leads to the dialog "The format of this audio file is not supported by your device".
+
+### 8.15 Privacy banner, privacy settings and legal screens
+
+Three fragments, all Compose inside a `ComposeView`, are shown on top of `MainActivity` by the intro flow. The ordering, the fragment tags and the fragment-result listeners are in [03 §6](03-startup-and-di.md) (`p103KC/s6u.java:42-200`). The consent back end (BS Legal, Pico, AdOrable vendors) is in [23 §5.4](23-backend-network-analytics.md#54-legal-privacy-policy-and-terms-of-service) and §6.5. Each fragment paints the navigation bar with Bl1 black (`0x7f060011`). **Confirmed** unless stated.
+
+**1. PP/TOS screen** (`PPTOSFragment (p057Fl/Wre)`, tag `PPTOS_fragment`):
+
+| Item | Detail | Evidence |
+|---|---|---|
+| ViewModel `PPTOSViewModel (p057Fl/C1004z)` | Injected `getPPTOSTypeUseCase`, `recordAgreedPPTOSVersionUseCase`, `getMonorepoLibUseCase`. On creation it loads the PP/TOS type and emits `ShowPPTOS(type)` | `C1004z.java:130-138`; state `p057Fl/AbstractC1002s4.java:41` |
+| Type (`p057Fl/AbstractC0997eO`) | `NewInstall`, or `Update(updateMessage)` (the legal-update text from BS Legal) | `AbstractC0997eO.java:30`, `:67` |
+| Korean flow | Argument `keyIsKoreanFlow` | `Wre.java:209`, `:439-442` |
+| Text: Korean flow | "By clicking Get Started, you accept our Terms of Service and agree to essential processing." + button "Get Started" | `Wre.java:309-312` |
+| Text: new install | "By continuing, you accept our Terms of Service and acknowledge receipt of our Privacy Policy." + "Get Started" | `Wre.java:318-321` |
+| Text: update | The remote `updateMessage` with `{tos}`/`{pp}` rewritten to link tags and `%s` filled with 2022-08-01 in the long locale date format. If the message is null, the bundled text "We're updating our Terms of Service and Privacy Policy. The new Terms of Service are effective as of %s…" is used. Button "Accept" | `Wre.java:327-345` |
+| Links | `{tos_link}` → `https://alightcreative.com/tos/`, `{privacy_link}` → `https://alightcreative.com/privacy/`, opened in the browser through the ViewModel | `Wre.java:74`, `:428`; `C1004z.java:153` |
+| Layout | `PPTOSContent` (`p057Fl/AbstractC0988Pl.java:628`): a full-bleed background built from two cropped images (`CroppedScaleImage`, `:584`, drawables `0x7f0805b2`/`0x7f0805b3`), the app logo (`0x7f08033a`), `PPTOSText` (`:681`, clickable link spans) and `AcceptButton` (`:328`). `PPTOSFragmentContent` shows nothing until the state is `ShowPPTOS` | `p057Fl/Wre.java:289-295` |
+| Accept | `onAcceptClicked` → ViewModel `r()`: asks the monorepo legal module to accept the pending update (`InterfaceC1639n.t()`, **Inferred** meaning), then records agreed version **4** and emits `SetFragmentResult` | `C1004z.java:105-118`, `:142-145`, `:160`; effect `p057Fl/CN3.java:28` |
+| Result | `setFragmentResult("requestPPTOS", {resultPPTOSKey: true})` | `Wre.java:419` |
+
+**2. Privacy banner** (`AlightPrivacyBannerFragment (jEU/C15180n)`, tag `AlightPrivacyBanner_fragment`). It subclasses the BS Legal `PrivacyBannerFragment (FXi/fuX)`; the app supplies only the style, analytics and the result. The banner copy and the accept/refuse/customize logic come from the library.
+
+| Item | Detail | Evidence |
+|---|---|---|
+| Style (`PrivacyBannerStyle (FXi/l3D)`, fields from `toString` at `FXi/l3D.java:376`) | Header image `0x7f0805c4`; title SG_B28; body SG_R16; links SG_M16 underlined; accept-all button PRIMARY style with its text style, centred; customize button TERTIARY with SG_M12 underlined, centred; no refuse button style (null); background White; close-icon tint = the text colour at 50 %; content padding 20 / 10 / 20 / 0 dp | `jEU/C15180n.java:145-170` |
+| Analytics | `trackEvent(actionKind, info)` forwards to Pico through `jgV/Wre.m76646n` | `C15180n.java:129-134`, `:182-188` |
+| "Customize" | Sets `shouldOpenSettings = true` and closes | `:175-178` |
+| Result | `setFragmentResult("requestPrivacyBanner", {resultPrivacyBannerKeyOpenSettings: shouldOpenSettings})`. `MainActivity` opens the settings screen when the flag is true | `:202`; doc 03 §6 |
+
+**3. Privacy settings** (`AlightPrivacySettingsFragment (jEU/Dsr)`, tag `AlightPrivacySettings_fragment`). It subclasses the BS Legal settings fragment `SFf/AbstractC2884o`.
+
+| Item | Detail | Evidence |
+|---|---|---|
+| Arguments | `keyIsFromIntroFlow` (the factory in the companion) | `jEU/Dsr.java:126-140` (`m76339n`, `:135`), `:849` |
+| Korean flow | `isKoreanFlow = isFromIntroFlow && AlightSettings.isKoreanOnboardingFlowEnabled` | `:851` |
+| Callbacks | `onAcceptAllClicked`, `onDeclineAllClicked`, `onCategoryToggled(TrackingCategory, Boolean)`, `onTrackerToggled(TrackerListItem, Boolean)`, `onPrivacyPolicyLinkClicked`, `onThirdPartyPPLinkClicked(url)`, `close(didSaveChanges)` | `:152-300` |
+| Korean content | `KoreanFlowContent` (`:644`) with `KoreanPreamble` (`:686`): "To provide services, we collect and use your personal information as follows:", then the category list, then "For more information, please see our Privacy Policy." | strings `0x7f1408fb`, `0x7f1408fa` |
+| Style | `getStyle` builds the library style from `AlightTypography` and the shared palette | `:769` |
+| Result | `setFragmentResult("requestPrivacySettings", {resultPrivacySettingsKeyDidSaveChanges, resultPrivacySettingsKeyIsFromIntroFlow})`, then pops the back stack | `:840-841` |
+| Entry points | Intro flow (from the banner's "Customize"), the drawer "Privacy Settings" row (§8.1.4) and the effect `ShowPrivacySettings` / `ClosedSideMenuPrivacySettings` (doc 03 §6) | |
+
+Hilt: `jEU/InterfaceC15183w6` injects the banner, `jEU/InterfaceC15171C` injects the settings fragment, and `jEU/AbstractC15181o` sets its `getAlightSettingsUseCase`. **Confirmed.**
 
 ---
 
@@ -913,11 +1079,15 @@ flowchart LR
 4. **Home is a thin aggregator:** five recent scene projects, a template carousel, and three get-started cards. Use a unidirectional state + effects ViewModel, as the original does (`state: StateFlow`, `effects: Channel`).
 5. **Navigation:** use a single-activity host with bottom tabs and a centre Create button. When projects are selected, the bar switches to Export / Duplicate / Delete. Deep links resolve to `/am/share/u/{uid}/p/{id}` before import.
 6. **Preferences:** keep the `com.alightcreative.motion.<prop>` key scheme if the rebuild must read existing installs. Many dev keys are dead; drop them. The mod hides the watermark preference.
-7. **Design system:** a small set of Compose primitives (button, card, tag, bottom sheet, popup, selector, tab row, progress) covers all home screens.
+7. **Design system:** a small set of Compose primitives (button, card, tag, bottom sheet, popup, selector, tab row, progress) covers all home screens. Token values are in [10 §8](10-other-assets.md#8-design-system-tokens).
 8. **Mod differences to drop:** About branding, drawer social labels, and the removed watermark toggle.
+9. **Premade content:** one reusable catalogue screen (§6.6) parameterised by type filters (TEMPLATE / PRESET) serves four hosts; keep the "at least one filter on" toggle rule and the `category_transitions` special case.
+10. **Legal and privacy:** keep the three-step order PP/TOS → banner → optional settings, the fragment-result contract (§8.15, doc 03 §6), the agreed-version number (4) and the Korean onboarding variant behind `isKoreanOnboardingFlowEnabled`. The banner and settings UI can come from any consent library that exposes per-category and per-tracker toggles.
 
 ## Open questions
 
+- Which `AppThemeSubtle` / `grayTheme` code path applies the desaturated theme (no readable caller; doc 10 §8.1).
+- The exact `InterfaceC1639n.t()` legal call made when accepting PP/TOS (`p057Fl/C1004z.java:113`) is inside the BS Legal library and was not traced.
 - Which fragment each tab uses (the factories are PairIP), and whether `MainTabHomeFeedFragment` is still reachable.
 - `newProjectAspect` default string (mod-encrypted), the exact aspect-to-size math, and the premium limits applied by `Nxk(w,h)`.
 - Default project and element name format (`m6316HV` / `m6317Jk`).
