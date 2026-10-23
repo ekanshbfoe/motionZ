@@ -17,6 +17,10 @@ Every direct dependency, with its licence and why it was chosen (ADR-0013). Tran
 | glow | 0.16 | MIT/Apache-2.0/Zlib | mz-gpu | Thin OpenGL ES 3 bindings (ADR-0003) |
 | khronos-egl | 6 (dynamic) | MIT/Apache-2.0 | mz-gpu | EGL contexts on Android and on the host (Mesa) |
 | libloading | 0.8 | ISC | mz-gpu | Loads libEGL at runtime |
+| ndk | 0.9 (media, api-level-26) | MIT/Apache-2.0 | mz-media, mz-export (Android) | Safe wrappers for ImageReader, hardware buffers, media formats, native windows |
+| ndk-sys | 0.6 | MIT/Apache-2.0 | mz-ffi, mz-media (Android) | Raw NDK bindings: MediaExtractor, MediaCodec, MediaMuxer, ANativeWindow |
+| jni | 0.21 | MIT/Apache-2.0 | mz-ffi (Android) | JNI entry points for the preview surface |
+| anyhow | 1 | MIT/Apache-2.0 | mz-ffi | Errors surfaced to Dart as exceptions |
 | proptest | 1 | MIT/Apache-2.0 | dev-dependency | Property tests for time maths, easing and format round-trips |
 
 ## Dart / Flutter (app)

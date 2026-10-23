@@ -13,7 +13,11 @@ crate-type = ["cdylib", "staticlib", "lib"]
 
 [dependencies]
 flutter_rust_bridge.workspace = true
+anyhow = "1"
+mz-export = { path = "../mz-export" }
+mz-gpu = { path = "../mz-gpu" }
 mz-model = { path = "../mz-model" }
+mz-render = { path = "../mz-render" }
 mz-player = { path = "../mz-player" }
 mz-time = { path = "../mz-time" }
 
