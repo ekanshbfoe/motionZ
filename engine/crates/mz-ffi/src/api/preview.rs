@@ -1,0 +1,112 @@
+//! Preview control from Dart. The surface itself arrives from Kotlin over JNI (see `android.rs`).
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use crate::demo::demo_document;
+use crate::preview_state;
+
+/// Player state for the UI and test reports.
+pub struct PreviewStats {
+    pub attached: bool,
+    pub frames_rendered: u64,
+    pub playing: bool,
+    pub time_ms: f64,
+    pub render_ms_mean: f32,
+    pub render_ms_p95: f32,
+    pub interval_ms_mean: f32,
+    pub interval_ms_p95: f32,
+    pub width: u32,
+    pub height: u32,
+    pub gpu_renderer: String,
+    pub last_error: Option<String>,
+}
+
+fn now_ms() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0)
+}
+
+/// Loads the built-in animated demo scene into the preview.
+#[flutter_rust_bridge::frb(sync)]
+pub fn preview_load_demo() {
+    preview_state::with(|s| {
+        s.document = Some(Arc::new(demo_document(now_ms())));
+        preview_state::sync_player(s);
+    });
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn preview_play() {
+    preview_state::with(|s| {
+        s.playing = true;
+        if let Some(p) = &s.player {
+            let _ = p.play();
+        }
+    });
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn preview_pause() {
+    preview_state::with(|s| {
+        s.playing = false;
+        if let Some(p) = &s.player {
+            let _ = p.pause();
+        }
+    });
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn preview_seek(ms: f64) {
+    preview_state::with(|s| {
+        if let Some(p) = &s.player {
+            let _ = p.seek(ms);
+        }
+    });
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn preview_stats() -> PreviewStats {
+    preview_state::with(|s| {
+        let st = s.player.as_ref().map(|p| p.stats()).unwrap_or_default();
+        PreviewStats {
+            attached: s.player.is_some(),
+            frames_rendered: st.frames_rendered,
+            playing: st.playing,
+            time_ms: st.time_ms,
+            render_ms_mean: st.render_ms_mean,
+            render_ms_p95: st.render_ms_p95,
+            interval_ms_mean: st.interval_ms_mean,
+            interval_ms_p95: st.interval_ms_p95,
+            width: st.output.0,
+            height: st.output.1,
+            gpu_renderer: st.gpu_renderer,
+            last_error: st.last_error.or_else(|| s.last_error.clone()),
+        }
+    })
+}
+
+/// RGBA of the pixel at (x, y) in the next preview frame, or `None` when nothing is attached.
+pub fn preview_probe(x: u32, y: u32) -> Option<Vec<u8>> {
+    preview_state::with(|s| {
+        s.player
+            .as_ref()
+            .and_then(|p| p.probe(x, y, Duration::from_secs(3)).ok())
+    })
+    .map(|px| px.to_vec())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn stats_without_surface_report_detached() {
+        preview_load_demo();
+        let s = preview_stats();
+        assert!(!s.attached);
+        assert_eq!(preview_probe(0, 0), None);
+    }
+}

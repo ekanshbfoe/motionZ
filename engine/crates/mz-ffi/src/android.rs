@@ -1,0 +1,64 @@
+//! JNI entry points for `app.motionz.engine.PreviewBridge` (Kotlin), which hands over the
+//! Flutter `SurfaceProducer`'s `Surface`.
+
+use jni::objects::{JClass, JObject};
+use jni::sys::{jboolean, jint, JNI_FALSE, JNI_TRUE};
+use jni::JNIEnv;
+use mz_player::{Output, Player};
+
+use crate::preview_state;
+
+fn detach(s: &mut preview_state::PreviewState) {
+    // Stop the render thread (it owns the EGL surface) before releasing the window.
+    s.player = None;
+    if s.window != 0 {
+        unsafe { ndk_sys::ANativeWindow_release(s.window as *mut ndk_sys::ANativeWindow) };
+        s.window = 0;
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_app_motionz_engine_PreviewBridge_nativeAttach(
+    env: JNIEnv,
+    _class: JClass,
+    surface: JObject,
+    width: jint,
+    height: jint,
+) -> jboolean {
+    let window = unsafe {
+        ndk_sys::ANativeWindow_fromSurface(env.get_raw() as *mut _, surface.as_raw() as *mut _)
+    };
+    if window.is_null() {
+        preview_state::with(|s| {
+            s.last_error = Some("ANativeWindow_fromSurface returned null".into())
+        });
+        return JNI_FALSE;
+    }
+    preview_state::with(|s| {
+        detach(s);
+        let size = (width.max(1) as u32, height.max(1) as u32);
+        match Player::spawn(Output::Window(window.cast()), size) {
+            Ok(p) => {
+                s.player = Some(p);
+                s.window = window as usize;
+                s.size = size;
+                s.last_error = None;
+                preview_state::sync_player(s);
+                JNI_TRUE
+            }
+            Err(e) => {
+                unsafe { ndk_sys::ANativeWindow_release(window) };
+                s.last_error = Some(e.to_string());
+                JNI_FALSE
+            }
+        }
+    })
+}
+
+#[no_mangle]
+pub extern "system" fn Java_app_motionz_engine_PreviewBridge_nativeDetach(
+    _env: JNIEnv,
+    _class: JClass,
+) {
+    preview_state::with(detach);
+}
