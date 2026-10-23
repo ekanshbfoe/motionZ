@@ -7,8 +7,9 @@ This is the plan for building motionZ from scratch. motionZ is a mobile motion-g
 | Rule | How it is applied |
 |---|---|
 | Clean room | The blueprint docs describe *behaviour* only. No decompiled code, Alight Motion assets, effect XML, shaders, the device CSV or strings are copied. Effects, shapes, icons and fixtures are all original. |
-| Budget $0 | Only open-source libraries under permissive licences (MIT, Apache-2.0, BSD, Zlib or OFL fonts; no GPL/AGPL in the shipped app), on-device processing, Firebase Spark (Test Lab only) and the Cloudflare free tier. There is no backend, no paid API and no Play Store fee: builds are distributed as GitHub releases and APKs. |
-| Zero bloat | Every new dependency needs a written reason in `docs/deps.md`, giving its licence and its size cost. There are budgets for APK size, cold start and RAM (§11). |
+| Budget $0 | Only open-source libraries, on-device processing, Firebase Spark (Test Lab only) and the Cloudflare free tier. There is no backend in v1, no paid API and no Play Store fee: builds are distributed as GitHub releases and APKs. **Licences:** permissive (MIT, Apache-2.0, BSD, Zlib, OFL fonts) by default; LGPL only as separately loaded `.so` files (e.g. FFmpeg); no GPL/AGPL in the shipped app. |
+| Quality first, no size limit | Rendering quality and feature completeness come first. **There is no app-size limit**: heavy, high-quality libraries are allowed, and so is a large APK (1 GB+). "Fast and lean" still applies to **runtime** behaviour (frame times, memory, export speed, battery), not to download size. Every dependency is recorded in `docs/deps.md` with its licence and the reason it was chosen. |
+| Future accounts | v1 is offline with no login, but the code must never assume that. Every cloud-shaped concern (identity, sync, storage, entitlements, remote config) sits behind an interface with a local implementation (§1.1). Adding a backend later means adding implementations, not rewriting. |
 | Commits | One logical change per commit, with conventional messages. Author: Ekansh. **No Co-Authored-By, session links or AI attribution, ever.** Push after each green step. |
 | Evidence | Each feature cites the blueprint section it implements (`spec: 16 §5.3`) in the PR or commit body or in code comments where useful. |
 | Stop-and-ask | I stop and ask only for: anything that costs money, legal or licensing calls (e.g. an AM project importer), store or publishing actions, release signing keys, or deleting the user's data or repos. Everything else is decided autonomously and logged in `docs/decisions/` (ADRs). |
@@ -22,26 +23,54 @@ This is the plan for building motionZ from scratch. motionZ is a mobile motion-g
 | Dart↔Rust bridge | `flutter_rust_bridge` v2 (MIT) for commands, queries and event streams. A thin Kotlin plugin handles Android-only APIs (Surface, MediaStore, SAF, thermal, foreground service). | Generated, type-safe bindings. Streams cover progress and timeline events. |
 | Preview display | Kotlin creates a Flutter `SurfaceProducer` → its `Surface` is passed through JNI → Rust calls `ANativeWindow_fromSurface` → the Rust render thread owns the EGL context and swaps directly into Flutter's `Texture` widget. | Zero copies and no pixel transfer through Dart. Works with Impeller and Skia. |
 | GPU API | **OpenGL ES 3.0 baseline** via `glow` + `khronos-egl`, behind a `GpuBackend` trait. A Vulkan backend stays optional and later, only if profiling justifies it. | GLES3 runs on every Android 8+ device, including old low-end ones. Zero-copy decoder import (`AHardwareBuffer`/`SurfaceTexture` → `EGLImage` → OES texture) is mature there and messy under wgpu. Binary size is small. The same code runs on the host with Mesa for golden tests. |
-| Video decode | NDK `AMediaExtractor` + `AMediaCodec` (via the `ndk` crate) decoding into `AImageReader` buffers → EGLImage. No FFmpeg. | Hardware decode and zero added size. FFmpeg would add 5–15 MB plus licence issues. |
-| Encode | `AMediaCodec` encoder (H.264 baseline/high; HEVC when supported) with an input Surface; `AMediaMuxer` for MP4; AAC audio via MediaCodec. | Hardware encode and zero added size. |
+| Video decode | **Primary:** NDK `AMediaExtractor` + `AMediaCodec` (via the `ndk` crate) decoding into `AImageReader` buffers → EGLImage, for zero-copy hardware decoding. **Fallback and extra formats:** an LGPL FFmpeg build (`libavcodec`/`libavformat`/`libswscale`, shipped as separate `.so` files, with `dav1d` for AV1 and `libvpx` for VP8/VP9) for anything the device's hardware can't decode: ProRes, DNxHR, old or odd containers, 10-bit sources on old phones, and corrupt-index files. | The hardware path is fastest. The software path means any file the user imports works, on any phone. |
+| Encode | `AMediaCodec` encoder (H.264 high, HEVC Main/Main10 when supported, AV1 when hardware supports it) with an input Surface; `AMediaMuxer` for MP4. Audio: AAC via MediaCodec, plus FLAC/PCM WAV for audio-only export. **Software fallback** when hardware rejects a configuration: `openh264` (BSD) for H.264, plus FFmpeg muxing (MOV/MKV/WebM with `libvpx`). | Hardware for speed; software so export never fails because of one phone's encoder limits. |
+| Colour pipeline | Render and composite in **RGBA16F (half float)** wherever the GPU supports `EXT_color_buffer_half_float` (almost all GLES 3.1+ phones and most 3.0 ones), with correct sRGB↔linear handling where effects need it and dithering on the final 8-bit output. Phones without half-float use RGBA8 with dithering. 10-bit HDR (HLG/PQ) import, and HEVC Main10 export where the encoder supports it. | Removes banding in gradients, blurs and glows. Quality is the priority. |
+| Scaling / resampling | High-quality GPU scaling (Lanczos-3 / bicubic shaders) for media layers and export downscaling; `rubato` sinc resampling for audio. | Sharper output than bilinear. |
 | Audio | AAudio output (API 26+) through the `ndk` crate on a dedicated real-time thread. Mixing in Rust (f32). Resampling with `rubato` (MIT). Time-stretch with the Sonic algorithm (Apache-2.0 C, about 1 kLOC, vendored) or a Rust port. The audio clock is the master clock. | Lowest latency, small, no Oboe C++ dependency. |
 | Vector | `lyon` (tessellation, MIT/Apache) + GPU triangles + MSAA (4× on capable tiers, analytic coverage fallback). | Replaces NanoVG with pure Rust. |
 | Text | `rustybuzz` (shaping), `ttf-parser` (outlines) → glyph paths through the vector pipeline; glyph atlas cache for small static text. Fonts: bundled OFL set + on-demand Google Fonts download (free, OFL). | Deterministic output on every device, and complex scripts work. |
 | GIF / images | `gif` + `color_quant` (NeuQuant, MIT) + `png` + `image` (only the jpeg/png features). | Permissive and small. |
-| Scripting | Deferred (P14, optional). If built, `rquickjs` (QuickJS, MIT), feature-gated. | V8 would add about 20 MB, which breaks the bloat rule. |
+| Scripting | Part of the full feature set (P14), no longer optional. `rquickjs` (QuickJS, MIT) by default for its fast startup and small per-script memory. V8 (via `rusty_v8`) is an allowed upgrade if expression-heavy projects need JIT speed; the choice is made by a benchmark in P14 and recorded as an ADR. | Size no longer rules V8 out; performance decides. |
 | Project format | Original versioned JSON document (`serde`), canonical output, migrations. `.mzp` package = zip + manifest + media. **No AM XML writer.** An AM importer is an owner and legal decision (stop-and-ask). | Matches blueprint doc 26 §3.4. |
 | Undo | Persistent document (structural sharing via `Arc` + `im` collections) → snapshot undo with a byte budget set by the device tier. | Cheap snapshots, matching original semantics (05 §1, 11 §4). |
-| Flutter state | Plain `ChangeNotifier`/`ValueListenable` + a small store over the FRB streams. No large state framework. The timeline and canvas overlays are custom `RenderObject`s/`CustomPainter`s. | Zero bloat, 60/120 fps scrolling. |
-| Android | minSdk **26** (Android 8), targetSdk latest. ABIs: `arm64-v8a`, `armeabi-v7a` (old low-end phones), `x86_64` (Test Lab virtual devices). Split APKs per ABI. R8 on. | Covers about 97% of active devices. |
-| Accounts, billing, analytics, cloud | **None in v1** ($0, no backend). Crash reports are written locally to a log file with a "share log" button. Remote features stay behind interfaces (blueprint 26 §2.20–2.23) for later. | Budget and privacy. |
-| Templates / feed | Not in v1 (needs a backend). Local "starter projects" are bundled instead. | Budget. |
+| Flutter state | `ChangeNotifier`/`ValueListenable` + a small store over the FRB streams, with dependency injection at the app root (§1.1). The timeline and canvas overlays are custom `RenderObject`s/`CustomPainter`s. Routing via `go_router`, so auth callbacks and deep links can be added later. | 60/120 fps scrolling; services can be swapped. |
+| Android | minSdk **26** (Android 8), targetSdk latest. ABIs: `arm64-v8a`, `armeabi-v7a` (old low-end phones), `x86_64` (Test Lab virtual devices). Split APKs per ABI. R8 on for speed and obfuscation-safe reflection rules, not to save size. | Covers about 97% of active devices. |
+| Accounts, billing, analytics, cloud | **Not switched on in v1** ($0, no backend), but **built as seams** (§1.1). v1 uses a local "guest" identity and local implementations. Crash reports are written locally to a log file with a "share log" button. | Budget now, accounts later without a rewrite. |
+| Templates / feed | Not in v1 (needs a backend). Local "starter projects" are bundled instead. The project gallery code takes a `TemplateSource` interface, so a cloud source can be added later. | Budget now, extensible later. |
+| Content packs | Fonts, effects, LUTs, shapes and starter projects are versioned **content packs** (bundled in v1). They have the same format whether bundled or downloaded later. | Large high-quality content now; downloadable packs later without code changes. |
+
+### 1.1 Future-proofing for accounts and cloud
+
+The engine (Rust) never knows about users or networks. Everything account-shaped lives in the Dart `data/` layer behind interfaces, injected at the app root.
+
+| Interface (Dart) | v1 implementation | Later (examples; free tiers exist) |
+|---|---|---|
+| `AuthService` (current user stream, sign-in/out, tokens) | `LocalGuestAuth`: one permanent local guest user | Firebase Auth, Supabase Auth, or own OIDC |
+| `UserProfileRepository` | Local JSON | Firestore / Postgres |
+| `ProjectRepository` (list, open, save, delete, observe) | `LocalProjectRepository` on disk | A `SyncingProjectRepository` wrapping the local one (offline-first) |
+| `MediaStore` (content-addressed blobs) | Local blob store keyed by SHA-256 | Plus cloud object storage (upload, download by hash) |
+| `SyncService` | `NoopSync` | Revision-based sync with conflict handling |
+| `EntitlementService` (features a user may use) | `AllFeaturesUnlocked` | Server-verified entitlements or Play Billing |
+| `RemoteConfig` / feature flags | Local defaults file | Firebase Remote Config or own endpoint |
+| `Analytics` / `CrashReporter` | Local log only | Opt-in provider |
+| `TemplateSource`, `ContentPackSource` | Bundled assets | CDN / storage bucket |
+
+Data-model rules that keep sync and accounts possible later (applied from P3):
+- Every project, element, media item and content pack has a **stable UUID**, not just a list position.
+- Projects carry `createdAt`, `modifiedAt`, a monotonically increasing `revision`, `deviceId`, an optional `ownerId` and a format version.
+- Media are referenced by **content hash** (SHA-256) plus a local URI, so they can be deduplicated and uploaded later.
+- Storage is namespaced per user (`files/users/<userId>/projects/…`). v1 uses `userId = "local"`. A test proves the guest data can be moved to a signed-in user.
+- No global singletons for services. Network access only goes through one `HttpClient` abstraction, added when the first network feature lands.
+- Settings are split into device settings and user settings, so user settings can sync later.
 
 ### Repository layout
 
 ```
 motionZ/
   app/                      Flutter app (Dart UI) + android/ host + Kotlin plugin
-    lib/ (core/, design/, features/{home,editor,timeline,panels,export,settings}/)
+    lib/ (core/, design/, data/{auth,projects,media,sync,entitlements,config}/ ← service interfaces + local impls (§1.1),
+          features/{home,editor,timeline,panels,export,settings}/)
     android/app/src/main/kotlin/…/engine/ (SurfaceProducer, MediaStore, SAF, thermal, FGS)
     integration_test/
   engine/                   Rust workspace
@@ -133,10 +162,13 @@ Every knob can be overridden from a hidden debug panel. Golden tests force **one
 - `cargo test` for all pure crates, plus property tests (`proptest`) for time, easing, retime and format round-trips, and fuzzing (`cargo-fuzz`) of the format decoder.
 - **Host golden frames:** the same `mz-gpu` GLES code path rendering headlessly through Mesa llvmpipe (EGL surfaceless). This needs no GPU or KVM.
 - `flutter test` for widget and golden tests of the UI components.
-- Size report (`tools/size-report`) and `cargo deny` (licence and advisory gate: no GPL/AGPL).
+- `cargo deny` and a Flutter licence check (licence and advisory gate: no GPL/AGPL; LGPL only as separate `.so` files). The APK size is reported for information only; there is no size gate.
+- These host tests are the **primary** gate for every commit. Device tests confirm results, they don't block coding.
 
-### 3.2 Firebase Test Lab (autonomous, quota-guarded)
-- **Free quota:** 10 virtual and 5 physical device runs per day (Spark plan). `tools/ftl/ledger` counts runs per UTC-Pacific day and refuses to go over a budget of **8 virtual / 4 physical**, keeping a reserve for re-runs.
+### 3.2 Firebase Test Lab (autonomous, multi-day pace)
+- **Free quota:** 10 virtual and 5 physical device runs per day (Spark plan). `tools/ftl/ledger` counts runs per Pacific-time day and spends up to about **12 runs a day** (for example 8 virtual + 4 physical), keeping a small reserve.
+- **When the daily quota runs out, nothing stops.** Remaining device tests go into a persistent queue (`tools/ftl/queue.jsonl`: build, matrix, test, reason, priority). Work continues on code and host tests, and the queue drains first thing on the next quota day, highest priority first (gate tests, then regressions, then perf sweeps).
+- Device results that arrive late are applied when they land. A failure opens a fix task (`PROGRESS.md` → "Device findings") and is fixed in whatever phase is current. It doesn't force a rollback of later phases unless it shows an architectural problem.
 - **Matrices (`tools/ftl/matrices.yaml`):**
   - `smoke`: 1 virtual (x86_64, API 26 low-RAM profile) + 1 virtual (latest API). Launch, render, a 3-second export, then crash-free.
   - `lowend`: 1 physical, the oldest/cheapest available model (Mali/PowerVR, ≤ 3 GB).
@@ -147,7 +179,7 @@ Every knob can be overridden from a hidden debug panel. Golden tests force **one
   2. Robo crawl for crash discovery on UI phases.
   3. Perf scenario: frame-time histograms, decode fps, export speed and governor decisions logged as JSON.
 - **Results:** `--directories-to-pull` plus `gcloud storage cp` of the results bucket → `tools/ftl/report` turns the run into a Markdown summary (pass/fail, golden diffs per GPU family, perf numbers) committed under `test-reports/`.
-- **Cadence:** about one smoke run per working day; low-end and high-end physical runs at the end of each phase; gpu-spread at P10, P13 and P16.
+- **Cadence:** smoke runs on any day with device-relevant changes; low-end and high-end physical runs at the end of each phase; gpu-spread at P10, P12 and P15. Anything that doesn't fit today is queued for tomorrow.
 
 ### 3.3 Manual phone path (you, at the end): Cloudflare + wireless ADB
 These scripts live in `scripts/phone/` and are written and dry-run during P2. You run them at the final milestone.
@@ -161,7 +193,11 @@ These scripts live in `scripts/phone/` and are written and dry-run during P2. Yo
 
 ## 4. Phases
 
-Each phase ends with a **gate**: its exit criteria pass on the host, the stated Test Lab matrix passes, `PROGRESS.md` is updated and everything is pushed. Phases are ordered by hard dependencies; P9–P12 can partly interleave.
+Each phase ends with a **gate** in two parts:
+- **Host gate (blocking):** the exit criteria pass on the host, `PROGRESS.md` is updated and everything is pushed. The next phase can start.
+- **Device gate (queued):** the stated Test Lab matrix runs as soon as quota allows, possibly days later. The phase is marked *Host ✓ / Device pending* until it passes. All device gates must be green before P15 ends.
+
+Phases are ordered by hard dependencies; P9–P12 can partly interleave.
 
 ### P1: Toolchain and scaffolding
 1. **Install:** Flutter stable; Android cmdline-tools, platform, build-tools and NDK (LTS r27); Rust targets `aarch64/armv7/x86_64-linux-android`; `cargo-ndk`; `flutter_rust_bridge_codegen`; Mesa EGL/GLES (host goldens); `cargo-deny`; gcloud (if not done in Phase 0); `cloudflared`.
@@ -169,9 +205,10 @@ Each phase ends with a **gate**: its exit criteria pass on the host, the stated 
 3. Create the monorepo layout (§1), with the Cargo workspace's release profile set to `lto="fat"`, `codegen-units=1`, `panic="abort"`, `strip=true` and `opt-level=3` (`"s"` for cold crates).
 4. **Flutter app shell:** package `app.motionz`, Material 3 base theme, splash → empty home.
 5. **FRB wiring:** a `ping()` and `engine_version()` round trip; Gradle runs `cargo ndk` for 3 ABIs and packages the `.so` files.
-6. Write ADR-0001…0012 for §1, `docs/deps.md` and the `cargo deny` config.
-7. **Optional CI:** GitHub Actions (free minutes on a private repo) running `cargo test`, `flutter analyze` and `flutter test` for a host-only check.
-8. **Gate:** a debug APK builds for 3 ABIs; `ping` works in a host test.
+6. Write ADR-0001…0014 for §1 and §1.1, `docs/deps.md` and the `cargo deny` config.
+7. **Service seams:** define the §1.1 Dart interfaces with their local implementations (`LocalGuestAuth`, `LocalProjectRepository`, `NoopSync`, `AllFeaturesUnlocked`, local `RemoteConfig`) and wire them through root DI. The app reads the current user from `AuthService` from day one.
+8. **Optional CI:** GitHub Actions (free minutes on a private repo) running `cargo test`, `flutter analyze` and `flutter test` for a host-only check.
+9. **Gate:** a debug APK builds for 3 ABIs; `ping` works in a host test.
 
 ### P2: Testing pipeline
 1. `tools/ftl/`: run wrapper, matrices, quota ledger, results fetcher and report generator.
@@ -186,8 +223,9 @@ Each phase ends with a **gate**: its exit criteria pass on the host, the stated 
 2. `mz-model`: scene, elements (shape, text, media, audio, drawing, group/nested, camera, null), transforms, tracks, keyframes (lifespan-fraction time, easing on the destination key), easing families, modifiers and animators (05, 06).
 3. `mz-format`: JSON codec, canonical bytes, version and migrations, typed errors, `.mzp` packages with zip-slip guards (07, 08 used as concepts only).
 4. `mz-edit`: command set, selection, snapshot undo with byte budget, atomic autosave (write temp → fsync → rename) (11 §4, 08 §2.1).
-5. **Tests:** proptest round-trip, locale-stable encoding, migration fixtures, fuzz target, kill-during-save simulation.
-6. **Gate:** the suites pass; coverage is at least 85% on these crates.
+5. **Sync-ready identity** (§1.1): UUIDs for projects, elements and media; `createdAt`, `modifiedAt`, `revision`, `deviceId` and optional `ownerId` in the document header; media referenced by SHA-256 content hash; per-user storage root (`users/local/`).
+6. **Tests:** proptest round-trip, locale-stable encoding, migration fixtures, fuzz target, kill-during-save simulation, and revision increments on every committed edit.
+7. **Gate:** the suites pass; coverage is at least 85% on these crates.
 
 ### P4: GPU core and the preview surface
 1. `mz-gpu`: `GpuBackend` trait, GLES3 implementation, EGL context on Android and the host, texture pool, FBO chain, program cache with binary cache, GL error and debug hooks.
@@ -196,9 +234,10 @@ Each phase ends with a **gate**: its exit criteria pass on the host, the stated 
 4. **Gate:** host goldens for transform and opacity; on Test Lab `smoke`, an animated square renders inside the Flutter UI with frame-time logs.
 
 ### P5: Media and MVP export (blueprint M1)
-1. `mz-media`: probe (duration, rotation, fps, codec, HDR flag), decoder pool, `AImageReader` → EGLImage import, frame-accurate seek (sync frame → decode forward), thumbnail extractor.
-2. `mz-export` v0: Surface encoder + muxer, exact PTS from `mz-time`, rotation metadata, bitrate and profile clamps per codec caps.
-3. **Gate:** export a one-layer video project to MP4. Frame count and PTS are exact, and goldens at 3 timestamps match on host and on Test Lab `smoke` + `lowend`.
+1. `mz-media`: probe (duration, rotation, fps, codec, HDR flag, colour space), decoder pool, `AImageReader` → EGLImage import, frame-accurate seek (sync frame → decode forward), thumbnail extractor.
+2. **Software decode path:** FFmpeg (LGPL, separate `.so` files) + dav1d + libvpx, cross-compiled by a reproducible script (`tools/build-ffmpeg.sh`), uploading frames to textures. The decoder pool automatically falls back per file when hardware fails or doesn't support the format.
+3. `mz-export` v0: Surface encoder + muxer, exact PTS from `mz-time`, rotation metadata, bitrate and profile clamps per codec caps, and the software encoder fallback (`openh264`).
+4. **Gate:** export a one-layer video project to MP4 through both the hardware and the software path. Frame count and PTS are exact, and goldens at 3 timestamps match on host and on Test Lab `smoke` + `lowend`.
 
 ### P6: Dynamic performance architecture (§2)
 1. `mz-perf`: `DeviceProfile` probes (Kotlin + Rust), micro-benchmark, capability scores, `QualityPolicy`, runtime governor, `onTrimMemory`/thermal hooks.
@@ -235,7 +274,7 @@ Each phase ends with a **gate**: its exit criteria pass on the host, the stated 
 1. Effect format: a manifest (params, passes, buffers, iterations) plus GLSL ES 3.0 with an original prelude. It is compiled and validated at build time into a compact bundle, and every effect is checked against `glslangValidator` in CI.
 2. `mz-effects` and the render integration: parameter evaluation over time, multi-pass graphs, ping-pong buffers, preview LOD hooks.
 3. All 29 blend modes: fixed-function where possible, backdrop-read shaders otherwise. Clipping masks and track mattes.
-4. **Original effect library v1 (40–60 effects):**
+4. **Original effect library: 60+ effects in P10, growing to 150+ across P11–P15 as content work.** Starting categories:
    - **Blur:** gaussian, directional, radial, zoom.
    - **Colour:** curves, levels, HSL, tint, LUT (.cube import).
    - **Distort:** wave, twirl, bulge, displacement.
@@ -255,7 +294,8 @@ Each phase ends with a **gate**: its exit criteria pass on the host, the stated 
 
 ### P12: Export suite and sharing (blueprint M9)
 1. Export screen:
-   - **Formats:** MP4 H.264/HEVC, GIF, PNG/JPEG still, PNG sequence (zip) and transparent PNG.
+   - **Formats:** MP4 H.264/HEVC (8-bit and 10-bit HDR where supported), AV1 where hardware supports it, MOV/MKV/WebM (VP9) via FFmpeg, GIF, animated WebP, PNG/JPEG still, PNG sequence (zip), transparent PNG and transparent video (WebM VP9 with alpha), and audio-only (AAC, FLAC, WAV).
+   - **Quality:** up to 4K60 where the device can encode it (slower software or tiled paths on weaker devices rather than a lower ceiling), high-bitrate "master" presets.
    - **Settings:** resolution, fps, bitrate presets; an estimated size and time from the benchmark.
 2. Save to MediaStore (no storage permission), the system share sheet, a re-export cache, and a notification with progress and cancel.
 3. GIF pipeline: palette per frame or global, dithering option, exact delays and loop extension (fixes the blueprint 26 §5.2 quirks).
@@ -266,19 +306,20 @@ Each phase ends with a **gate**: its exit criteria pass on the host, the stated 
 2. **Settings:** quality preferences (auto, or a manual tier override), cache management (proxies, thumbnails), language and theme.
 3. Localisation framework (ARB), English first, then the top locales.
 4. Local crash and diagnostics log, with an opt-in "share diagnostics".
-5. **Stop-and-ask items, not built without your decision:** an AM project importer (legal), accounts, cloud backup, monetisation, templates and feed.
+5. **Account readiness check:** a test backend implementation (in-memory fake) of `AuthService`/`SyncService`/`MediaStore` proves that sign-in, guest → user data migration, and sync of a project and its media work through the seams without touching the engine or UI code.
+6. **Stop-and-ask items, not switched on without your decision:** a real backend and logins, cloud backup, monetisation, templates and feed, and an AM project importer (legal).
 
-### P14: Scripting (optional, blueprint M8)
-- `rquickjs` behind a feature flag, with budgets (time and memory), an expression and script-effect API, and native built-ins for path-follow, morph and shake.
-- Built only if the size budget allows it: about 1 MB per ABI.
+### P14: Scripting (blueprint M8)
+- A scripting runtime with budgets (time and memory), an expression and script-effect API, and native built-ins for path-follow, morph and shake.
+- QuickJS vs V8 is chosen by a benchmark on low-end and high-end devices (startup, memory, per-frame cost) and recorded as an ADR.
 
 ### P15: Hardening and release candidate (blueprint M11)
 1. Performance budgets enforced via the Test Lab perf scenario (§11): cold start, preview fps, export speed and memory peaks per tier.
 2. Robustness: kill during save or export, low storage, missing media, GL context loss, OOM, and interrupted audio focus (calls, Bluetooth switches).
-3. Size: R8, resource shrinking, per-ABI splits, Rust `.so` size audit, removal of unused fonts and effects.
+3. Packaging: per-ABI splits and R8 (for speed, not size). If the APK becomes very large, content packs move to on-first-run downloads from GitHub releases (still $0); that's optional, since size is not a constraint.
 4. Accessibility pass, then a final `gpu-spread` matrix and a 3-hour Robo crawl spread over days.
 5. Release build signed with a keystore you create and own (stop-and-ask), published as a GitHub release with the APKs.
-6. **Gate:** release-candidate criteria (§11) are met.
+6. **Gate:** release-candidate criteria (§11) are met, and every queued device gate from P2–P14 is green.
 
 ### P16: Manual phone milestone (you)
 - Run `scripts/phone/README.md` (Cloudflare tunnel + wireless ADB). I then push builds directly to your phone, collect logs and perf data, and fix what we find.
@@ -287,7 +328,7 @@ Each phase ends with a **gate**: its exit criteria pass on the host, the stated 
 
 ```
 P1 → P2 → P3 → P4 → P5 → P6 → P7 ─┐
-                       └→ P8 ─────┼→ P9 → P10 → P11 → P12 → P13 → (P14) → P15 → P16
+                       └→ P8 ─────┼→ P9 → P10 → P11 → P12 → P13 → P14 → P15 → P16
                                   └───────────────────────────────┘
 ```
 
@@ -296,14 +337,16 @@ P1 → P2 → P3 → P4 → P5 → P6 → P7 ─┐
 | Risk | Mitigation |
 |---|---|
 | No KVM on this server, so no local emulator | Host goldens via Mesa, plus Test Lab for every device behaviour. Instrumentation tests are kept small so the free quota covers them. |
-| Test Lab quota (15 runs per day) | Quota ledger, local-first testing, batching several tests into one instrumentation run, physical runs only at gates. |
+| Test Lab quota (15 runs per day) | Not a blocker: host tests gate every commit, device tests are queued across days (§3.2), and several tests are batched into one instrumentation run. |
+| Large native dependencies (FFmpeg, V8) slow builds on an 8 GB box | Build them once with pinned versions and cache the prebuilt `.so` files on `/data`; rebuild only when the version changes. |
+| Accounts added later turn into a rewrite | §1.1 seams from P1, sync-ready IDs from P3, and a fake-backend test in P13. |
 | SurfaceProducer / EGL lifecycle bugs across vendors | Early P4 gate on Test Lab virtual and physical devices; handle context loss and recreation explicitly. |
 | MediaCodec vendor quirks (seek accuracy, color formats, encoder limits) | Capability probes, conservative configs, software codec fallback, a vendor quirk table built from Test Lab results. |
 | 8 GB RAM / 4 vCPU build box | `CARGO_BUILD_JOBS=3`, Gradle heap of 2 GB, no parallel Gradle and cargo builds, sccache on `/data`. |
 | Disk (17 GB free on `/data`) | SDKs and caches on `/data`, periodic cache pruning, JADX/Ghidra outputs removable. |
 | Text and AA determinism across GPUs | Host-generated goldens per backend, tolerances per GPU family, `highp` everywhere in export. |
-| Scope creep vs effect content | Effects library v1 capped at 60; content after release. |
-| Licence contamination | `cargo deny` and a Flutter licence check in CI; no blueprint code or assets copied. |
+| Effect content workload | 60+ in P10, then grown steadily as a parallel content track (150+ by release); each effect needs a golden and a parameter sweep. |
+| Licence contamination | `cargo deny` and a Flutter licence check in CI; LGPL only as separate `.so` files with its notice and source offer in the app's licence screen; no blueprint code or assets copied. |
 
 ## 7–10. (reserved for ADR index, glossary links, test matrix and release checklist, filled in during P1–P2)
 
@@ -311,8 +354,8 @@ P1 → P2 → P3 → P4 → P5 → P6 → P7 ─┐
 
 | Metric | Target |
 |---|---|
-| APK size per ABI (release) | ≤ 20 MB (engine `.so` ≤ 6 MB) |
-| Cold start to home | ≤ 1.0 s high-end, ≤ 2.5 s low-end |
+| APK size | **No limit** (reported for information only) |
+| Cold start to home | ≤ 1.0 s high-end, ≤ 2.5 s low-end (heavy libraries load lazily, not at startup) |
 | Preview, reference project (3 video + 5 shapes + 5 effects, 1080p) | ≥ 30 fps on low-end (with adaptive scale), 60 fps on high-end at scale 1.0 |
 | Export, 1080p30 reference | ≥ 1× real time on high-end; completes reliably on low-end (any speed) |
 | Peak RAM in editor | ≤ 40% of the device's memory class |
