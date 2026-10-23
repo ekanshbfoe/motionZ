@@ -33,6 +33,7 @@ void main() {
     final centre = await preview.previewProbe(x: s.width ~/ 2, y: s.height ~/ 2);
     final corner = await preview.previewProbe(x: 2, y: 2);
 
+    final fill = await perf.perfRunGpuBenchmark();
     final p = perf.perfSnapshot();
     await Report.write(binding, 'perf', {
       'hasProfile': p.hasProfile,
@@ -44,6 +45,7 @@ void main() {
       'gpu': p.gpuRenderer,
       'hwVideoDecoders': p.hwVideoDecoders,
       'hwVideoEncoders': p.hwVideoEncoders,
+      'gpuFillMpixS': fill,
       'scores': {'gpu': p.scoreGpu, 'decode': p.scoreDecode, 'cpu': p.scoreCpu, 'memory': p.scoreMemory},
       'knobs': {
         'previewScale': p.previewScale,
