@@ -96,7 +96,7 @@ No code writes `.xml.bak` (grep for `"xml.bak"` only hits `afx`). It is a legacy
 | `cacheDir/debug/edoc_<millis>` | `qHw/C16526vd:335` | Debug dumps | Confirmed |
 | `shared_prefs/<pkg>_preferences.xml` | `persist/C7985Ml:47` | Main preferences (§4) | Confirmed |
 | `shared_prefs/com.alightcreative.motion.smap.<prop>.xml` | `persist/I28:40` | Map-valued preferences (§4.1) | Confirmed |
-| `databases/alight_motion_database.db` | `fgG/C14451j:27` | Room (§11) | Confirmed |
+| `databases/alight_motion_database.db` | `fgG/C14451j:27` | Room (§10) | Confirmed |
 
 Cache cleanup helpers in `ExportCacheCleaner (p160Qk/AbstractC2767r)`: `WPU` wipes `cache/export` (`:217`), `aYN` wipes `cache/share` (`:240`), `m9947r` deletes `cache/share` files older than a threshold (`:365`), and `m9942gh` prunes export dirs by `meta.json` (§10). **Confirmed**
 
@@ -278,118 +278,118 @@ There are 166 delegates. The stored key is `com.alightcreative.motion.<name>` un
 
 | Name | Kind | Type | Default | Purpose / evidence |
 |---|---|---|---|---|
-| projectSortOrder | P | qz | MODIFIED_DESC | list sort (`project/AbstractC7992j:337`, `p186U/C3189Ml:15`) |
-| projectPresetRes / projectPresetFps | P | int | min(1080, deviceMax) else 540 / 30 | preset dialog |
-| newProjectAspect | P | String | encrypted, 4 chars (probably "16:9") | new-project dialog |
-| newProjectRes | P | int | min(1080, deviceMax) else 540 | |
-| newProjectCustomWidth / Height | P | int | res×16/9 / res | |
-| newProjectCustomSizeLink | P | bool | true | lock aspect |
-| newProjectFps | P | int | 30 | |
-| newProjectBg | P | n | LIGHT_GREY | |
-| defaultLayerDuration | P | int | 2000 (ms) | |
-| projectsCreated / projectsExported / projectsShared | P | int | 0 | counters |
-| lastSeenProjectCount / lastSeenElementCount | P | int | 0 | badge logic |
-| projectEditTime | M | Long | -1 | per-project edit-time accumulator; removed on delete (`GWY:76`, `Ko8/I28:35`) |
-| trackProjectEditTime | M | Boolean | false | |
-| importedProjectIds | P c | Set | {} | package-imported IDs/URIs (`Ko8/UGc:79`, `ElementDownloadActivity:144`) |
-| importedXmlIds | P c | Set | {} | XML-imported IDs/URIs (`Ko8/UGc:73`, `r53/C16669w6:47`) |
-| exportedProjectIds | P | Set | {} | projects exported at least once (`p160Qk/AbstractC2763j:1304`) |
-| adsWatchedForProject | M | Int | 0 | rewarded ads per project (`xAo/C17709qf:154`) |
-| unlockedFeatures | P | Set | {} | legacy unlock list (Room supersedes it, §11) |
-| projectPackageFreeUserMaxDownloadSize | P | Long | 0 | server limit for free users (`gIX/AbstractC14533QJ:2801`, `td9/SPz:82`) |
+| projectSortOrder | P | qz | MODIFIED_DESC (`persist/C7987j.java:461`) | list sort (`project/AbstractC7992j:337`, `p186U/C3189Ml:15`) |
+| projectPresetRes / projectPresetFps | P | int | min(1080, deviceMax) else 540 / 30 (`persist/C7987j.java:421,423`) | preset dialog |
+| newProjectAspect | P | String | encrypted, 4 chars (probably "16:9") (`persist/C7987j.java:424`) | new-project dialog |
+| newProjectRes | P | int | min(1080, deviceMax) else 540 (`persist/C7987j.java:429`) | |
+| newProjectCustomWidth / Height | P | int | res×16/9 / res (`persist/C7987j.java:434,437`) | |
+| newProjectCustomSizeLink | P | bool | true (`persist/C7987j.java:443`) | lock aspect |
+| newProjectFps | P | int | 30 (`persist/C7987j.java:439`) | |
+| newProjectBg | P | n | LIGHT_GREY (`persist/C7987j.java:440`) | |
+| defaultLayerDuration | P | int | 2000 (ms) (`persist/C7987j.java:478`) | |
+| projectsCreated / projectsExported / projectsShared | P | int | 0 (`persist/C7987j.java:454,455,456`) | counters |
+| lastSeenProjectCount / lastSeenElementCount | P | int | 0 (`persist/C7987j.java:609,610`) | badge logic |
+| projectEditTime | M | Long | -1 (`persist/C7987j.java:593`) | per-project edit-time accumulator; removed on delete (`GWY:76`, `Ko8/I28:35`) |
+| trackProjectEditTime | M | Boolean | false (`persist/C7987j.java:594`) | |
+| importedProjectIds | P c | Set | {} (`persist/C7987j.java:547`) | package-imported IDs/URIs (`Ko8/UGc:79`, `ElementDownloadActivity:144`) |
+| importedXmlIds | P c | Set | {} (`persist/C7987j.java:548`) | XML-imported IDs/URIs (`Ko8/UGc:73`, `r53/C16669w6:47`) |
+| exportedProjectIds | P | Set | {} (`persist/C7987j.java:596`) | projects exported at least once (`p160Qk/AbstractC2763j:1304`) |
+| adsWatchedForProject | M | Int | 0 (`persist/C7987j.java:646`) | rewarded ads per project (`xAo/C17709qf:154`) |
+| unlockedFeatures | P | Set | {} (`persist/C7987j.java:638`) | legacy unlock list (Room supersedes it, §10) |
+| projectPackageFreeUserMaxDownloadSize | P | Long | 0 (`persist/C7987j.java:599`) | server limit for free users (`gIX/AbstractC14533QJ:2801`, `td9/SPz:82`) |
 
 **Cloud backup**
 
 | Name | Kind | Type | Default | Purpose |
 |---|---|---|---|---|
-| cloudToLocalIdMap | M c | String | "" | `cloudId → "<uid>?<localId>"` (`backup/.../UGc:124`) |
-| cloudSyncTimeMillis | M c | Long | 0 | `localId → xml.lastModified` at last sync (`UGc:125`, `okd/EnumC16242n:38`) |
-| unfinishedCloudUploadTimestamps | M c | Long | 0 | `"<uid>?<projectId>" → epochSeconds` of an upload in progress (`backup/.../fuX:133,249`) |
-| simulateUpload | P | bool | false | debug: skip the real upload |
+| cloudToLocalIdMap | M c | String | "" (`persist/C7987j.java:657`) | `cloudId → "<uid>?<localId>"` (`backup/.../UGc:124`) |
+| cloudSyncTimeMillis | M c | Long | 0 (`persist/C7987j.java:659`) | `localId → xml.lastModified` at last sync (`UGc:125`, `okd/EnumC16242n:38`) |
+| unfinishedCloudUploadTimestamps | M c | Long | 0 (`persist/C7987j.java:658`) | `"<uid>?<projectId>" → epochSeconds` of an upload in progress (`backup/.../fuX:133,249`) |
+| simulateUpload | P | bool | false (`persist/C7987j.java:573`) | debug: skip the real upload |
 
 **Editor UI and tools**
 
 | Name | Kind | Type | Default |
 |---|---|---|---|
-| emulatingGLSLMinMaxClamp, controlpadAccel, grayTheme, loopingPlay, easingOvershoot | P | bool | false |
-| lowQualityPreview | P c | bool | false |
-| colorSelector | P | String | encrypted: 13 strings of 9 chars joined by a 1-char separator (likely 13 `#AARRGGBB` swatches) |
-| colorTab | P | String | encrypted, 5 chars |
-| miniColorPickerExpandAlpha | P | bool | true |
-| drawingTool | P | String | encrypted, 3 chars |
-| drawingColor | P | String | `colorToString(<encrypted int>)` |
-| drawingStrokeWidth | P | float | 5.0 |
-| drawingPreview | P | aC | NORMAL |
-| liveShapeSizeFromCenter, liveShapeLockAspect | P | bool | true |
-| thumbBounds | P | String | encrypted, 7 chars; compared to `"element"` (`p482yc/C17890Ch:185`) |
-| audioResamplerType | P | `Mgn.EnumC2242j` | SincLow |
-| effectRecentFavSelectedPos | P | int | 0 |
-| recentlyUsedEffects / recentlyUsedEffectTags | P c | RecentStrings | limit 20 |
-| recentlyUsedFonts | P | RecentStrings | limit 20 |
-| recentlyUsedMedia | P | RecentStrings | limit 10 |
-| recentlyUsedAudios | P | RecentStrings | limit 5 |
-| recentMediaSize | P | String | encrypted, 1 char |
-| favoriteEffects | P c | Set | {} |
-| favoriteFonts | P | Set | {} |
-| fontFilterSerif, …SansSerif, …Display, …Handwriting, …Monospace, …Imported, …Favorite | P | bool | false |
-| fontLanguageFilter | P | int | 0 |
-| fontSorting | P | w6 | POPULAR |
-| mediaBrowserMode / audioBrowserMode / sceneBrowserMode | P | Dsr / j / o | TIMELINE / SONGS / Elements |
-| miniMediaBrowserAudioMode | P | bool | false (deprecated per annotation) |
-| mediaBucketID / mediaBucketName | P | String | "" |
-| turnedOnCameraView, showBookmarkTooltip, showMBTooltip, showNewFeaturePopup, showed36EffectBrowserPopup, showedLagNotice | P | bool | false |
-| showNewTagForTemplates, …AddTemplateElement, …PresetsSubTab, …PresetEditButton | P | bool | true |
-| usedNewFeatures | P c | Set | {} |
-| showedLagNoticeDate, oomCount, elementTabVisitTimestamp | P | long | 0 |
-| seenElementDownloads | M c | Long | 0 (`activities/main/AbstractC7822Ml:123`) |
-| watermark | P | bool | true |
-| wmPosition | P | Xo | Top |
-| videoExportInfo, gifExportInfo, imgSeExportInfo | P | String | "" (last export settings, serialized) |
+| emulatingGLSLMinMaxClamp, controlpadAccel, grayTheme, loopingPlay, easingOvershoot | P | bool | false (`persist/C7987j.java:397,409,410,462,613`) |
+| lowQualityPreview | P c | bool | false (`persist/C7987j.java:550`) |
+| colorSelector | P | String | encrypted: 13 strings of 9 chars joined by a 1-char separator (likely 13 `#AARRGGBB` swatches) (`persist/C7987j.java:399`) |
+| colorTab | P | String | encrypted, 5 chars (`persist/C7987j.java:530`) |
+| miniColorPickerExpandAlpha | P | bool | true (`persist/C7987j.java:600`) |
+| drawingTool | P | String | encrypted, 3 chars (`persist/C7987j.java:401`) |
+| drawingColor | P | String | `colorToString(<encrypted int>)` (`persist/C7987j.java:403`) |
+| drawingStrokeWidth | P | float | 5.0 (`persist/C7987j.java:404`) |
+| drawingPreview | P | aC | NORMAL (`persist/C7987j.java:569`) |
+| liveShapeSizeFromCenter, liveShapeLockAspect | P | bool | true (`persist/C7987j.java:579,580`) |
+| thumbBounds | P | String | encrypted, 7 chars; compared to `"element"` (`p482yc/C17890Ch:185`) (`persist/C7987j.java:466`) |
+| audioResamplerType | P | `Mgn.EnumC2242j` | SincLow (`persist/C7987j.java:621`) |
+| effectRecentFavSelectedPos | P | int | 0 (`persist/C7987j.java:625`) |
+| recentlyUsedEffects / recentlyUsedEffectTags | P c | RecentStrings | limit 20 (`persist/C7987j.java:542,545`) |
+| recentlyUsedFonts | P | RecentStrings | limit 20 (`persist/C7987j.java:568`) |
+| recentlyUsedMedia | P | RecentStrings | limit 10 (`persist/C7987j.java:534`) |
+| recentlyUsedAudios | P | RecentStrings | limit 5 (`persist/C7987j.java:533`) |
+| recentMediaSize | P | String | encrypted, 1 char (`persist/C7987j.java:535`) |
+| favoriteEffects | P c | Set | {} (`persist/C7987j.java:546`) |
+| favoriteFonts | P | Set | {} (`persist/C7987j.java:567`) |
+| fontFilterSerif, …SansSerif, …Display, …Handwriting, …Monospace, …Imported, …Favorite | P | bool | false (`persist/C7987j.java:553,554,555,556,557,558,559`) |
+| fontLanguageFilter | P | int | 0 (`persist/C7987j.java:560`) |
+| fontSorting | P | w6 | POPULAR (`persist/C7987j.java:564`) |
+| mediaBrowserMode / audioBrowserMode / sceneBrowserMode | P | Dsr / j / o | TIMELINE / SONGS / Elements (`persist/C7987j.java:412,414,415`) |
+| miniMediaBrowserAudioMode | P | bool | false (deprecated per annotation) (`persist/C7987j.java:448`) |
+| mediaBucketID / mediaBucketName | P | String | "" (`persist/C7987j.java:630,631`) |
+| turnedOnCameraView, showBookmarkTooltip, showMBTooltip, showNewFeaturePopup, showed36EffectBrowserPopup, showedLagNotice | P | bool | false (`persist/C7987j.java:587,626,634,635,636,637`) |
+| showNewTagForTemplates, …AddTemplateElement, …PresetsSubTab, …PresetEditButton | P | bool | true (`persist/C7987j.java:651,652,653,654`) |
+| usedNewFeatures | P c | Set | {} (`persist/C7987j.java:639`) |
+| showedLagNoticeDate, oomCount, elementTabVisitTimestamp | P | long | 0 (`persist/C7987j.java:588,592,597`) |
+| seenElementDownloads | M c | Long | 0 (`activities/main/AbstractC7822Ml:123`) (`persist/C7987j.java:595`) |
+| watermark | P | bool | true (`persist/C7987j.java:449`) |
+| wmPosition | P | Xo | Top (`persist/C7987j.java:618`) |
+| videoExportInfo, gifExportInfo, imgSeExportInfo | P | String | "" (last export settings, serialized) (`persist/C7987j.java:584,585,586`) |
 
 **Device capabilities** (see [10](10-other-assets.md))
 
 | Name | Kind | Type | Default |
 |---|---|---|---|
-| deviceCapsCheckProd, deviceCapsCheckSource | P | String | "" |
-| deviceCapsCheckVer, deviceCapsCheckAttempts | P | int | 0 |
-| deviceCapsCheckBypassed, deviceCapsCheckSuccess, deviceCapsAvailableInDb | P | bool | false |
-| maxLayers720 / 1080 / 1440 / 2160 | P | int | -2 |
-| maxRes / maxResWithVideo | P | int | -1. `maxResWithVideo` gates package import (`qYU:185`). |
+| deviceCapsCheckProd, deviceCapsCheckSource | P | String | "" (`persist/C7987j.java:496,518`) |
+| deviceCapsCheckVer, deviceCapsCheckAttempts | P | int | 0 (`persist/C7987j.java:499,511`) |
+| deviceCapsCheckBypassed, deviceCapsCheckSuccess, deviceCapsAvailableInDb | P | bool | false (`persist/C7987j.java:512,513,519`) |
+| maxLayers720 / 1080 / 1440 / 2160 | P | int | -2 (`persist/C7987j.java:500,502,503,504`) |
+| maxRes / maxResWithVideo | P | int | -1. `maxResWithVideo` gates package import (`qYU:185`). (`persist/C7987j.java:506,510`) |
 
 **Account, IAP and licensing** (see [22](22-account-iap-monetization.md))
 
 | Name | Kind | Type | Default |
 |---|---|---|---|
-| skulist (deprecated), skuList, skuListUid, licenseInfo, licenseUid | S | String | "" |
-| skuListFetched, accountInfoCacheDate, licenseCacheVersion, accountCreated, latestServerTimeMillis | S | long | 0 |
-| skuListNeedsRefresh | S | bool | false |
-| skuListBuildVersionCode | S | int | 0 |
-| lastApkValidation, lastApkValidationAttempt, firstAppExec | S | long | 0 |
-| apkInvalid, updateSp | S | bool | false |
-| mandatoryUpdateVer | S | int | 0 |
-| verifiedPurchaseExpirationTime | M c | Long | 0 |
-| verifiedPurchaseUid | M c | String | encrypted, 1 char |
-| iaptest, iapSimulateBadToken, forceFreeTrialEligibility | P | bool | false |
-| iapPopupCheckInfo | P | String | "" |
-| iapPrompt / iapPromptDelay / iapPromptContentTest | P | I28 / CN3 / Wre | DEFAULT |
-| paywallNumber, sessionNumber, mediaAccessRequestNumber, appDay, countdownDiscountPercent (c), timeOffsetSeconds (c) | P | int | 0 |
-| countdownPaywallStartTime, lastAppExecution, installDateTimestamp | P | long | 0 |
-| acctTestMode | P | String | encrypted, 6 chars (sent as `acctTestMode`; the server-side default is "normal", per `backup/.../C8217Ml:966`) |
-| `LICENSE_CACHE_VERSION` | const | long | 1 (not a pref) |
+| skulist (deprecated), skuList, skuListUid, licenseInfo, licenseUid | S | String | "" (`persist/C7987j.java:479,480,483,488,489`) |
+| skuListFetched, accountInfoCacheDate, licenseCacheVersion, accountCreated, latestServerTimeMillis | S | long | 0 (`persist/C7987j.java:481,485,487,490,491`) |
+| skuListNeedsRefresh | S | bool | false (`persist/C7987j.java:482`) |
+| skuListBuildVersionCode | S | int | 0 (`persist/C7987j.java:484`) |
+| lastApkValidation, lastApkValidationAttempt, firstAppExec | S | long | 0 (`persist/C7987j.java:522,523,524`) |
+| apkInvalid, updateSp | S | bool | false (`persist/C7987j.java:525,526`) |
+| mandatoryUpdateVer | S | int | 0 (`persist/C7987j.java:527`) |
+| verifiedPurchaseExpirationTime | M c | Long | 0 (`persist/C7987j.java:667`) |
+| verifiedPurchaseUid | M c | String | encrypted, 1 char (`persist/C7987j.java:668`) |
+| iaptest, iapSimulateBadToken, forceFreeTrialEligibility | P | bool | false (`persist/C7987j.java:470,521,656`) |
+| iapPopupCheckInfo | P | String | "" (`persist/C7987j.java:601`) |
+| iapPrompt / iapPromptDelay / iapPromptContentTest | P | I28 / CN3 / Wre | DEFAULT (`persist/C7987j.java:602,603,604`) |
+| paywallNumber, sessionNumber, mediaAccessRequestNumber, appDay, countdownDiscountPercent (c), timeOffsetSeconds (c) | P | int | 0 (`persist/C7987j.java:615,644,645,655,665,666`) |
+| countdownPaywallStartTime, lastAppExecution, installDateTimestamp | P | long | 0 (`persist/C7987j.java:598,614,660`) |
+| acctTestMode | P | String | encrypted, 6 chars (sent as `acctTestMode`; the server-side default is "normal", per `backup/.../C8217Ml:966`) (`persist/C7987j.java:474`) |
+| `LICENSE_CACHE_VERSION` | const | long | 1 (not a pref) (`persist/C7987j.java:486`) |
 
 **App, privacy and debug**
 
 | Name | Kind | Type | Default |
 |---|---|---|---|
-| agreedPrivacy, onboardingCompletedOrSkipped, sendDeviceIDWithCrashes | P | bool | false |
-| agreedPrivacyPolicyVersion | P | int | 0 |
-| deviceID, vsalt, specialEventPopupShown, firebaseEmulatorAddress | P | String | "" |
-| appInstance | P | String | random UUID generated at class init (a fresh default each process, so it is persisted only once set) |
-| installedAppVersions, demoModeMediaAndBuckets | P | Set | {} |
-| demoMode, userDemoMode, stagingFeed, feedIgnorePubDate, acDevMode, profilingHud, disableRenderPerformanceTrace, experimentalEffects, experimentalFeatures, testEEA, useFirebaseEmulator, useInterstitialVideoTestAds | P | bool | false |
-| useTestAds | P | bool | true |
-| reviewPopupResponse | P | C | NONE |
-| lastSerializedFeed, lastFeedHash | P c | String | "" |
+| agreedPrivacy, onboardingCompletedOrSkipped, sendDeviceIDWithCrashes | P | bool | false (`persist/C7987j.java:463,465,467`) |
+| agreedPrivacyPolicyVersion | P | int | 0 (`persist/C7987j.java:464`) |
+| deviceID, vsalt, specialEventPopupShown, firebaseEmulatorAddress | P | String | "" (`persist/C7987j.java:468,469,581,632`) |
+| appInstance | P | String | random UUID generated at class init (a fresh default each process, so it is persisted only once set) (`persist/C7987j.java:624`) |
+| installedAppVersions, demoModeMediaAndBuckets | P | Set | {} (`persist/C7987j.java:549,570`) |
+| demoMode, userDemoMode, stagingFeed, feedIgnorePubDate, acDevMode, profilingHud, disableRenderPerformanceTrace, experimentalEffects, experimentalFeatures, testEEA, useFirebaseEmulator, useInterstitialVideoTestAds | P | bool | false (`persist/C7987j.java:471,472,520,529,536,537,538,539,571,572,627,633`) |
+| useTestAds | P | bool | true (`persist/C7987j.java:528`) |
+| reviewPopupResponse | P | C | NONE (`persist/C7987j.java:574`) |
+| lastSerializedFeed, lastFeedHash | P c | String | "" (`persist/C7987j.java:669,670`) |
 
 Derived (no delegate): `isFirstSession` (sessionNumber == 0?), `isFirstPaywall`, `isFirstMediaAccessRequest` and `getNewInstall`. **Inferred**
 
