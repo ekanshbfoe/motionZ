@@ -145,15 +145,24 @@ Thread confinement: every `C1385n` call checks it is on the thread that made it 
 
 | Mode | Video frame lookup (`RenderEnvironmentImpl.textureForVideoTrack`, `:360-456`) | Other effects |
 |---|---|---|
-| `PAUSE`, `THUMB`, `SCENE_THUMB` | exact frame only | THUMB/SCENE_THUMB: no matte outside frame (§4.9); always clear to scene background; text/shape use thumb-specific paths (`TextElementTypeImpl`, `ShapeElementTypeImpl`, `StrokeKt`) |
+| `PAUSE`, `THUMB`, `SCENE_THUMB` | exact frame only | THUMB/SCENE_THUMB: no matte outside frame (§4.2 step 18); always clear to scene background; text/shape use thumb-specific paths (`TextElementTypeImpl`, `ShapeElementTypeImpl`, `StrokeKt`) |
 | `PLAY` | frame, else frame−1 | — |
 | `EXPORT` | frame, then frame−1 … frame−5 | clear to background (not matte); watermark flag; scripts see `EXPORT` (`ScriptExecutorKt`) |
 
 **Confirmed.**
 
-### 3.4 `GlobalSceneRenderLock` and re-entrancy
+### 3.4 Render locks (`GlobalSceneRenderLock`, `EXPORT_LOCK`) and re-entrancy
 
-`GlobalSceneRenderLock` is an empty singleton object (`GlobalSceneRenderLock.java:7-10`). The whole body of `renderWithGpu` runs in `synchronized (GlobalSceneRenderLock.INSTANCE)` (`SceneRenderingKt.java:239`), so frames from different GL threads (preview, export, thumbnails) never render concurrently. The lock is re-entrant (Java monitor), which allows nested scenes to call `renderWithGpu` recursively. A static `renderDepth` counter is incremented on entry and decremented on exit (`:240`, `:974`). **Confirmed.**
+`GlobalSceneRenderLock` is an empty singleton object (`rendering/GlobalSceneRenderLock.java:7-12`). The whole body of `renderWithGpu` runs in `synchronized (GlobalSceneRenderLock.INSTANCE)` (`SceneRenderingKt.java:239`), so frames from different GL threads (preview, export, thumbnails) never render concurrently. The lock is re-entrant (Java monitor), which allows nested scenes to call `renderWithGpu` recursively. A static `renderDepth` counter is incremented on entry and decremented on exit (`:240`, `:974`). **Confirmed.**
+
+A second lock object exists in the `scene` package:
+
+| Lock | Declaration | Readable users | Role |
+|---|---|---|---|
+| `GlobalSceneRenderLock` | `final class` (package `scene.rendering`), Kotlin `object`, no fields or methods besides `INSTANCE` (`rendering/GlobalSceneRenderLock.java:7-12`) | `SceneRenderingKt.java:239` only (`synchronized` around `renderWithGpu`) | Serialises every GPU frame. **Confirmed.** |
+| `EXPORT_LOCK` | `final class` (package `scene`, not public), Kotlin `object`, `INSTANCE` only (`scene/EXPORT_LOCK.java:7-12`; `apktool/smali_classes5/com/alightcreative/app/motion/scene/EXPORT_LOCK.smali:32-44` has only `<clinit>` and `<init>`) | none in JADX or smali: no `monitor-enter`/`sget-object` on it outside its own class | Package-private, the shape of a Kotlin `private object` in a file of package `com.alightcreative.app.motion.scene`, so only that file can use it. R8 kept the class although no readable code touches it, which points to a reference inside PairIP-protected code. The only PairIP stubs in that package that relate to export are in `SceneExporter.kt` (`SceneExporterKt.java:39-55`: `exportParamsGif/Image/ImageSeqInZip/Video`, `isEncoderSupported`); `SceneExporterSuspendKt.exportScene` (`:16-18`) just forwards to `p119Lv/Wre.m7352n`, which is in another package and cannot see it. Most likely use: serialising encoder probing or export-parameter set-up. **Inferred**; the actual export job uses `lockForExport()`/`unlockForExport()` in the export coroutine instead ([20](20-export-pipeline.md)). It is not taken around `renderWithGpu`: export frames still go through `GlobalSceneRenderLock`. |
+
+Rebuild: keep one global render lock (re-entrant for nested scenes). An export-wide lock is optional; the product shows one export at a time ([20](20-export-pipeline.md)), and a separate mutex around the export job reproduces that.
 
 `RenderEnvironmentImpl` instances are pooled in `renderEnvCacheInternal` (`:188-195`, `:1209-1216`) and `reset()` after use (`RenderEnvironmentImpl.java:243-258`).
 
@@ -184,8 +193,8 @@ Decorators (all forward everything else to the wrapped `env`):
 |---|---|---|
 | `RenderEnvironmentAltMode(env, editMode)` | `editMode` | `RenderEnvironmentKt.withMode` (only if different) |
 | `RenderEnvironmentForElement(env, el)` | time and duration relative to `el` | `RenderEnvironmentKt.withTimingForElement` |
-| `RenderEnvironmentAdj(env, time, prevTime, duration, frame)` | time, previous time, duration, `overrideFrame` | repeat effect copies (`SceneElementRenderingKt.java:970`) |
-| `RenderEnvironmentTimeOffset(env, frameOffset)` | `overrideFrame + offset` | repeat/time-offset copies (`:1033`) |
+| `RenderEnvironmentAdj(env, time, prevTime, duration, frame)` | time, previous time, duration, `overrideFrame` | `echokf` echoes and base `repeat` time-shifted copies (`SceneElementRenderingKt.java:970`, `:1033`; §4.6) |
+| `RenderEnvironmentTimeOffset(env, frameOffset)` | `overrideFrame + offset` | built only when the offset is non-zero; the five spatial repeat lambdas always pass offset 0, so it is never created in this build (`:1135`, `:1144`, `:1154`, `:1162`, `:1169`; §4.6) |
 | `RenderEnvironmentTimeQuant(env, stepsPerSecond)` | `overrideFrame` snapped to a step grid derived from `stepsPerSecond` (`RenderEnvironmentTimeQuant.java:55-60`) | `timequant` effect (`:296`) |
 
 **Confirmed.**
@@ -345,7 +354,173 @@ needsLayer   = (type.hasBlendingMode && blend != NORMAL) || nextIsClip || (hasSh
 
 Effect values are evaluated at the element time (`VisualEffectKt.valueAtTime(ref, time, durationSec)`). Edge decorations are skipped for `Shape` + `BORDER` + `CENTERED` (shapes draw centred borders as strokes). `canvas.qie(selected && editmode_adjust_effectparam)` sets the `acShowGuides` flag for the duration (`:278`, `:502`). **Confirmed.**
 
-`renderWithRepeat` (`:626-1170`) handles `com.alightcreative.effects.repeat*` effects by drawing the element several times with per-copy transforms and colours (see [14](14-element-types-deep-dive.md)). Element-type drawing (`type.render`) is documented in [14](14-element-types-deep-dive.md).
+`renderWithRepeat` (`:626-1170`) handles `com.alightcreative.effects.repeat*` effects by drawing the element several times with per-copy transforms and colours (§4.6). Element-type drawing (`type.render`) is documented in [14](14-element-types-deep-dive.md).
+
+### 4.6 Repeat effects (`renderWithRepeat`, `scene/repeat/RepeatEasingKt`)
+
+Line numbers are in `SceneElementRenderingKt.java` unless another file is named. Everything here is **Confirmed** from readable Java unless marked.
+
+#### 4.6.1 Where it sits
+
+Every branch of `renderWithEffectsInternal` ends in `renderWithRepeat(el, canvas, env, selection, viewport)` (`:388`, `:402`, `:489`, `:500`). Inside an effect layer the element copy has opacity forced to 1 first (`KeyableTransform.copy(opacity = ONE)`, `:388`, `:489`), so the layer applies the opacity once, not per copy.
+
+```
+renderWithRepeat(el, …)                                  # :626-635
+  repeats = el.visualEffects.values.filter { it.id startsWith "com.alightcreative.effects.repeat" }   # :95-97
+  renderWithRepeat(el, repeats, …)                       # :637-1130
+
+renderWithRepeat(el, list, …)
+  if list empty:                                         # :726-728
+      renderWithPostRepeatScripts(bakeCamera(applyLayerParenting(el, scene, t), env, t), …)
+      return            # the return is lost in JADX; smali has return-void
+                        # (apktool/smali_classes5/.../rendering/SceneElementRenderingKt.smali:5063-5065)
+  fx = list.first; rest = list.drop(1)                   # :729-730
+  if fx.hidden: renderWithRepeat(el, rest, …); return    # :731-733
+  switch fx.id: draw N copies, each via renderWithRepeat(copy, rest, …)   # :737-1129
+
+renderWithPostRepeatScripts(el, …)                       # :612-624
+  if el.hidden: return
+  el' = runScripts(el, env.time, env.overrideFrame, fphs, scene, …, ScriptGroup.AfterRepeat)
+  type.render(el', …)                                    # renderInternal :236-238
+```
+
+Consequences a rebuild must keep:
+
+* **Copies are made before parenting and camera.** Each copy only changes the element's own `KeyableTransform` (and `fillColor`). Parenting and `bakeCamera` run on each copy at the leaf, so copies inherit the parent's motion and the camera projection (fog and focus blur are evaluated per copy from its own z).
+* **Nesting.** Several repeat effects compose multiplicatively: each copy of the first effect is repeated by the second, and so on. Order is the iteration order of `visualEffects.values()` (the map's insertion order, which is the XML order), **not** `visualEffectOrder` (**Inferred** from `:627`; the map is built in document order by the parser).
+* **Scripts.** `BeforeRepeat` scripts run once before repetition (§4.4); `AfterRepeat` scripts run once per copy with that copy's environment (`:623`).
+* **Not part of the shader chain.** Repeat effect XMLs carry no shader groups, so they never count towards `hasShaderFx` and never get a layer of their own. The editor cache treats a visible `repeat.path` above the selection specially because it reads the layer below (§4.3).
+* Hidden repeat effects are skipped; the remaining ones still apply.
+* All parameters are evaluated with `KeyableKt.valueAtTime(keyable, env)` at the element's fractional time. If a parameter is missing from the instance, the code fallback in the tables below is used; the effect XML default is what a newly added effect gets.
+
+#### 4.6.2 Common copy pipeline (line, grid, scatter, path, radial)
+
+These five use `RepeatEasingKt.repeatWithEasing(n, fx, env, action(index, baseProgress, interpProgress))` and the same per-copy transform:
+
+```
+mixScale = mix(1, scale, interp)                     # QuaternionKt.mix(a,b,t) = a(1-t)+bt
+T' = el.transform
+     .translatedBy(typeOffset(index, base) + offset·interp)   # adds to every location keyframe (x, y; z kept)
+     .scaledBy(mixScale, mixScale)                           # multiplies every scale keyframe
+     .rotatedBy(typeRotation(index, base, interp))           # adds degrees to every rotation keyframe
+     .multOpacityBy(mix(1, alpha, interp))                   # multiplies every opacity keyframe
+fill' = (colorAltCopies && index odd) ? el.fillColor
+        : keyable(mix(range.start, range.end, interp))       # static colour
+copy = el.copy(transform = T', fillColor = fill')            # copy$default mask -193
+renderWithRepeat(copy, rest, …, env)                         # RenderEnvironmentTimeOffset(env, 0) is never built
+```
+
+(`TransformKt.java:326-339`, `:365-368`, `:483-487`; lambdas `:1132-1171`.) Copies are drawn in index order, so copy 0 is at the bottom.
+
+**Colour range** `computeRepeatBlend(blend, base = el.fillColor@t, blendColor = fillColor param)` (`repeat/RepeatEasingKt.java:36-49`):
+
+| `blend` | start colour | end colour |
+|---|---|---|
+| ≤ 0 | base | base |
+| 0 < b ≤ 1 | base | `mix(base, blendColor, b)` |
+| > 1 | `mix(base, blendColor, b − 1)` | blendColor |
+
+`mix` is a straight per-channel lerp of RGBA (`GeometryKt.java:723-727`). With `blend = 0` every copy still gets a static copy of the current fill colour, so fill keyframes are frozen at the current time for the copies (they render at the same time, so the value is the same).
+
+#### 4.6.3 `repeatWithEasing` (`repeat/RepeatEasingKt.java:52-172`)
+
+Shared parameters (code fallback / XML default from `apktool/assets/effects/repeat-line.xml:26-44`, identical in the grid, radial, scatter and path XMLs):
+
+| Param | Code fallback | XML default, range | Meaning |
+|---|---|---|---|
+| `start`, `end` | 0, 1 | 0, 1 (0..1, percent) | Window over the sequence of copies |
+| `phase` | 0 | 0 (−1..2) | Shifts every copy's position in the sequence |
+| `shape` | 0 | 0: `RAMP`=0, `SQUARE`=1, `SMOOTH`=2, `TRIANGLE`=3 (constants `TFX_SHAPE_*`, `:31-34`) | Profile of `interp` over the window |
+| `overlap` | 0 | 0 (0..10) | Width of each copy's slot; `ov = overlap + 1` |
+| `easeIn`, `easeOut` | 0, 0 | 0 (−1..1) | Bezier easing of `interp` |
+| `invert` | false | false | `interp = 1 − interp` |
+| `randomOrder` (name is a mod-encrypted string constant `p207WJ/phkN/HFAkacKHsU.qMEhbQUSnDYUsuM`; the XML id is `randomOrder`, **Inferred** match) | false | false | Shuffle the slot order |
+| `seed` | 0 | 0 (0..5) | Shuffle seed |
+
+Algorithm for `n` copies:
+
+```
+ov    = overlap + 1
+span  = 2·ov + n − 1
+w     = ov / span                                       # slot width
+order = randomOrder ? shuffled(0..n−1, java.util.Random((long)(15234322f + 35432882176f·seed)))   # float maths
+                    : 0..n−1
+for i in 0..n−1:
+    c   = (order[i] + ov) / span + phase                # slot start
+    mid = c + w/2
+    v = when shape:
+        SQUARE:   a = clamp((c − start)/w, 0, 1); b = clamp((end − c)/w, 0, 1)
+                  start < end ? min(a, b) : 1 − max(a, b)
+        SMOOTH:   start ≤ mid ≤ end ? 2.71828^(−(2π·((mid−start)/(end−start) − 0.5))² / 2) : 0
+        TRIANGLE: start ≤ mid ≤ end ? (u < 0.5 ? 2u : 2(1−u)), u = (mid−start)/(end−start) : 0
+        RAMP:     (mid − start) / clamp(end − start, 0, 1)      # no window test; clamped below
+        other:    0
+    base = n ≤ 1 ? 0 : i/(n−1)
+    if easeIn ≠ 0 or easeOut ≠ 0:
+        v = CubicBezierEasing(max(easeIn/2, 0), max(−easeIn/2, 0),
+                              1 − max(0, easeOut/2), 1 − max(0, −easeOut/2)).interpolate(v)
+    if invert: v = 1 − v
+    action(i, base, clamp(v, 0, 1))
+```
+
+(`:73-171`.) Notes: `base` and the index passed to `action` are the loop index; shuffling only changes which slot (and so which `interp`) a copy gets. The SMOOTH profile is a Gaussian with σ = 1/(2π) of the window. The shuffle uses `java.util.Random` (48-bit LCG) and Kotlin's `shuffled(java.util.Random)`, which on the JVM delegates to `java.util.Collections.shuffle` (swap `i−1` with `nextInt(i)` for `i = size … 2`; Kotlin stdlib behaviour, **Inferred** as it is library code). A rebuild must use the same generator and shuffle to reproduce existing projects. Repeat XMLs contain no shader or script blocks (checked: `apktool/assets/effects/repeat*.xml`, `echo-keyframe.xml`).
+
+#### 4.6.4 Per-effect geometry
+
+`count` is `roundToInt(float)` in every effect (code fallback 1).
+
+| Effect id (XML) | Copies | Type-specific parameters (code fallback; XML default) | `typeOffset` and `typeRotation` | Evidence |
+|---|---|---|---|---|
+| `com.alightcreative.effects.repeat.line` (`repeat-line.xml`) | `count` (XML 5, 0..150) | `position` (0; 500,0) | offset `position · base`; rotation `angle · interp` | `:831-874`, `:1132-1137` |
+| `com.alightcreative.effects.repeat.grid` (`repeat-grid.xml`) | `count²` (XML count 5) | `position` (0; 500,500), `stagger` (0; 0) | `row = i div count`, `col = i − row·count`; offset `(position.x · col/count + (row mod 2)·stagger, position.y · row/count)` (divides by `count`, not `count − 1`); rotation `angle · interp` | `:784-830`, `:1139-1146` |
+| `com.alightcreative.effects.repeat.scatter` (`repeat-scatter.xml`) | `count` (XML 20) | `radius` (0; 300), `evolution` (0; 0), `scatterSeed` (0; 0) | offset `radius · (simplex3(evolution, 0.31 + 24791.93781·scatterSeed, 231571.93341·i), simplex3(evolution, 0.25 + 30452.37729·scatterSeed, 733243.74533·i))`; rotation `angle · interp` | `:738-783`, `:1148-1156`, `SimplexNoiseKt.java:129` |
+| `com.alightcreative.effects.repeat.path` (`repeat-path.xml`) | `count` (XML 25) | `startPos` (0; 0), `endPos` (1; 1), `pathPhase` (0; 0, −999..999), `tangent` (false) | Source path = outline of the element **directly below** in `scene.elements` (`index − 1`); none (bottom layer or not found) → effect skipped. `path = toPath(getShapeOutline(src, env.time))` transformed by `src.transform.valueAtTime(env)` (the source's own time base is not used, and its parenting and camera are ignored). `len = PathMeasure.length`; `d = (startPos·len + (endPos − startPos)·len·base + (pathPhase + 1000)·len) mod len`; `getPosTan(d)`. Offset `(pos.x, pos.y, 0) − el.location@t`, so every copy lands at **z = 0**. Rotation `angle·interp`, plus `−atan2(tan.x, tan.y)·57.2958°` if `tangent` | `:875-943`, `:1158-1164` |
+| `com.alightcreative.effects.repeat.radial` (`repeat-radial.xml`) | `count` (XML 8) | `radius` (0; 300), `orientation` (0; 0), `startAngle` (0; 0), `sweep` (0; 360, 0..360), `baseScale` (1; 1) | Pivot moved by `(0, −radius)` and location by `(0, +radius)`, so the pivot point stays and the copy sits `radius` above it; static `orientation += orientation + angle·interp`; static `size ×= baseScale`; rotation `(startAngle − sweep/2) + (sweep − sweep/count)·base` (copies spread over the sweep about the original pivot). Offset `offset·interp` | `:1074-1128`, `:1166-1171` |
+
+The scatter loop uses the 3-D `SimplexNoiseKt.simplexNoise(x, y, z)`; `evolution` is the first coordinate, so animating it moves every copy smoothly.
+
+#### 4.6.5 Time-based repeats (no `repeatWithEasing`)
+
+**`com.alightcreative.effects.repeat`** (base "Repeat", `repeat.xml:12-17`; `:1005-1073`). Parameters: `count` (1; XML 10, 0..9999), `time` (0; 0, step 0.1), `offset` (0), `angle` (0), `scale` (1), `alpha` (1). Accumulating loop, copy 0 is the original:
+
+```
+off = 0; s = 1; r = 0; a = 1; dt = 0
+for i in 0..count−1:
+    envI = dt < 1e−5 ? env
+         : RenderEnvironmentAdj(env,
+               time     = fractionalTime(el, timeFromFrameNumber(F, fphs) − m),
+               prevTime = fractionalTime(el, timeFromFrameNumber(F − 1, fphs) − m),
+               duration = env.overrideDuration, frame = F)
+           where F = env.overrideFrame − round(dt), m = round(frac(dt) · fphs/100)
+    if a > 0: renderWithRepeat(el.copy(T.translatedBy(off).scaledBy(s, s).rotatedBy(r).multOpacityBy(a)), rest, …, envI)
+    off += offset; s *= scale; r += angle; a −= (1 − alpha); dt += time
+```
+
+Scale is geometric and opacity falls linearly; copies with `a ≤ 0` are skipped but the loop goes on. Quirk: the integer part of the accumulated `time` is subtracted as **frames** and the fractional part, multiplied by fps, as **milliseconds** (`:1030-1033`). A rebuild that wants identical output must keep this; one that wants "seconds" semantics would subtract `dt·1000` ms. **Confirmed** (code), **Inferred** (that it is unintended). Copies are drawn in order, so later (more transformed) copies are on top. No colour range, no `repeatWithEasing`.
+
+**`com.alightcreative.effects.repeat.echokf`** (Echo keyframes, `echo-keyframe.xml:13-19`; `:944-1004`). Parameters: `seconds` (0.5; −60..60), `count` (1; 0..20), `alpha` (1), `mode` (1; `0` = atop, `1` = behind).
+
+```
+oneFrame = 1 / (durationSec · fphs/100)                       # one frame in fractional time
+if mode == 0: draw the original first (env)
+for i in 0..count−1:
+    w     = (mode == 0 ? count − 1 − i : i) / count
+    alpha = mix(alphaParam, 1, w)
+    ms    = (int)((sceneTimeSeconds(el, env.time) − (1 − w)·seconds) · 1000)
+    f     = fractionalTime(el, ms)
+    envI  = RenderEnvironmentAdj(env, f, f − oneFrame, env.overrideDuration, frameNumberFromTime(ms, fphs))
+    alpha ≤ 0 → skip; alpha < 1 → copy with opacity × alpha; else the element as is
+if mode == 1: draw the original last (env)
+```
+
+`w = 0` is the oldest echo (time shifted by the full `seconds`, opacity `alpha`). In "behind" mode the oldest echo is drawn first and the original ends on top; in "atop" mode the original is drawn first and the oldest echo ends on top. Echoes re-evaluate every keyframed property at the shifted time, including effects and nested scenes (the whole environment is shifted).
+
+#### 4.6.6 Rebuild notes for repeats
+
+* Implement repeats as a recursive "instancer" between effect-layer set-up and element drawing, operating on the element's local keyable transform, so parenting and camera apply after it.
+* Reproduce `repeatWithEasing` exactly (slot maths, four shapes, Bezier ease, shuffle generator); saved projects depend on it.
+* Keep the per-effect quirks: grid divides by `count`, path copies go to z = 0 and use the layer below at the repeated element's time, base `repeat` time offset mixes frames and milliseconds, and the `RenderEnvironmentTimeOffset` wrapper is a no-op.
+* Draw cost is `Π count` over all repeat effects × the element's own cost; a modern renderer can batch identical copies by instancing when the element has no per-copy time shift.
 
 ---
 
@@ -522,6 +697,47 @@ Who uses NanoVG: shape fills/strokes and media-fill clips (`ShapeElementTypeImpl
 * Stroke widths of overlays are scaled by `mo12859Uo()` (1/px-per-unit) so they are constant in screen pixels, e.g. the frame outline `min(4/zoom × scale, 2)` (`SceneRenderingKt.java:958`).
 * User preview grid: when `nKE.m85413ck()`, the player draws `GridProgram` over the frame with spacing interpolated from zoom (`p177Si/fuX.java:1763-1774`).
 
+### 7.1 Overlay colours (`scene/UIColors.java`)
+
+`UIColors` is a data class of 14 `SolidColor`s (ctor `UIColors.java:58-87`, defaults `:89-91`). `RenderEnvironmentImpl.uiColors` starts as `UIColors.DEFAULT` and is reset to it (`RenderEnvironmentImpl.java:53`, `:252`); every `renderWithGpu` call replaces it with `UIColors.from(env)` (`SceneRenderingKt.java:276`). `from` overrides five fields from theme attributes through `env.colorFromAttr(attr, default)`, which resolves the attribute on `env.context.theme` and falls back to the field default when there is no context or the attribute is missing (`UIColors.java:44-47`, `RenderEnvironmentImpl.java:102-113`). All decorators forward `getUiColors()` to the wrapped environment. **Confirmed.**
+
+| # | Field | Default (`DEFAULT`) | `from(env)` (editor theme) | Used for (style in `SPz.m12926gh`, `WzY/SPz.java:298-512`, or other caller) |
+|---|---|---|---|---|
+| 1 | `singleSelectionBg` | black | default | `SINGLE`, `PARENT_OUTLINE`, `PARENT_OUTLINE_INDIRECT` under-stroke; gradient-grip background (§7) |
+| 2 | `singleSelectionFg` | white | default | same, over-stroke and grip foreground |
+| 3 | `multiSelectionShade` | black | `?amSelectionShade` = `#2C1A1B1B` | `MULTI` outer shade stroke |
+| 4 | `multiSelectionBg` | black | `?amAccentColor` = `#FF00FFA8` | `MULTI` middle stroke |
+| 5 | `multiSelectionFg` | green | `?amAccentColor` | `MULTI` inner stroke; shape point handles in multi-select (`ShapeElementTypeImpl.java:856-882`, 25 % alpha variant at `:880`) |
+| 6 | `selectableHintBg` | black | default | `SELECTABLE_HINT` under-stroke |
+| 7 | `selectableHintFg` | red | default | `SELECTABLE_HINT` over-stroke |
+| 8 | `motionPathBg` | `(0.7, 0.7, 0.7, 0.6)` | default | `MOTION_PATH`, `MOTION_PATH_HINT`, `PARENT_CONNECTION` under-stroke and point backgrounds |
+| 9 | `motionPathFg` | black | default | the same over-strokes; inactive edit/motion points; `PARENT_CONNECTION` when no colour is passed |
+| 10 | `detailEditBg` | black | default | `DETAIL` under-stroke |
+| 11 | `detailEditFg` | red | `?amAccentColor` | `DETAIL` over-stroke |
+| 12 | `outlineEditBg` | white | default | `OUTLINE`, `EDIT_POINTS`, `EDIT_POINTS_UNSELECTED` under-stroke; Bézier handle lines (`ShapeElementTypeImpl.java:612`, `:667`) |
+| 13 | `outlineEditFg` | black | default | the same over-strokes and handle lines (`:615`, `:672`) |
+| 14 | `activePointFg` | red | `?amAccentColor` | the active (current keyframe or selected) point in `MOTION_PATH`, `EDIT_POINTS`, `EDIT_POINTS_UNSELECTED` |
+
+Attribute values come from the app theme (`apktool/res/values/styles.xml:145`, `:193`; colours `apktool/res/values/colors.xml:133`, `:197`; the alternative theme at `styles.xml:328` sets `amAccentColor` to `#FFE1E1E1`). `from` passes the bitmask `7139`, i.e. only fields 3, 4, 5, 11 and 14 are taken from the theme. `SolidColor` constants: `BLACK = (0,0,0,1)`, `WHITE = (1,1,1,1)`, `RED = (1,0,0,1)`, `GREEN = (0,1,0,1)` (`SolidColor.java:134-141`).
+
+Stroke widths and point radii per style (`SPz.java:310-512`; dimens in `apktool/res/values/dimens.xml`). Every width is multiplied by `k = (1/env.optiRate) / previewScale` (`SPz.java:309`), so it stays constant in screen pixels; `PARENT_CONNECTION` is not multiplied by `k`.
+
+| Style (switch case) | Under-stroke | Over-stroke | Points |
+|---|---|---|---|
+| `SINGLE` (1), `SELECTABLE_HINT` (3), `OUTLINE` (6), `DETAIL` (7) | `singleSelectionStrokeBgWidth` 2.5dp | `singleSelectionStrokeFgWidth` 2.0dp | — |
+| `PARENT_OUTLINE_INDIRECT` (4), `PARENT_OUTLINE` (5) | 2.5dp × 0.75 | 2.0dp × 0.75 | — |
+| `MULTI` (2) | shade `multiSelectionStrokeShadeWidth` 3.0dp, then bg `multiSelectionStrokeBgWidth` 2.5dp | `multiSelectionStrokeFgWidth` 1.5dp | — |
+| `MOTION_PATH` (8) | `motionPathStrokeBgWidth` 1.5dp | `motionPathStrokeFgWidth` 1.0dp | bg radius `motionPathPointBgRadius` 2.5dp, fg `motionPathPointFgRadius` 2.0dp; active point × 1.5 |
+| `EDIT_POINTS` (9) | `editPointsStrokeBgWidth` 2.0dp | `editPointsStrokeFgWidth` 1.0dp | bg `editPointsPointBgRadius` 3.0dp, fg `editPointsPointFgRadius` 2.0dp; active × 1.5 |
+| `EDIT_POINTS_UNSELECTED` (10) | 2.0dp × 0.75 | 1.0dp × 0.75 | radii × 0.5 |
+| `MOTION_PATH_HINT` (11) | 1.5dp / 2 | 1.0dp / 2 | radii × 0.5 |
+| `PARENT_CONNECTION` (12) | 1.5dp (no `k`) | 1.0dp (no `k`), colour = passed colour or `motionPathFg` | — |
+| `NONE` (13) | nothing | | |
+
+(Case numbers are the `$EnumSwitchMapping$0` values at `SPz.java:64-112`.) Gradient grips use `gradientGripBgRadius` 9dp, `gradientGripFgRadius` 8dp, `gradientGripColorRadius` 6.5dp (`dimens.xml:323-325`). Fixed colours outside `UIColors`: snap guides red (§4.2 step 17, [12 §5.2](12-timeline-and-playback.md#52-canvas-snapping-preview)), lasso `#00FFA8`, matte `#FF101013`, camera and null-object glyphs grey plus tag colour ([14 §8](14-element-types-deep-dive.md#8-camera-and-3d)).
+
+Rebuild: keep the overlay palette as a theme-driven struct with these defaults; draw every overlay stroke twice (dark under, light over, or shade + bg + fg for multi-select) so it reads on any content.
+
 ---
 
 ## 8. Textures, caches and memory budgets
@@ -664,3 +880,5 @@ There is no built-in accumulation motion blur. Motion blur is provided by effect
 3. `PREVIEW_BACKGROUND_MATTE_COLOR` (`#FF101013`) and the lasso colour (`#FF00FFA8`) are decoded from mod XOR constants and not verified on device.
 4. The legacy video texture cache is dead code in this build (§8.4); confirm on device that all video goes through `overrideVideoTextures`.
 5. Mod hooks `p438s/C16854.m81206/m81208/m81209` change texture sampling for mod effects; their full behaviour is in doc 24.
+6. Which PairIP-protected routine holds `EXPORT_LOCK` (§3.4); only a device trace or the PairIP VM bytecode can show it.
+7. Whether the base `repeat` effect's frame/millisecond mix for its `time` parameter (§4.6.5) is intended; compare a device render with `time = 1.5` against both readings.
