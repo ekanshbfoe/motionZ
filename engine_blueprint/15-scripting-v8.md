@@ -58,7 +58,7 @@ flowchart LR
 | `ScriptEnv` | class (`.../scripting/ScriptEnv.java:14-86`) | Execution context handed to built-ins. | C |
 | `ScriptArguments` | data class (`.../scripting/ScriptArguments.java:13-27`) | Memo key of `runScriptsCache`. | C |
 | `JSWrapper (p085I/Dsr)` | `jadx/sources/p085I/Dsr.java:26-163` | Dedicated JS thread owning one `V8Runtime`. Used **only** by scene scripting. | C |
-| `V8Scope (p085I/C1366n)` | `jadx/sources/p085I/C1366n.java:15-81` | Per-call factory for V8 objects/arrays that closes them all after the call. | C |
+| `V8Scope (p085I/C1366n)` | `jadx/sources/p085I/C1366n.java:16-82` | Per-call factory for V8 objects/arrays that closes them all after the call. | C |
 | `V8Convert (p085I/AbstractC1364aC)` | `jadx/sources/p085I/AbstractC1364aC.java:22-170` | Vector/color ↔ V8 object converters; global call counter. | C |
 
 ---
@@ -348,7 +348,7 @@ Same as v1, but the tangent-alignment angle is computed from the normal: `−ata
 | Work queue | `SynchronousQueue<Function0>`. The thread loops `take().invoke()` while `running`, then `v8.close(false)`. Logs `"[JS] New Runtime"` / `"[JS] Dispose Runtime"` through the lazy logger `XoT/AbstractC3559C`. | `:71-89` |
 | Call (`xMQ(timeoutMs, action)`) | Increments a global call counter (`AbstractC1364aC.f5528n`). `put()`s a closure, then busy-waits on a `CountDownLatch` in 10 ms slices. After `timeoutMs` it records **one** `TimeoutException("Timeout awaiting JS (instance=…, tag=…, timeout=…)")` to Crashlytics and **keeps waiting**; there is no cancellation or `terminateExecution`. A `null` result throws `"Attempt to perform operation on terminated JS execution thread"`. | `:135-163` |
 | Default timeout | 15000 ms (`mUb` default). `getShapeOutline(LiveShape)` uses 30000 ms. | `:111-116`; `LiveShapeScriptKt.java:536` |
-| Per-call scope | The closure creates a `V8Scope(v8)`, runs `action(scope, v8)`, then `scope.close()` (`JavetResourceUtils.safeClose` on every tracked value) and counts down. | `:99-109`; `C1366n.java:216-225` |
+| Per-call scope | The closure creates a `V8Scope(v8)`, runs `action(scope, v8)`, then `scope.close()` (`JavetResourceUtils.safeClose` on every tracked value) and counts down. | `:98-108` (`Dsr.gh`); close = `C1366n.java:52-61` (`nr`: `safeClose(tracked)`, debug log `"[JS] Freed <n> objects"` `:32-34`, `clear()`); tracked allocators `rl` (array) `:64-71`, `t` (object) `:74-81` |
 | Shutdown | `running` (`f5524nr`) is never set to `false` anywhere. Wrappers, their threads and their V8 isolates live for the process lifetime. | field `:32`; no writer |
 
 Callers block synchronously, so per effect id (and per shape id) all JS work is serialised on one thread. Different effects run on different threads and isolates, so they cannot share JS state. Because the global object persists, top-level `let`/`var` state survives between calls, but `runScriptsCache` makes relying on it unsafe (§4.5).
