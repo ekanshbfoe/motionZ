@@ -24,9 +24,32 @@ pub struct PreviewState {
 
 static STATE: Mutex<Option<PreviewState>> = Mutex::new(None);
 
+thread_local! {
+    /// Set while this thread holds the preview lock (the mutex is not re-entrant).
+    static HELD: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Whether the current thread is inside [`with`]; code reachable from inside it must not call
+/// it again (that would deadlock).
+pub fn held_by_current_thread() -> bool {
+    HELD.with(|h| h.get())
+}
+
 pub fn with<R>(f: impl FnOnce(&mut PreviewState) -> R) -> R {
+    assert!(
+        !held_by_current_thread(),
+        "preview_state::with re-entered on the same thread"
+    );
     let mut g: MutexGuard<'_, Option<PreviewState>> =
         STATE.lock().unwrap_or_else(|p| p.into_inner());
+    struct Release;
+    impl Drop for Release {
+        fn drop(&mut self) {
+            HELD.with(|h| h.set(false));
+        }
+    }
+    HELD.with(|h| h.set(true));
+    let _release = Release;
     f(g.get_or_insert_with(PreviewState::default))
 }
 
@@ -39,5 +62,23 @@ pub fn sync_player(s: &PreviewState) {
         let _ = p.set_media_paths(s.media_paths.clone());
         let _ = p.set_audio_sources(s.audio_sources.clone());
         let _ = if s.playing { p.play() } else { p.pause() };
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tracks_holder_and_releases_on_exit() {
+        assert!(!held_by_current_thread());
+        with(|_| assert!(held_by_current_thread()));
+        assert!(!held_by_current_thread());
+        let r = std::panic::catch_unwind(|| with(|_| with(|_| ())));
+        assert!(
+            r.is_err(),
+            "re-entry must fail loudly instead of deadlocking"
+        );
+        assert!(!held_by_current_thread());
     }
 }

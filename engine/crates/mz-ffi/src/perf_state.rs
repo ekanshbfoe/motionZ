@@ -25,7 +25,8 @@ pub fn with<R>(f: impl FnOnce(&mut PerfState) -> R) -> R {
 /// The profile with GPU facts filled in from the render thread when the probe could not know them.
 pub fn effective_profile() -> Option<DeviceProfile> {
     let mut p = with(|s| s.profile.clone())?;
-    if p.gpu.max_texture_size == 0 {
+    // Reading the player's GPU facts needs the preview lock; skip when this thread already holds it.
+    if p.gpu.max_texture_size == 0 && !preview_state::held_by_current_thread() {
         let st = preview_state::with(|s| s.player.as_ref().map(|pl| pl.stats()));
         if let Some(st) = st.filter(|st| st.gpu_max_texture_size > 0) {
             p.gpu.renderer = st.gpu_renderer;
@@ -46,6 +47,7 @@ pub fn current_knobs() -> Knobs {
 }
 
 /// Recomputes knobs and hands them to the player (never holds both locks at once).
+/// Must not be called while holding the preview lock.
 pub fn push_to_player() {
     let k = current_knobs();
     preview_state::with(|s| {

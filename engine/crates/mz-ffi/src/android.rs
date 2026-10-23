@@ -36,7 +36,7 @@ pub extern "system" fn Java_app_motionz_engine_PreviewBridge_nativeAttach(
         });
         return JNI_FALSE;
     }
-    preview_state::with(|s| {
+    let attached = preview_state::with(|s| {
         detach(s);
         let size = (width.max(1) as u32, height.max(1) as u32);
         match Player::spawn(Output::Window(window.cast()), size) {
@@ -46,9 +46,6 @@ pub extern "system" fn Java_app_motionz_engine_PreviewBridge_nativeAttach(
                 s.size = size;
                 s.last_error = None;
                 preview_state::sync_player(s);
-                if let Some(p) = &s.player {
-                    let _ = p.set_policy(perf_state::current_knobs());
-                }
                 JNI_TRUE
             }
             Err(e) => {
@@ -57,7 +54,12 @@ pub extern "system" fn Java_app_motionz_engine_PreviewBridge_nativeAttach(
                 JNI_FALSE
             }
         }
-    })
+    });
+    // Outside the preview lock: the policy reads the new player's GPU facts.
+    if attached == JNI_TRUE {
+        perf_state::push_to_player();
+    }
+    attached
 }
 
 #[no_mangle]
