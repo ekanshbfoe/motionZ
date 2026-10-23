@@ -16,7 +16,7 @@ Related docs: the speed/time-remap maths (Fellini time, `speedMap`, `timeMapping
 | Fellini video decode | `Ouh/C2522n.java` VideoDecoder, `VoG/C3384Ml.java` VideoTrackReader, `VoG/C3386n.java`, `kxT/*`, `p108Kp/Dsr.java` SurfaceTexture provider, `p484z/YzO.java` SurfaceTextureFactory, `Fw3/*` resource manager, `p235Z4/I28.java`, `p108Kp/I28.java` Scene→FMComposition |
 | Legacy texture path | `scene/rendering/RenderEnvironmentImpl.java:360-460`, `SceneRenderingKt.java:179-280`, `p484z/psW.java`, `Sis.java`, `C18102tI.java`, `p177Si/fuX.java:1490-1530`, `ICC/AbstractC1393aC.java` |
 | Thumbnails | `p249aO/*` (`C3858Pl` VideoThumbnailMaker, `AbstractC3870z` extractor and caches, `C3869w6` CachedVideoThumb), `p082Hr/Wre` extractor wrapper, `qcD/CN3` codec registry |
-| GIF / image input | `mg/*` (GIF frame provider), `f6d/*` (GIF decoder), `p371kG/*`, `p464w9/*` (bitmap retrieval), `Fw3/Wre.java`, `Fw3/CN3.java` |
+| GIF / image input | `mg/*` (GIF frame provider `mg/C16036w6.java`, plus `mg/C16034j.java`), `f6d/*` (GIF decoder: `f6d/I28.java` StandardGifDecoder port, `f6d/C14381Ml.java` GifHeaderParser port, `f6d/InterfaceC14382j.java` decoder interface), `p371kG/*`, `p464w9/*` (bitmap retrieval), `Fw3/Wre.java`, `Fw3/CN3.java` |
 | Audio | `p029Di/*`, `Bn1/*`, `Mgn/*`, `com/libsamplerate_kotlin/*`, `com/bendingspoons/fellini/audioprocessing/resampler/libresample`, `p048F6/*`, `p010B7/*`, `widget/AudioThumbnailView`, `activities/audiobrowser/*`, `apktool/unknown/{high,mid,low}_qual_coeffs.txt` |
 | Capability tests | `p017C6/*`, `p358j/*` |
 
@@ -39,7 +39,7 @@ flowchart TB
     VID --> RM["ResourceManager Fw3.C1041j<br/>≤256 MB, ≤3 decoders"]
     RM --> VDEC[VideoDecoder Ouh.C2522n<br/>ExoPlayer2 MediaCodecVideoRenderer]
     VDEC --> ST[SurfaceTexture p484z.YzO] --> OES[OES→RGB_888 texture p108Kp.Dsr]
-    RM --> GIF[GIF frames mg/f6d] & IMG[Bitmap p464w9 + Fw3.Wre]
+    RM --> GIF[GIF frames mg.C16036w6 + f6d.I28] & IMG[Bitmap p464w9 + Fw3.Wre]
     OES --> OVR[overrideVideoTextures by trackId]
     OVR --> RENDER[renderWithGpu / textureForVideoTrack]
     AUD --> AP[audio pipeline: decode, resample, mix] --> AT[Bn1 AudioTrack]
@@ -49,7 +49,7 @@ flowchart TB
 ```
 
 Two generations of media code coexist:
-- **Legacy "mediacore" code** (`p249aO`, `p449tu` MediaExtractor probe, the `z.psW`/`Sis` texture cache, `ICC` PTS table). In this build it is used for thumbnails and probe fallback. Its texture cache is dead (§4.5).
+- **Legacy "mediacore" code** (`p249aO`, `p449tu` MediaExtractor probe, the `z.psW`/`Sis` texture cache, `ICC` PTS table). In this build it is used for thumbnails and probe fallback. Its texture cache is dead (§3.6).
 - **Fellini** (Bending Spoons' media framework: `MoG` assets, `p128N1` resource info, `Ouh`/`VoG` decoding, `Fw3` resources, `p010B7` player, `Bn1` audio output). It drives preview and export frames.
 
 ## 2. Probing
@@ -237,7 +237,7 @@ The reader is positioned at the keyframe at or before `t`, so the decoded frame 
 |---|---|---|
 | Still images (editor render) | `ImageCacheKt.loadImageFromUri` ([14](14-element-types-deep-dive.md)) | `inSampleSize` power of 2 up to 2048 or 4096 px |
 | Still images (Fellini) | `p464w9/AbstractC17573n` + `Fw3/Wre` | `inSampleSize` = smallest power of 2 such that `size / n` fits `maxSize` (= `GL_MAX_TEXTURE_SIZE`). EXIF orientation is applied with a `Matrix` (`m84057O`). Decoded on the IO dispatcher. Output `ImageLoadingSizeInfo(outputSize, subsamplingSize)` |
-| GIF | `GIFFrameProvider (mg/C16036w6)` + `GifDecoder (f6d/*)` | f6d is a port of Glide's `GifHeaderParser`/`StandardGifDecoder` (strings "GifHeaderParser", "NETSCAPE2.0", "No valid color table found for frame #"). Frames are requested by time inside the GIF duration and drawn into pooled bitmaps (`gifBitmapProvider`), then uploaded as textures. A non-animated GIF is reported and treated as a still |
+| GIF | `GIFFrameProvider (mg/C16036w6)` + `GifDecoder (f6d/I28)` (interface `f6d/InterfaceC14382j`, header parser `GifHeaderParser (f6d/C14381Ml)`) | f6d is a port of Glide's `GifHeaderParser`/`StandardGifDecoder` (strings "GifHeaderParser" `f6d/C14381Ml.java:55`, "NETSCAPE2.0" `f6d/C14381Ml.java:85`, "No valid color table found for frame #" `f6d/I28.java:722`; provider ctor `(gifDecoder, gifBitmapProvider, decodingContext)` at `mg/C16036w6.java:251`). Frames are requested by time inside the GIF duration and drawn into pooled bitmaps (`gifBitmapProvider`), then uploaded as textures. A non-animated GIF is reported and treated as a still |
 | WebP (static, animated) | Fresco `libstatic-webp` (media-browser thumbnails only) | No animated-WebP layer path was found in editor code; animated WebP imports as a still (**Inferred**) |
 | Lottie | `com/airbnb/lottie` | UI animations only (`MainActivity`); not importable as media (**Inferred**: no element type references it) |
 | Media-browser thumbnails | Fresco `SimpleDraweeView` with `ResizeOptions(200,200)` for images; video items use their own bitmap loader (`C7875n.java:170-195`) | |
