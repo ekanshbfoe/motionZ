@@ -125,7 +125,7 @@ The extension helpers in `p076HW/AbstractC1305C.java` give every fragment the sa
 4. Lazy `multiTrimButtons`, `multiRightExtendButtons`, `multiLeftExtendButtons` (multi-select toolbar views).
 5. Registers `templateEditorLauncher` and `presetPreviewLauncher`.
 6. Builds `shapeList`. It holds all non-deprecated live shapes (`LiveShapeKt.getLiveShapes()`, each wrapped as `C7465E3(outline, liveShape, id)`) plus the static SVG shapes of `p482yc.lej.m85333n()` (`cubicBSplineFromSVGAuto`).
-7. `compListLoader = projectListRefresher(this) { … }` feeds the add-sheet project list. It uses the same refresher as the home screen; see [04](04-onboarding-home-projects.md#5-project-list).
+7. `compListLoader = projectListRefresher(this) { … }` feeds the add-sheet project list. It uses the same refresher as the home screen; see [04](04-onboarding-home-projects.md#5-projects-tab-and-the-project-list).
 8. `undoBatch` = the no-op batch. `pauseEditTimer = true`. `onSceneUpdate` = lambda `m50155Yq(SceneHolderState)`.
 
 ### 2.4 Readable inner classes (**Confirmed**)
@@ -456,7 +456,7 @@ The player re-renders through its own subscription.
 - `onSaveInstanceState`: `projectHolder.m7072gh(outState, isFinishing)` and `undoManager.m7294ty(outState)`. **Inferred** wiring, **Confirmed** callee behaviour.
 - `onBackPressed`: (1) back-aware views (`AbstractC1305C.m4627jB`); (2) the fragment back stack (property panels); (3) leave the nested scene (`endEditingNestedScene`); (4) close the add sheet; (5) save and `finish()`. **Inferred** order.
 - `onDestroy`: release the player codecs (`releaseCodecInstances`), the thumbnail makers and the purchase observer. **Inferred**
-- After close, `MainActivity` refreshes the project list (`projectListRefresher`, [04 §5](04-onboarding-home-projects.md#5-project-list)).
+- After close, `MainActivity` refreshes the project list (`projectListRefresher`, [04 §5](04-onboarding-home-projects.md#5-projects-tab-and-the-project-list)).
 
 ---
 
