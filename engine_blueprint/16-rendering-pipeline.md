@@ -261,7 +261,21 @@ Line numbers are in `SceneRenderingKt.java`.
    | otherwise (preview) | clear to the matte colour `PREVIEW_BACKGROUND_MATTE_COLOR` = `#FF101013` (XOR-decoded, `:174`), then fill the scene rect with `bg` |
 
    All clears use `GL_COLOR_BUFFER_BIT | GL_STENCIL_BUFFER_BIT` (17408). **Confirmed.**
-9. **Backing store decision** (`:376-422`): when there is no overdraw margin, the loop over elements looks for an element whose blending mode `usesBackingStore`, or which has an effect with a `TextureSrcType.COMPOSITION` texture parameter; the decompiled control flow is garbled, but the effect is that `c3473p.m12867i()` (use backing store) is called when such an element exists (**Inferred**). With a margin it is always called (**Confirmed**, `:419-422`). Skipped in the overlay pass.
+9. **Backing store decision** (`:376-422`), **Confirmed (smali)**, `apktool/smali_classes5/com/alightcreative/app/motion/scene/rendering/SceneRenderingKt.smali:2783-3090`. Right after `clearBackground`:
+
+   ```
+   needStore = hasMargin                                  # v75 = (m > 1e-6 && overdraw set non-empty), :2582-2596
+            || scene.elements.any { el ->                 # ALL top-level elements, not only those alive at t
+                   el.blendingMode.usesBackingStore
+                || el.visualEffects.values.any { ref ->
+                       (getEffect(ref)?.parameters ?: emptyList())
+                           .any { (it as? UserParameter.Texture)?.srcType == COMPOSITION } } }
+   if needStore && !drawSelection:                        # p26; the overlay pass never takes a store
+       canvas.useBackingStore()                           # WzY/P.i(), :3086
+       gctx.J2()                                          # z/KH.J2(): re-apply the viewport for the new FBO, :3088
+   ```
+
+   It is a plain Kotlin `any { }` short-circuit: the first matching element triggers the store, and the scan does not depend on element order, timing, visibility or hidden effects (the `KeyableVisualEffectRef.hidden` flag is not checked). The garbled JADX loop (`SceneRenderingKt.java:376-418`, empty `if` body and `continue`s) is a decompiler artefact. Both paths then continue at `adjustMatrix` / `clearBackgroundInTheBacking` (`:2797-2829`).
 10. **View matrix** `adjustMatrix` (`:985-1001`): reset canvas matrix; at depth 1 use a uniform scale `s = (targetAspect > sceneAspect) ? targetH/vp.h : targetW/vp.w`; nested depths scale non-uniformly `(targetW/vp.w, targetH/vp.h)`; then translate by `−vp.left/vp.w·targetW`, `−vp.top/vp.h·targetH`. Then `clearBackgroundInTheBacking` repeats the clear inside the backing store (`:1045-1075`).
 11. **Element list** (`:425-442`):
     * Drop elements with `clippingMask = true` from the top-level list (they are drawn inside their base layer, §5.4), unless rendering a single `elementId`.
@@ -383,9 +397,9 @@ Every quad draw (`fillWithBitmap`, `fillWithVideo`, gradient fill, cached draw),
    | `SCREEN` | `ONE, ONE_MINUS_SRC_COLOR` | `kO4` with layer alpha | premultiplied screen |
    | `CLIPPING_MASK` | `DST_ALPHA, ONE_MINUS_SRC_ALPHA` | `kO4` alpha 1 | source-atop: child only where the base has alpha |
    | `MASK`, target has alpha | `ZERO, SRC_ALPHA` | `kO4` | destination-in |
-   | `MASK`, opaque target | — | `CheckerOutProgram (C18065R6)` with scene background, checker colours 0.8/0.9, size 25 | paints background where the mask is transparent |
+   | `MASK`, opaque target | inherited `ONE, ONE_MINUS_SRC_ALPHA` (no blend call in this branch) | `CheckerOutProgram (C18065R6)`, `tex2d_checker_out.frag`, with scene background, checker colours 0.8/0.9, size 25 | `out = mix(D, B, (1 − m.a)·α)`: paints background `B` (background over checkerboard) where the mask is transparent. **Confirmed (smali + shader)**, math in [14 §10.2](14-element-types-deep-dive.md) |
    | `EXCLUDE`, target has alpha | `ZERO, ONE_MINUS_SRC_ALPHA` | `kO4` | destination-out |
-   | `EXCLUDE`, opaque target | — | `CheckerInProgram (C18046Fl)` | paints background where the mask is opaque |
+   | `EXCLUDE`, opaque target | inherited `ONE, ONE_MINUS_SRC_ALPHA` | `CheckerInProgram (C18046Fl)`, `tex2d_checker_in.frag`, same inputs | `out = mix(D, B, m.a·α)`: paints background where the mask is opaque. **Confirmed** (`apktool/smali_classes2/WzY/P.smali:8967-9067, 9069-9181`) |
    | anything else (`NORMAL`, and blend modes realised by a blend effect) | current state `ONE, ONE_MINUS_SRC_ALPHA` | `kO4` with layer alpha | premultiplied source-over |
 
    Then restore `ONE, ONE_MINUS_SRC_ALPHA`. **Confirmed** (`:1553-1592`; GL constants decoded: 769, 770, 771, 772, 32774).
@@ -499,7 +513,11 @@ Who uses NanoVG: shape fills/strokes and media-fill clips (`ShapeElementTypeImpl
 ## 7. Editor overlays (selection, gizmos)
 
 * The editor runs a separate overlay pass (`drawSelection = true`) after the content pass, at full view resolution (§3.2), so gizmos stay sharp when the content is downscaled.
-* `type.renderSelection(el, canvas, env, selection, viewport)` per element; the general implementation `renderGeneralElementSelectionAndEditMode` (`SceneElementRenderingKt.java:192-198`) failed to decompile (1340 instructions). Its helpers sample the motion path by recursive midpoint subdivision until the chord error ≤ 1.5 px² or depth 10 (`:200-234`). **Inferred** behaviour beyond that.
+* `type.renderSelection(el, canvas, env, selection, viewport)` per element; the general implementation `renderGeneralElementSelectionAndEditMode` (`SceneElementRenderingKt.java:192-198`) failed to decompile (1340 instructions) but is recovered from smali. **Confirmed (smali)**, `apktool/smali_classes5/com/alightcreative/app/motion/scene/rendering/SceneElementRenderingKt.smali:506-1876`; full pseudocode in [14 §11](14-element-types-deep-dive.md). It runs only for the directly selected element and draws, in order:
+  * `editmode_gradient_endpoints` (GRADIENT fill only): a line plus two grips between the gradient start and end (bounds-relative). Drawn as background line, background circles, foreground line, foreground circles, then start and end colour dots. Radii and widths come from `@dimen/gradientGrip{Bg,Fg,Color}Radius` and `@dimen/multiSelectionStroke{Bg,Fg}Width`; colours from `UIColors.singleSelection{Bg,Fg}`. Returns true.
+  * `editmode_motion_path[_hidden_selection]` and `editmode_pivot[_hidden_selection]`: the location motion path in `MOTION_PATH` style with one `SelectionPoint` per location keyframe; the dot for the current frame is active (except in `editmode_pivot`). `editmode_pivot` adds a pivot handle at `location(t)+pivot(t)`. Returns true, so the type's own handles are skipped.
+  * Any other mode: if the element has a parent, a `PARENT_CONNECTION` arrow from the element to the parent's `location+pivot` (barbs 20 view px at ±145°, coloured by the parent's tag colours mixed 50 %, else white), then the parent's selection recursively in `editmode_parent`/`editmode_parent_indirect`. Unless the mode is a parent mode, the motion path in `MOTION_PATH_HINT` style. Returns false, so the type's own outline follows.
+  Each drawing group is bracketed by `canvas.save()`/`restore()` (except the gradient grips). The motion-path sampler bisects in time until the squared chord-midpoint error is ≤ 1.5 or the depth reaches 10; the MOTION_PATH variant always bisects at least once.
 * Selection style `EnumC3482c`: `NONE, SINGLE, MULTI, SELECTABLE_HINT, PARENT_OUTLINE, PARENT_OUTLINE_INDIRECT, OUTLINE, DETAIL, MOTION_PATH, MOTION_PATH_HINT, EDIT_POINTS, EDIT_POINTS_UNSELECTED, PARENT_CONNECTION`; the style for an element is derived from edit mode (`editmode_parent[_indirect]`) and selection state (`WzY/EnumC3482c.java:45-63`). Drawn with `SPz.m12926gh(canvas, path, style, points, colour)` (`SPz.java:298-512`).
 * Stroke widths of overlays are scaled by `mo12859Uo()` (1/px-per-unit) so they are constant in screen pixels, e.g. the frame outline `min(4/zoom × scale, 2)` (`SceneRenderingKt.java:958`).
 * User preview grid: when `nKE.m85413ck()`, the player draws `GridProgram` over the frame with spacing interpolated from zoom (`p177Si/fuX.java:1763-1774`).
@@ -641,8 +659,8 @@ There is no built-in accumulation motion blur. Motion blur is provided by effect
 
 ## Open questions
 
-1. `renderGeneralElementSelectionAndEditMode` (1340 instructions) failed to decompile; exact gizmo geometry needs smali or `rea inspect-android-method`.
-2. Backing-store trigger loop (`SceneRenderingKt.java:376-418`) is garbled; the exact condition (any element vs. first element) is **Inferred**.
+1. ~~`renderGeneralElementSelectionAndEditMode` gizmo geometry~~: recovered from smali (§7; [14 §11](14-element-types-deep-dive.md)).
+2. ~~Backing-store trigger loop~~: resolved from smali (§4.2 step 9). It is "any top-level element", regardless of liveness.
 3. `PREVIEW_BACKGROUND_MATTE_COLOR` (`#FF101013`) and the lasso colour (`#FF00FFA8`) are decoded from mod XOR constants and not verified on device.
 4. The legacy video texture cache is dead code in this build (§8.4); confirm on device that all video goes through `overrideVideoTextures`.
 5. Mod hooks `p438s/C16854.m81206/m81208/m81209` change texture sampling for mod effects; their full behaviour is in doc 24.
