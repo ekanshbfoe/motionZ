@@ -860,6 +860,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "mz-perf"
+version = "0.1.0"
+dependencies = [
+ "proptest",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "mz-player"
 version = "0.1.0"
 dependencies = [
