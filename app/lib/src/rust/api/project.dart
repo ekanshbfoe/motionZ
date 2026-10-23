@@ -4,10 +4,11 @@
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
 import '../frb_generated.dart';
+import 'media.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `decode_audio`, `edited`, `facts_for`, `id`, `ids`, `now_ms`, `pcm_cache`, `probe_av`, `property`, `push_preview`, `view`, `with_session`, `with`
+// These functions are ignored because they are not marked as `pub`: `decode_audio`, `edited`, `export_session`, `facts_for`, `id`, `ids`, `now_ms`, `pcm_cache`, `probe_av`, `property`, `push_preview`, `view`, `with_session`, `with`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `State`
 
 /// Points the project store at the signed-in user's directory (`users/<id>`) and a cache directory.
@@ -215,6 +216,10 @@ Future<ProjectView> editRedo() =>
     RustLib.instance.api.crateApiProjectEditRedo();
 
 void editEndGesture() => RustLib.instance.api.crateApiProjectEditEndGesture();
+
+/// Exports the open project to an H.264 MP4 at its own size and frame rate.
+Future<ExportSummary> projectExportMp4({required String outPath}) =>
+    RustLib.instance.api.crateApiProjectProjectExportMp4(outPath: outPath);
 
 class ElementInfo {
   final String id;

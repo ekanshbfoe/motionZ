@@ -577,6 +577,56 @@ pub fn edit_end_gesture() -> Result<()> {
     })
 }
 
+/// Exports the open project to an H.264 MP4 at its own size and frame rate.
+pub fn project_export_mp4(out_path: String) -> Result<crate::api::media::ExportSummary> {
+    with_session(|s, cache| export_session(s, cache, &out_path))
+}
+
+#[cfg(target_os = "android")]
+fn export_session(
+    s: &Session,
+    cache: &Path,
+    out: &str,
+) -> Result<crate::api::media::ExportSummary> {
+    use mz_export::android::{export_mp4, MediaFiles};
+    let doc = s.document().clone();
+    let mut files = MediaFiles::default();
+    for (id, m) in &doc.media {
+        if let Some(p) = s.media_path(*id) {
+            files.video.insert(*id, p);
+        }
+        let pcm = pcm_cache(cache, &m.sha256);
+        if pcm.exists() {
+            files.audio_pcm.insert(*id, pcm);
+        }
+    }
+    let settings = mz_export::ExportSettings::new(
+        doc.root.width,
+        doc.root.height,
+        doc.root.frame_rate,
+        0,
+        doc.root.duration,
+    );
+    let r = export_mp4(&doc, &settings, Path::new(out), files, |_, _| true)
+        .map_err(|e| anyhow!("{e}"))?;
+    Ok(crate::api::media::ExportSummary {
+        frames: r.frames,
+        audio_frames: r.audio_frames,
+        encoder: r.encoder,
+        elapsed_ms: r.elapsed_ms,
+        bytes: r.bytes,
+        width: r.width,
+        height: r.height,
+        bitrate: r.bitrate,
+        media_errors: r.media_errors,
+    })
+}
+
+#[cfg(not(target_os = "android"))]
+fn export_session(_: &Session, _: &Path, _: &str) -> Result<crate::api::media::ExportSummary> {
+    bail!("export needs Android's codecs")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
