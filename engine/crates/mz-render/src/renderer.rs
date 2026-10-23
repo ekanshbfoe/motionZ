@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use mz_gpu::{BlendState, Format, Gpu, GpuError, RenderTarget, Texture};
 use mz_model::content::{Content, Geometry};
 use mz_model::paint::{Fill, Fit};
-use mz_model::{Affine2, Color, Document, Id, Scene, Vec2};
+use mz_model::{Affine2, Color, Document, Id, MediaKind, Scene, Vec2};
 
 use crate::layout::world_matrices;
 
@@ -28,10 +28,16 @@ impl From<GpuError> for RenderError {
     }
 }
 
-/// Supplies decoded still images (and, from P5, video frames) by media id.
+/// Supplies decoded still images and video frames by media id.
 pub trait ImageProvider {
     /// Top-down straight-alpha RGBA8 pixels and size, or `None` when unavailable.
     fn image(&mut self, media: Id) -> Option<(u32, u32, Vec<u8>)>;
+
+    /// A GPU texture holding the video frame shown at `media_time_ms`. The texture stays valid
+    /// until the next call for the same media.
+    fn video_frame(&mut self, _gpu: &mut Gpu, _media: Id, _media_time_ms: f64) -> Option<Texture> {
+        None
+    }
 }
 
 /// Provides nothing (missing media renders as nothing).
@@ -114,6 +120,32 @@ impl Renderer {
                     if let Some(rgba) = solid(&s.fill, ctx, w.opacity) {
                         self.gpu
                             .fill_quad(affine6(centred(m, size)), rgba, BlendState::Over);
+                        stats.layers_drawn += 1;
+                    }
+                }
+                Content::Media(media)
+                    if req
+                        .document
+                        .media
+                        .get(&media.media)
+                        .is_some_and(|m| m.kind == MediaKind::Video) =>
+                {
+                    let item = &req.document.media[&media.media];
+                    let mt = media.timing.media_time(el.span, item.duration_ms, req.time);
+                    if let Some(tex) = images.video_frame(&mut self.gpu, media.media, mt) {
+                        let quad = fitted(
+                            m,
+                            media.size,
+                            Vec2::new(tex.width as f32, tex.height as f32),
+                            media.fit,
+                        );
+                        let a = w.opacity;
+                        self.gpu.draw_quad(mz_gpu::QuadDraw {
+                            texture: &tex,
+                            transform: affine6(quad),
+                            tint: [a, a, a, a],
+                            blend: BlendState::Over,
+                        });
                         stats.layers_drawn += 1;
                     }
                 }

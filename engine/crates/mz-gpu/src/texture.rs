@@ -25,9 +25,9 @@ impl Format {
     }
 }
 
-/// A GPU texture. Dropping it does not free GPU memory; call [`Gpu::delete_texture`](crate::Gpu::delete_texture)
+/// A GPU texture handle (cheap to copy; the GPU object is shared). Dropping it does not free GPU memory; call [`Gpu::delete_texture`](crate::Gpu::delete_texture)
 /// (textures are pooled and recycled by the renderer).
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Texture {
     pub(crate) raw: glow::Texture,
     pub width: u32,
