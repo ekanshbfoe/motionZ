@@ -90,6 +90,26 @@ void main() {
 }
 "#;
 
+const MESH_VS: &str = r#"#version 300 es
+layout(location = 0) in vec2 a_pos;
+uniform mat3 u_xf;
+uniform vec2 u_target;
+void main() {
+    vec3 p = u_xf * vec3(a_pos, 1.0);
+    vec2 ndc = p.xy / u_target * 2.0 - 1.0;
+    gl_Position = vec4(ndc.x, -ndc.y, 0.0, 1.0);
+}
+"#;
+
+const MESH_FS: &str = r#"#version 300 es
+precision highp float;
+uniform vec4 u_color;
+out vec4 o_color;
+void main() {
+    o_color = u_color;
+}
+"#;
+
 const QUAD_EXTERNAL_FS: &str = r#"#version 300 es
 #extension GL_OES_EGL_image_external_essl3 : require
 precision highp float;
@@ -129,6 +149,10 @@ pub struct Gpu {
     quad_vao: glow::VertexArray,
     quad_program: ProgramId,
     quad_external_program: Option<ProgramId>,
+    mesh_program: ProgramId,
+    mesh_vao: glow::VertexArray,
+    mesh_vbo: glow::Buffer,
+    mesh_ibo: glow::Buffer,
     white: Texture,
     target_size: (u32, u32),
 }
@@ -152,6 +176,15 @@ impl Gpu {
         gl.vertex_attrib_pointer_f32(0, 2, glow::FLOAT, false, 8, 0);
         let white_raw = new_texture(&gl, 1, 1, Format::Rgba8, Some(&[255, 255, 255, 255]))
             .map_err(GpuError::Gl)?;
+        let mesh_vao = gl.create_vertex_array().map_err(GpuError::Gl)?;
+        gl.bind_vertex_array(Some(mesh_vao));
+        let mesh_vbo = gl.create_buffer().map_err(GpuError::Gl)?;
+        let mesh_ibo = gl.create_buffer().map_err(GpuError::Gl)?;
+        gl.bind_buffer(glow::ARRAY_BUFFER, Some(mesh_vbo));
+        gl.bind_buffer(glow::ELEMENT_ARRAY_BUFFER, Some(mesh_ibo));
+        gl.enable_vertex_attrib_array(0);
+        gl.vertex_attrib_pointer_f32(0, 2, glow::FLOAT, false, 8, 0);
+        gl.bind_vertex_array(None);
         let white = Texture {
             raw: white_raw,
             width: 1,
@@ -171,10 +204,15 @@ impl Gpu {
             quad_vao,
             quad_program: ProgramId(0),
             quad_external_program: None,
+            mesh_program: ProgramId(0),
+            mesh_vao,
+            mesh_vbo,
+            mesh_ibo,
             white,
             target_size: (1, 1),
         };
         gpu.quad_program = gpu.program("mz.quad", QUAD_VS, QUAD_FS)?;
+        gpu.mesh_program = gpu.program("mz.mesh", MESH_VS, MESH_FS)?;
         if gpu.caps.external_images {
             gpu.quad_external_program = gpu
                 .program("mz.quad.external", QUAD_VS, QUAD_EXTERNAL_FS)
@@ -348,6 +386,10 @@ impl Gpu {
         self.target_size = size;
     }
 
+    pub(crate) fn set_target_size(&mut self, size: (u32, u32)) {
+        self.target_size = size;
+    }
+
     /// Clears the bound target to a premultiplied colour.
     pub fn clear(&mut self, rgba: [f32; 4]) {
         unsafe {
@@ -427,6 +469,47 @@ impl Gpu {
         unsafe {
             self.gl.bind_vertex_array(Some(self.quad_vao));
             self.gl.draw_arrays(glow::TRIANGLE_STRIP, 0, 4);
+        }
+    }
+
+    /// Draws indexed triangles (`positions` as x, y pairs in local units) with a premultiplied colour.
+    pub fn draw_mesh(
+        &mut self,
+        positions: &[f32],
+        indices: &[u32],
+        transform: [f32; 6],
+        rgba: [f32; 4],
+        blend: BlendState,
+    ) {
+        if indices.is_empty() {
+            return;
+        }
+        let (tw, th) = self.target_size;
+        let pid = self.mesh_program;
+        let prog = &mut self.programs[pid.0];
+        unsafe {
+            let gl = &self.gl;
+            gl.use_program(Some(prog.raw));
+            let t = transform;
+            let m = [t[0], t[1], 0.0, t[2], t[3], 0.0, t[4], t[5], 1.0];
+            gl.uniform_matrix_3_f32_slice(prog.uniform(gl, "u_xf").as_ref(), false, &m);
+            gl.uniform_2_f32(prog.uniform(gl, "u_target").as_ref(), tw as f32, th as f32);
+            gl.uniform_4_f32_slice(prog.uniform(gl, "u_color").as_ref(), &rgba);
+            gl.bind_vertex_array(Some(self.mesh_vao));
+            gl.bind_buffer(glow::ARRAY_BUFFER, Some(self.mesh_vbo));
+            gl.buffer_data_u8_slice(glow::ARRAY_BUFFER, as_bytes(positions), glow::STREAM_DRAW);
+            gl.bind_buffer(glow::ELEMENT_ARRAY_BUFFER, Some(self.mesh_ibo));
+            gl.buffer_data_u8_slice(
+                glow::ELEMENT_ARRAY_BUFFER,
+                as_bytes(indices),
+                glow::STREAM_DRAW,
+            );
+        }
+        self.apply_blend(blend);
+        unsafe {
+            self.gl
+                .draw_elements(glow::TRIANGLES, indices.len() as i32, glow::UNSIGNED_INT, 0);
+            self.gl.bind_vertex_array(None);
         }
     }
 
@@ -523,6 +606,11 @@ impl Gpu {
     pub fn finish(&self) {
         unsafe { self.gl.finish() };
     }
+}
+
+fn as_bytes<T: Copy>(v: &[T]) -> &[u8] {
+    // SAFETY: f32 and u32 are plain data with no padding.
+    unsafe { std::slice::from_raw_parts(v.as_ptr() as *const u8, std::mem::size_of_val(v)) }
 }
 
 unsafe fn probe(gl: &glow::Context) -> Caps {

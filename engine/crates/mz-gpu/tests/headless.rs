@@ -122,3 +122,43 @@ fn rejects_oversized_textures_and_bad_shaders() {
         .unwrap_err();
     assert!(err.to_string().contains("bad"), "{err}");
 }
+
+#[test]
+fn msaa_mesh_edges_are_antialiased() {
+    let (_ctx, mut gpu) = setup();
+    let msaa = match gpu.create_msaa_target(32, 32, 4, Format::Rgba8) {
+        Ok(m) => m,
+        Err(e) => {
+            eprintln!("skipping: {e}");
+            return;
+        }
+    };
+    let out = gpu.create_target(32, 32, Format::Rgba8).unwrap();
+    gpu.bind_msaa(&msaa);
+    gpu.clear([0.0; 4]);
+    // A diagonal triangle: its hypotenuse crosses pixels partially.
+    gpu.draw_mesh(
+        &[0.0, 0.0, 32.0, 0.0, 0.0, 32.0],
+        &[0, 1, 2],
+        [1.0, 0.0, 0.0, 1.0, 0.0, 0.0],
+        [1.0, 1.0, 1.0, 1.0],
+        BlendState::Over,
+    );
+    gpu.resolve(&msaa, Some(&out));
+    let px = gpu.read_rgba8(&out).unwrap();
+    let img = Rgba8Image {
+        width: 32,
+        height: 32,
+        pixels: px,
+    };
+    assert_eq!(img.get(2, 2)[3], 255);
+    assert_eq!(img.get(30, 30)[3], 0);
+    // Pixels on the edge are partially covered.
+    let partial = (0..32)
+        .filter(|&x| {
+            let a = img.get(x, 31 - x)[3];
+            a > 0 && a < 255
+        })
+        .count();
+    assert!(partial > 10, "only {partial} partially covered edge pixels");
+}

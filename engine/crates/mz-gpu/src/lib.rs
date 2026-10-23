@@ -12,9 +12,11 @@
 pub mod android_image;
 pub mod egl;
 mod gpu;
+mod msaa;
 mod program;
 mod texture;
 
 pub use gpu::{BlendState, Caps, Gpu, GpuError, QuadDraw};
+pub use msaa::MsaaTarget;
 pub use program::ProgramId;
 pub use texture::{Format, RenderTarget, Texture};
