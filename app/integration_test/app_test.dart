@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:motionz/features/preview/preview_demo_page.dart';
 import 'package:motionz/main.dart' as app;
 import 'package:motionz/src/rust/api/engine.dart' as engine;
 import 'package:motionz/src/rust/api/media.dart' as media;
@@ -18,7 +19,7 @@ void main() {
 
   testWidgets('app boots, engine answers, preview renders the animated demo', (tester) async {
     final started = DateTime.now();
-    await app.start();
+    await app.start(home: const PreviewDemoPage());
     await tester.pump(const Duration(milliseconds: 500));
     final bootMs = DateTime.now().difference(started).inMilliseconds;
 
@@ -163,7 +164,7 @@ void main() {
 
   testWidgets('preview plays audio clocked by the audio device', (tester) async {
     final dir = await getTemporaryDirectory();
-    await app.start();
+    await app.start(home: const PreviewDemoPage());
     await tester.pump(const Duration(milliseconds: 500));
     await preview.previewLoadAvSync(cacheDir: dir.path, seconds: 5);
     preview.previewPlay();
