@@ -160,4 +160,28 @@ void main() {
       if (f.existsSync()) f.deleteSync();
     }
   });
+
+  testWidgets('preview plays audio clocked by the audio device', (tester) async {
+    final dir = await getTemporaryDirectory();
+    await app.start();
+    await tester.pump(const Duration(milliseconds: 500));
+    await preview.previewLoadAvSync(cacheDir: dir.path, seconds: 5);
+    preview.previewPlay();
+    for (var i = 0; i < 40; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    final s = preview.previewStats();
+    await Report.write(binding, 'previewAudio', {
+      'attached': s.attached,
+      'audioActive': s.audioActive,
+      'underruns': s.audioUnderruns,
+      'avOffsetMsMean': s.avOffsetMsMean,
+      'avOffsetMsP95': s.avOffsetMsP95,
+      'framesRendered': s.framesRendered,
+      'error': s.lastError,
+    });
+    expect(s.attached, isTrue);
+    expect(s.audioActive, isTrue, reason: s.lastError ?? 'audio did not start');
+    expect(s.avOffsetMsP95, lessThan(50), reason: 'video follows the audio clock');
+  });
 }
