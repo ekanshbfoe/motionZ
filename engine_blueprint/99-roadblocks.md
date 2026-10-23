@@ -174,3 +174,9 @@ The rows below were caused by JADX decompilation failures. They have been re-rea
 | Audio `loop` in the Fellini path | Resolved statically | Not read by the item builder; the audible item has no loop flag. Output after the portion ends still needs a device check. | [19 §6.2](19-media-decode-and-audio.md) |
 | `Asx/C0055w6.n()` | Verified | Sequential; only a CRITICAL error fails | [03 §6.1](03-startup-and-di.md) |
 | Legacy texture and PTS caches | Resolved | Both always return null (dead code) | [19 §3.6](19-media-decode-and-audio.md) |
+
+## From the verification pass
+
+| Area | Cause | What is known | Workaround |
+|---|---|---|---|
+| Template media-replace trigger (`AbstractC8337aC.qie` via accessor `aC.O`) | Only called from PairIP-virtualized preview code | `qie` and its helpers are fully readable ([07 §5.3](07-project-xml-format.md)) | Treat the trigger as "user swaps placeholder media in template preview" (Inferred) |
