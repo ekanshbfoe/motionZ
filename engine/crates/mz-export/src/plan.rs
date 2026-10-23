@@ -28,6 +28,8 @@ pub struct ExportSettings {
     pub bitrate: Option<u32>,
     /// Seconds between key frames.
     pub key_frame_interval: f32,
+    /// AAC bit rate for the audio track (when the project has audio).
+    pub audio_bitrate: u32,
 }
 
 /// One frame to produce.
@@ -51,6 +53,7 @@ impl ExportSettings {
             codec: VideoCodec::Avc,
             bitrate: None,
             key_frame_interval: 1.0,
+            audio_bitrate: 192_000,
         }
     }
 
@@ -72,6 +75,11 @@ impl ExportSettings {
         };
         let bits = w as f64 * h as f64 * self.frame_rate.as_f64() * bpp;
         bits.clamp(1e6, 100e6) as u32
+    }
+
+    /// Audio frames (at the mixer rate) covering the export range.
+    pub fn audio_frames(&self, rate: u32) -> i64 {
+        ((self.end - self.start) * rate as i64 + 999) / 1000
     }
 
     pub fn bitrate(&self) -> u32 {

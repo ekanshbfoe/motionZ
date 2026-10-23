@@ -794,6 +794,7 @@ dependencies = [
 name = "mz-export"
 version = "0.1.0"
 dependencies = [
+ "mz-audio",
  "mz-gpu",
  "mz-media",
  "mz-model",
@@ -810,6 +811,7 @@ dependencies = [
  "anyhow",
  "flutter_rust_bridge",
  "jni",
+ "mz-audio",
  "mz-export",
  "mz-gpu",
  "mz-media",

@@ -2,6 +2,10 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+use mz_audio::mixer::{has_audio, Mixer};
+use mz_audio::pcmfile::PcmFile;
+use mz_audio::source::PcmFileProvider;
+use mz_audio::{CHANNELS, RATE};
 use mz_gpu::android_image::HardwareBufferImporter;
 use mz_gpu::egl::{EglContext, Target};
 use mz_gpu::Gpu;
@@ -16,6 +20,11 @@ use ndk::media::media_format::MediaFormat;
 use crate::plan::ExportSettings;
 
 const COLOR_FORMAT_SURFACE: i32 = 0x7F00_0789;
+const AAC_LC: i32 = 2;
+/// AAC consumes 1024 frames per access unit; feed exactly that much per input buffer.
+const AUDIO_CHUNK: usize = 1024;
+/// Keep audio this far ahead of video so the muxer interleaves tightly.
+const AUDIO_LEAD_US: i64 = 200_000;
 
 #[derive(Debug)]
 pub struct ExportError(pub String);
@@ -35,6 +44,7 @@ fn err<E: std::fmt::Display>(what: &str) -> impl Fn(E) -> ExportError + '_ {
 #[derive(Clone, Debug, Default)]
 pub struct ExportReport {
     pub frames: u32,
+    pub audio_frames: u64,
     pub encoder: String,
     pub elapsed_ms: u64,
     pub bytes: u64,
@@ -44,17 +54,57 @@ pub struct ExportReport {
     pub media_errors: Vec<String>,
 }
 
-struct Drain {
-    track: Option<usize>,
-    eos: bool,
+/// Where the export finds its media: video files and decoded-audio caches, by media id.
+#[derive(Clone, Debug, Default)]
+pub struct MediaFiles {
+    pub video: HashMap<Id, PathBuf>,
+    pub audio_pcm: HashMap<Id, PathBuf>,
 }
 
-fn drain(
-    codec: &Codec,
-    muxer: &mut Muxer,
-    d: &mut Drain,
-    wait: Duration,
-) -> Result<(), ExportError> {
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    Video = 0,
+    Audio = 1,
+}
+
+/// Starts the muxer once every expected track has a format; holds samples produced before that.
+struct Mux {
+    muxer: Muxer,
+    tracks: [Option<usize>; 2],
+    needed: [bool; 2],
+    started: bool,
+    pending: Vec<(Kind, Vec<u8>, i64, u32)>,
+    eos: [bool; 2],
+}
+
+impl Mux {
+    fn add(&mut self, kind: Kind, f: &MediaFormat) -> Result<(), ExportError> {
+        self.tracks[kind as usize] = Some(self.muxer.add_track(f).map_err(err("add track"))?);
+        if (0..2).all(|k| !self.needed[k] || self.tracks[k].is_some()) {
+            self.muxer.start().map_err(err("muxer start"))?;
+            self.started = true;
+            for (k, data, pts, flags) in std::mem::take(&mut self.pending) {
+                self.muxer
+                    .write(self.tracks[k as usize].unwrap(), &data, pts, flags)
+                    .map_err(err("write sample"))?;
+            }
+        }
+        Ok(())
+    }
+
+    fn write(&mut self, kind: Kind, data: &[u8], pts: i64, flags: u32) -> Result<(), ExportError> {
+        if self.started {
+            self.muxer
+                .write(self.tracks[kind as usize].unwrap(), data, pts, flags)
+                .map_err(err("write sample"))
+        } else {
+            self.pending.push((kind, data.to_vec(), pts, flags));
+            Ok(())
+        }
+    }
+}
+
+fn drain(codec: &Codec, kind: Kind, mux: &mut Mux, wait: Duration) -> Result<(), ExportError> {
     loop {
         match codec.dequeue_output(wait).map_err(err("dequeue output"))? {
             Output::TryAgain => return Ok(()),
@@ -63,22 +113,15 @@ fn drain(
                 let f = codec
                     .output_format()
                     .ok_or_else(|| ExportError("no output format".into()))?;
-                d.track = Some(muxer.add_track(&f).map_err(err("add track"))?);
-                muxer.start().map_err(err("muxer start"))?;
+                mux.add(kind, &f)?;
             }
             Output::Buffer(info) => {
-                let is_config = info.flags & BUFFER_FLAG_CODEC_CONFIG != 0;
-                if !is_config && info.size > 0 {
-                    let track = d.track.ok_or_else(|| {
-                        ExportError("encoder produced data before its format".into())
-                    })?;
-                    muxer
-                        .write(track, codec.output_buffer(&info), info.pts_us, info.flags)
-                        .map_err(err("write sample"))?;
+                if info.flags & BUFFER_FLAG_CODEC_CONFIG == 0 && info.size > 0 {
+                    mux.write(kind, codec.output_buffer(&info), info.pts_us, info.flags)?;
                 }
                 codec.release_output(info.index, false);
                 if info.flags & BUFFER_FLAG_END_OF_STREAM != 0 {
-                    d.eos = true;
+                    mux.eos[kind as usize] = true;
                     return Ok(());
                 }
             }
@@ -86,13 +129,89 @@ fn drain(
     }
 }
 
-/// Renders `doc` over `settings` into an MP4 at `out`. `media_paths` locates media files by id.
-/// `progress(done, total)` is called after each frame; returning false cancels.
+/// Mixes and feeds audio to the AAC encoder up to `until_us`, then end-of-stream when done.
+struct AudioFeed {
+    codec: Codec,
+    mixer: Mixer,
+    sources: PcmFileProvider,
+    fed: i64,
+    total: i64,
+    start_frame: i64,
+    eos_sent: bool,
+    buf: Vec<f32>,
+}
+
+impl AudioFeed {
+    fn feed(&mut self, doc: &Document, until_us: i64) -> Result<(), ExportError> {
+        while !self.eos_sent && self.fed * 1_000_000 / RATE as i64 <= until_us {
+            let Some(idx) = self.codec.dequeue_input(Duration::from_millis(2)) else {
+                return Ok(());
+            };
+            if self.fed >= self.total {
+                self.codec
+                    .queue_input(
+                        idx,
+                        0,
+                        self.fed * 1_000_000 / RATE as i64,
+                        BUFFER_FLAG_END_OF_STREAM,
+                    )
+                    .map_err(err("audio eos"))?;
+                self.eos_sent = true;
+                return Ok(());
+            }
+            let n = (AUDIO_CHUNK as i64).min(self.total - self.fed) as usize;
+            self.buf.resize(n * CHANNELS, 0.0);
+            let mut buf = std::mem::take(&mut self.buf);
+            self.mixer.render(
+                doc,
+                self.start_frame + self.fed,
+                &mut buf,
+                &mut self.sources,
+            );
+            let input = self.codec.input_buffer(idx);
+            let bytes = n * CHANNELS * 2;
+            if input.len() < bytes {
+                return Err(ExportError(format!(
+                    "audio input buffer too small ({} < {bytes})",
+                    input.len()
+                )));
+            }
+            for (i, s) in buf.iter().enumerate() {
+                let v = (s.clamp(-1.0, 1.0) * 32767.0).round() as i16;
+                input[i * 2..i * 2 + 2].copy_from_slice(&v.to_le_bytes());
+            }
+            self.buf = buf;
+            let pts = self.fed * 1_000_000 / RATE as i64;
+            self.codec
+                .queue_input(idx, bytes, pts, 0)
+                .map_err(err("audio input"))?;
+            self.fed += n as i64;
+        }
+        Ok(())
+    }
+}
+
+fn audio_encoder(bitrate: u32) -> Result<Codec, ExportError> {
+    let mut f = MediaFormat::new();
+    f.set_str("mime", "audio/mp4a-latm");
+    f.set_i32("sample-rate", RATE as i32);
+    f.set_i32("channel-count", CHANNELS as i32);
+    f.set_i32("bitrate", bitrate as i32);
+    f.set_i32("aac-profile", AAC_LC);
+    f.set_i32("max-input-size", (AUDIO_CHUNK * CHANNELS * 2) as i32);
+    let mut c = Codec::encoder("audio/mp4a-latm").map_err(err("aac encoder"))?;
+    c.configure(&f, None, true).map_err(err("configure aac"))?;
+    c.start().map_err(err("start aac"))?;
+    Ok(c)
+}
+
+/// Renders `doc` over `settings` into an MP4 at `out`, with an AAC track when the project has
+/// audio and decoded caches are given. `progress(done, total)` after each frame; false cancels.
 pub fn export_mp4(
     doc: &Document,
     settings: &ExportSettings,
     out: &Path,
-    media_paths: HashMap<Id, PathBuf>,
+    media: MediaFiles,
     mut progress: impl FnMut(u32, u32) -> bool,
 ) -> Result<ExportReport, ExportError> {
     let started = Instant::now();
@@ -112,7 +231,35 @@ pub fn export_mp4(
         .map_err(err("configure encoder"))?;
     let surface = codec.create_input_surface().map_err(err("input surface"))?;
     codec.start().map_err(err("start encoder"))?;
-    let mut muxer = Muxer::mp4(out).map_err(err("muxer"))?;
+
+    let mut audio = if has_audio(doc) && !media.audio_pcm.is_empty() {
+        let mut sources = PcmFileProvider::default();
+        for (id, path) in &media.audio_pcm {
+            sources
+                .files
+                .insert(*id, PcmFile::open(path).map_err(err("open audio cache"))?);
+        }
+        Some(AudioFeed {
+            codec: audio_encoder(settings.audio_bitrate)?,
+            mixer: Mixer::new(),
+            sources,
+            fed: 0,
+            total: settings.audio_frames(RATE),
+            start_frame: settings.start * RATE as i64 / 1000,
+            eos_sent: false,
+            buf: Vec::new(),
+        })
+    } else {
+        None
+    };
+    let mut mux = Mux {
+        muxer: Muxer::mp4(out).map_err(err("muxer"))?,
+        tracks: [None, None],
+        needed: [true, audio.is_some()],
+        started: false,
+        pending: Vec::new(),
+        eos: [false, audio.is_none()],
+    };
 
     let ctx = EglContext::new(Target::Window {
         window: surface.ptr().as_ptr().cast(),
@@ -121,12 +268,8 @@ pub fn export_mp4(
     .map_err(err("EGL"))?;
     let gpu = unsafe { Gpu::new(|n| ctx.get_proc_address(n)) }.map_err(err("GPU"))?;
     let importer = HardwareBufferImporter::new(&ctx).map_err(err("hardware buffer import"))?;
-    let mut provider = AndroidMediaProvider::new(importer, media_paths);
+    let mut provider = AndroidMediaProvider::new(importer, media.video);
     let mut renderer = Renderer::new(gpu);
-    let mut d = Drain {
-        track: None,
-        eos: false,
-    };
     let total = settings.frame_count() as u32;
     let mut frames = 0u32;
     for job in settings.frames() {
@@ -142,7 +285,11 @@ pub fn export_mp4(
         ctx.set_presentation_time_ns(job.pts_ns);
         ctx.swap().map_err(err("swap"))?;
         frames += 1;
-        drain(&codec, &mut muxer, &mut d, Duration::ZERO)?;
+        drain(&codec, Kind::Video, &mut mux, Duration::ZERO)?;
+        if let Some(a) = audio.as_mut() {
+            a.feed(doc, job.pts_ns / 1000 + AUDIO_LEAD_US)?;
+            drain(&a.codec, Kind::Audio, &mut mux, Duration::ZERO)?;
+        }
         if !progress(frames, total) {
             provider.release(&renderer.gpu);
             return Err(ExportError("cancelled".into()));
@@ -151,23 +298,29 @@ pub fn export_mp4(
     codec
         .signal_end_of_input_stream()
         .map_err(err("end of stream"))?;
-    let deadline = Instant::now() + Duration::from_secs(20);
-    while !d.eos {
+    let deadline = Instant::now() + Duration::from_secs(30);
+    while !(mux.eos[0] && mux.eos[1]) {
         if Instant::now() > deadline {
-            return Err(ExportError("encoder did not finish".into()));
+            return Err(ExportError("encoders did not finish".into()));
         }
-        drain(&codec, &mut muxer, &mut d, Duration::from_millis(10))?;
+        if let Some(a) = audio.as_mut() {
+            a.feed(doc, i64::MAX)?;
+            drain(&a.codec, Kind::Audio, &mut mux, Duration::from_millis(2))?;
+        }
+        drain(&codec, Kind::Video, &mut mux, Duration::from_millis(5))?;
     }
     provider.release(&renderer.gpu);
     let media_errors = std::mem::take(&mut provider.errors);
-    muxer.stop().map_err(err("muxer stop"))?;
-    drop(muxer);
+    mux.muxer.stop().map_err(err("muxer stop"))?;
+    drop(mux);
     let encoder = codec.name();
+    let audio_frames = audio.as_ref().map_or(0, |a| a.fed as u64);
     drop(renderer);
     drop(ctx);
     drop(codec);
     Ok(ExportReport {
         frames,
+        audio_frames,
         encoder,
         elapsed_ms: started.elapsed().as_millis() as u64,
         bytes: std::fs::metadata(out).map(|m| m.len()).unwrap_or(0),
@@ -178,7 +331,7 @@ pub fn export_mp4(
     })
 }
 
-/// Transcodes `src` into a preview proxy at `dst` (short side `short_side`, dense key frames).
+/// Transcodes `src` into a preview proxy at `dst` (short side `short_side`, dense key frames, no audio).
 pub fn make_proxy(
     src: &Path,
     dst: &Path,
@@ -189,11 +342,9 @@ pub fn make_proxy(
     let (w, h) = mz_media::proxy::proxy_size(doc.root.width, doc.root.height, short_side);
     let mut s = ExportSettings::new(w, h, doc.root.frame_rate, 0, doc.root.duration);
     s.key_frame_interval = mz_media::proxy::PROXY_KEY_FRAME_SECONDS;
-    export_mp4(
-        &doc,
-        &s,
-        dst,
-        HashMap::from([(id, src.to_path_buf())]),
-        progress,
-    )
+    let media = MediaFiles {
+        video: HashMap::from([(id, src.to_path_buf())]),
+        audio_pcm: HashMap::new(),
+    };
+    export_mp4(&doc, &s, dst, media, progress)
 }
