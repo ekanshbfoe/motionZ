@@ -764,6 +764,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "mz-render"
+version = "0.1.0"
+dependencies = [
+ "mz-gpu",
+ "mz-model",
+ "mz-testkit",
+ "mz-time",
+]
+
+[[package]]
 name = "mz-testkit"
 version = "0.1.0"
 dependencies = [

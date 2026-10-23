@@ -1,0 +1,16 @@
+[package]
+name = "mz-render"
+description = "The compositor: evaluates a scene at a time and draws it with mz-gpu."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+mz-gpu = { path = "../mz-gpu" }
+mz-model = { path = "../mz-model" }
+mz-time = { path = "../mz-time" }
+
+[dev-dependencies]
+mz-testkit = { path = "../mz-testkit" }
