@@ -851,6 +851,7 @@ version = "0.1.0"
 dependencies = [
  "glow",
  "libloading",
+ "mz-audio",
  "mz-gpu",
  "mz-model",
  "mz-render",
