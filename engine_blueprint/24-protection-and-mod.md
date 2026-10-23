@@ -309,77 +309,122 @@ Native libs ([01 §6](01-overview.md), [17](17-native-nanovg.md), [18](18-native
 
 ## 5. Roadblock index by cause
 
-Every row in [99-roadblocks.md](99-roadblocks.md), grouped by cause. "§" refers to the section heading in 99 that holds the row.
+Every row of the consolidated [99-roadblocks.md](99-roadblocks.md) master table, grouped by its first-listed cause. IDs (R1…R83) and statuses are those in 99; the Doc § column points to the owning section. Rows marked **Resolved** were recovered after the first pass (from smali, plaintext shaders and samples, XOR-decoded constants or Ghidra) and need no workaround beyond the documented behaviour.
 
 ### 5.1 PairIP / native-bound stubs
 
-| Row (99 §) | Area |
-|---|---|
-| R1 (main table) | EditActivity, `persist/C7987j`, MainActivity, SceneKt, TimelineLayoutManager, SceneExporterKt, preview/import Compose screens |
-| 05–06 | `TimeKt` (21 functions); `SceneKt` (99) |
-| 01–03 | `com.pairip.application.Application.attachBaseContext`/`getPackageName`; `td9/C17189vd` MonorepoInitializer; `C7838ci` MainViewModel and MainActivity intent helpers |
-| 09–10 | Effect-browser category membership (`p482yc/AbstractC17893DT`); effect signature check (comparison in MainActivity) |
-| 07–08 | `SceneKt.hasUniqueIds`/`uniquifyIds`/`externalMediaSequence`/`copyUpdatingElement`; Persist accessors |
-| 14–15 | Free-path knot editing gestures (probably EditActivity) |
-| 12–13 | TimelineLayoutManager (93); EditActivity timeline and player glue; ElementEditFragment, EffectsFragment, ProjectSettingsFragment; effect browser, template-import and preset-preview hosts, AudioBucketFragment |
-| 04 and 11 | EditActivity wiring; MainActivity tab factories and intent dispatch; CreateProject size math (also an encrypted string); paste-style (`p098Je/C1581Ml`); prefs with no readers (native or dead) |
-| 18–19 | VolumeShaper `p108Kp/C1936C`; AudioListFragment `audiobrowser/C7662j` (38) |
+| ID | Area | Cause detail | Status | Doc § |
+|---|---|---|---|---|
+| R1 | PairIP stub bodies (umbrella): `EditActivity` (619), `persist/C7987j` Persist accessors (326), `MainActivity` (326), `SceneKt` (99), `TimelineLayoutManager` (93), `SceneExporterKt` (16), preview/import Compose screens | PairIP | Unrecoverable-static | [24 §2.3](24-protection-and-mod.md), [05 §2.1](05-scene-model.md), [08 §4.3](08-storage-packages-backup.md) |
+| R4 | `TimeKt` (21 time and frame conversion functions) | PairIP | Partial | [06 §2.1](06-keyframes-easing-animators.md) |
+| R8 | `com.pairip.application.Application.attachBaseContext` / `getPackageName` | PairIP | Unrecoverable-static | [03 §1](03-startup-and-di.md), [24 §2.1](24-protection-and-mod.md) |
+| R9 | Mod providers `s.ۖۗ`/`s.ۗۛ`/`s.ۗ۟`/`s.ۖۨ` and mod activity `s.ۖۘ` | PairIP (native-bound mod code; no mod `.so`) | Unrecoverable-static | [02 §3](02-manifest-and-components.md), [24 §3.4](24-protection-and-mod.md) |
+| R10 | `td9/C17189vd` MonorepoInitializer | PairIP (`n()`) | Unrecoverable-static | [03 §6.1](03-startup-and-di.md) |
+| R11 | `C7838ci` MainViewModel and MainActivity intent helpers | PairIP | Unrecoverable-static | [03 §6.2](03-startup-and-di.md), [04 §3.1](04-onboarding-home-projects.md) |
+| R13 | Effect browser category membership | PairIP (predicates in `p482yc/AbstractC17893DT`) | Partial | [09 §3.3](09-effects-xml-format.md) |
+| R14 | Effect signature check | PairIP (comparison probably in MainActivity) | Partial | [09 §2](09-effects-xml-format.md) |
+| R18 | `SceneKt.hasUniqueIds` / `uniquifyIds` / `externalMediaSequence` / `copyUpdatingElement` | PairIP (part of R1) | Unrecoverable-static | [05 §2.1](05-scene-model.md), [07 §1](07-project-xml-format.md) |
+| R30 | Free-path knot editing gestures (add, delete, convert knots, drag handles) | PairIP (probably in `EditActivity` or `f0P`/`p482yc` controllers) | Unrecoverable-static | [14 Open questions](14-element-types-deep-dive.md) |
+| R34 | `TimelineLayoutManager` layout, draw, scroll and pinch (93 stubs) | PairIP (part of R1) | Unrecoverable-static | [12 §2–§4](12-timeline-and-playback.md) |
+| R35 | `EditActivity` timeline and player glue | PairIP (part of R1) | Unrecoverable-static | [12 §4](12-timeline-and-playback.md), [11 §2.5](11-editor-architecture.md) |
+| R38 | `ElementEditFragment` (97), `EffectsFragment` (110), `ProjectSettingsFragment` (108) | PairIP | Unrecoverable-static | [13 §1.1, §3.1](13-property-panels-and-tools.md) |
+| R39 | Effect browser, template-import and preset-preview hosts | PairIP | Unrecoverable-static | [13 §5.2, §6.1](13-property-panels-and-tools.md) |
+| R44 | `EditActivity` wiring (onCreate, click handlers, action dispatch, popup menus, clipboard) | PairIP (part of R1) | Unrecoverable-static | [11 §2.5, §8](11-editor-architecture.md) |
+| R45 | `MainActivity` tab factories, project open/rename/duplicate/delete, intent dispatch | PairIP (part of R1) | Unrecoverable-static | [04 §3, §5, §7](04-onboarding-home-projects.md) |
+| R46 | CreateProject size maths, premium limits, default names | PairIP (65 natives) plus mod encryption | Partial | [04 §7.2–§7.3](04-onboarding-home-projects.md) |
+| R47 | Paste-style application (`p098Je/C1581Ml`) | PairIP | Partial | [11 §5.3](11-editor-architecture.md) |
+| R52 | VolumeShaper `p108Kp/C1936C` | PairIP | Partial | [19 §6.2](19-media-decode-and-audio.md) |
+| R53 | `AudioListFragment` / `AudioBucketFragment` `activities/audiobrowser/C7662j` (38 stubs; same class logged by waves 12–13 and 18–19) | PairIP | Unrecoverable-static | [19 §6.9](19-media-decode-and-audio.md), [13 §5.4](13-property-panels-and-tools.md) |
+| R56 | Attribution of 4,581 `native` stubs (stock PairIP vs mod) | PairIP | Unrecoverable-static | [24 §2.2–§2.3](24-protection-and-mod.md) |
+| R57 | 20 `VMRunner.invoke` sites in library code | PairIP | **Resolved-other** | [24 §2.1](24-protection-and-mod.md) |
+| R58 | Mod dialogs in `p438s` | PairIP (native-bound mod code; no callers) | Unrecoverable-static | [24 §3.3](24-protection-and-mod.md) |
+| R61 | RewardedAdUnlockUseCase `p154Q/C2653eO` | PairIP (8 stubs) | Partial | [22 §8.3](22-account-iap-monetization.md) |
+| R62 | CrisperManager trigger/init (`xAo/I28`) | PairIP | Partial | [22 §5.1](22-account-iap-monetization.md) |
+| R66 | Readers of Remote Config `large_bg_watermark` / `extra_feed_content` | PairIP or mod encryption | Unrecoverable-static | [23 §6.3](23-backend-network-analytics.md) |
+| R68 | `SceneExporterKt` defaults (16 stubs: sample rate, channels, audio bitrate, `idrInterval`, odd-size rounding, `opaque`) | PairIP (part of R1) | Needs-runtime-check | [20 §3.4](20-export-pipeline.md) |
+| R69 | `p119Lv/AbstractC2089n.fuX` (MP4 coroutine) | PairIP | Partial | [20 §5.3](20-export-pipeline.md) |
+| R70 | `SceneKt.checkCanExport` | PairIP | Partial | [20 §3.3](20-export-pipeline.md), [05 §2.1](05-scene-model.md) |
+| R71 | ExportListFragment and EditActivity export dispatch | PairIP | Partial | [20 §2.1](20-export-pipeline.md) |
+| R80 | AlightButton style values (`Dj7/fuX`) | PairIP | Unrecoverable-static | [10 §8.5](10-other-assets.md) |
 
-### 5.2 Mod: encryption, obfuscation, injection, stripping
+### 5.2 Mod: encryption, obfuscation, renaming, rewrite
 
-| Row (99 §) | Area | Sub-cause |
-|---|---|---|
-| R2 (main table) | 510 encrypted effect XMLs | Encrypted content |
-| 09–10 | Mod effect thumbnails and content | Encrypted content and mod naming |
-| 14–15 | Scripts inside encrypted effects | Encrypted content |
-| 05–06 | `BlendingMode.EXCLUDE` id, `StrokeEnd.FilledSquare` id, `infoUpdated` | String obfuscation |
-| 07–08 | Effect attribute literals in `VisualEffectKt`; encrypted pref defaults and editor Intent keys; XOR-hidden constants | String and number obfuscation |
-| 12–13 | AudioThumbnailView constants | Number obfuscation |
-| 04 and 11 | `C18716.m88076` strings | String obfuscation |
-| 18–19 | Encrypted strings in `p449tu/AbstractC17290r` | String obfuscation |
-| 09–10 | Resource names renamed | Resource renaming |
-| 12–13 | Renamed layout and menu resources | Resource renaming |
-| 01–03 | Mod providers `s.ۖۗ`/`s.ۗۛ`/`s.ۗ۟`/`s.ۖۨ` and activity `s.ۖۘ` | Injected native components |
-| 01–03 | Ad manifest components missing | Stripped manifest entries |
+| ID | Area | Cause detail | Status | Doc § |
+|---|---|---|---|---|
+| R2 | 510 of 811 effect XMLs are encrypted (magic `DC C5 A1 01`), including their thumbnails under `thumb/<Category>/` and any scripts inside them | Mod encryption | Unrecoverable-static | [09 Open questions](09-effects-xml-format.md), [24 §3.5](24-protection-and-mod.md), [15 Open questions](15-scripting-v8.md) |
+| R6 | `BlendingMode.EXCLUDE` id, `StrokeEnd.FilledSquare` id, `<media>` `infoUpdated` attribute | Mod encryption | Needs-runtime-check | [05 §6.4](05-scene-model.md), [07 §2.7](07-project-xml-format.md) |
+| R17 | Resource names renamed (`APKTOOL_RENAMED_*`), including layout and menu resources | Mod encryption (resource renaming) | **Resolved-other** | [24 §3.6](24-protection-and-mod.md), [13 §3.1](13-property-panels-and-tools.md), [12 §2.1](12-timeline-and-playback.md) |
+| R19 | Effect attribute literals in `VisualEffectKt`; `infoUpdated`/`src` writer constants | Mod encryption | Partial | [07 §4.6](07-project-xml-format.md) |
+| R21 | Encrypted pref defaults and editor Intent keys (`newProjectAspect`, `drawingTool`, `thumbBounds`, `p113LM/Wre` extras, …) | Mod encryption | Needs-runtime-check | [08 §4.3](08-storage-packages-backup.md) |
+| R26 | XOR-hidden constants (autosave debounce 400 ms, scene bounds 16..4096, fphs 1200..192000, preview matte and lasso colours) | Mod encryption (integer obfuscation) | Needs-runtime-check | [08 §2.1](08-storage-packages-backup.md), [04 §7.3](04-onboarding-home-projects.md), [16 Open questions](16-rendering-pipeline.md) |
+| R37 | `AudioThumbnailView` constants | Mod encryption (integer XOR) | **Resolved-other** | [19 §6.8](19-media-decode-and-audio.md) |
+| R48 | `C18716.m88076` strings | Mod encryption (native-bound string helper) | Unrecoverable-static | [24 §3.3](24-protection-and-mod.md) |
+| R51 | Encrypted strings in media probe `p449tu/AbstractC17290r` | Mod encryption | Needs-runtime-check | [19 §2.1](19-media-decode-and-audio.md) |
+| R63 | UI benefit checks discarded at 15 sites | Mod rewrite | **Resolved-other** | [22 §12](22-account-iap-monetization.md) |
+| R65 | Shared-project download callable name, alternative bucket | Mod encryption | Unrecoverable-static | [23 §4.1](23-backend-network-analytics.md) |
+| R79 | Compose palette values (`p246aD/AbstractC3848w6`) | Mod encryption plus PairIP getters | Needs-runtime-check | [10 §8.2](10-other-assets.md) |
+| R81 | Tutorial locale fallback key | Mod encryption | Partial | [04 §6.3](04-onboarding-home-projects.md), [23 §3.1](23-backend-network-analytics.md) |
 
 ### 5.3 JADX decompilation failure
 
-| Row (99 §) | Area |
-|---|---|
-| 05–06 | `TimeMappingKt.interpolatedKeyframes` (overflow); `KeyableKt.smoothedVector2DAtTime` (garbled branches) |
-| 07–08 | `p113LM/Dsr.m7052nr`, `backup/.../fuX.m52104J2`, `psW` name generator (region overflow); `SceneUpgraderKt` step to 106 (result discarded) |
-| 14–15 | `SceneElementRenderingKt.renderGeneralElementSelectionAndEditMode` (type inference); `TextElementTypeImpl.render` (block duplication); `ScriptExecutorKt.runScriptsInternal` (control flow) |
-| 16–17 | Backing-store trigger loop in `renderWithGpu` (garbled control flow) |
+| ID | Area | Cause detail | Status | Doc § |
+|---|---|---|---|---|
+| R5 | `TimeMappingKt.interpolatedKeyframes` | JADX failure (`JadxOverflowException`) | **Resolved-smali** | [06 §8.3](06-keyframes-easing-animators.md) |
+| R7 | `KeyableKt.smoothedVector2DAtTime` | JADX failure (garbled branches) | **Resolved-smali** | [06 §3.5](06-keyframes-easing-animators.md) |
+| R20 | `SceneUpgraderKt` step to ffver 106 | JADX failure (decompiled code discards the `copyUpdatingElement` result) | Partial | [07 §5.2](07-project-xml-format.md) |
+| R23 | `p113LM/Dsr.m7052nr` MissingMediaResolver | JADX failure (region overflow) | **Resolved-smali** | [08 §5.5](08-storage-packages-backup.md) |
+| R24 | `backup/.../fuX.m52104J2` interrupted-upload registry (`CloudUploadInterruptions`) | JADX failure (region overflow) | **Resolved-smali** | [08 §8.2](08-storage-packages-backup.md) |
+| R25 | `p113LM/psW` unique-name generator | JADX failure (region overflow) | **Resolved-smali** | [08 §5.2](08-storage-packages-backup.md) |
+| R27 | `SceneElementRenderingKt.renderGeneralElementSelectionAndEditMode` | JADX failure (type inference) | **Resolved-smali** | [14 §11](14-element-types-deep-dive.md), [16 §7](16-rendering-pipeline.md) |
+| R28 | `TextElementTypeImpl.render` branches | JADX failure (block duplication) | **Resolved-smali** | [14 §2.2, §2.4](14-element-types-deep-dive.md) |
+| R31 | `ScriptExecutorKt.runScriptsInternal` control flow | JADX failure | **Resolved-smali** | [15 §4.2](15-scripting-v8.md) |
+| R40 | Backing-store trigger loop in `renderWithGpu` (`SceneRenderingKt.java:376-418`) | JADX failure (garbled control flow) | **Resolved-smali** | [16 §4.2](16-rendering-pipeline.md) |
+| R59 | `s.lame` / `s.qr` / `s.UmvMp4` | JADX failure (relocated; imports unresolved) | Partial | [24 §3.3](24-protection-and-mod.md) |
+| R60 | `C7428n` licence pipeline (`uG` / `UF` / `EN`; originally logged as `m49855uG` computeActiveLicenses) | JADX failure (region overflow) | **Resolved-smali** | [22 §3.4](22-account-iap-monetization.md) |
+| R72 | `aUP/CN3` inner lambdas and audio feeder | JADX failure ("Method not decompiled") | **Resolved-smali** | [20 §5.3–§5.4](20-export-pipeline.md) |
+| R73 | `ChooserResultReceiver.onReceive` callback | JADX failure (missing invoke) | **Resolved-smali** | [21 §2.2](21-share-and-links.md) |
+| R74 | `redeemTokens` optional request field | JADX failure (emptied `if` body) | **Resolved-smali** | [22 §10](22-account-iap-monetization.md) |
+| R75 | `Asx/C0055w6.n()` SetupAppUseCase runner | JADX failure | **Resolved-smali** | [03 §6.1](03-startup-and-di.md) |
+| R83 | Paywall unlock parser `p336f/AbstractC13812Ew$j.invokeSuspend` | JADX failure (region overflow) | Partial | [22 §13](22-account-iap-monetization.md), [22 §8.3](22-account-iap-monetization.md) |
 
 ### 5.4 Stripped native libraries
 
-| Row (99 §) | Area |
-|---|---|
-| R3 (main table) | All native libs stripped |
-| 14–15 | Javet/V8 build |
-| 16–17 | NanoVG tessellator internals; 23 exported JNI functions with no Java declarations |
-| 18–19 | giflib encoder internals |
+| ID | Area | Cause detail | Status | Doc § |
+|---|---|---|---|---|
+| R3 | All native libraries are stripped (umbrella; specific libraries in R34, R43, R44, R51) | Stripped native | Partial | [17](17-native-nanovg.md), [18](18-native-other-libs.md) |
+| R33 | Javet/V8 build flags | Stripped native (part of R3) | Partial | [15 §10](15-scripting-v8.md), [18 §1.2](18-native-other-libs.md) |
+| R42 | NanoVG tessellator internals | Stripped native (part of R3) | Partial | [17 §4](17-native-nanovg.md) |
+| R50 | giflib encoder internals; GIF palette, transparency and disposal | Stripped native (part of R3) | **Resolved-other** | [18 §2.4–§2.5](18-native-other-libs.md), [20 §5.5](20-export-pipeline.md) |
 
 ### 5.5 Not shipped in the APK
 
-| Row (99 §) | Area |
-|---|---|
-| 09–10 | Raw videos and sample media |
-| 07–08 | `am-internal:///SHA1.ext` URIs (no readable handler or bundled target) |
+| ID | Area | Cause detail | Status | Doc § |
+|---|---|---|---|---|
+| R12 | Ad manifest components missing | Not shipped (probably stripped by the mod) | Unrecoverable-static | [02 §2.3](02-manifest-and-components.md), [24 §3.7](24-protection-and-mod.md) |
+| R16 | Raw videos and sample media (22 tutorial/onboarding videos, `samplemedia/`) | Not shipped | Unrecoverable-static | [10 §6](10-other-assets.md) |
 
-### 5.6 Other: dead code, by design, or not traced (not protection-related)
+### 5.6 Other: no readable caller, server data, dead code, by design, not traced (not protection-related)
 
-| Row (99 §) | Area | Cause |
-|---|---|---|
-| 09–10 | `srcType="user"` texture | Throws NotImplemented |
-| 14–15 | MASK/EXCLUDE on opaque targets | Not inspected |
-| 14–15 | JS failure behaviour | Design (no try/catch) |
-| 12–13 | Audio clock anchoring | Not traced |
-| 16–17 | Legacy video texture cache `p484z/C18102tI` | Dead code |
-| 18–19 | Audio `loop` in the Fellini path; speed-changed audio silent | Not visible / by design |
-| 18–19 | Legacy texture and PTS caches | Stubbed bodies return null (dead) |
+| ID | Area | Cause detail | Status | Doc § |
+|---|---|---|---|---|
+| R15 | `srcType="user"` texture | No readable caller (`C18072Y5` throws NotImplemented) | Partial | [09 §4.2](09-effects-xml-format.md) |
+| R22 | `am-internal:///SHA1.ext` URIs in bundled presets | No readable caller (no handler or bundled target) | Unrecoverable-static | [08 §5.4](08-storage-packages-backup.md), [07 §3.3](07-project-xml-format.md) |
+| R29 | MASK/EXCLUDE on opaque targets | Other (program shaders not inspected at first) | **Resolved-other** | [14 §10.2](14-element-types-deep-dive.md), [16 §5](16-rendering-pipeline.md) |
+| R32 | JS failure behaviour | Other (by design: no try/catch on the JS thread) | **Resolved-smali** | [15 §7.4](15-scripting-v8.md) |
+| R36 | Audio clock anchoring | Other (not fully traced) | Partial | [12 §7.3](12-timeline-and-playback.md), [19 §6.7](19-media-decode-and-audio.md) |
+| R41 | Legacy video texture cache `p484z/C18102tI` and legacy texture/PTS caches | Other (dead code) | **Resolved-smali** | [19 §3.6](19-media-decode-and-audio.md), [16 §8.4](16-rendering-pipeline.md) |
+| R43 | 23 exported JNI functions with no Java declarations | Other (older wrapper or R8 removal) | Unrecoverable-static | [17 §2.3](17-native-nanovg.md) |
+| R49 | Prefs and theme with no readers: `grayTheme` / `AppThemeSubtle`, `watermark`, `testEEA`, `iapPrompt*`, `useTestAds` | No readable caller | Unrecoverable-static | [04 §8.1.2](04-onboarding-home-projects.md), [10 §8.1](10-other-assets.md) |
+| R54 | Audio `loop` in the Fellini path | Other (not visible in Java) | Partial | [19 §6.2](19-media-decode-and-audio.md) |
+| R55 | Speed-changed audio is silent | Other (by design, `p108Kp/I28:197-204`) | **Resolved-other** | [19 §6.2](19-media-decode-and-audio.md) |
+| R64 | SKU catalogue and benefits per SKU | Server data | Unrecoverable-static | [22 §2.4](22-account-iap-monetization.md) |
+| R67 | 10 `QmE` event classes without `toString` | Other (R8) | Partial | [23 §7.2](23-backend-network-analytics.md) |
+| R76 | Template media-replace trigger (`AbstractC8337aC.qie` via accessor `aC.O`) | No readable caller (only PairIP preview code) | Partial | [07 §5.3](07-project-xml-format.md) |
+| R77 | Trackball / orientation canvas gesture | No readable caller | Needs-runtime-check | [14 §8.5](14-element-types-deep-dive.md) |
+| R78 | `EXPORT_LOCK` user | No readable caller (PairIP only) | Unrecoverable-static | [16 §3.4](16-rendering-pipeline.md) |
+| R82 | Remote UI settings consumers (landingTab, export menu items) | No readable caller | Partial | [22 §11](22-account-iap-monetization.md) |
 
-PairIP-class stubs account for about 45 % of all logged roadblocks, and mod obfuscation for about 25 %. The rest are tooling or not shipped. None of the PairIP or mod roadblocks block a rebuild, because every one has a data-model or caller-based workaround.
+Of the 83 rows, 31 (≈ 37 %) are PairIP or native-bound stubs and 13 (≈ 16 %) are mod obfuscation or rewrite; the remaining 39 are tooling, stripped symbols, absent content, missing callers or server data. By status: 16 Resolved-smali, 7 Resolved-other, 25 Partial, 28 Unrecoverable-static, 7 Needs-runtime-check (full cause × status matrix in [99](99-roadblocks.md#summary-by-cause--status)). Every JADX-failure row except R20, R59 and R83 has been re-read from smali. None of the PairIP or mod roadblocks block a rebuild, because every one has a data-model or caller-based workaround.
 
 ---
 
