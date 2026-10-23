@@ -1,0 +1,18 @@
+# Architecture decision records
+
+| ADR | Decision |
+|---|---|
+| [0001](0001-flutter-ui-rust-engine.md) | Flutter for UI, Rust for the engine |
+| [0002](0002-bridge-frb-and-cargo-ndk.md) | flutter_rust_bridge v2 and a cargo-ndk Gradle task |
+| [0003](0003-gles3-render-backend.md) | OpenGL ES 3.0 baseline behind a GpuBackend trait |
+| [0004](0004-preview-surface.md) | Preview through Flutter SurfaceProducer |
+| [0005](0005-media-codecs.md) | Hardware codecs first, FFmpeg as fallback |
+| [0006](0006-audio.md) | Audio stack |
+| [0007](0007-vector-and-text.md) | Vector graphics and text |
+| [0008](0008-document-format.md) | Original JSON document format and .mzp packages |
+| [0009](0009-undo.md) | Persistent document with snapshot undo |
+| [0010](0010-account-seams.md) | Account and cloud seams with local implementations |
+| [0011](0011-dynamic-quality.md) | Adaptive preview, deterministic export |
+| [0012](0012-testing.md) | Host-first testing, Firebase Test Lab for devices |
+| [0013](0013-licensing.md) | Dependency licence policy |
+| [0014](0014-android-targets.md) | Android targets |
