@@ -12,6 +12,7 @@ This document explains how Ultra Motion 6.6.6 (stock Alight Motion 5.0.273 build
 | Entitlement bits | `jadx/sources/kgE/EnumC15408K.java`, `apktool/smali_classes8/kgE/K.smali` (static initialiser) |
 | Monopoly (Bending Spoons billing) | `jadx/sources/p230YV/*`, `jadx/sources/cd/g9s.java` |
 | Paywalls | `jadx/sources/com/alightcreative/monetization/**`, `jadx/sources/p336f/*` |
+| Paywall Compose UI | `jadx/sources/p165R5/*` (state), `p022D/*`, `mb8/*`, `pTd/*`, `pBD/*`, `Zd1/*`, `p344g8/*`, `p400o/*`, `p333eo/*`, `p465wJ/*` (§6.5) |
 | Remote settings | `jadx/sources/com/alightcreative/monorepo/settings/*`, `jadx/sources/nYs/*` |
 | Crisper decision script | `apktool/assets/crisper/mnt.js` (script version 8.10.0), Java side `jadx/sources/xAo/*` |
 | Rewarded unlock and gates | `jadx/sources/p154Q/*`, `jadx/sources/p094JK/*`, `jadx/sources/xhQ/I28.java`, `jadx/sources/fVJ/C14440Ml.java` |
@@ -424,44 +425,65 @@ Feature IDs: `advancedEasing`, `layerParenting`, `cameraObject`, `watermarkRemov
 
 ### 5.4 Decision logic summary (`mnt.js` 8.10.0)
 
-This is a summary of the script's behaviour, not a copy.
+This is a summary of the script's behaviour, not a copy. `apktool/assets/crisper/mnt.js` is a single minified line of 30,619 bytes, so citations below give the minifier's **function name** and the **byte offset** (`@N`, 0-based, as printed by `grep -bo`) of the deciding expression. Function-name roles are inferred from their bodies:
 
-**Top-level routing** by `active_benefits`:
+| Minified fn | Offset | Role |
+|---|---|---|
+| `scriptVersion` | @0 | Returns `"8.10.0"` |
+| `n` | @274 | Rewarded-ad action; on `ad/watched` unlocks the given features for 168 h (24 h for `watermarkRemoval`) (@502) |
+| `s` | @712 | Interstitial-ad action |
+| `p` / `c` | @1707 / @2847 | Interstitial frequency check / "within N hours of install" grace test |
+| `D` | @8432 | `navigate` action |
+| `q` | @8510 | Creator-program popup |
+| `R` | @10974 | Post-intro popup chooser ("Alight 5" popup, else creator-program popup) |
+| `G` | @12547 | `paywall` action builder |
+| `J` / `$` | @13530 / @13727 | Price-decrease bucket lookup / session counter |
+| `L` | @14669 | Ads-after-paywall rule |
+| `Q` | @15380 | Yearly (non-cloud) paywall |
+| `X` | @16635 | Cloud tiers paywall (and the fallback to `Q` when cloud backup is off) |
+| `Y` / `Z` / `ee` | @18614 / @20020 / @20117 | Timed-discount phase engine / current phase / phase-start bookkeeping |
+| `re` | @20581 | Paywall router (playful/checkbox intro, iOS web page, else `Y`) |
+| `_e` / `ae` / `oe` | @22030 / @22491 / @23249 | Survey flow (members) / intro flow (free) / survey placement before or after the paywall |
+| `pe` / `fe` | @24045 / @24169 | Watch-ad unlock for the current project / pro-feature popup |
+| `he` | @25641 | Free-user hook dispatcher |
+| entry closure | @30154 | Reads `active_benefits` and `settings`, routes by membership |
 
-| User | Behaviour |
-|---|---|
-| Has `cloud_storage_high` | Only `on_intro_flow_completed` runs (the survey flow). Every other hook does nothing |
-| Any other benefit (member) | `on_intro_flow_completed` → survey flow. `did_tap_cloud_get_more_space` and `did_tap_account/membership_options` → **upsell** paywall. Everything else does nothing |
-| No benefits (free) | Full table below |
+**Top-level routing** by `active_benefits` (entry closure, @30154-30619):
 
-**Free-user hook handling:**
+| User | Behaviour | Cite |
+|---|---|---|
+| Has `cloud_storage_high` | Only `on_intro_flow_completed` runs (the survey flow `_e`). Every other hook does nothing | `mnt.js` @30309 |
+| Any other benefit (member) | `on_intro_flow_completed` → survey flow. `did_tap_cloud_get_more_space` and `did_tap_account_membership_options` → **upsell** paywall (`re` with the upsell flag). Everything else does nothing | `mnt.js` entry closure, after @30309 |
+| No benefits (free) | Full table below (`he`) | `mnt.js` `he` @25641 |
 
-| Hook(s) | Outcome |
-|---|---|
-| `on_intro_flow_completed` | (1) Advance the **price-decrease-over-sessions** counter (at most once per 24 h, only when the price bucket would change). (2) Attribution survey (first session, if a descriptor is configured) or user-intent survey (once), placed before or after the paywall per `*_survey_placement`. (3) Intro paywall (below). (4) Then the "Alight 5" popup or the creator-program popup |
-| `did_tap_create_project` | Paywall (dismissable). On dismiss, possibly an interstitial |
-| `did_tap_main_editor_present_export_dialog` | If `watermark_v2_enabled`: watermark popup ("Want to remove the watermark before exporting?") with "Remove Watermark" (→ paywall), "Watch an ad to remove" (Android, when `watermark_v2_popup_with_ads`) and "Continue with watermark" |
-| `did_tap_project_list_export/*`, `did_tap_main_editor_export/*` | Ends in `project_package` or `cloud_backup` → paywall (blocking). Otherwise a **rewarded ad** (blocking on dismiss) |
-| Resolution, export, package-import, account and copy-premium-effects membership options | Paywall |
-| `did_tap_watermark/delete` | Android with `ads_experience == "watermark_premium_feature_export"` → pro-feature popup. Otherwise paywall |
-| `did_tap_<feature>` (advanced easing, layer parenting, camera object, premium effect) | **Pro-feature popup** v1 or v2 (`monetization_alert_version`): "Start Free Trial" / "Unlock All Pro Features" (optional "Try Free" badge), "Watch an Ad", "Try it first" |
-| `…/watch_ad` variants | Rewarded ad → unlock that feature for the current project |
-| `…/try` variants, home tabs, plus buttons, open project, add keyframe, add effect | **Interstitial frequency check** |
-| `did_tap_share_page_close` | Interstitial |
-| Cloud hooks | Paywall |
-| `did_tap_account_get_discount` | Paywall |
+**Free-user hook handling** (all in `he`, @25641-30080):
 
-**Intro paywall selection.** On the first session, when the user is eligible for a free trial and `playful_unlock_ft_enabled` or `inverted_checkbox_at_intro_paywall` is set:
+| Hook(s) | Outcome | Cite |
+|---|---|---|
+| `on_intro_flow_completed` | (1) Advance the **price-decrease-over-sessions** counter (at most once per 24 h, only when the price bucket would change). (2) Attribution survey (first session, if a descriptor is configured) or user-intent survey (once), placed before or after the paywall per `*_survey_placement`. (3) Intro paywall (below). (4) Then the "Alight 5" popup or the creator-program popup | `he` @25700-26330 (bucket test @26013); `ae` @22491; `oe` @23249; `R` @10974 |
+| `did_tap_create_project` | Paywall (dismissable). On dismiss, possibly an interstitial | `he` @26343 |
+| `did_tap_main_editor_present_export_dialog` | If `watermark_v2_enabled`: watermark popup ("Want to remove the watermark before exporting?") with "Remove Watermark" (→ paywall; with "Try Free" badge when `is_try_free_badge_enabled` and trial-eligible), "Watch an ad to remove" (Android, when `watermark_v2_popup_with_ads`) and "Continue with watermark" | `he` @26431-27430 (`watermark_v2_enabled` @26514, ads button @27001) |
+| `did_tap_project_list_export/*`, `did_tap_main_editor_export/*` | Ends in `project_package` or `cloud_backup` → paywall (blocking). Otherwise a **rewarded ad** (blocking on dismiss) | `he` @27435 |
+| Resolution, export, package-import, account and copy-premium-effects membership options | Paywall | `he` @27612, @27745, @28504 |
+| `did_tap_watermark/delete` | Android with `ads_experience == "watermark_premium_feature_export"` → pro-feature popup. Otherwise paywall | `he` @27882 (literal @27936) |
+| `did_tap_<feature>` (advanced easing, layer parenting, camera object, premium effect) | **Pro-feature popup** v1 or v2 (`monetization_alert_version`): "Start Free Trial" / "Unlock All Pro Features" (optional "Try Free" badge), "Watch an Ad", "Try it first" | `he` @29118 onward; `fe` @24169 (version key @24292) |
+| `…/watch_ad` variants | Rewarded ad → unlock that feature for the current project | `he` @28270; `n` @274 |
+| `…/try` variants, home tabs, plus buttons, open project, add keyframe, add effect | **Interstitial frequency check** | `he` @28122 (try variants fall through), @28864, @29476; `p` @1707 |
+| `did_tap_share_page_close` | Interstitial | `he` @29599; `s` @712 |
+| Cloud hooks (`get_more_space`, `project_upload`, `project_download`) | Paywall | `he` @29635 |
+| `did_tap_account_get_discount` | Paywall | `he` @29760 |
 
-- A **playful unlock** paywall (or checkbox), with design `playful_unlock_design`.
-- Optionally preceded by a no-trial cloud-tiers paywall (`no_trial_before_playful`).
+**Intro paywall selection** (`re`, @20581). On the first session, when the user is eligible for a free trial and `playful_unlock_ft_enabled` or `inverted_checkbox_at_intro_paywall` is set:
+
+- A **playful unlock** paywall (or checkbox, when `inverted_checkbox_at_intro_paywall`), with design `playful_unlock_design` (default `calm_old`) (`re` @20730-21900).
+- When `no_trial_before_playful` is set, a no-trial cloud-tiers paywall (`X` with `o=true`) is shown first and the playful paywall follows on finish (`re` @21962).
 
 Otherwise:
 
-- On iOS with `is_web_page_paywall_enabled`, a web-page paywall.
-- Otherwise the **cloud / timed-discount** chain:
-  - If `cloud_backup_enabled` is off: a **yearly** paywall of type `yearly_paywall_type` (default `checkbox`), with an optional rewarded-ad dismiss on the first-session comparison or options types.
-  - If it is on: a **cloud tiers** paywall. The type depends on the timed-discount phase:
+- On iOS with `is_web_page_paywall_enabled`, a web-page paywall carrying `web_page_paywall_html` (`re` @20804, @21194).
+- Otherwise the **cloud / timed-discount** chain (`Y` @18614 → `X` @16635):
+  - If `cloud_backup_enabled` is off: a **yearly** paywall `Q` (@15380) of type `yearly_paywall_type` (default `checkbox`, @15698), with an optional rewarded-ad dismiss on the first-session comparison or options types (`is_rewarded_ad_paywall_enabled` @16155, `comparison_paywall_default_index` @16017).
+  - If it is on: a **cloud tiers** paywall. The type depends on the timed-discount phase (`X` @17000-17330):
 
     | Phase | Paywall type |
     |---|---|
@@ -470,45 +492,47 @@ Otherwise:
     | 2 | `cloud_countdown_24hrs_paywall` |
     | 3 | `cloud_one_chance` |
 
-    The tier order puts the high tier first when the hook is cloud-related or it is the first session.
+    Upsell callers get `cloud_upsell`; `no_trial_before_playful` callers get `cloud_cards_tiers_no_trial`. For `cloud_cards_tiers` with a high-tier price configured, the tier order is `[1,0]` (high tier first) when the hook is cloud-related or it is the first-session intro, else `[0,1]`; the discounted type always uses `[1,0]` (`X` @17560-17900). `arrow_paywall_dismiss` applies only on the first-session intro (@16938); `paywall_dismiss_button_delay_seconds` sets the close delay (@17530).
 
-**Timed discounts** (`timed_discounts_enabled`):
+**Timed discounts** (`timed_discounts_enabled`, `Y` @18614-20019):
 
-- **Phases 0→4 are stored per user.** A phase advances only when its conditions hold:
+- **Phases 0→4 are stored per user** in scope `timed_discount_paywall` (keys `current_phase`, `phase_N_start_session`, `phase_N_start_timestamp`; `te` @20436). A phase advances only when its conditions hold ("phase started" means its start session is recorded):
 
-  | Platform | Phase 0 → 1 | Phases 1 and 2 → next | Phase 3 → 4 |
-  |---|---|---|---|
-  | Android | Session ≥ 50, ≥ 10 sessions in the phase and ≥ 7 days in it | ≥ 10 sessions and ≥ 7 days in the phase | Phase has started |
-  | iOS | Session ≥ 30 and ≥ 5 sessions in the phase | ≥ 5 sessions and ≥ 7 days in the phase | Phase has started |
+  | Platform | Phase 0 → 1 | Phase 1 → 2 | Phase 2 → 3 | Phase 3 → 4 |
+  |---|---|---|---|---|
+  | Android | Always (on the first eligible call) | Phase started, session ≥ 50, ≥ 10 sessions and ≥ 7 days in the phase | Phase started, ≥ 10 sessions and ≥ 7 days in the phase | Phase started |
+  | iOS | Phase started, session ≥ 30 and ≥ 5 sessions in the phase | Phase started, ≥ 5 sessions and ≥ 7 days | Phase started, ≥ 5 sessions and ≥ 7 days | Phase started |
 
-- **Display windows:**
+  Cite: `Y` @18820-19500. (Correction to the previous revision of this doc, which put the session-50 rule on Android's phase 0 → 1 step; the switch is on the *current* phase and Android's `case 0` returns true.)
+- **Display windows** (`Y` @19580-19990):
   - Phase 1 always shows.
-  - Phase 2 shows on its first day.
-  - Phase 3 shows only on the intro hook.
-- **Optional limit:** `timed_discounts_only_phase_1` restricts discounts to phase 1.
-- **Prices:** discounted product IDs come from `timed_discounts_{weekly,yearly}_price.phase_N`.
+  - Phase 2 shows while its first day has not elapsed (or if it has no recorded start).
+  - Phase 3 shows only on the intro hook and only when it has no recorded start yet (one chance).
+  - When the current phase is not displayable: phase 0 records its start; on iOS with phase > 1 the phase-1 (discounted) tiers paywall is shown instead (@19995); otherwise the undiscounted paywall from `X` is used.
+- **Optional limit:** `timed_discounts_only_phase_1` restricts discounts to phase 1 (@19588).
+- **Prices:** discounted product IDs come from `timed_discounts_{weekly,yearly}_price.phase_N` (@18008-18300).
 
 **Pricing experiments:**
 
-- **Default weekly product pair:** on Android, a `1w` no-trial SKU and a `1w` free-trial SKU (`alightcreative.motion.1w_crisper_aud` / `…1w_1w_crisper_aud`).
-- **Override:** `yearly_paywall_weekly_price` replaces the default pair.
-- **Price decrease:** `price_decrease_pattern` is a list of `{from, until, products}` session buckets.
-- **Yearly and high-tier prices:** `yearly_paywall_yearly_price`, `cloud_high_tier_{weekly,yearly}_price`.
+- **Default weekly product pair:** on Android, a `1w` no-trial SKU and a `1w` free-trial SKU (`alightcreative.motion.1w_crisper_aud` / `…1w_1w_crisper_aud`); other platforms use `…1w_t10_v2` / `…1w_t10_1w_v2` (`Q` @15607; `X` @17036; `re` @21478).
+- **Override:** `yearly_paywall_weekly_price` replaces the default pair (@15762).
+- **Price decrease:** `price_decrease_pattern` is a list of `{from, until, products}` session buckets, looked up by `J` (@13530) against the counter `$` (@13727); used by `Q` (@15859) and advanced in `he` (@25873).
+- **Yearly and high-tier prices:** `yearly_paywall_yearly_price`, `cloud_high_tier_{weekly,yearly}_price` (@17369-17500).
 
-**Interstitials:**
+**Interstitials** (`p` @1707, `c` @2847, `L` @14669):
 
-- **Frequency keys:** `interstitial_ads_frequency` (N triggers), `seconds_between_interstitial_ads`, `hours_from_install_no_ads` (grace period) and `interstitial_hook_counter_threshold` (per-hook sub-counters).
-- **Show rule:** an interstitial shows when triggers ≥ N **and** the time since the last one is greater than the interval. Both counters then reset.
-- **After a paywall dismissal:** `ads_after_paywalls` (`all_paywalls_eligible`, `all_paywalls_except_app_launch` or `never`) with `ads_after_paywalls_frequency`.
+- **Frequency keys:** `interstitial_ads_frequency` (N triggers, @1816), `seconds_between_interstitial_ads` (@1876), `hours_from_install_no_ads` (grace period, @1759) and `interstitial_hook_counter_threshold` (per-hook sub-counters, @1951). A negative or missing frequency or interval disables interstitials.
+- **Show rule:** an interstitial shows when triggers ≥ N **and** the time since the last one is greater than the interval. Both counters then reset (`p`, storage scope `interstitial_ads_first_experiment`).
+- **After a paywall dismissal:** `ads_after_paywalls` (`all_paywalls_eligible`, `all_paywalls_except_app_launch` or `never`) with `ads_after_paywalls_frequency`: every Nth eligible paywall dismissal (counter `eligible_paywalls_count` in scope `interstitial_ads_second_experiment`) shows an interstitial, outside the install grace period (`L` @14669-15379).
 
 **Popups:**
 
-- **Creator program** (`creator_program_enabled`, not standby, user not already active): at most `creator_program_popup_cap` (default 6) shows, at least 48 h apart. Three rotating designs. CTA navigates to `my_account`.
-- **"Alight Motion 5.0 is here!"** (`alight_five_popup_enabled`): at most 2 shows, at least 48 h apart. CTA navigates to `v5_carousel`.
+- **Creator program** (`creator_program_enabled`, not standby, user not already active): at most `creator_program_popup_cap` (default 6) shows, at least 48 h apart (scope `incentive_program_popup`). Three rotating designs with "Join Now" / "Learn More" / "Skip". CTA navigates to `my_account` (`q` @8510-10973; cap @8942; navigate @9295).
+- **"Alight Motion 5.0 is here!"** (`alight_five_popup_enabled`): at most 2 shows, at least 48 h apart (scope `alight_five_popup`). CTA navigates to `v5_carousel`. When disabled or capped, falls through to the creator popup (`R` @10974-12546; `v5_carousel` @12399).
 
-**Experiment and storage scopes:** `interstitial_ads_first_experiment`, `interstitial_ads_second_experiment`, `price_decrease_over_sessions`, `yearly_subscriptions`, `intro_flow_survey`, `incentive_program_popup`, `alight_five_popup`, `timed_discount_paywall`. **Confirmed**
+**Experiment and storage scopes:** `interstitial_ads_first_experiment`, `interstitial_ads_second_experiment`, `price_decrease_over_sessions`, `yearly_subscriptions`, `intro_flow_survey`, `incentive_program_popup`, `alight_five_popup`, `timed_discount_paywall`. **Confirmed** (`mnt.js` @1225, `const l={…}`)
 
-**Remote keys read by the script** (from Oracle `settings`): `hours_from_install_no_ads`, `interstitial_ads_frequency`, `seconds_between_interstitial_ads`, `interstitial_hook_counter_threshold`, `ads_after_paywalls`, `ads_after_paywalls_frequency`, `yearly_paywall_type`, `yearly_paywall_weekly_price`, `yearly_paywall_yearly_price`, `price_decrease_pattern`, `comparison_paywall_default_index`, `is_rewarded_ad_paywall_enabled`, `paywall_dismiss_button_delay_seconds`, `cloud_backup_enabled`, `arrow_paywall_dismiss`, `cloud_high_tier_weekly_price`, `cloud_high_tier_yearly_price`, `timed_discounts_enabled`, `timed_discounts_only_phase_1`, `timed_discounts_weekly_price`, `timed_discounts_yearly_price`, `playful_unlock_ft_enabled`, `inverted_checkbox_at_intro_paywall`, `playful_unlock_design`, `no_trial_before_playful`, `is_web_page_paywall_enabled`, `web_page_paywall_html`, `attribution_survey_descriptor` / `_localization` / `_placement`, `user_intent_survey_descriptor` / `_localization` / `_placement`, `pro_feature_monetization_localization`, `monetization_alert_version`, `is_try_free_badge_enabled`, `watermark_v2_enabled`, `watermark_v2_localization`, `new_watermark_design`, `watermark_v2_popup_with_ads`, `ads_experience`, `creator_program_enabled`, `creator_program_standby`, `creator_program_popup_cap`, `creator_program_remote_localization`, `alight_five_popup_enabled`, `alight_five_localization`. **Confirmed**
+**Remote keys read by the script** (from Oracle `settings`): `hours_from_install_no_ads`, `interstitial_ads_frequency`, `seconds_between_interstitial_ads`, `interstitial_hook_counter_threshold`, `ads_after_paywalls`, `ads_after_paywalls_frequency`, `yearly_paywall_type`, `yearly_paywall_weekly_price`, `yearly_paywall_yearly_price`, `price_decrease_pattern`, `comparison_paywall_default_index`, `is_rewarded_ad_paywall_enabled`, `paywall_dismiss_button_delay_seconds`, `cloud_backup_enabled`, `arrow_paywall_dismiss`, `cloud_high_tier_weekly_price`, `cloud_high_tier_yearly_price`, `timed_discounts_enabled`, `timed_discounts_only_phase_1`, `timed_discounts_weekly_price`, `timed_discounts_yearly_price`, `playful_unlock_ft_enabled`, `inverted_checkbox_at_intro_paywall`, `playful_unlock_design`, `no_trial_before_playful`, `is_web_page_paywall_enabled`, `web_page_paywall_html`, `attribution_survey_descriptor` / `_localization` / `_placement`, `user_intent_survey_descriptor` / `_localization` / `_placement`, `pro_feature_monetization_localization`, `monetization_alert_version`, `is_try_free_badge_enabled`, `watermark_v2_enabled`, `watermark_v2_localization`, `new_watermark_design`, `watermark_v2_popup_with_ads`, `ads_experience`, `creator_program_enabled`, `creator_program_standby`, `creator_program_popup_cap`, `creator_program_remote_localization`, `alight_five_popup_enabled`, `alight_five_localization`. **Confirmed** (each key occurs as a property read in `mnt.js`; for example @1759, @15698, @16706, @20730, @22693, @24222, @26514, @8942, @11135)
 
 ### 5.5 Injet alternative
 
@@ -551,6 +575,111 @@ CHECKBOX, CHECKBOX_COMPARISON, CHECKBOX_OPTIONS, CLOUD_CARDS_TIERS, CLOUD_CARDS_
 - **Pico events:** `paywall_shown`, `paywall_free_trial_selected`, `paywall_dismissed` (with `is_first_paywall`).
 
 **Confirmed** (`monetization/stackedintro/*`)
+
+### 6.5 Paywall UI composition (Compose screens and components)
+
+`PaywallActivity` renders one Compose tree per view-state variant. This section covers UI structure and states only. Composable names come from the Compose source-info strings in each class (`"com.alightcreative.monetization.ui.components.… (File.kt:N)"`); string texts are resolved from `apktool/res/values/strings.xml` through `public.xml`.
+
+#### 6.5.1 View state and effects (`p165R5`)
+
+| Type | Fields / meaning | Cite |
+|---|---|---|
+| `PaywallViewModelState (p165R5/C2826w6)` | subscriptionState, paywallType, freeTrialChecked, selectedSubscriptionIndex, selectedTierIndex, canBeDismissedWithAd, shouldCloseButtonBeVisible, tiers, storageMap, upsellPaywallShowPriceDifferences, countdownSecondsLeft, isConfirmingClose, playfulState, playfulStyle, paywallCardsUsePremiumLiteNames, playfulUnlockCanCloseInGame, paywallCardsPriceInCards | `jadx/sources/p165R5/C2826w6.java:215` |
+| `PaywallViewState (p165R5/AbstractC2823Ml)` → `PurchaseStateLoading` | Spinner overlay | `p165R5/AbstractC2823Ml.java:673-691` |
+| → `PurchaseStateError` | Error dialog (§6.5.8) | `p165R5/AbstractC2823Ml.java:649-667` |
+| → `Content.SingleTier` (`j.I28`) | subscriptionItems, paywallType, freeTrialChecked, selectedSubscriptionIndex, canBeDismissedWithAd, hasPendingPayments, loading | `p165R5/AbstractC2823Ml.java:22-117` |
+| → `Content.PlayfulUnlock` (`j.Ml`) | subscriptionItems, selected subscription/tier index, tiers, hasPendingPayments, loading, isConfirmingClose, playfulState, style, usePremiumLiteNames, canCloseInGame, storageMap, showPriceInCards | `p165R5/AbstractC2823Ml.java:123-272` |
+| → `Content.CloudCards` (`j.C18325j`) | subscriptionItems, pastPurchase, paywallType, freeTrialChecked, selected indices, hasPendingPayments, loading, isCloseButtonVisible, tiers, storageMap, showPriceDifferences, usePremiumLiteNames, showPriceInCards | `p165R5/AbstractC2823Ml.java:287-440` |
+| → `Content.Countdown` (`j.n`) | subscriptionItems, selectedSubscriptionIndex, hasPendingPayments, loading, cloudStorage (size, default 100 GB), secondsLeft, isConfirmingClose | `p165R5/AbstractC2823Ml.java:454-547` |
+| → `Content.OneTime` (`j.w6`) | subscriptionItems, selectedSubscriptionIndex, hasPendingPayments, loading, cloudStorage | `p165R5/AbstractC2823Ml.java:553-628` |
+| `SubscriptionItem (p165R5/Wre)` | price, priceAmountMicros, priceCurrencyCode, pricePeriod, discountPrice(+Micros), periodDiscountPercentage, discountPercentage, freeTrialDays, introPriceAmountMicros, introPrice, introPeriod | `p165R5/Wre.java:166` |
+| `PlayfulState (p165R5/I28)` | `Start` → `InGame(phase)` {`Presentation`, `Shuffling`, `Chosen(chosenBox ∈ LEFT, MIDDLE, RIGHT)`} → `End` | `p165R5/I28.java:15-204` |
+| `PaywallEffect (p165R5/AbstractC2825n)` | `WatchAd`, `ShowPendingPurchaseDialog`, `CancelAndClose`, `OpenSubscriptionManagement(sku)`, `SetResult(benefits)` | `p165R5/AbstractC2825n.java:12-145` |
+
+**PaywallType → view state** (`p165R5/AbstractC2824j.java:127-147`, **Confirmed**): CLOUD_CARDS_TIERS, CLOUD_CARDS_TIERS_NO_TRIAL, CLOUD_CARDS_DISCOUNT, CLOUD_UPSELL → CloudCards; CLOUD_COUNTDOWN → Countdown; CLOUD_ONE_CHANCE → OneTime; PLAYFUL_UNLOCK_FT → PlayfulUnlock; everything else (CHECKBOX family) → SingleTier.
+
+**Activity routing** (`monetization/p289ui/PaywallActivity.java:1736-2102`, **Confirmed**): Loading → `PaywallLoadingOverlay`; Error → `PaywallErrorDialog`; SingleTier → `PaywallContent`; CloudCards → `PaywallCloudCardsContent`; Countdown → `CountdownPaywallContent`; OneTime → `OneTimePaywallContent`; PlayfulUnlock → by `playfulState`: `Start` → `PlayfulStartScreen`, `InGame` → `PlayfulAnimation`, `End` → `PlayfulEndScreen` (`:595-751`).
+
+#### 6.5.2 Single-tier (checkbox) paywall (`p022D`)
+
+| Composable | Role / states | Cite |
+|---|---|---|
+| `PaywallContent` | Root: scrollable column + modal bottom sheet; inputs windowSizeClass, viewState, callbacks `onSubscriptionClicked`, `onFreeTrialCheckboxClicked`, `onContinueButtonClicked`, `onManageSubscriptionClicked`, `onOtherOptionsClicked`, `onCloseIconClicked`, `onWatchAnAdClicked` | `jadx/sources/p022D/AbstractC0388w6.java:512` |
+| `PaywallVisual` | Header art chosen by paywallType: CHECKBOX_COMPARISON → comparison visual; cloud types → none; otherwise `PaywallDefaultVisual`. Also `PaywallPROVisual`, `CountdownPaywallVisual` ("Countdown paywall visual"), `PaywallOneTimeVisual` ("One-time paywall visual") | `p022D/AbstractC0381c.java:50-68, 240, 508, 573, 625-650` |
+| `PaywallMainContent` | Title "Get access to all Pro Features", plan rows, "Other options" link | `p022D/fuX.java:304-467` |
+| Price helpers | `getPaywallPrice` ("Only %s/week", "%s/week|month|year"), `getPaywallPriceWithIntroductoryPeriod` ("%s for 1 week", "%s free, then %s", dashed strike-through intro), `getPaywallPriceWithoutIntroductoryPeriod` ("%d days free, then %s/week|month|year") | `p022D/fuX.java:126-233, 500-545` |
+| `PaywallOtherOptionsSheet` / `PaywallOption` | Bottom sheet "Choose an option" listing every SKU; badge from `getDiscountBadge` ("%d%% OFF") | `p022D/AbstractC0387qz.java:684, 1946, 3864` |
+| `PaywallLoadingOverlay` | Full-screen progress overlay | `p022D/I28.java:122` |
+
+#### 6.5.3 Free-trial switches (`mb8`)
+
+| Composable | Role / states | Cite |
+|---|---|---|
+| `TrialController` | Toggle row with two states: **Enabled** ("Free trial enabled", "Renews automatically. Cancel Anytime.") and **Disabled** ("Not sure yet?" / "Enable free trial"); click → `onTrialControllerClicked` | `jadx/sources/mb8/AbstractC15999Q.java:179-191, 971, 1028-1031, 1082, 1396` |
+| `PaywallFreeTrial` (two overloads), `DefaultFreeTrial`, `ComparisonFreeTrial`, `OtherOptionsFreeTrial` | Free-trial checkbox variants chosen by `paywallType` (default, comparison, options) | `mb8/AbstractC16000QJ.java:74-325` |
+| `LargeComparisonSwitch` / `SmallComparisonSwitch` | Side-by-side plan comparison; `ComparisonItem` with title from `getTitle` (Yearly / Monthly / Weekly) and price from `getPrice` ("**%s** / year|month|week"); `SelectedCheckboxCover` overlays the chosen item | `mb8/fuX.java:810-1188` |
+
+#### 6.5.4 Cloud cards paywall (`pTd`)
+
+| Composable | Role / states | Cite |
+|---|---|---|
+| `PaywallCloudCardsContent` | Root: windowSizeClass, scrollState, card `LazyListState`, callbacks `onTierSelected`, `onCardSnapped`, `onFreeTrialCheckboxClicked`, `onSubscriptionClicked`, `onContinueButtonClicked`, `onManageSubscriptionClicked`, `onCloseIconClicked` | `jadx/sources/pTd/AbstractC16395o.java:294` |
+| `CloudCardsMainContent` / `CloudBackupMainContentColumn` | Heading "Enjoy the Cloud!" or "Choose a plan", then the card row | `pTd/AbstractC16389Pl.java:96`; `pTd/AbstractC16388Ml.java:183-187` |
+| `CloudCardRow` | Horizontally snapping row of tier cards (`cloudBackupRowLazyListState`); snap selects the tier | `pTd/Dsr.java:270` |
+| `CloudCard` | One tier card; optional "SPECIAL OFFER %d%% OFF!" ribbon for discounted types | `pTd/Wre.java:125, 231` |
+| `CardTextContent` | Tier name: "Lite"/"Premium" when `cloud_cards_and_playful_use_premium_lite_names`, else "Alight Motion PRO"/"Alight Motion PRO + Cloud"; bullets "All pro features", "Up to **%s** of Cloud Storage"; subtitle "Remove ads and enjoy all Pro Features …(and Cloud Backup)" | `pTd/AbstractC16394n.java:83-141` |
+| `getCloudPaywallPrice`, `getPaywallUpgradePrice`, `getPaywallUpgradePriceDifference` | Upsell copy "Switch to %s/week|year" and, with `upsell_paywall_show_price_differences`, "Upgrade with %s/week|year" | `pTd/AbstractC16391Xo.java:48-122` |
+
+#### 6.5.5 Timed-discount screens (`pBD`)
+
+| Composable | Role / states | Cite |
+|---|---|---|
+| `CountdownPaywallContent` | Root for CLOUD_COUNTDOWN. When `isConfirmingClose`, shows an alert "Are you sure you want to skip this offer?" / "Find the countdown in your My Account page." with "Skip" (`onCloseAttemptConfirmed`) and "Get discount" (`onCloseAttemptCancelled`) | `jadx/sources/pBD/AbstractC16294Ml.java:211-229, 305-330`; `pBD/C16305j.java:53-85` |
+| `CountdownPaywallMainContent` / `LimitedTimeOfferCard` | "LIMITED TIME OFFER" card with the discounted SKU | `pBD/Dsr.java:68-149` |
+| `DiscountedPaywallHeader` | "PRO Plan + 100GB of Cloud with %d%% off!" | `pBD/AbstractC16300Xo.java:43-45` |
+| `DiscountTimerBox` / `TimeCard` / `Separator` | "This offer will expire in:" + HH : MM : SS cards, driven by `secondsLeft` | `pBD/AbstractC16308qz.java:58-235` |
+| `OneTimePaywallContent` / `OneTimePaywallMainContent` / `OneTimeChanceCard` | Root for CLOUD_ONE_CHANCE: "ONE-TIME OFFER", "%d%% OFF" card, "Give up offer forever" link | `pBD/UGc.java:261`; `pBD/AbstractC16303ci.java:75-376` |
+| `OneTimePaywallBottomSheet` | Confirmation "Sure you want to give up on this one-time offer forever?" with "Yes, don't show me again" (`onDoNotShowAgainClicked`) and "Wait, get me %d%% OFF!" (`onGetMeDiscountClicked`) | `pBD/AbstractC16302c.java:71-122` |
+| `MyAccountActivityTimedDiscountCard` | My Account card "Create without limits with a %d%% discount!" + "Get discount", with `TimeLeftCard` ("ENDS IN %s:%s:%s") | `pBD/AbstractC16297QJ.java:177-221`; `pBD/afx.java:55-86` |
+
+The countdown start time and percent persist in the prefs listed in §6.3; the ViewModel starts the countdown on first show of CLOUD_COUNTDOWN (`monetization/p289ui/I28.java:981-983`) and requires close confirmation only for that type (`:835-850`). **Confirmed**
+
+#### 6.5.6 Playful unlock (`Zd1`)
+
+| Composable | Role / states | Cite |
+|---|---|---|
+| `PlayfulStartScreen` / `PlayfulStartScreenMainContent` / `PlayfulStartVisual` / `PresentBox` / `Glow` | `Start` state: present-box art, "Try your luck! Play to win a %d-day free trial", "Unlock all premium features of Alight Motion for free, for %d days", "Play now" (`onPlayNowClicked`) | `jadx/sources/Zd1/AbstractC3773M.java:157-412`; `Zd1/C3784j.java:75-82` |
+| `PlayfulAnimation` / `PlayfulLottie` / `GiftHitbox` | `InGame` state: headings "Play to win!" / "Find the star and unlock free access to Alight Motion PRO!", button "Shuffle the boxes"; three hit boxes report `onBoxChosen(LEFT/MIDDLE/RIGHT)`; `onPhaseEnded` advances Presentation → Shuffling → Chosen; close icon visible only when `canCloseInGame` (**Inferred** from the `PlayfulUnlock.canCloseInGame` field) | `Zd1/AbstractC3789o.java:109-695` |
+| `PlayfulEndScreen` / `PlayfulEndVisual` | `End` state inside a modal bottom sheet; visual chosen by `PlayfulUnlockStyle` | `Zd1/AbstractC3779Z.java:540-745` |
+| `PlayfulEndScreenMainContent` | "Congrats! You won %d days free!", plan, Continue, "Other options" | `Zd1/nKK.java:185-520` |
+| `PlayfulCardRow` / `PlayfulCardColumn` / `PlayfulCard` | Tier cards laid out horizontally (CARDS_HORIZONTAL) or vertically (CARDS_VERTICAL), snapping with `onCardSnapped` | `Zd1/AbstractC3792r.java:203`; `Zd1/l3D.java:253`; `Zd1/AbstractC3793s4.java:88` |
+
+#### 6.5.7 Stacked intro offers (`p344g8`)
+
+| Composable | Role / states | Cite |
+|---|---|---|
+| `PaywallHeader` | Close button and "Already purchased?" restore link (`onRestorePurchasesClicked`, `onExitClicked`) | `jadx/sources/p344g8/AbstractC14472Pl.java:78-110` |
+| `PaywallTitle` / `getPaywallTitleText` / `getPriceDescriptionText` | "Edit with no limits!" / "Alight Motion PRO - edit with no limits"; price description per treatment, periodicity and trial ("Free for 7 days, then %s for a week. Renews at %s/year.", etc.) | `p344g8/AbstractC14478c.java:74-292` |
+| `PaywallTimeline` / `TimelineMarker` / `TimelineText` | Vertical timeline "1st week" / "2nd week" / "After 1st|2nd week" with prices and "7 days free" or "Enable Free Trial" / "Retrieve 7 days free" when the trial is off | `p344g8/AbstractC14474QJ.java:183-576` |
+| `PeriodicitySwitch` / `ToggleText` | Weekly / Yearly toggle (`Periodicity (p344g8/EnumC14487s4)` = Weekly, Yearly) | `p344g8/g9s.java:80-250`; `p344g8/EnumC14487s4.java:8-10` |
+| `EnableFreeAccess` | "Free access enabled!" vs "Not sure yet? Enable free access" toggle | `p344g8/fuX.java:104-156` |
+| `CheckableCard`, `PaywallBackground` | Selectable card and background art | `p344g8/AbstractC14488w6.java:206`; `p344g8/AbstractC14484o.java:91` |
+
+#### 6.5.8 Shared buttons, texts and dialogs (`p400o`, `p333eo`, `p465wJ`)
+
+| Composable | Role / states | Cite |
+|---|---|---|
+| `PaywallContinueButton` | Label "Continue" / "Continue with free trial"; "Payment in progress" while `hasPendingPayments` | `jadx/sources/p400o/AbstractC16134o.java:91-96` |
+| `PaywallCloseIcon`, `PaywallRightArrowIcon` | Close (X) and arrow dismiss (`arrow_paywall_dismiss`) icons; hidden until the dismiss delay expires (**Inferred** from `isCloseButtonDelayed`/`shouldCloseButtonBeVisible`) | `p400o/CN3.java:137`; `p400o/AbstractC16130Xo.java:138` |
+| `PaywallCloseWithAdButton` | "Watch an ad to export" (when `canBeDismissedWithAd`) | `p400o/Dsr.java:55`; `p400o/C16132j.java:71` |
+| `ManageSubscriptionText` | "Manage Subscription" link (`OpenSubscriptionManagement`) | `p400o/AbstractC16128Ml.java:55` |
+| `PriceText`, `tierText`, `UnderlinedText`, `TextWithCheckmark` | Rich text with `{small}`, `{bold}`, `{line_through}`, `{dashed}`, `{green}`, `{yellow}` span tags; tier names Lite / Premium / PRO / PRO + Cloud | `p333eo/AbstractC13785w6.java:198`; `p333eo/Wre.java:38-72`; `p333eo/AbstractC13779C.java:180`; `p333eo/I28.java:53` |
+| `PaywallDialog` / `PaywallDialogContent` | Generic title + message dialog with Retry / Cancel (`onRetryButtonClicked`, `onCancelButtonClicked`) | `p465wJ/Dsr.java:194-688` |
+| `PaywallErrorDialog` | "Membership status unavailable" / "Alight Motion was unable to check your membership status…" | `p465wJ/AbstractC17591C.java:50-79` |
+| `FreeTrialAlertDialog` | "Are you sure you want to skip the free trial?" / "Claim your free trial … No payment now!" with "Skip" and "Start Free Trial" | `p465wJ/Wre.java:117-195`; `p465wJ/C17597j.java:53-85` |
+
+**Confirmed** for names, strings and parameters; the exact layout geometry is not recorded here.
+
 
 ---
 
@@ -729,7 +858,51 @@ These are Oracle settings (`monorepo/settings/AlightSettingsEntity.java:68`), ma
 | `is_injet_enabled`, `injet_versioning_file_url` | false / null | §5.5 |
 | `technical_events`, `profiling_events`, `analytics_logs_enabled` | empty / false | Analytics filtering ([23](23-backend-network-analytics.md)) |
 
-Other keys (onboarding, landing tab, export menu items, templates, Korean onboarding) are covered in [04](04-onboarding-home-projects.md) and [23](23-backend-network-analytics.md). **Confirmed**
+Other keys (onboarding, landing tab, export menu items, templates, Korean onboarding) are listed in §11.2 and described functionally in [04](04-onboarding-home-projects.md) and [23](23-backend-network-analytics.md). **Confirmed**
+
+### 11.1 Loading pipeline (`nYs`)
+
+| Step | Detail | Cite |
+|---|---|---|
+| Contract | `AlightSettingsProvider (nYs/InterfaceC16090Ml)`: `invoke()` returns the current `AlightSettings`; `n(OracleResponse)` ingests a response; `rl()` exposes the `StateFlow`; `t()` returns the raw `settings` JSON object | `jadx/sources/nYs/InterfaceC16090Ml.java:5-21` |
+| Implementation | `AlightSettingsProviderImpl (nYs/I28)` wraps the Oracle app-settings source and a `MutableStateFlow` (initially null) | `nYs/I28.java:58-68` |
+| Ingest | On each Oracle response: keep `rawBody.settings` as a `JSONObject` (failures swallowed), await the typed `AlightSettingsEntity` from the Oracle settings source, map it with `AlightSettingsMapper.toDomain (nYs/AbstractC16092n.m78541nr)` and publish | `nYs/I28.java:74-118`; `nYs/AbstractC16092n.java:146-286` |
+| Domain object | `AlightSettings (nYs/C16091j)`: 49 fields (see `toString`) | `nYs/C16091j.java:441` |
+| Helper | `isLandingTabProjects (nYs/AbstractC16093w6.m78544n)`: true only when `landingTab == PROJECTS` | `nYs/AbstractC16093w6.java:24-26` |
+
+### 11.2 Enum-valued and UI settings (`monorepo/settings/*`)
+
+All enums are `@Keep` Kotlin enums in `jadx/sources/com/alightcreative/monorepo/settings/`. Parsing is lenient: unknown strings fall back to a default rather than failing.
+
+| JSON key | Enum (values) | Wire strings → value | Default | Cite |
+|---|---|---|---|---|
+| `landing_tab` | `LandingTab` (PROJECTS, HOME) | `"landing_tab_projects"` → PROJECTS; anything else → HOME | HOME | `LandingTab.java:12-13`; `nYs/AbstractC16092n.java:95-96, 165-168` |
+| `navigation_bar` | `NavigationBarStyle` (RESKIN only) | Any string → RESKIN | RESKIN | `NavigationBarStyle.java:12`; `nYs/AbstractC16092n.java:169-172, 301-302` |
+| `export_menu_items` | `ExportUIMenuItem` (VIDEO, TEMPLATE, PRESET, PROJECT_PACKAGE, CLOUD_BACKUP, PNG, IMAGE_SEQUENCE, GIF, XML, UNDEFINED) | `video`, `template`, `preset`, `project_package`, `cloud_upload` (→ CLOUD_BACKUP), `png`, `image_sequence`, `gif`, `xml`; other → UNDEFINED | [VIDEO, CLOUD_BACKUP, PROJECT_PACKAGE, PNG, IMAGE_SEQUENCE, GIF, XML] | `ExportUIMenuItem.java:12-21`; `nYs/AbstractC16092n.java:30-38, 43-91, 173-183` |
+| `export_menu_items_multishare` | `ExportUIMenuItem` | Same parser | [PROJECT_PACKAGE, XML] | `nYs/AbstractC16092n.java:38, 184-193` |
+| `features_with_new_badge` | `ExportFeature` (TEMPLATE, UNDEFINED) | `"template"` → TEMPLATE; other → UNDEFINED | empty list | `ExportFeature.java:12-13`; `nYs/AbstractC16092n.java:100-101, 194-203` |
+| `ad_mediation_provider` | `AdMediator` (ADMOB, MAX) | `"admob"` → ADMOB; `"max"` or anything else → MAX | MAX | `AdMediator.java:12-13`; `nYs/AbstractC16092n.java:274, 294-298` |
+| `exported_video_attachment` | `ExportedVideoAttachment` (QR_CODE_INTRO, QR_CODE_OUTRO, NONE) | `qr_code_intro`, `qr_code_outro`; other → NONE | NONE | `ExportedVideoAttachment.java:12-14`; `nYs/AbstractC16092n.java:105-109` |
+| `playful_unlock_design` | `PlayfulUnlockStyle` (CALM_OLD, CALM, CARDS_HORIZONTAL, CARDS_VERTICAL) | `calm_old`, `calm`, `cards_horizontal`, `cards_vertical` | CALM | `PlayfulUnlockStyle.java:12-15`; `nYs/AbstractC16092n.java:113-135` |
+
+The `ExportFeature` parser compares against a string constant `"template"` that the obfuscator pooled into an unrelated SDK class (`com/safedk/…/C13339c.java:318`); the value is just `"template"`.
+
+**Consumers.** `AdMediator` is switched on by the four ad loaders in `NuI/` (`NuI/C2429n.java:40-44`, `NuI/fuX.java:40-44`, `NuI/Wre.java:39-43`, `NuI/C2420Ml.java:35-39`). No readable caller was found for the `landingTab`, `exportUIMenuItems`, `exportUIMenuItemsMultishare` or `featuresWithNewBadge` getters (`C16091j.m78530r`, `m78518az`, `m78534ty`, `m78519ck`), and `navigationBarStyle` has no getter; their consumers are presumably inside PairIP-stubbed `MainActivity` / export-sheet methods (**Inferred**, see [04](04-onboarding-home-projects.md) §3).
+
+**Remaining non-monetization keys** (defaults from `nYs/AbstractC16092n.java:146-286`):
+
+| JSON key | Default | Use |
+|---|---|---|
+| `onboarding_show_cards` → `isOnboardingEnabled` | false | Onboarding cards ([04](04-onboarding-home-projects.md) §2) |
+| `onboarding_show_skip_button` → `isOnboardingSkipVisible` | false | Onboarding skip |
+| `default_resolution_project_creation` | 1080 | New-project default resolution |
+| `template_revamped_import_flow_enabled` | false | Template import flow |
+| `xml_import_enabled` | false | XML import |
+| `preset_save_preview_apply_export_enabled` | false | Preset save/preview/apply/export |
+| `mdt_content_library_enabled`, `mdt_content_library_randomized` | false, false | Content library |
+| `is_new_templates_experience_enabled` | false | New templates experience |
+| `is_korean_style_onboarding` → `isKoreanOnboardingFlowEnabled` | null/false | Korean onboarding flow |
+
 
 ---
 
