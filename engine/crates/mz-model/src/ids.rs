@@ -35,3 +35,19 @@ impl std::str::FromStr for Id {
         Uuid::parse_str(s).map(Id)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn display_parse_and_uniqueness() {
+        let id = Id::from_u128(0x1234);
+        let s = id.to_string();
+        assert_eq!(s, "00000000-0000-0000-0000-000000001234");
+        assert_eq!(s.parse::<Id>().unwrap(), id);
+        assert!("nope".parse::<Id>().is_err());
+        assert_ne!(Id::new(), Id::new());
+        assert_eq!(serde_json::to_string(&id).unwrap(), format!("\"{s}\""));
+    }
+}

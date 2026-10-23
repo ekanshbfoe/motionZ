@@ -394,3 +394,59 @@ impl Default for CameraSettings {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn capability_matrix() {
+        let shape = Content::Shape(ShapeContent {
+            geometry: Geometry::Ellipse {
+                size: Track::fixed(Vec2::ONE),
+            },
+            fill: Fill::None,
+        });
+        let audio = Content::Audio(AudioContent {
+            media: Id::from_u128(1),
+            timing: ClipTiming::default(),
+            volume: unit_gain(),
+            preserve_pitch: true,
+            fade_in_ms: 0,
+            fade_out_ms: 0,
+        });
+        let camera = Content::Camera(CameraSettings::default());
+        assert!(
+            shape.is_visual()
+                && shape.has_transform()
+                && shape.supports_effects()
+                && !shape.has_audio()
+        );
+        assert!(
+            !audio.is_visual()
+                && !audio.has_transform()
+                && !audio.supports_effects()
+                && audio.has_audio()
+        );
+        assert!(!camera.is_visual() && camera.has_transform() && !camera.supports_effects());
+        assert!(
+            !Content::Adjustment.is_visual()
+                && Content::Adjustment.supports_effects()
+                && !Content::Adjustment.has_transform()
+        );
+        assert!(!Content::Null.supports_effects() && Content::Null.has_transform());
+        let names: Vec<_> = [shape, audio, camera, Content::Adjustment, Content::Null]
+            .iter()
+            .map(Content::kind_name)
+            .collect();
+        assert_eq!(names, ["shape", "audio", "camera", "adjustment", "null"]);
+    }
+
+    #[test]
+    fn defaults_are_sensible() {
+        assert_eq!(TextStyle::default().align, TextAlign::Center);
+        assert_eq!(FontRef::default().weight, 400);
+        assert_eq!(CameraSettings::default().fov.value, 60.0);
+        assert_eq!(Retime::default().method, RetimeMethod::Off);
+    }
+}
