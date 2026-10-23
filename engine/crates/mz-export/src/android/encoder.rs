@@ -177,3 +177,23 @@ pub fn export_mp4(
         media_errors,
     })
 }
+
+/// Transcodes `src` into a preview proxy at `dst` (short side `short_side`, dense key frames).
+pub fn make_proxy(
+    src: &Path,
+    dst: &Path,
+    short_side: u32,
+    progress: impl FnMut(u32, u32) -> bool,
+) -> Result<ExportReport, ExportError> {
+    let (doc, id) = crate::android::video_document(src, 0)?;
+    let (w, h) = mz_media::proxy::proxy_size(doc.root.width, doc.root.height, short_side);
+    let mut s = ExportSettings::new(w, h, doc.root.frame_rate, 0, doc.root.duration);
+    s.key_frame_interval = mz_media::proxy::PROXY_KEY_FRAME_SECONDS;
+    export_mp4(
+        &doc,
+        &s,
+        dst,
+        HashMap::from([(id, src.to_path_buf())]),
+        progress,
+    )
+}
