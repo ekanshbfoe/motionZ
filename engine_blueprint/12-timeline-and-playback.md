@@ -17,7 +17,7 @@ Paths are relative to `analysis/ultra-motion-6.6.6/`.
 | Row widgets | `jadx/sources/com/alightcreative/widget/KeyframeView.java`, `ThumbnailView.java`, `AudioThumbnailView.java`, `TimelineBackgroundView.java`, `TimelineTrimmingBarView.java`, `TimelineVerticalBarView.java`, `TimelineSimpleHighlightView.java`, `ThumbnailTimelineHighlightView.java`, `LevelMeterView.java` |
 | Drag HUD and undo access | `jadx/sources/p076HW/AbstractC1305C.java`, `p076HW/InterfaceC1310o.java` |
 | Preview gestures | `jadx/sources/p482yc/Kk1.java`, `p482yc/nKE.java`, `p482yc/AbstractC17934RP.java`, `p482yc/EnumC17994op.java` |
-| Canvas snapping | `jadx/sources/com/alightcreative/snap/SnapGuide.java`, `jadx/sources/b1P/`, `jadx/sources/f0P/Wqz.java:608-1400`, `f0P/D9M.java:120-300` |
+| Canvas snapping | `jadx/sources/com/alightcreative/snap/SnapGuide.java`, `jadx/sources/b1P/`, `jadx/sources/f0P/Wqz.java:608-1400`, `f0P/D9M.java:120-300`, `f0P/C14233oC.java:939-997, 1509-1545` (Move/Transform snap candidates), `jadx/sources/com/alightcreative/widget/ControlPad.java` (sticky snap maps) |
 | Point scroller | `jadx/sources/com/alightcreative/app/motion/activities/edit/widgets/OutlineScrollerView.java` |
 | ScenePlayer | `jadx/sources/p177Si/` (11 files): `fuX.java` (2003 lines), `C3042qz.java`, `InterfaceC3029Xo.java`, `InterfaceC3041o.java`, `AbstractC3028QJ.java`, `AbstractC3030aC.java`, `C3027Pl.java`, `l3D.java` |
 | Fellini previewer core | `jadx/sources/Sbr/` (player factory and state), `jadx/sources/p010B7/` (29 files, `C0113z.java` 1953 lines), `jadx/sources/p391mF/`, `jadx/sources/p340fX/`, `jadx/sources/p108Kp/` |
@@ -147,7 +147,7 @@ Clip colour comes from the element type (`AbstractC17993oJ.java:58-103`, **Confi
 | Camera | `D13665` → `AA214A` |
 | NullObject | `BDC3CE` → `A2AEC6` |
 
-The pair is varied per element so neighbouring clips differ: start = `mix(a, b, ((191·id) mod 7)/7)`, end = `mix(a, b, ((773·id) mod 31)/31)`, then the end is pulled halfway towards the start (`m85423O`, `m85425nr`). The row label is black, or white for audio. `TimelineBackgroundView` also receives the `ElementTag` colours ([05 §6.5](05-scene-model.md#65-elementtag-scenelementtagjava24-89)).
+The pair is varied per element so neighbouring clips differ: start = `mix(a, b, ((191·id) mod 7)/7)`, end = `mix(a, b, ((773·id) mod 31)/31)`, then the end is pulled halfway towards the start (`m85423O`, `m85425nr`). The row label is black, or white for audio. `TimelineBackgroundView` also receives the `ElementTag` colours ([05 §6.5](05-scene-model.md#65-elementtag-sceneelementtagjava24-89)).
 
 ### 2.4 Row content
 
@@ -180,10 +180,10 @@ Drawing goes through two hooks from `RecyclerViewEx`: `ty(rv, canvas)` before ch
 | Background gradient | `timelineBgGradient`, `bgGradTop`, `bgGradBot`, `backgroundGradientTop/Bottom` | Vertical `LinearGradient` |
 | Ruler | `timescalePaint`, `tickHeightSec`, `tickHeightHalfSec`, `tickHeightFrame`, `halfTickWidth`, `timelineTickMinSpace`, `framesPerHundredSeconds`, `totalTime` | Second, half-second and frame ticks; a level is skipped when its spacing would be below 4dp |
 | Header column background | `timelineHeaderBgPaint` | |
-| Bookmarks | `bookmarks: Map<Int, SceneBookmark>`, `bookmarkPaint`, `bookmarkPath`, `_bookmarkColors`, label lambda `C7B(int, SceneBookmark, int)` | One marker per bookmark time; colour from `SceneBookmark.appearance` ([05 §3.4](05-scene-model.md#34-scenebookmark-scenebookmarkjava10-15)) |
+| Bookmarks | `bookmarks: Map<Int, SceneBookmark>`, `bookmarkPaint`, `bookmarkPath`, `_bookmarkColors`, label lambda `C7B(int, SceneBookmark, int)` | One marker per bookmark time; colour from `SceneBookmark.appearance` ([05 §3.4](05-scene-model.md#34-scenebookmark-scenescenebookmarkjava10-15)) |
 | Retime marks | `retimeIn`, `retimeOut` | Nested-scene in and out points while retiming ([06 §9](06-keyframes-easing-animators.md#9-nested-scene-retiming-retimedscene)) |
 | Project thumbnail time | `thumbnailTime` | Marker for `Scene.thumbnailTime` |
-| Dragged layer | `draggingLayers`, `draggingLayerOffset`, `dragLayerPaint` | Reorder ghost (§5.4) |
+| Dragged layer | `draggingLayers`, `draggingLayerOffset`, `dragLayerPaint` | Reorder ghost (§4.6) |
 | Keyframe glyph template | `keyframeCBSpline`, `keyframePath`, `keyframeBounds` | Same glyph as `KeyframeView` |
 | Playhead and current time | `playheadPaint`, `currentTimePaint`, `ctsTextSize`, `ctsBgWidth`, `scratchRect` | |
 | Overlay | `overlay: AbstractC7756n` | See below |
@@ -345,9 +345,36 @@ Every timeline drag quantises to the frame grid with `TimeKt.roundToFrameStartTi
 |---|---|
 | Point and handle drag (`f0P/Wqz.java:860-905`, `:1367-1400`, `:608-625`, `:3180-3225`) | Snap targets are the other control points' x and y offsets relative to the dragged point, plus sentinels at ±100000. `SR(snaps)` builds a piecewise-linear map from accumulated finger movement to output position: around each target the input range is widened by 25 units, so the output holds still at the target for 25 units of finger travel ("sticky" snap). `H6M(map, accum)` interpolates between the floor and ceiling entries. When the output equals a target and did not change this step, a `NORMAL` guide is added for that axis. |
 | Size matching (`f0P/D9M.java:120-300`) | While scaling, the element's bounds size is compared with every other renderable element visible at the current time. Matches within 0.01 units on width and/or height produce `EDGE` guides along the element's left and/or bottom edges and along the matched element's edges (`b1P.I28.rl(bounds, LEFT|TOP|RIGHT|BOTTOM)`). |
-| Screen guides (`f0P/C14233oC.java:958, 1531`) | Guides of type `SCREEN` (scene centre or edges, **Inferred**) |
+| Move/Transform location drag (`snapHandler` = `tdZ`, `f0P/C14233oC.java:144-156`, `:1847-1849`, installed on the `ControlPad` at `:2125`) | XY mode `GRh` (`:939-997`) or Z mode `m72642ex` (`:1509-1545`), see the table below. |
+| Size matching (`f0P/D9M.java:120-300`) | While scaling, the element's bounds size is compared with every other renderable element visible at the current time. Matches within 0.01 units on width and/or height produce `EDGE` guides along the element's left and/or bottom edges and along the matched element's edges (`b1P.I28.rl(bounds, LEFT|TOP|RIGHT|BOTTOM)`). |
 
-Drawing (`b1P/I28.java` `m48762O`): red lines, width `snapGuideWidth` (0.5dp) divided by the preview zoom; `SCREEN` guides are twice as wide. Finite guides are drawn 8 units off the edge. Rendering is called from `SceneRenderingKt.java:928`.
+**Snap candidates** are `Snap(axis, distance, guides)` objects (`b1P/C7121n.java:8-59`, `toString` "Snap(axis=…, distance=…, guides=…)"). `b1P.I28.t(axis, distance, pos, type)` (`b1P/I28.java:181-192`) makes one with a single infinite guide (`length = −1`) at `pos` on that axis. `distance = target − current`, i.e. how far the element must move to align. Move/Transform builds them with `addX(target, current = location.x, type = NORMAL)` / `addY(...)` / `addZ(...)` (`:1294-1296`, `:1328-1336`, `:1167-1175`, `:1373-1375`, `:1363-1371`, `:1755-1757`). **Confirmed.**
+
+| Mode | Target | Current value compared | Guide type | Lines |
+|---|---|---|---|---|
+| XY | scene centre x = `W/2` | `location.x` | `SCREEN` | `:957-959` |
+| XY | scene centre y = `H/2` | `location.y` | `SCREEN` | `:960` |
+| XY | this element's location at each of its other location keyframes (camera and parenting applied; keyframes on the current frame skipped) | `location.x` / `.y` | `NORMAL` | `:961-978` |
+| XY | each other element alive at the playhead, with a transform, not hidden: its location x and y (camera and parenting applied) | `location.x` / `.y` | `NORMAL` | `:979-986` |
+| XY | same elements: their bounds' left and right edges | this element's left and right edges (all four pairings) | `NORMAL` | `:987-990` |
+| XY | same elements: their bounds' top and bottom edges | this element's top and bottom (all four pairings) | `NORMAL` | `:991-994` |
+| Z (`adjust_z` toggle) | z = 0 (the screen plane) | `location.z` | `SCREEN` | `:1532` |
+| Z | the active camera's focus plane `cam.z + focusDistance` (camera preview on and focus blur enabled) | `location.z` | `SCREEN` | `:1533-1536` |
+| Z | each other element's z (parenting applied) | `location.z` | `NORMAL` | `:1537-1540` |
+
+Z candidates are put on the **Y** axis (`poH`, `:1755-1757`) because the Z drag uses vertical finger motion; their guides are horizontal lines at y = the z value, so they are only meaningful as a "snapped" signal. **Confirmed** (code), **Inferred** (intent).
+
+**Sticky snapping and thresholds** (`widget/ControlPad.java`, **Confirmed**):
+
+* On touch down (`qie`, `:440-484`) the pad asks `snapHandler(scene, element)`, splits candidates by axis, merges candidates with the same distance (`KN`, `:318-345`), adds sentinels at distance −100000 and +100000 (`:212-216`), and sorts them.
+* `xMQ` (`:498-535`) turns the sorted list into a `TreeMap<Float, Snap>` keyed by finger travel: with `f = (number of negative distances) + (0.5 if one distance is exactly 0)`, candidate `i` occupies the travel interval `[d_i + (i − f)·T, d_i + (i + 1 − f)·T]` where `T = snapThreshold = 25` (`:210`; settable by `setSnapThreshold`, `:635-637`, no caller in readable code). So each snap target "holds" the element for 25 units of accumulated finger travel, and the plateaus are packed so that the zero-travel point stays at distance 0.
+* Each move (`Ik`, `:226-316`): smoothed speed `damp = 0.65·damp + 0.35·|Δ|/dt`; with the `controlpadAccel` preference the step is multiplied by `clamp((damp/600)^1.1, 0.5, 2.5)`; with `compensateForElementTransform` it is rotated by `−rotation` and divided by scale. The accumulated travel goes through `o(map, accum)` (`:424-438`): linear interpolation between the floor and ceiling entries' distances, dividing by `max(1, ceilKey − floorKey)`. Inside a plateau both entries are the same snap, so the output is constant at that distance.
+* When the output did not change on an axis this step, every candidate on that axis whose distance equals the output contributes its guides to `SceneSelection.snapGuides`; otherwise the axis shows none (`:262-296`). A haptic tick (`LEl.rl(view).n()`) fires when a new guide appears (`:300-314`).
+* The units are scene pixels of the element's parent space before the camera mapping (`motionHandler` converts through `p482yc/LIz`, see [14 §8.4](14-element-types-deep-dive.md#84-editing-in-3-d)). There is no distance-in-pixels threshold: snapping is purely travel-based.
+
+Drawing (`b1P/I28.java:97-137`, `m48762O`): red lines, width `snapGuideWidth` (0.5dp, `apktool/res/values/dimens.xml:1176`) divided by the preview zoom; `SCREEN` guides are twice as wide. Infinite guides span ±999999; finite guides are drawn 8 units off the edge. The camera transform passed in is only logged; the coordinate mapping is the identity (`:139-142`). Rendering is called from `SceneRenderingKt.java:928-931` in the overlay pass ([16 §4.2](16-rendering-pipeline.md#42-step-by-step) step 17).
+
+**Orientation parameters.** Dragging an `<orientation>` (quaternion) effect parameter on the canvas is, by all readable evidence, a virtual-trackball gesture; the algorithm is in [14 §8.5](14-element-types-deep-dive.md#85-orientation-trackball-scenetrackballktjava) (**Inferred**, the gesture code is PairIP).
 
 ### 5.3 Outline point scroller
 
@@ -358,7 +385,7 @@ Drawing (`b1P/I28.java` `m48762O`): red lines, width `snapGuideWidth` (0.5dp) di
 - The playhead is a vertical line (`playhead_width` 1.5dp, `amPlayheadLine` colour) with the current-time label above it (`ctsBgWidth` 70dp background, 14dp text) (**Inferred** drawing, **Confirmed** dimensions).
 - Time-code formats used by the HUDs: `mm:ss:ff` absolute and `+mm:ss:ff` delta through `TimeKt.formatFrameNumber(frame, fphs, pattern)` (**Confirmed** call sites).
 - Skip buttons: the play bar layout (`APKTOOL_RENAMED_0x7f0d0027.xml`) contains `levelMeterView`, `buttonUndo`, `buttonRedo`, `buttonSkipBack`, `buttonPlay`, `buttonSkipFwd`, `buttonCopyPasteOverflow`, `buttonBookmark`, `buttonPreviewMode`. The skip targets (start/end, previous/next keyframe or bookmark) are PairIP (**Unknown**).
-- Bookmarks: tapping the current-time label creates a bookmark at the current time; long press shows options (tooltip string). Bookmarks live in `Scene.bookmarks` ([05 §3.4](05-scene-model.md#34-scenebookmark-scenebookmarkjava10-15)) and are pushed to the layout manager with `GT(map)`. The first-use tooltip is gated by the preference `showBookmarkTooltip`.
+- Bookmarks: tapping the current-time label creates a bookmark at the current time; long press shows options (tooltip string). Bookmarks live in `Scene.bookmarks` ([05 §3.4](05-scene-model.md#34-scenebookmark-scenescenebookmarkjava10-15)) and are pushed to the layout manager with `GT(map)`. The first-use tooltip is gated by the preference `showBookmarkTooltip`.
 
 ## 7. Playback
 
