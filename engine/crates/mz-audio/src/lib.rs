@@ -11,6 +11,7 @@
 
 pub mod limiter;
 pub mod mixer;
+pub mod pcmfile;
 pub mod sinc;
 pub mod source;
 
