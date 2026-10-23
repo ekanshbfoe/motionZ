@@ -205,7 +205,7 @@ A Kotlin data class. Its `toString()` is part of the cache key (§4.5), so field
 
 ### 3.4 `SceneExporterKt` (16 PairIP stubs, reconstruction)
 
-`scene/SceneExporterKt.java:355-387`; source file `SceneExporter.kt`, 236 lines. The bodies run in the PairIP VM. The behavior below is reconstructed from signatures, the `WhenMappings` on `Bitmap.CompressFormat`, field names and readable callers. All **Inferred** unless noted.
+`jadx/sources/com/alightcreative/app/motion/scene/SceneExporterKt.java:39-71` (the 16 `native` declarations; the JADX file is 72 lines) and `apktool/smali_classes2/com/alightcreative/app/motion/scene/SceneExporterKt.smali:89-135`; source file `SceneExporter.kt`, 236 lines (SMAP `1#1,236:1`, `SceneExporterKt.smali:73`). The bodies run in the PairIP VM. The behavior below is reconstructed from signatures, the `WhenMappings` on `Bitmap.CompressFormat`, field names and readable callers. All **Inferred** unless noted.
 
 | Stub | Signature | Reconstructed behavior |
 |---|---|---|
@@ -385,7 +385,7 @@ emitAll( FelliniVideoExporter.Uo(composition(scene, range), Uri.fromFile(file), 
       ptsUs  = (0 + framesToDuration(bytesToFrames(bytesQueued, props), props.sampleRate)).inWholeMicroseconds
       index  = callback.inputIndices.receive()            # suspends until onInputBufferAvailable
       n      = copy min(dst.remaining, buf.remaining) bytes into codec.getInputBuffer(index); dst.flip()
-      codec.queueInputBuffer(index, 0, dst.remaining, ptsUs, 0)     # ILm/j.n  apktool/smali_classes4/ILm/j.smali:6-61
+      codec.queueInputBuffer(index, 0, dst.remaining, ptsUs, 0)     # ILm/j.n  apktool/smali_classes9/ILm/j.smali:6-61
       bytesQueued += n
   }                                                       # a CodecException → raise AudioEncoderFailure(stackTrace)  (aUP/I28)
   index = callback.inputIndices.receive()
