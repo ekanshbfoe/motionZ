@@ -105,6 +105,11 @@ impl Voice<'_> {
     }
 }
 
+/// Whether the document has anything audible (decides if an export gets an audio track).
+pub fn has_audio(doc: &Document) -> bool {
+    !voices(doc).is_empty()
+}
+
 pub struct Mixer {
     resampler: SincResampler,
     limiter: Limiter,

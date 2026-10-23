@@ -107,3 +107,15 @@ mod tests {
         assert!((l - std::f32::consts::FRAC_1_SQRT_2).abs() < 1e-6 && l == r);
     }
 }
+
+/// Serves decoded-audio cache files by media id.
+#[derive(Default)]
+pub struct PcmFileProvider {
+    pub files: std::collections::HashMap<mz_model::Id, crate::pcmfile::PcmFile>,
+}
+
+impl crate::mixer::AudioProvider for PcmFileProvider {
+    fn source(&mut self, media: mz_model::Id) -> Option<&mut dyn PcmSource> {
+        self.files.get_mut(&media).map(|f| f as &mut dyn PcmSource)
+    }
+}
