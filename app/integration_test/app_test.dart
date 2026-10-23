@@ -134,4 +134,30 @@ void main() {
       }
     }
   });
+
+  testWidgets('exported audio stays in sync with video (flash + beep every second)', (tester) async {
+    final dir = await getTemporaryDirectory();
+    final path = '${dir.path}/avsync.mp4';
+    final report = <String, Object?>{};
+    try {
+      final e = await media.exportAvSync(outPath: path, fps: 30, seconds: 5);
+      report['export'] = {'frames': e.frames, 'audioFrames': e.audioFrames, 'ms': e.elapsedMs, 'bytes': e.bytes};
+      final a = await media.analyzeAvSync(path: path, fps: 30, seconds: 5);
+      report['flashesMs'] = a.flashesMs;
+      report['onsetsMs'] = a.onsetsMs.map((v) => double.parse(v.toStringAsFixed(2))).toList();
+      report['offsetsMs'] = a.offsetsMs.map((v) => double.parse(v.toStringAsFixed(2))).toList();
+      report['maxAbsOffsetMs'] = a.maxAbsOffsetMs;
+      expect(e.audioFrames, greaterThanOrEqualTo(5 * 48000));
+      expect(a.flashesMs.length, 4);
+      expect(a.onsetsMs.length, greaterThanOrEqualTo(4));
+      expect(a.maxAbsOffsetMs, lessThanOrEqualTo(1000 / 30 / 2), reason: 'export A/V sync within half a frame');
+    } catch (err) {
+      report['error'] = err.toString();
+      rethrow;
+    } finally {
+      await Report.write(binding, 'avsync', report);
+      final f = File(path);
+      if (f.existsSync()) f.deleteSync();
+    }
+  });
 }
