@@ -110,6 +110,22 @@ impl ClipTiming {
         self.finish(self.in_point as f64 + d, len)
     }
 
+    /// Whether a non-looping clip has run out of media at timeline time `t` (audio goes silent
+    /// there; video holds its last frame).
+    pub fn is_exhausted(&self, span: Lifespan, media_duration: Option<Ms>, t: f64) -> bool {
+        if self.looped {
+            return false;
+        }
+        let out = self.out_point.or(media_duration).unwrap_or(i64::MAX / 4);
+        let len = (out - self.in_point).max(1) as f64;
+        let offset_s = (t.min(span.end as f64) - span.start as f64).max(0.0) / 1000.0;
+        let raw = match &self.speed {
+            Speed::Constant(v) => self.in_point as f64 + offset_s * 1000.0 * *v as f64,
+            _ => self.time_map().source_at(offset_s) * 1000.0,
+        };
+        raw - self.in_point as f64 >= len
+    }
+
     fn finish(&self, m: f64, len: f64) -> f64 {
         if self.reversed {
             // Mirror within [in, in + len).
@@ -145,6 +161,20 @@ mod tests {
         assert_eq!(c.media_time(span, Some(4000), 1000.0), 2000.0);
         // Holds the last media millisecond (3999) once the 3 s of remaining media run out.
         assert_eq!(c.media_time(span, Some(4000), 4000.0), 3999.0);
+    }
+
+    #[test]
+    fn exhaustion_is_detected_only_without_looping() {
+        let c = ClipTiming {
+            out_point: Some(1000),
+            speed: Speed::Constant(2.0),
+            ..Default::default()
+        };
+        let span = Lifespan::new(0, 4000);
+        assert!(!c.is_exhausted(span, None, 499.0));
+        assert!(c.is_exhausted(span, None, 500.0));
+        let l = ClipTiming { looped: true, ..c };
+        assert!(!l.is_exhausted(span, None, 3000.0));
     }
 
     #[test]
