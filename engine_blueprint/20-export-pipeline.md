@@ -374,7 +374,26 @@ emitAll( FelliniVideoExporter.Uo(composition(scene, range), Uri.fromFile(file), 
 `FelliniVideoExporter (k9w/AbstractC15301j.Uo/KN)` creates a `MediaExporter (aUP/fuX)` session (`n(ctx, outputUri, videoPair, audioPair, allowFallback)`) and then:
 
 - **Frame clock** (`k9w/AbstractC15301j.J2:1073`): PTS sequence `t_i = range.start + i / fps` seconds (`i = 0,1,2,…`), taken while `t_i < range.end`. **Confirmed**. Each `t_i` goes to the compositor, which renders frame `frameNumberFromPTSNanos(t_i)` (`TimeKt`, PairIP; [06](06-keyframes-easing-animators.md) / [12](12-timeline-and-playback.md)) and sets the surface timestamp to `t_i − range.start`. Frame-accurate output depends on `fps` being exactly `fphs/100`, so 29.97 is `fphs = 2997` → 29.97 fps.
-- **Audio**: a PCM16 track from the Fellini audio graph (scene audio mix, doc 19) is fed to the AAC encoder through `aUP/CN3.nr` (`ByteBuffer` input, `queueInputBuffer` with PTS from the sample position). **Inferred** (the audio-producer body `aUP.CN3.I28.rl` was "not decompiled").
+- **Audio**: a PCM16 track from the Fellini audio graph (scene audio mix, doc 19) is fed to the AAC encoder through `aUP/CN3.nr`. JADX failed on the feeder; the smali gives the following. **Confirmed (smali)**
+
+  ```text
+  # aUP/CN3.J2(codec, inputFormat, callback, pcmFlow)   apktool/smali_classes5/aUP/CN3.smali:6-238
+  props        = streamProperties(inputFormat)            # qO/w6.n: sampleRate, channelCount, encoding
+  bytesQueued  = 0                                        # Ref.IntRef, a byte count (w9/w6)
+  pcmFlow.collect { buf ->                                # aUP/CN3$I28.n  apktool/smali_classes8/aUP/CN3$I28.smali:52-274
+    while buf.hasRemaining():
+      ptsUs  = (0 + framesToDuration(bytesToFrames(bytesQueued, props), props.sampleRate)).inWholeMicroseconds
+      index  = callback.inputIndices.receive()            # suspends until onInputBufferAvailable
+      n      = copy min(dst.remaining, buf.remaining) bytes into codec.getInputBuffer(index); dst.flip()
+      codec.queueInputBuffer(index, 0, dst.remaining, ptsUs, 0)     # ILm/j.n  apktool/smali_classes4/ILm/j.smali:6-61
+      bytesQueued += n
+  }                                                       # a CodecException → raise AudioEncoderFailure(stackTrace)  (aUP/I28)
+  index = callback.inputIndices.receive()
+  codec.queueInputBuffer(index, 0, 0, 0, BUFFER_FLAG_END_OF_STREAM=4)   # ILm/j.rl :63-85, EOS carries pts 0
+  return Success(Unit)
+  ```
+
+  So the PTS is derived only from the cumulative bytes queued, not from any timestamp in the source. A source buffer larger than one codec input buffer is split over several input buffers. A null input buffer throws `"Unexpected null ByteBuffer returned by codec!"`. The audio session (`aUP/CN3$j$n`, `CN3$n`, `CN3$n$j`) runs `codecProvider(name)`, `setCallback(callback, handler)`, `configure` (`qO/n.n`), and a plain `start()`. It then launches the feeder on `Dispatchers.Default` with the PCM flow passed through `buffer(0)` (`apktool/smali/aUP/CN3$n$j.smali`), and emits the drain flow `aUP/CN3.O` (below). Afterwards it calls `stop()` and `release()`, with `release()` also on failure. Audio has **one** codec name and no fallback list: the name is the first match of the exact audio lookup `ase.j.rl` (`apktool/smali_classes2/aUP/fuX.smali:340-358`).
 
 ### 5.4 Encoders and muxer (`aUP/`)
 
@@ -403,6 +422,35 @@ emitAll( FelliniVideoExporter.Uo(composition(scene, range), Uri.fromFile(file), 
 **Rotation.** `AbstractC15300Ml.J2(settings, allowRotation)`: when allowed and `width/height < 1` (portrait), `VideoParams.dimensions` carries `DEGREE_90`. The encoder is configured with the swapped (landscape) size, `MediaMuxer.setOrientationHint(90)` is set (`aUP/fuX.java:1089`), and the compositor renders rotated (§5.2). This works around encoders that cap height below width. **Confirmed** mechanism; **Inferred** motive.
 
 **Codec start with fallbacks** (`aUP/CN3.KN`, `:1323`; `aUP/I28`): for the ordered list of codec names, `MediaCodec.createByCodecName(name)` (`aUP/fuX.java:900`), `configure(format, surface=null, crypto=null, CONFIGURE_FLAG_ENCODE)`, then `start()`. A `CodecException` on either step becomes `CodecFailure(message = "Failed to configure codec '<name>' with\n  format: …\n  flags: …\nException: …" or "Failed to start codec …")`, and the next name is tried. When every name fails, the error is `"Codec failures encountered: \n\tFailure #1: …"`. If the *exact* lookup returned nothing and `allowFallback` is set, the list falls back to *all* encoders for the mime (`aUP/fuX.Uo:1056-1076`). The video encoder runs in async mode (`setCallback(C3892Ml, handler)` on an "Exporter handler" `HandlerThread`). Its input is a Surface (`fOK.Wre.n(surface)`), and `signalEndOfInputStream()` is sent after the last frame (`aUP/CN3.java:100-120`). **Confirmed**
+
+**Fallback loop, exact order** (`aUP/CN3$Wre$n.invokeSuspend`, which JADX failed on; `apktool/smali_classes9/aUP/CN3$Wre$n.smali:118-943`). **Confirmed (smali)**
+
+```text
+failures = []; succeeded = false
+for name in codecNames:                       # exact-lookup order; or all encoders for the mime when exact is empty and allowFallback (aUP/fuX.smali:250-301)
+  keepTrying = true
+  result = raiseScope {
+    codec = codecProvider(name).bind()        # createByCodecName
+    callback = aUP/Ml(); codec.setCallback(callback, handler)    # before configure (async mode)
+    configure(codec, format, crypto=null).bind()                 # qO/n.n → configure(format, null, null, ENCODE); CodecException/CryptoException → CodecFailure
+    surface = codec.createInputSurface()
+    start(codec).bind()                                          # qO/n.Uo; CodecException → CodecFailure
+    keepTrying = false                        # once started, no further fallback
+    try { coroutineScope { session(codec, callback, surface) } }  # aUP/CN3$CN3
+    finally { surface.release() }
+    codec.stop(); succeeded = true
+    finally codec.release()                   # release on every path after the codec was created
+  }
+  if result is Failure: failures += result.error
+  if !keepTrying: break
+if !succeeded: raise CodecFailure("Codec failures encountered: \n" + "\tFailure #i: <f>\n"…)   # aUP/CN3.Uo
+```
+
+So configure and start failures move on to the next name, but a failure *after* `start()` (during encoding) ends the loop and is reported in the aggregate "Codec failures encountered" message. The video session `aUP/CN3$CN3` launches `CN3$CN3$j` on `Dispatchers.Default`, which runs `surfaceConsumer.n(surface)` (the frame renderer) and then `codec.signalEndOfInputStream()` (`apktool/smali_classes7/aUP/CN3$CN3$j.smali`). Meanwhile it emits the drain flow.
+
+**Callback and drain** (`aUP/Ml` = `C3892Ml`, `apktool/smali/aUP/Ml.smali:23-164`; drain `aUP/CN3$w6$n`, `apktool/smali_classes2/aUP/CN3$w6$n.smali:88-451`). **Confirmed (smali)**
+- `aUP/Ml` holds two unlimited channels: `inputIndices` (`onInputBufferAvailable(i)` → `InputBuffer(i)`) and `outputs` (`onOutputFormatChanged(f)` → `FormatChanged(f)`, `onOutputBufferAvailable(i, info)` → `OutputBuffer(i, info)`). After an output buffer whose `info` has the EOS flag (`oVe/j.rl`), the `outputs` channel is closed. `onError(e)` closes both channels with `e`.
+- The drain iterates `outputs` until it is closed. `FormatChanged` becomes `ase.n$n(format)`. `OutputBuffer` becomes `ase.n$j(codec.getOutputBuffer(i), info)`, is emitted (the muxer writes it), and then `releaseOutputBuffer(i, false)`. A null output buffer throws `"Unexpected null codec output buffer for index: <i>"`. A `CodecException` while draining is raised as `aUP/I28(stackTrace)`. The EOS-flagged buffer is itself emitted before the channel closes.
 
 **Muxer** (`MediaMuxerFactory aUP/Dsr`, `MuxerTrackCoordinator aUP/C3906o`, `aUP/AbstractC3907qz`, Confirmed):
 - The output Uri is opened as a file descriptor, and `new MediaMuxer(fd, 0 /* MPEG_4 */)` is created on the IO dispatcher.
