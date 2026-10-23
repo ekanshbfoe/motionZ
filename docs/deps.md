@@ -11,6 +11,9 @@ Every direct dependency, with its licence and why it was chosen (ADR-0013). Tran
 | serde | 1 | MIT/Apache-2.0 | mz-time and model crates | Serialisation derive for the document format |
 | uuid | 1 (v4, serde) | MIT/Apache-2.0 | mz-model | Stable random ids for projects, elements and media (ADR-0008) |
 | serde_json | 1 | MIT/Apache-2.0 | mz-format; dev-dependency elsewhere | JSON document codec |
+| serde_path_to_error | 0.1 | MIT/Apache-2.0 | mz-format | Reports the JSON path of a decoding error |
+| sha2 | 0.10 | MIT/Apache-2.0 | mz-format | Content hashes for media (ADR-0010) |
+| zip | 2 (deflate only) | MIT | mz-format | `.mzp` packages |
 | proptest | 1 | MIT/Apache-2.0 | dev-dependency | Property tests for time maths, easing and format round-trips |
 
 ## Dart / Flutter (app)

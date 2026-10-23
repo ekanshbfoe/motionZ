@@ -12,6 +12,10 @@ mz-time = { path = "../mz-time" }
 serde = { version = "1", features = ["derive", "rc"] }
 uuid = { version = "1", features = ["v4", "serde"] }
 
+[features]
+fixtures = []
+
 [dev-dependencies]
+mz-model = { path = ".", features = ["fixtures"] }
 proptest = "1"
 serde_json = "1"

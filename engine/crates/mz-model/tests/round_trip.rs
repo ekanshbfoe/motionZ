@@ -1,5 +1,4 @@
-mod support;
-
+use mz_model::fixtures as support;
 use mz_model::*;
 
 #[test]

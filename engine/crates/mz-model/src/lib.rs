@@ -9,6 +9,8 @@ pub mod document;
 pub mod easing;
 pub mod effect;
 pub mod element;
+#[cfg(any(test, feature = "fixtures"))]
+pub mod fixtures;
 pub mod ids;
 pub mod interp;
 pub mod math;

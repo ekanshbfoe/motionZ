@@ -1,10 +1,10 @@
-//! A fixture document exercising every content kind (shared by round-trip tests).
+//! Test fixtures (feature `fixtures`): a document exercising every content kind.
 
 use std::sync::Arc;
 
-use mz_model::content::*;
-use mz_model::paint::{Border, Decorations, Fill, Fit, Gradient, Shadow, Stroke, StrokeAlign};
-use mz_model::*;
+use crate::content::*;
+use crate::paint::{Border, Decorations, Fill, Fit, Gradient, Shadow, Stroke, StrokeAlign};
+use crate::*;
 use mz_time::{FrameRate, Lifespan};
 
 pub fn sample_document() -> Document {
