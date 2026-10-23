@@ -470,3 +470,7 @@ Paths are relative to `analysis/ultra-motion-6.6.6/jadx/sources/`. The audit doc
 | `template/importpreview/p291ui/C8338j` | Replacement target record (parent path ids, element id) | C | |
 | `p493zd/AbstractC18209w6` | Media/scene helpers (media type from MIME, durations) | C | Partial role |
 | `f6d/I28`, `f6d/C14381Ml`, `f6d/InterfaceC14382j` | GifDecoder, GifHeaderParser, decoder interface (Glide ports) | C | Refines the `f6d/*` row |
+| `b1P/C7121n`, `b1P/I28`, `b1P/Wre`, `b1P/EnumC7122w6`, `b1P/EnumC7120j` | Snap candidate, snap-guide helper, guide type, axis, edge | C | Refines the `b1P/*` row |
+| `p482yc/LIz` | Screen-delta-to-scene mapper (camera, parent, element rotation) | C | |
+| `f0P/C14233oC.GRh` / `.m72642ex` / `.tdZ` | MoveTransform snap candidates XY / Z / snapHandler | C | |
+| `widget/LEl` | Vibrator helper (snap haptic) | C | |
