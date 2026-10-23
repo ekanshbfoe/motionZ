@@ -458,3 +458,11 @@ Paths are relative to `analysis/ultra-motion-6.6.6/jadx/sources/`. The audit doc
 | `gIX/C14529M`, `C14524C`, `C14535Z` | Package share result adapter, upload result, save item | C | |
 | `gIX/Dsr` | ProjectPackageShareLauncher (login gate) | C | Upgrades earlier I row |
 | `p017C6/RzR` | CodecTest encoder (benchmark only) | C | |
+
+## Additions from the verification pass
+
+| Obfuscated path | Role | Conf. | Notes |
+|---|---|---|---|
+| `p210WS/C3436w6` | QR multi-format writer (QR_CODE only) | C | Used by `gIX/nKK` |
+| `p218X5/C3523j` | QRCodeWriter | C | |
+| `ILm/j` | MediaCodec input helpers (queue PCM with PTS; queue EOS) | C | `smali_classes9/ILm/j.smali` |
