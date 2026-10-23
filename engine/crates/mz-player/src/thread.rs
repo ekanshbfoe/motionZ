@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 use mz_gpu::egl::{EglContext, Target};
 use mz_gpu::{Format, Gpu, RenderTarget};
 use mz_model::Document;
+use mz_perf::{Governor, GovernorConfig, Knobs};
 use mz_render::{ImageProvider, NoImages, RenderRequest, Renderer};
 
 use crate::stats::{FrameTimes, PlayerStats};
@@ -46,6 +47,7 @@ enum Cmd {
     Pause,
     Seek(f64),
     Resize(u32, u32),
+    Policy(Knobs),
     /// Reads one pixel (top-down coordinates) of the next rendered frame.
     Probe(u32, u32, Sender<[u8; 4]>),
     Quit,
@@ -113,6 +115,11 @@ impl Player {
         self.send(Cmd::Seek(ms))
     }
 
+    /// Applies new preview knobs (device profile, heat or memory pressure changed).
+    pub fn set_policy(&self, knobs: Knobs) -> Result<(), PlayerError> {
+        self.send(Cmd::Policy(knobs))
+    }
+
     pub fn resize(&self, w: u32, h: u32) -> Result<(), PlayerError> {
         self.send(Cmd::Resize(w, h))
     }
@@ -156,6 +163,11 @@ struct Loop {
     probes: Vec<(u32, u32, Sender<[u8; 4]>)>,
     dirty: bool,
     images: Box<dyn ImageProvider>,
+    knobs: Knobs,
+    governor: Governor,
+    /// Reduced-resolution render target used while the governor scale is below 1.
+    work: Option<RenderTarget>,
+    scale_changes: u32,
 }
 
 impl Loop {
@@ -211,6 +223,13 @@ impl Loop {
             probes: Vec::new(),
             dirty: true,
             images: Box::new(NoImages),
+            knobs: Knobs::untuned(),
+            governor: Governor::new(
+                GovernorConfig::for_fps(60.0, Knobs::untuned().min_preview_scale, 1.0),
+                1.0,
+            ),
+            work: None,
+            scale_changes: 0,
         })
     }
 
@@ -284,6 +303,22 @@ impl Loop {
                 }
                 self.dirty = true;
             }
+            Cmd::Policy(k) => {
+                self.knobs = k;
+                let fps = self.fps_cap();
+                if self
+                    .governor
+                    .reconfigure(GovernorConfig::for_fps(
+                        fps,
+                        k.min_preview_scale,
+                        k.preview_scale,
+                    ))
+                    .is_some()
+                {
+                    self.scale_changes += 1;
+                }
+                self.dirty = true;
+            }
             Cmd::Probe(x, y, tx) => self.probes.push((x, y, tx)),
             Cmd::Quit => return false,
         }
@@ -304,18 +339,16 @@ impl Loop {
             self.size = (w as u32, h as u32);
         }
         let started = Instant::now();
-        let req = RenderRequest {
-            document: &doc,
-            scene: &doc.root,
-            time: t,
-            output: self.size,
+        // Playing: the governor's scale. Paused: full resolution ("refine on idle").
+        let scale = if self.playing {
+            self.governor.scale()
+        } else {
+            1.0
         };
-        let result = self
-            .renderer
-            .render(&req, self.offscreen.as_ref(), self.images.as_mut());
+        let result = self.render_scaled(&doc, t, scale);
         if let Err(e) = &result {
             if let Ok(mut s) = self.stats.lock() {
-                s.last_error = Some(e.to_string());
+                s.last_error = Some(e.clone());
             }
         }
         self.answer_probes();
@@ -323,10 +356,14 @@ impl Loop {
         if self.offscreen.is_some() {
             self.renderer.gpu.finish();
         }
+        let work_ms = started.elapsed().as_secs_f32() * 1000.0;
+        if self.playing && self.governor.frame(work_ms).is_some() {
+            self.scale_changes += 1;
+        }
         // Swap does not block on every surface (offscreen, Flutter's texture producers), so pace to
         // the scene frame rate, capped at 60: drawing more frames than the scene has wastes battery.
         if self.playing {
-            let fps = doc.root.frame_rate.as_f64().min(60.0);
+            let fps = doc.root.frame_rate.as_f64().min(self.fps_cap() as f64);
             let frame = Duration::from_secs_f64(1.0 / fps);
             let due = self.last_present.map(|p| p + frame).unwrap_or(started);
             if let Some(rest) = due.checked_duration_since(Instant::now()) {
@@ -351,7 +388,75 @@ impl Loop {
             s.interval_ms_mean = self.intervals.mean();
             s.interval_ms_p95 = self.intervals.percentile(95.0);
             s.output = self.size;
+            s.preview_scale = scale;
+            s.scale_changes = self.scale_changes;
         }
+    }
+
+    fn fps_cap(&self) -> f32 {
+        let scene = self
+            .doc
+            .as_ref()
+            .map_or(60.0, |d| d.root.frame_rate.as_f64() as f32);
+        scene.min(self.knobs.preview_fps_cap).max(1.0)
+    }
+
+    /// Renders at `scale` of the output size, upscaling into the output when below 1.
+    fn render_scaled(&mut self, doc: &Document, t: f64, scale: f32) -> Result<(), String> {
+        let (fw, fh) = self.size;
+        let full = scale >= 0.999;
+        if full {
+            let req = RenderRequest {
+                document: doc,
+                scene: &doc.root,
+                time: t,
+                output: (fw, fh),
+            };
+            return self
+                .renderer
+                .render(&req, self.offscreen.as_ref(), self.images.as_mut())
+                .map(|_| ())
+                .map_err(|e| e.to_string());
+        }
+        let (rw, rh) = (
+            ((fw as f32 * scale).round() as u32).max(1),
+            ((fh as f32 * scale).round() as u32).max(1),
+        );
+        if self
+            .work
+            .as_ref()
+            .is_none_or(|w| (w.width(), w.height()) != (rw, rh))
+        {
+            if let Some(old) = self.work.take() {
+                self.renderer.gpu.delete_target(old);
+            }
+            self.work = Some(
+                self.renderer
+                    .gpu
+                    .create_target(rw, rh, Format::Rgba8)
+                    .map_err(|e| e.to_string())?,
+            );
+        }
+        let work = self.work.as_ref().unwrap();
+        let req = RenderRequest {
+            document: doc,
+            scene: &doc.root,
+            time: t,
+            output: (rw, rh),
+        };
+        self.renderer
+            .render(&req, Some(work), self.images.as_mut())
+            .map_err(|e| e.to_string())?;
+        let gpu = &mut self.renderer.gpu;
+        gpu.bind_target(self.offscreen.as_ref(), (fw, fh));
+        gpu.clear([0.0; 4]);
+        gpu.draw_quad(mz_gpu::QuadDraw {
+            texture: &work.texture,
+            transform: [fw as f32, 0.0, 0.0, fh as f32, 0.0, 0.0],
+            tint: [1.0; 4],
+            blend: mz_gpu::BlendState::Replace,
+        });
+        Ok(())
     }
 
     fn answer_probes(&mut self) {
@@ -386,9 +491,34 @@ mod tests {
             "{s:?}"
         );
         assert!(s.gpu_renderer.contains("llvmpipe") || !s.gpu_renderer.is_empty());
+        assert_eq!(
+            s.preview_scale, 1.0,
+            "a cheap scene stays at full resolution"
+        );
         p.pause().unwrap();
         p.seek(1500.0).unwrap();
         std::thread::sleep(Duration::from_millis(100));
         assert!((p.stats().time_ms - 1500.0).abs() < 1.0);
+    }
+
+    #[test]
+    fn policy_caps_preview_scale_and_paused_frames_refine_to_full() {
+        let p = Player::spawn(Output::Offscreen(64, 36), (64, 36)).unwrap();
+        let mut doc = sample_document();
+        doc.root.frame_rate = mz_time::FrameRate::FPS_30;
+        p.set_document(Arc::new(doc)).unwrap();
+        let mut k = Knobs::untuned();
+        k.preview_scale = 0.5;
+        p.set_policy(k).unwrap();
+        p.play().unwrap();
+        std::thread::sleep(Duration::from_millis(300));
+        let s = p.stats();
+        assert_eq!(s.preview_scale, 0.5, "{s:?}");
+        assert!(s.scale_changes >= 1);
+        // Upscaled output still fills the frame.
+        assert_eq!(p.probe(32, 18, Duration::from_secs(2)).unwrap()[3], 255);
+        p.pause().unwrap();
+        std::thread::sleep(Duration::from_millis(150));
+        assert_eq!(p.stats().preview_scale, 1.0);
     }
 }

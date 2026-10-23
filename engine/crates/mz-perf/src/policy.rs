@@ -51,6 +51,26 @@ pub struct Knobs {
     pub half_float: bool,
 }
 
+impl Knobs {
+    /// Used until a device profile is known: full scale, but free to drop as low as needed.
+    pub fn untuned() -> Knobs {
+        Knobs {
+            preview_scale: 1.0,
+            min_preview_scale: 0.33,
+            preview_fps_cap: 60.0,
+            max_live_decoders: 2,
+            proxy_above_short_side: 1080,
+            texture_pool_bytes: 128 * MB,
+            undo_bytes: 32 * MB,
+            effect_lod: 1.0,
+            msaa_samples: 0,
+            worker_threads: 2,
+            thumbnail_px: 128,
+            half_float: false,
+        }
+    }
+}
+
 pub struct QualityPolicy;
 
 const MB: u64 = 1 << 20;

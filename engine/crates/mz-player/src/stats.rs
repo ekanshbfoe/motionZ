@@ -57,6 +57,10 @@ pub struct PlayerStats {
     pub interval_ms_mean: f32,
     pub interval_ms_p95: f32,
     pub output: (u32, u32),
+    /// Current preview render scale chosen by the governor (1.0 = full resolution).
+    pub preview_scale: f32,
+    /// How often the governor changed the scale.
+    pub scale_changes: u32,
     pub gpu_renderer: String,
     pub last_error: Option<String>,
 }

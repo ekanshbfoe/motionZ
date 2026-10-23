@@ -10,6 +10,7 @@ publish.workspace = true
 [dependencies]
 mz-gpu = { path = "../mz-gpu" }
 mz-model = { path = "../mz-model" }
+mz-perf = { path = "../mz-perf" }
 mz-render = { path = "../mz-render" }
 mz-time = { path = "../mz-time" }
 
