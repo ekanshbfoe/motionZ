@@ -23,6 +23,10 @@ pub struct PreviewStats {
     /// Governor's current preview render scale.
     pub preview_scale: f32,
     pub scale_changes: u32,
+    pub audio_active: bool,
+    pub audio_underruns: u32,
+    pub av_offset_ms_mean: f32,
+    pub av_offset_ms_p95: f32,
     pub last_error: Option<String>,
 }
 
@@ -40,6 +44,24 @@ pub fn preview_load_demo() {
         s.document = Some(Arc::new(demo_document(now_ms())));
         preview_state::sync_player(s);
     });
+}
+
+/// Loads the A/V sync fixture (flash + beep every second) with its beep track, writing the
+/// decoded beeps into `cache_dir`.
+pub fn preview_load_av_sync(cache_dir: String, seconds: i64) -> anyhow::Result<()> {
+    use mz_audio::pcmfile::PcmWriter;
+    let (doc, id) = crate::demo::av_sync_document(mz_time::FrameRate::FPS_30, seconds);
+    let path = std::path::Path::new(&cache_dir).join("preview-beeps.pcm");
+    let mut w = PcmWriter::create(&path, 48_000, 1)?;
+    w.write_f32(&crate::demo::beep_samples(seconds))?;
+    w.finish()?;
+    let sources = std::collections::HashMap::from([(id, path)]);
+    preview_state::with(|s| {
+        s.document = Some(Arc::new(doc));
+        s.audio_sources = sources;
+        preview_state::sync_player(s);
+    });
+    Ok(())
 }
 
 #[flutter_rust_bridge::frb(sync)]
@@ -89,6 +111,10 @@ pub fn preview_stats() -> PreviewStats {
             gpu_renderer: st.gpu_renderer,
             preview_scale: st.preview_scale,
             scale_changes: st.scale_changes,
+            audio_active: st.audio_active,
+            audio_underruns: st.audio_underruns,
+            av_offset_ms_mean: st.av_offset_ms_mean,
+            av_offset_ms_p95: st.av_offset_ms_p95,
             last_error: st.last_error.or_else(|| s.last_error.clone()),
         }
     })

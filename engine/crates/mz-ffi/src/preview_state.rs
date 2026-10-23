@@ -14,6 +14,8 @@ pub struct PreviewState {
     #[cfg_attr(not(target_os = "android"), allow(dead_code))]
     pub size: (u32, u32),
     pub document: Option<Arc<Document>>,
+    /// Decoded-audio caches for the current document's media.
+    pub audio_sources: std::collections::HashMap<mz_model::Id, std::path::PathBuf>,
     pub playing: bool,
     pub last_error: Option<String>,
 }
@@ -32,6 +34,7 @@ pub fn sync_player(s: &PreviewState) {
         if let Some(d) = &s.document {
             let _ = p.set_document(d.clone());
         }
+        let _ = p.set_audio_sources(s.audio_sources.clone());
         let _ = if s.playing { p.play() } else { p.pause() };
     }
 }

@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 767529492;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1050095195;
 
 // Section: executor
 
@@ -490,6 +490,43 @@ fn wire__crate__api__engine__ping_impl(
         },
     )
 }
+fn wire__crate__api__preview__preview_load_av_sync_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "preview_load_av_sync",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_cache_dir = <String>::sse_decode(&mut deserializer);
+            let api_seconds = <i64>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
+                    (move || {
+                        let output_ok =
+                            crate::api::preview::preview_load_av_sync(api_cache_dir, api_seconds)?;
+                        std::result::Result::Ok(output_ok)
+                    })(),
+                )
+            }
+        },
+    )
+}
 fn wire__crate__api__preview__preview_load_demo_impl(
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
@@ -934,6 +971,10 @@ impl SseDecode for crate::api::preview::PreviewStats {
         let mut var_gpuRenderer = <String>::sse_decode(deserializer);
         let mut var_previewScale = <f32>::sse_decode(deserializer);
         let mut var_scaleChanges = <u32>::sse_decode(deserializer);
+        let mut var_audioActive = <bool>::sse_decode(deserializer);
+        let mut var_audioUnderruns = <u32>::sse_decode(deserializer);
+        let mut var_avOffsetMsMean = <f32>::sse_decode(deserializer);
+        let mut var_avOffsetMsP95 = <f32>::sse_decode(deserializer);
         let mut var_lastError = <Option<String>>::sse_decode(deserializer);
         return crate::api::preview::PreviewStats {
             attached: var_attached,
@@ -949,6 +990,10 @@ impl SseDecode for crate::api::preview::PreviewStats {
             gpu_renderer: var_gpuRenderer,
             preview_scale: var_previewScale,
             scale_changes: var_scaleChanges,
+            audio_active: var_audioActive,
+            audio_underruns: var_audioUnderruns,
+            av_offset_ms_mean: var_avOffsetMsMean,
+            av_offset_ms_p95: var_avOffsetMsP95,
             last_error: var_lastError,
         };
     }
@@ -1045,8 +1090,11 @@ fn pde_ffi_dispatcher_primary_impl(
         10 => {
             wire__crate__api__perf__perf_run_gpu_benchmark_impl(port, ptr, rust_vec_len, data_len)
         }
-        16 => wire__crate__api__preview__preview_probe_impl(port, ptr, rust_vec_len, data_len),
-        19 => wire__crate__api__media__probe_video_impl(port, ptr, rust_vec_len, data_len),
+        13 => {
+            wire__crate__api__preview__preview_load_av_sync_impl(port, ptr, rust_vec_len, data_len)
+        }
+        17 => wire__crate__api__preview__preview_probe_impl(port, ptr, rust_vec_len, data_len),
+        20 => wire__crate__api__media__probe_video_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -1062,11 +1110,11 @@ fn pde_ffi_dispatcher_sync_impl(
         4 => wire__crate__api__engine__engine_version_impl(ptr, rust_vec_len, data_len),
         11 => wire__crate__api__perf__perf_snapshot_impl(ptr, rust_vec_len, data_len),
         12 => wire__crate__api__engine__ping_impl(ptr, rust_vec_len, data_len),
-        13 => wire__crate__api__preview__preview_load_demo_impl(ptr, rust_vec_len, data_len),
-        14 => wire__crate__api__preview__preview_pause_impl(ptr, rust_vec_len, data_len),
-        15 => wire__crate__api__preview__preview_play_impl(ptr, rust_vec_len, data_len),
-        17 => wire__crate__api__preview__preview_seek_impl(ptr, rust_vec_len, data_len),
-        18 => wire__crate__api__preview__preview_stats_impl(ptr, rust_vec_len, data_len),
+        14 => wire__crate__api__preview__preview_load_demo_impl(ptr, rust_vec_len, data_len),
+        15 => wire__crate__api__preview__preview_pause_impl(ptr, rust_vec_len, data_len),
+        16 => wire__crate__api__preview__preview_play_impl(ptr, rust_vec_len, data_len),
+        18 => wire__crate__api__preview__preview_seek_impl(ptr, rust_vec_len, data_len),
+        19 => wire__crate__api__preview__preview_stats_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -1185,6 +1233,10 @@ impl flutter_rust_bridge::IntoDart for crate::api::preview::PreviewStats {
             self.gpu_renderer.into_into_dart().into_dart(),
             self.preview_scale.into_into_dart().into_dart(),
             self.scale_changes.into_into_dart().into_dart(),
+            self.audio_active.into_into_dart().into_dart(),
+            self.audio_underruns.into_into_dart().into_dart(),
+            self.av_offset_ms_mean.into_into_dart().into_dart(),
+            self.av_offset_ms_p95.into_into_dart().into_dart(),
             self.last_error.into_into_dart().into_dart(),
         ]
         .into_dart()
@@ -1409,6 +1461,10 @@ impl SseEncode for crate::api::preview::PreviewStats {
         <String>::sse_encode(self.gpu_renderer, serializer);
         <f32>::sse_encode(self.preview_scale, serializer);
         <u32>::sse_encode(self.scale_changes, serializer);
+        <bool>::sse_encode(self.audio_active, serializer);
+        <u32>::sse_encode(self.audio_underruns, serializer);
+        <f32>::sse_encode(self.av_offset_ms_mean, serializer);
+        <f32>::sse_encode(self.av_offset_ms_p95, serializer);
         <Option<String>>::sse_encode(self.last_error, serializer);
     }
 }

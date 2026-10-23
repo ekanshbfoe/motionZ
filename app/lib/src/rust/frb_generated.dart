@@ -72,7 +72,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 767529492;
+  int get rustContentHash => 1050095195;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -138,6 +138,11 @@ abstract class RustLibApi extends BaseApi {
   PerfSnapshot crateApiPerfPerfSnapshot();
 
   int crateApiEnginePing({required int value});
+
+  Future<void> crateApiPreviewPreviewLoadAvSync({
+    required String cacheDir,
+    required PlatformInt64 seconds,
+  });
 
   void crateApiPreviewPreviewLoadDemo();
 
@@ -548,12 +553,47 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "ping", argNames: ["value"]);
 
   @override
+  Future<void> crateApiPreviewPreviewLoadAvSync({
+    required String cacheDir,
+    required PlatformInt64 seconds,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(cacheDir, serializer);
+          sse_encode_i_64(seconds, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 13,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiPreviewPreviewLoadAvSyncConstMeta,
+        argValues: [cacheDir, seconds],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiPreviewPreviewLoadAvSyncConstMeta =>
+      const TaskConstMeta(
+        debugName: "preview_load_av_sync",
+        argNames: ["cacheDir", "seconds"],
+      );
+
+  @override
   void crateApiPreviewPreviewLoadDemo() {
     return handler.executeSync(
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 13)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 14)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unit,
@@ -575,7 +615,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 14)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 15)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unit,
@@ -597,7 +637,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 15)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 16)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unit,
@@ -627,7 +667,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 16,
+            funcId: 17,
             port: port_,
           );
         },
@@ -652,7 +692,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_f_64(ms, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 17)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 18)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unit,
@@ -674,7 +714,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 18)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 19)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_preview_stats,
@@ -700,7 +740,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 19,
+            funcId: 20,
             port: port_,
           );
         },
@@ -862,8 +902,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   PreviewStats dco_decode_preview_stats(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 14)
-      throw Exception('unexpected arr length: expect 14 but see ${arr.length}');
+    if (arr.length != 18)
+      throw Exception('unexpected arr length: expect 18 but see ${arr.length}');
     return PreviewStats(
       attached: dco_decode_bool(arr[0]),
       framesRendered: dco_decode_u_32(arr[1]),
@@ -878,7 +918,11 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       gpuRenderer: dco_decode_String(arr[10]),
       previewScale: dco_decode_f_32(arr[11]),
       scaleChanges: dco_decode_u_32(arr[12]),
-      lastError: dco_decode_opt_String(arr[13]),
+      audioActive: dco_decode_bool(arr[13]),
+      audioUnderruns: dco_decode_u_32(arr[14]),
+      avOffsetMsMean: dco_decode_f_32(arr[15]),
+      avOffsetMsP95: dco_decode_f_32(arr[16]),
+      lastError: dco_decode_opt_String(arr[17]),
     );
   }
 
@@ -1143,6 +1187,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_gpuRenderer = sse_decode_String(deserializer);
     var var_previewScale = sse_decode_f_32(deserializer);
     var var_scaleChanges = sse_decode_u_32(deserializer);
+    var var_audioActive = sse_decode_bool(deserializer);
+    var var_audioUnderruns = sse_decode_u_32(deserializer);
+    var var_avOffsetMsMean = sse_decode_f_32(deserializer);
+    var var_avOffsetMsP95 = sse_decode_f_32(deserializer);
     var var_lastError = sse_decode_opt_String(deserializer);
     return PreviewStats(
       attached: var_attached,
@@ -1158,6 +1206,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       gpuRenderer: var_gpuRenderer,
       previewScale: var_previewScale,
       scaleChanges: var_scaleChanges,
+      audioActive: var_audioActive,
+      audioUnderruns: var_audioUnderruns,
+      avOffsetMsMean: var_avOffsetMsMean,
+      avOffsetMsP95: var_avOffsetMsP95,
       lastError: var_lastError,
     );
   }
@@ -1399,6 +1451,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_String(self.gpuRenderer, serializer);
     sse_encode_f_32(self.previewScale, serializer);
     sse_encode_u_32(self.scaleChanges, serializer);
+    sse_encode_bool(self.audioActive, serializer);
+    sse_encode_u_32(self.audioUnderruns, serializer);
+    sse_encode_f_32(self.avOffsetMsMean, serializer);
+    sse_encode_f_32(self.avOffsetMsP95, serializer);
     sse_encode_opt_String(self.lastError, serializer);
   }
 

@@ -54,7 +54,6 @@ pub fn demo_document(now_ms: i64) -> Document {
     doc
 }
 
-#[cfg_attr(not(target_os = "android"), allow(dead_code))]
 /// The A/V sync fixture (blueprint 26 §8.4): a black scene with a one-frame white flash and a
 /// 10 ms 1 kHz beep at every whole second. Returns the document and the beep track's media id.
 pub fn av_sync_document(fps: mz_time::FrameRate, seconds: i64) -> (Document, Id) {
@@ -111,7 +110,6 @@ pub fn av_sync_document(fps: mz_time::FrameRate, seconds: i64) -> (Document, Id)
     (doc, id)
 }
 
-#[cfg_attr(not(target_os = "android"), allow(dead_code))]
 /// Mono 48 kHz samples: a 10 ms 1 kHz burst (amplitude 0.5) at every whole second.
 pub fn beep_samples(seconds: i64) -> Vec<f32> {
     let rate = 48_000usize;

@@ -12,6 +12,16 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 /// Loads the built-in animated demo scene into the preview.
 void previewLoadDemo() => RustLib.instance.api.crateApiPreviewPreviewLoadDemo();
 
+/// Loads the A/V sync fixture (flash + beep every second) with its beep track, writing the
+/// decoded beeps into `cache_dir`.
+Future<void> previewLoadAvSync({
+  required String cacheDir,
+  required PlatformInt64 seconds,
+}) => RustLib.instance.api.crateApiPreviewPreviewLoadAvSync(
+  cacheDir: cacheDir,
+  seconds: seconds,
+);
+
 void previewPlay() => RustLib.instance.api.crateApiPreviewPreviewPlay();
 
 void previewPause() => RustLib.instance.api.crateApiPreviewPreviewPause();
@@ -45,6 +55,10 @@ class PreviewStats {
   /// Governor's current preview render scale.
   final double previewScale;
   final int scaleChanges;
+  final bool audioActive;
+  final int audioUnderruns;
+  final double avOffsetMsMean;
+  final double avOffsetMsP95;
   final String? lastError;
 
   const PreviewStats({
@@ -61,6 +75,10 @@ class PreviewStats {
     required this.gpuRenderer,
     required this.previewScale,
     required this.scaleChanges,
+    required this.audioActive,
+    required this.audioUnderruns,
+    required this.avOffsetMsMean,
+    required this.avOffsetMsP95,
     this.lastError,
   });
 
@@ -79,6 +97,10 @@ class PreviewStats {
       gpuRenderer.hashCode ^
       previewScale.hashCode ^
       scaleChanges.hashCode ^
+      audioActive.hashCode ^
+      audioUnderruns.hashCode ^
+      avOffsetMsMean.hashCode ^
+      avOffsetMsP95.hashCode ^
       lastError.hashCode;
 
   @override
@@ -99,5 +121,9 @@ class PreviewStats {
           gpuRenderer == other.gpuRenderer &&
           previewScale == other.previewScale &&
           scaleChanges == other.scaleChanges &&
+          audioActive == other.audioActive &&
+          audioUnderruns == other.audioUnderruns &&
+          avOffsetMsMean == other.avOffsetMsMean &&
+          avOffsetMsP95 == other.avOffsetMsP95 &&
           lastError == other.lastError;
 }
