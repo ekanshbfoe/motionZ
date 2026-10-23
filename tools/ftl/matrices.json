@@ -1,21 +1,55 @@
 {
-  "_comment": "Device sets for Firebase Test Lab (PLAN.md §3.2). Each device counts as one run against the daily quota.",
+  "_comment": "Device sets for Firebase Test Lab (PLAN.md \u00a73.2). Each device counts as one run against the daily quota.",
   "smoke": [
-    {"model": "MediumPhone.arm", "version": "26"},
-    {"model": "MediumPhone.arm", "version": "35"}
+    {
+      "model": "MediumPhone.arm",
+      "version": "26"
+    },
+    {
+      "model": "MediumPhone.arm",
+      "version": "35"
+    }
   ],
   "smoke-min": [
-    {"model": "MediumPhone.arm", "version": "26"}
+    {
+      "model": "MediumPhone.arm",
+      "version": "26"
+    }
   ],
   "lowend": [
-    {"model": "a10", "version": "29"}
+    {
+      "model": "a10",
+      "version": "29"
+    }
   ],
   "highend": [
-    {"model": "SC-51E", "version": "36"}
+    {
+      "model": "SC-51E",
+      "version": "36"
+    }
   ],
   "gpu-spread": [
-    {"model": "a10", "version": "29"},
-    {"model": "RMX3231", "version": "30"},
-    {"model": "SC-51E", "version": "36"}
+    {
+      "model": "a10",
+      "version": "29"
+    },
+    {
+      "model": "RMX3231",
+      "version": "30"
+    },
+    {
+      "model": "SC-51E",
+      "version": "36"
+    }
+  ],
+  "physical-pair": [
+    {
+      "model": "a10",
+      "version": "29"
+    },
+    {
+      "model": "SC-51E",
+      "version": "36"
+    }
   ]
 }
