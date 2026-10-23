@@ -171,21 +171,21 @@ After parsing, `readEffect` filters the static category list `AbstractC17893DT.m
 
 | Element | Class | DataType → GLSL decl | Attributes (default) | Conf. |
 |---|---|---|---|---|
-| `slider` | `Slider` | FLOAT → `uniform float id;` | `label`(""), `type`(float), `min`(0), `max`(10 if integer, else 1), `default`(0), `step`(given, else 1 for integer, else (max−min)/100), `logscale`(1.0), `originValue`(0), `ticks`(comma floats), `snap`(comma floats) | C |
-| `spinner` | `Spinner` | FLOAT → `float` | `label`, `type`(float), `min`(0), `max`(10 int / 1), `default`(0), `step` (see below), `multiplier`(1.0), `originValue`(0), `ticks`. **`snap`, `logscale`, `valueOrigin` appear in XML but are ignored** | C |
-| `switch` | `Switch` | BOOLEAN → `uniform bool id;` | `label`, `default` `true`/`false` (default **true**; other values throw), `enableTargets` (comma ids) | C |
-| `selector` | `Selector` | INT → `uniform int id;` | `label`, `default` (int, default = first choice value), `style` `dropdown`/`radio` (default radio if ≤3 choices, else dropdown). Children `<choice value=int label="" enableTargets="a,b"/>`. Needs ≥1 choice; duplicate values throw | C |
-| `color` | `Color` | SOLID_COLOR → `uniform vec4 id;` | `label`, `default` color string (black if absent or invalid), `alpha` `true`/`false` (default false; shows an alpha channel in the UI) | C |
-| `point` | `Point` | VEC2 → `uniform vec2 id;` | `label`, `default` "x,y" (0,0), `min` (−9999,−9999), `max` (9999,9999), `step`(1.0), `type` `layer`/`screen`/`offset`/`size` (default `layer`) | C |
-| `xyz` | `XYZ` | VEC3 → `uniform vec3 id;` | `label`, `default` (0,0,0), `min` (−9999³), `max` (9999³), `type` `translate`/`rotate`/`scale` (default translate). **`step`, `ticks` ignored** | C |
-| `orient` | `Orientation` | QUAT → `uniform mat4 id;` | `label`, `default` quaternion (identity), `invert` bool (false) | C |
-| `hue-disc` | `HueDisc` | VEC3 → `vec3` | `label`, `default` vec3 (0), `bias` bool (false) | C |
-| `hue-ring` | `HueRing` | FLOAT → `float` | `label`, `default` float (0) | C |
-| `float` | `FloatValue` | FLOAT → `float` | `value` (0). Constant, no UI (`getHasUI` false) | C |
-| `texture` | `Texture` | TEXTURE → `uniform AC_ImageInfo id;` (fragment only) | `label`, `srcType` `content`/`comp`/`buffer`/`image`/`user` (default `image` if `src` is given, else `user`), `src` (path relative to the effect URI), `downsample` int (1) | C |
-| `section` | `StaticText(SECTION)` | NONE (no uniform) | `id` (default `__staticText<line>`), `label`, `text`, `hintType="editFirst"` | C |
-| `tip` | `StaticText(TIP)` | NONE | same as section | C |
-| *(class only)* | `Angle` | FLOAT | min/max/default. There is no XML element for it in this parser | C |
+| `slider` | `Slider` | FLOAT → `uniform float id;` | `label`(""), `type`(float), `min`(0), `max`(10 if integer, else 1), `default`(0), `step`(given, else 1 for integer, else (max−min)/100), `logscale`(1.0), `originValue`(0), `ticks`(comma floats), `snap`(comma floats) | C (`UserParamParserKt.java:398-1290`; `DataType.java:11` FLOAT) |
+| `spinner` | `Spinner` | FLOAT → `float` | `label`, `type`(float), `min`(0), `max`(10 int / 1), `default`(0), `step` (see below), `multiplier`(1.0), `originValue`(0), `ticks`. **`snap`, `logscale`, `valueOrigin` appear in XML but are ignored** | C (`UserParamParserKt.java:1291-2487`; `DataType.java:11` FLOAT) |
+| `switch` | `Switch` | BOOLEAN → `uniform bool id;` | `label`, `default` `true`/`false` (default **true**; other values throw), `enableTargets` (comma ids) | C (`UserParamParserKt.java:2523-2569`; `DataType.java:18` BOOLEAN) |
+| `selector` | `Selector` | INT → `uniform int id;` | `label`, `default` (int, default = first choice value), `style` `dropdown`/`radio` (default radio if ≤3 choices, else dropdown). Children `<choice value=int label="" enableTargets="a,b"/>`. Needs ≥1 choice; duplicate values throw | C (`UserParamParserKt.java:288-397`; `DataType.java:12` INT) |
+| `color` | `Color` | SOLID_COLOR → `uniform vec4 id;` | `label`, `default` color string (black if absent or invalid), `alpha` `true`/`false` (default false; shows an alpha channel in the UI) | C (`UserParamParserKt.java:63-101`; `DataType.java:13` SOLID_COLOR) |
+| `point` | `Point` | VEC2 → `uniform vec2 id;` | `label`, `default` "x,y" (0,0), `min` (−9999,−9999), `max` (9999,9999), `step`(1.0), `type` `layer`/`screen`/`offset`/`size` (default `layer`) | C (`UserParamParserKt.java:196-287`; `DataType.java VEC2 :14`) |
+| `xyz` | `XYZ` | VEC3 → `uniform vec3 id;` | `label`, `default` (0,0,0), `min` (−9999³), `max` (9999³), `type` `translate`/`rotate`/`scale` (default translate). **`step`, `ticks` ignored** | C (`UserParamParserKt.java:2726-2800`; `DataType.java VEC3 :15`) |
+| `orient` | `Orientation` | QUAT → `uniform mat4 id;` | `label`, `default` quaternion (identity), `invert` bool (false) | C (`UserParamParserKt.java:165-195`; `DataType.java:17` QUAT) |
+| `hue-disc` | `HueDisc` | VEC3 → `vec3` | `label`, `default` vec3 (0), `bias` bool (false) | C (`UserParamParserKt.java:115-142`; `DataType.java VEC3 :15`) |
+| `hue-ring` | `HueRing` | FLOAT → `float` | `label`, `default` float (0) | C (`UserParamParserKt.java:143-164`; `DataType.java:11` FLOAT) |
+| `float` | `FloatValue` | FLOAT → `float` | `value` (0). Constant, no UI (`getHasUI` false) | C (`UserParamParserKt.java:102-114`; `DataType.java:11` FLOAT) |
+| `texture` | `Texture` | TEXTURE → `uniform AC_ImageInfo id;` (fragment only) | `label`, `srcType` `content`/`comp`/`buffer`/`image`/`user` (default `image` if `src` is given, else `user`), `src` (path relative to the effect URI), `downsample` int (1) | C (`UserParamParserKt.java:2570-2660`; `DataType.java:19` TEXTURE) |
+| `section` | `StaticText(SECTION)` | NONE (no uniform) | `id` (default `__staticText<line>`), `label`, `text`, `hintType="editFirst"` | C (`UserParamParserKt.java:2488-2522, dispatch :2710`; `DataType.java:21` NONE) |
+| `tip` | `StaticText(TIP)` | NONE | same as section | C (`UserParamParserKt.java:2488-2522, dispatch :2686`; `DataType.java:21` NONE) |
+| *(class only)* | `Angle` | FLOAT | min/max/default. There is no XML element for it in this parser | C (`UserParameter.java:25-36 (`Angle`)`; `DataType.java:11` FLOAT) |
 
 Slider and spinner `type` (`SliderType`) values are `float`, `integer`, `percent`, `relative-percent`, `relative-float`, `angle`, `angle-range` (spinner only in the parser), `seconds`, `frames`, `hz`, `rpm`, `kelvin`. Any other value throws `"expected 'float', 'integer', or 'percent'"`. Display formatting (`UserParameterKt.format`, `:375`):
 
@@ -272,37 +272,37 @@ Note the row-vector multiplication `vec * mat` convention (matrices are uploaded
 
 `AbstractC18069V.xMQ(effect, group)` (`:245-335`) builds the fragment program as: `trimIndent(preamble(0) + precisionWord + preamble(1))`, then `"\n"`, then a `uniform <glsl> <id>;` line for **all** params with a GLSL type (textures included, as `AC_ImageInfo`), then `"\n"`, then the user fragment source. When there is no fragment shader, the default is `gl_FragColor = vec4(0.5,0.5,0.5,1.0)`. The precision word is `lowp`/`mediump`/`highp` from the group's fragment `precision`, and is `mediump` if the group has no fragment shader.
 
-The preamble (`p438s/C16826.m81064`, mod-relocated) begins `#version 100` / `precision <p> float;` and then declares:
+The preamble (`p438s/C16826.m81064`, mod-relocated) begins `#version 100` / `precision <p> float;` and then declares (uniform names at the bind sites are XOR-obfuscated literals, decoded as described in the Scope section; line numbers below are the `glUniform*` calls):
 
 | Built-in | GLSL type | Value bound by `C18072Y5.render` | Conf. |
 |---|---|---|---|
-| `acProjectSize` | vec2 | project (export) size | C |
-| `acScreenSize` | vec2 | scene render size (`sceneSize`) | C |
-| `acPreviewSize` | vec2 | viewport size (`viewSize`) | C |
-| `acLayerScale` | vec2 | `transform.scale` | C |
-| `acLayerCenter` | vec2 | `transform.location.xy` (pixels) | C |
-| `acLayerCenterNorm` | vec2 | (loc.x / screen.x, (screen.y − loc.y) / screen.y), Y flipped | C |
-| `acLayerPivot` | vec2 | `transform.pivot` | C |
-| `acLayerSize` | vec2 | layer bounds size (pixels, unscaled) | C |
-| `acLayerSizeNorm` | vec2 | bounds size / screen size | C |
-| `acVelocity` | vec2 | invertY(location − previousFrameLocation) | C |
-| `acAngularVelocity` | float | rotation − previous rotation | C |
-| `acScaleVelocity` | float | length(size×scale) − previous | C |
-| `acTime` | float | `gctx.S().nr()`: current time (seconds, **Inferred**) | C/I |
-| `acStartTime`, `acEndTime` | float | layer start/end time from the render environment | C/I |
-| `acPass` | int | 0-based pass index (§6) | C |
-| `acIter` | int | 0-based iteration index, or **−1** when the effect has no iteration param | C |
-| `acLayerTransform` | mat3 | the layer `android.graphics.Matrix` values | C |
-| `acScreenToLayer` | mat4 | transposed screen→layer matrix (`m85632ty`; handles pivot, rotation, scale, skew) | C |
-| `acLayerToScreen` | mat4 | transposed inverse (`qie`) | C |
-| `acVtoRSpace` | mat4 | inverse of `transMatrix` (view space → render-texture space) | C |
-| `acShowGuides` | bool | editor guide display flag | C |
-| `acTransform` (vertex) | mat4 | `transMatrix` | C |
-| varyings | `acScreenNorm`, `acLayerNorm` | 0..1 screen and layer coordinates | C |
-| `struct AC_ImageInfo { sampler2D texture; vec2 size; }` | — | type of every texture param | C |
-| `vec4 texture2DCv(sampler2D, vec2)` | fn | samples at `(vec4(p,0,1) * acVtoRSpace).xy`. Effects must use this, not `texture2D`, so that they work with cropped or offset render textures | C |
-| `vec2 getTexSize(vec2)` | fn | maps a size through `acVtoRSpace` | C |
-| `acUltraSrcKind`, `acUltraSrc`, `acUltraBufToQuad`, `acUltraQuadToSrc`, `acUltraSrcAlpha` | mod | **mod-only.** `texture2DCv` returns `c` when kind=0. When kind=1 it blends in an external source outside the layer quad. When kind=2 it returns `c × inside` (clips to [0,1]²). Set by `p438s/C16854.m81206` (`C18072Y5.java:361`) | C (code) / I (purpose) |
+| `acProjectSize` | vec2 | project (export) size | C (decl `p438s/C16826.java:18`; bound `p484z/C18072Y5.java:298`) |
+| `acScreenSize` | vec2 | scene render size (`sceneSize`) | C (decl `p438s/C16826.java:18`; bound `p484z/C18072Y5.java:300`) |
+| `acPreviewSize` | vec2 | viewport size (`viewSize`) | C (decl `p438s/C16826.java:18`; bound `p484z/C18072Y5.java:296`) |
+| `acLayerScale` | vec2 | `transform.scale` | C (decl `p438s/C16826.java:18`; bound `p484z/C18072Y5.java:310`) |
+| `acLayerCenter` | vec2 | `transform.location.xy` (pixels) | C (decl `p438s/C16826.java:18`; bound `p484z/C18072Y5.java:302`) |
+| `acLayerCenterNorm` | vec2 | (loc.x / screen.x, (screen.y − loc.y) / screen.y), Y flipped | C (decl `p438s/C16826.java:18`; bound `p484z/C18072Y5.java:304`) |
+| `acLayerPivot` | vec2 | `transform.pivot` | C (decl `p438s/C16826.java:18`; bound `p484z/C18072Y5.java:306`) |
+| `acLayerSize` | vec2 | layer bounds size (pixels, unscaled) | C (decl `p438s/C16826.java:18`; bound `p484z/C18072Y5.java:308`) |
+| `acLayerSizeNorm` | vec2 | bounds size / screen size | C (decl `p438s/C16826.java:18`; bound `p484z/C18072Y5.java:312`) |
+| `acVelocity` | vec2 | invertY(location − previousFrameLocation) | C (decl `p438s/C16826.java:18`; bound `p484z/C18072Y5.java:322`) |
+| `acAngularVelocity` | float | rotation − previous rotation | C (decl `p438s/C16826.java:18`; bound `p484z/C18072Y5.java:324`) |
+| `acScaleVelocity` | float | length(size×scale) − previous | C (decl `p438s/C16826.java:18`; bound `p484z/C18072Y5.java:326`) |
+| `acTime` | float | `gctx.S().nr()`: current time (seconds, **Inferred**) | C/I (decl `p438s/C16826.java:18`; bound `p484z/C18072Y5.java:314`) |
+| `acStartTime`, `acEndTime` | float | layer start/end time from the render environment | C/I (decl `p438s/C16826.java:18`; bound `p484z/C18072Y5.java:316,318`) |
+| `acPass` | int | 0-based pass index (§6) | C (decl `p438s/C16826.java:18`; bound `p484z/C18072Y5.java:320`) |
+| `acIter` | int | 0-based iteration index, or **−1** when the effect has no iteration param | C (decl `p438s/C16826.java:18`; bound `p484z/C18072Y5.java:336-348`) |
+| `acLayerTransform` | mat3 | the layer `android.graphics.Matrix` values | C (decl `p438s/C16826.java:18`; bound `p484z/C18072Y5.java:350`) |
+| `acScreenToLayer` | mat4 | transposed screen→layer matrix (`m85632ty`; handles pivot, rotation, scale, skew) | C (decl `p438s/C16826.java:18`; bound `p484z/C18072Y5.java:352`) |
+| `acLayerToScreen` | mat4 | transposed inverse (`qie`) | C (decl `p438s/C16826.java:18`; bound `p484z/C18072Y5.java:354`) |
+| `acVtoRSpace` | mat4 | inverse of `transMatrix` (view space → render-texture space) | C (decl `p438s/C16826.java:18`; bound `p484z/C18072Y5.java:360`) |
+| `acShowGuides` | bool | editor guide display flag | C (decl `p438s/C16826.java:18`; bound `p484z/C18072Y5.java:328`) |
+| `acTransform` (vertex) | mat4 | `transMatrix` | C (decl in the vertex prefix, `p484z/AbstractC18069V.java:108-135`, §5.2; bound `p484z/C18072Y5.java:356`) |
+| varyings | `acScreenNorm`, `acLayerNorm` | 0..1 screen and layer coordinates | C (`p438s/C16826.java:18`) |
+| `struct AC_ImageInfo { sampler2D texture; vec2 size; }` | — | type of every texture param | C (`p438s/C16826.java:18`) |
+| `vec4 texture2DCv(sampler2D, vec2)` | fn | samples at `(vec4(p,0,1) * acVtoRSpace).xy`. Effects must use this, not `texture2D`, so that they work with cropped or offset render textures | C (`p438s/C16826.java:18`) |
+| `vec2 getTexSize(vec2)` | fn | maps a size through `acVtoRSpace` | C (`p438s/C16826.java:18`) |
+| `acUltraSrcKind`, `acUltraSrc`, `acUltraBufToQuad`, `acUltraQuadToSrc`, `acUltraSrcAlpha` | mod | **mod-only.** `texture2DCv` returns `c` when kind=0. When kind=1 it blends in an external source outside the layer quad. When kind=2 it returns `c × inside` (clips to [0,1]²). Set by `p438s/C16854.m81206` (`C18072Y5.java:361`) | C (code) / I (purpose) (decl and `texture2DCv` body `p438s/C16826.java:18`) |
 
 **Compile fallback.** The program is first compiled without helpers. On `ShaderCompileError` it is recompiled with a helper block inserted before the uniforms: `int max/min/abs/clamp(int…)` overloads plus `saturate(float|vec2|vec3|vec4)`. If that also fails, the helper version is kept only when the error mentions `'clamp'`, `'abs'`, `'min'` or `'max'`. Otherwise the original error stands (`AbstractC18069V.java:296-334`). A rebuild should always provide `saturate` and integer overloads.
 
