@@ -3,6 +3,8 @@
 use crate::perf_state;
 
 pub struct PerfSnapshot {
+    /// Measured GPU fill rate (Mpix/s); 0 until the benchmark has run.
+    pub gpu_fill_mpix_s: f32,
     pub has_profile: bool,
     pub sdk: u32,
     pub ram_mb: u32,
@@ -45,6 +47,10 @@ pub fn perf_snapshot() -> PerfSnapshot {
     };
     PerfSnapshot {
         has_profile: p.is_some(),
+        gpu_fill_mpix_s: p
+            .as_ref()
+            .and_then(|p| p.benchmark.gpu_fill_mpix_s)
+            .unwrap_or(0.0),
         sdk: p.as_ref().map_or(0, |p| p.sdk),
         ram_mb: p.as_ref().map_or(0, |p| p.total_ram_mb),
         low_ram: p.as_ref().is_some_and(|p| p.low_ram),
@@ -69,4 +75,17 @@ pub fn perf_snapshot() -> PerfSnapshot {
         thermal: format!("{:?}", live.thermal),
         memory_pressure: format!("{:?}", live.memory),
     }
+}
+
+/// Runs the first-use GPU benchmark (about one second) and feeds the result to the quality policy.
+/// Returns megapixels per second of blended fill.
+pub fn perf_run_gpu_benchmark() -> anyhow::Result<f32> {
+    use mz_gpu::egl::{EglContext, Target};
+    let ctx = EglContext::new(Target::Headless).map_err(|e| anyhow::anyhow!("{e}"))?;
+    let mut gpu = unsafe { mz_gpu::Gpu::new(|n| ctx.get_proc_address(n)) }
+        .map_err(|e| anyhow::anyhow!("{e}"))?;
+    let mpix = mz_render::bench::gpu_fill_mpix_s(&mut gpu, std::time::Duration::from_millis(800))
+        .map_err(|e| anyhow::anyhow!("{e}"))?;
+    perf_state::set_benchmark_gpu(mpix);
+    Ok(mpix)
 }

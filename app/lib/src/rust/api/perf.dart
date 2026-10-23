@@ -9,7 +9,14 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 PerfSnapshot perfSnapshot() => RustLib.instance.api.crateApiPerfPerfSnapshot();
 
+/// Runs the first-use GPU benchmark (about one second) and feeds the result to the quality policy.
+/// Returns megapixels per second of blended fill.
+Future<double> perfRunGpuBenchmark() =>
+    RustLib.instance.api.crateApiPerfPerfRunGpuBenchmark();
+
 class PerfSnapshot {
+  /// Measured GPU fill rate (Mpix/s); 0 until the benchmark has run.
+  final double gpuFillMpixS;
   final bool hasProfile;
   final int sdk;
   final int ramMb;
@@ -36,6 +43,7 @@ class PerfSnapshot {
   final String memoryPressure;
 
   const PerfSnapshot({
+    required this.gpuFillMpixS,
     required this.hasProfile,
     required this.sdk,
     required this.ramMb,
@@ -64,6 +72,7 @@ class PerfSnapshot {
 
   @override
   int get hashCode =>
+      gpuFillMpixS.hashCode ^
       hasProfile.hashCode ^
       sdk.hashCode ^
       ramMb.hashCode ^
@@ -94,6 +103,7 @@ class PerfSnapshot {
       identical(this, other) ||
       other is PerfSnapshot &&
           runtimeType == other.runtimeType &&
+          gpuFillMpixS == other.gpuFillMpixS &&
           hasProfile == other.hasProfile &&
           sdk == other.sdk &&
           ramMb == other.ramMb &&

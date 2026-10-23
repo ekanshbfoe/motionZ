@@ -56,10 +56,27 @@ pub fn push_to_player() {
 }
 
 pub fn set_profile_json(json: &str) -> Result<(), String> {
-    let p: DeviceProfile = serde_json::from_str(json).map_err(|e| e.to_string())?;
-    with(|s| s.profile = Some(p));
+    let mut p: DeviceProfile = serde_json::from_str(json).map_err(|e| e.to_string())?;
+    with(|s| {
+        // Keep benchmark results measured before the probe arrived.
+        if let Some(old) = &s.profile {
+            if p.benchmark.gpu_fill_mpix_s.is_none() {
+                p.benchmark.gpu_fill_mpix_s = old.benchmark.gpu_fill_mpix_s;
+            }
+        }
+        s.profile = Some(p);
+    });
     push_to_player();
     Ok(())
+}
+
+/// Stores a GPU benchmark result (kept even if the profile arrives later).
+pub fn set_benchmark_gpu(mpix_s: f32) {
+    with(|s| {
+        let p = s.profile.get_or_insert_with(DeviceProfile::default);
+        p.benchmark.gpu_fill_mpix_s = Some(mpix_s);
+    });
+    push_to_player();
 }
 
 pub fn set_thermal(level: i32) {
