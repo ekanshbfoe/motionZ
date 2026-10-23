@@ -185,7 +185,7 @@ Every knob can be overridden from a hidden debug panel. Golden tests force **one
 These scripts live in `scripts/phone/` and are written and dry-run during P2. You run them at the final milestone.
 - **Phone side:** Termux runs `cloudflared` and publishes the phone's wireless-debugging port. The pairing step (`adb pair`) is done once.
 - **Server side:** `cloudflared access tcp` creates a local listener → `adb connect 127.0.0.1:<port>` → `tools/deploy-phone.sh` installs the APK, launches it and collects logcat, perf JSON and exports.
-- **Open question:** Cloudflare officially documents raw TCP (`access tcp`) for *named* tunnels; quick tunnels (`trycloudflare`) are documented as HTTP-only. P2 tests the quick-tunnel TCP path first because it needs no account.
+- **Verified 2026-10-23:** raw TCP through a quick tunnel (`cloudflared tunnel --url tcp://…` + `cloudflared access tcp`) works with no account, so the scripts use quick tunnels.
 - **Fallbacks, in order (all $0):**
   1. A named tunnel through Cloudflare Zero Trust private routing with the free WARP client (no domain needed).
   2. Tailscale (free personal plan), documented as an alternative.
