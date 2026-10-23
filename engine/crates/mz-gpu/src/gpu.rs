@@ -245,6 +245,31 @@ impl Gpu {
         })
     }
 
+    /// Replaces the contents of an RGBA8 texture created by [`upload_rgba8`](Self::upload_rgba8).
+    pub fn update_rgba8(&mut self, tex: &Texture, pixels: &[u8]) -> Result<(), GpuError> {
+        if tex.external
+            || tex.format != Format::Rgba8
+            || pixels.len() != tex.width as usize * tex.height as usize * 4
+        {
+            return Err(GpuError::Gl("update_rgba8: size or format mismatch".into()));
+        }
+        unsafe {
+            self.gl.bind_texture(glow::TEXTURE_2D, Some(tex.raw));
+            self.gl.tex_sub_image_2d(
+                glow::TEXTURE_2D,
+                0,
+                0,
+                0,
+                tex.width as i32,
+                tex.height as i32,
+                glow::RGBA,
+                glow::UNSIGNED_BYTE,
+                glow::PixelUnpackData::Slice(Some(pixels)),
+            );
+        }
+        Ok(())
+    }
+
     pub fn create_target(
         &mut self,
         w: u32,

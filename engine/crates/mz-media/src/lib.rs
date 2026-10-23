@@ -5,6 +5,7 @@
 
 mod info;
 pub mod select;
+pub mod yuv;
 
 #[cfg(target_os = "android")]
 pub mod android;

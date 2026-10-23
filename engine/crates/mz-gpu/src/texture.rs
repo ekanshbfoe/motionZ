@@ -42,6 +42,11 @@ pub struct Texture {
 }
 
 impl Texture {
+    /// The raw GL texture name, for code that manages textures it created through [`Gpu`](crate::Gpu).
+    pub fn raw(&self) -> glow::Texture {
+        self.raw
+    }
+
     pub fn byte_size(&self) -> usize {
         self.width as usize * self.height as usize * self.format.bytes_per_pixel()
     }
