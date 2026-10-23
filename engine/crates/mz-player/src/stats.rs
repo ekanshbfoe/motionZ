@@ -62,6 +62,9 @@ pub struct PlayerStats {
     /// How often the governor changed the scale.
     pub scale_changes: u32,
     pub gpu_renderer: String,
+    pub gpu_max_texture_size: u32,
+    pub gpu_half_float: bool,
+    pub gpu_max_samples: u32,
     pub last_error: Option<String>,
 }
 

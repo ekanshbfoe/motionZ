@@ -203,7 +203,11 @@ impl Loop {
             .or_else(|| ctx.surface_size().map(|(w, h)| (w as u32, h as u32)))
             .unwrap_or(size);
         if let Ok(mut s) = stats.lock() {
-            s.gpu_renderer = renderer.gpu.caps().renderer.clone();
+            let caps = renderer.gpu.caps();
+            s.gpu_renderer = caps.renderer.clone();
+            s.gpu_max_texture_size = caps.max_texture_size;
+            s.gpu_half_float = caps.half_float_targets;
+            s.gpu_max_samples = caps.max_samples;
             s.output = size;
         }
         Ok(Loop {

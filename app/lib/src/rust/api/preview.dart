@@ -41,6 +41,10 @@ class PreviewStats {
   final int width;
   final int height;
   final String gpuRenderer;
+
+  /// Governor's current preview render scale.
+  final double previewScale;
+  final int scaleChanges;
   final String? lastError;
 
   const PreviewStats({
@@ -55,6 +59,8 @@ class PreviewStats {
     required this.width,
     required this.height,
     required this.gpuRenderer,
+    required this.previewScale,
+    required this.scaleChanges,
     this.lastError,
   });
 
@@ -71,6 +77,8 @@ class PreviewStats {
       width.hashCode ^
       height.hashCode ^
       gpuRenderer.hashCode ^
+      previewScale.hashCode ^
+      scaleChanges.hashCode ^
       lastError.hashCode;
 
   @override
@@ -89,5 +97,7 @@ class PreviewStats {
           width == other.width &&
           height == other.height &&
           gpuRenderer == other.gpuRenderer &&
+          previewScale == other.previewScale &&
+          scaleChanges == other.scaleChanges &&
           lastError == other.lastError;
 }

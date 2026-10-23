@@ -20,6 +20,9 @@ pub struct PreviewStats {
     pub width: u32,
     pub height: u32,
     pub gpu_renderer: String,
+    /// Governor's current preview render scale.
+    pub preview_scale: f32,
+    pub scale_changes: u32,
     pub last_error: Option<String>,
 }
 
@@ -84,6 +87,8 @@ pub fn preview_stats() -> PreviewStats {
             width: st.output.0,
             height: st.output.1,
             gpu_renderer: st.gpu_renderer,
+            preview_scale: st.preview_scale,
+            scale_changes: st.scale_changes,
             last_error: st.last_error.or_else(|| s.last_error.clone()),
         }
     })

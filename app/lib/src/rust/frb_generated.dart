@@ -5,6 +5,7 @@
 
 import 'api/engine.dart';
 import 'api/media.dart';
+import 'api/perf.dart';
 import 'api/preview.dart';
 
 import 'dart:async';
@@ -71,7 +72,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => -1903761095;
+  int get rustContentHash => 2125186750;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -113,6 +114,8 @@ abstract class RustLibApi extends BaseApi {
   });
 
   Future<void> crateApiEngineInitApp();
+
+  PerfSnapshot crateApiPerfPerfSnapshot();
 
   int crateApiEnginePing({required int value});
 
@@ -343,13 +346,35 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "init_app", argNames: []);
 
   @override
+  PerfSnapshot crateApiPerfPerfSnapshot() {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 7)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_perf_snapshot,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiPerfPerfSnapshotConstMeta,
+        argValues: [],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiPerfPerfSnapshotConstMeta =>
+      const TaskConstMeta(debugName: "perf_snapshot", argNames: []);
+
+  @override
   int crateApiEnginePing({required int value}) {
     return handler.executeSync(
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_u_32(value, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 7)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 8)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_u_32,
@@ -371,7 +396,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 8)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 9)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unit,
@@ -393,7 +418,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 9)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 10)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unit,
@@ -415,7 +440,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 10)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 11)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unit,
@@ -445,7 +470,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 11,
+            funcId: 12,
             port: port_,
           );
         },
@@ -470,7 +495,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_f_64(ms, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 12)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 13)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unit,
@@ -492,7 +517,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 13)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 14)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_preview_stats,
@@ -599,11 +624,45 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  PerfSnapshot dco_decode_perf_snapshot(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 24)
+      throw Exception('unexpected arr length: expect 24 but see ${arr.length}');
+    return PerfSnapshot(
+      hasProfile: dco_decode_bool(arr[0]),
+      sdk: dco_decode_u_32(arr[1]),
+      ramMb: dco_decode_u_32(arr[2]),
+      lowRam: dco_decode_bool(arr[3]),
+      bigCores: dco_decode_u_32(arr[4]),
+      maxMhz: dco_decode_u_32(arr[5]),
+      gpuRenderer: dco_decode_String(arr[6]),
+      hwVideoDecoders: dco_decode_u_32(arr[7]),
+      hwVideoEncoders: dco_decode_u_32(arr[8]),
+      scoreGpu: dco_decode_f_32(arr[9]),
+      scoreDecode: dco_decode_f_32(arr[10]),
+      scoreCpu: dco_decode_f_32(arr[11]),
+      scoreMemory: dco_decode_f_32(arr[12]),
+      previewScale: dco_decode_f_32(arr[13]),
+      minPreviewScale: dco_decode_f_32(arr[14]),
+      fpsCap: dco_decode_f_32(arr[15]),
+      maxLiveDecoders: dco_decode_u_32(arr[16]),
+      proxyAboveShortSide: dco_decode_u_32(arr[17]),
+      texturePoolMb: dco_decode_u_32(arr[18]),
+      effectLod: dco_decode_f_32(arr[19]),
+      msaaSamples: dco_decode_u_32(arr[20]),
+      halfFloat: dco_decode_bool(arr[21]),
+      thermal: dco_decode_String(arr[22]),
+      memoryPressure: dco_decode_String(arr[23]),
+    );
+  }
+
+  @protected
   PreviewStats dco_decode_preview_stats(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 12)
-      throw Exception('unexpected arr length: expect 12 but see ${arr.length}');
+    if (arr.length != 14)
+      throw Exception('unexpected arr length: expect 14 but see ${arr.length}');
     return PreviewStats(
       attached: dco_decode_bool(arr[0]),
       framesRendered: dco_decode_u_32(arr[1]),
@@ -616,7 +675,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       width: dco_decode_u_32(arr[8]),
       height: dco_decode_u_32(arr[9]),
       gpuRenderer: dco_decode_String(arr[10]),
-      lastError: dco_decode_opt_String(arr[11]),
+      previewScale: dco_decode_f_32(arr[11]),
+      scaleChanges: dco_decode_u_32(arr[12]),
+      lastError: dco_decode_opt_String(arr[13]),
     );
   }
 
@@ -776,6 +837,61 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  PerfSnapshot sse_decode_perf_snapshot(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_hasProfile = sse_decode_bool(deserializer);
+    var var_sdk = sse_decode_u_32(deserializer);
+    var var_ramMb = sse_decode_u_32(deserializer);
+    var var_lowRam = sse_decode_bool(deserializer);
+    var var_bigCores = sse_decode_u_32(deserializer);
+    var var_maxMhz = sse_decode_u_32(deserializer);
+    var var_gpuRenderer = sse_decode_String(deserializer);
+    var var_hwVideoDecoders = sse_decode_u_32(deserializer);
+    var var_hwVideoEncoders = sse_decode_u_32(deserializer);
+    var var_scoreGpu = sse_decode_f_32(deserializer);
+    var var_scoreDecode = sse_decode_f_32(deserializer);
+    var var_scoreCpu = sse_decode_f_32(deserializer);
+    var var_scoreMemory = sse_decode_f_32(deserializer);
+    var var_previewScale = sse_decode_f_32(deserializer);
+    var var_minPreviewScale = sse_decode_f_32(deserializer);
+    var var_fpsCap = sse_decode_f_32(deserializer);
+    var var_maxLiveDecoders = sse_decode_u_32(deserializer);
+    var var_proxyAboveShortSide = sse_decode_u_32(deserializer);
+    var var_texturePoolMb = sse_decode_u_32(deserializer);
+    var var_effectLod = sse_decode_f_32(deserializer);
+    var var_msaaSamples = sse_decode_u_32(deserializer);
+    var var_halfFloat = sse_decode_bool(deserializer);
+    var var_thermal = sse_decode_String(deserializer);
+    var var_memoryPressure = sse_decode_String(deserializer);
+    return PerfSnapshot(
+      hasProfile: var_hasProfile,
+      sdk: var_sdk,
+      ramMb: var_ramMb,
+      lowRam: var_lowRam,
+      bigCores: var_bigCores,
+      maxMhz: var_maxMhz,
+      gpuRenderer: var_gpuRenderer,
+      hwVideoDecoders: var_hwVideoDecoders,
+      hwVideoEncoders: var_hwVideoEncoders,
+      scoreGpu: var_scoreGpu,
+      scoreDecode: var_scoreDecode,
+      scoreCpu: var_scoreCpu,
+      scoreMemory: var_scoreMemory,
+      previewScale: var_previewScale,
+      minPreviewScale: var_minPreviewScale,
+      fpsCap: var_fpsCap,
+      maxLiveDecoders: var_maxLiveDecoders,
+      proxyAboveShortSide: var_proxyAboveShortSide,
+      texturePoolMb: var_texturePoolMb,
+      effectLod: var_effectLod,
+      msaaSamples: var_msaaSamples,
+      halfFloat: var_halfFloat,
+      thermal: var_thermal,
+      memoryPressure: var_memoryPressure,
+    );
+  }
+
+  @protected
   PreviewStats sse_decode_preview_stats(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_attached = sse_decode_bool(deserializer);
@@ -789,6 +905,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_width = sse_decode_u_32(deserializer);
     var var_height = sse_decode_u_32(deserializer);
     var var_gpuRenderer = sse_decode_String(deserializer);
+    var var_previewScale = sse_decode_f_32(deserializer);
+    var var_scaleChanges = sse_decode_u_32(deserializer);
     var var_lastError = sse_decode_opt_String(deserializer);
     return PreviewStats(
       attached: var_attached,
@@ -802,6 +920,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       width: var_width,
       height: var_height,
       gpuRenderer: var_gpuRenderer,
+      previewScale: var_previewScale,
+      scaleChanges: var_scaleChanges,
       lastError: var_lastError,
     );
   }
@@ -969,6 +1089,35 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_perf_snapshot(PerfSnapshot self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_bool(self.hasProfile, serializer);
+    sse_encode_u_32(self.sdk, serializer);
+    sse_encode_u_32(self.ramMb, serializer);
+    sse_encode_bool(self.lowRam, serializer);
+    sse_encode_u_32(self.bigCores, serializer);
+    sse_encode_u_32(self.maxMhz, serializer);
+    sse_encode_String(self.gpuRenderer, serializer);
+    sse_encode_u_32(self.hwVideoDecoders, serializer);
+    sse_encode_u_32(self.hwVideoEncoders, serializer);
+    sse_encode_f_32(self.scoreGpu, serializer);
+    sse_encode_f_32(self.scoreDecode, serializer);
+    sse_encode_f_32(self.scoreCpu, serializer);
+    sse_encode_f_32(self.scoreMemory, serializer);
+    sse_encode_f_32(self.previewScale, serializer);
+    sse_encode_f_32(self.minPreviewScale, serializer);
+    sse_encode_f_32(self.fpsCap, serializer);
+    sse_encode_u_32(self.maxLiveDecoders, serializer);
+    sse_encode_u_32(self.proxyAboveShortSide, serializer);
+    sse_encode_u_32(self.texturePoolMb, serializer);
+    sse_encode_f_32(self.effectLod, serializer);
+    sse_encode_u_32(self.msaaSamples, serializer);
+    sse_encode_bool(self.halfFloat, serializer);
+    sse_encode_String(self.thermal, serializer);
+    sse_encode_String(self.memoryPressure, serializer);
+  }
+
+  @protected
   void sse_encode_preview_stats(PreviewStats self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_bool(self.attached, serializer);
@@ -982,6 +1131,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_u_32(self.width, serializer);
     sse_encode_u_32(self.height, serializer);
     sse_encode_String(self.gpuRenderer, serializer);
+    sse_encode_f_32(self.previewScale, serializer);
+    sse_encode_u_32(self.scaleChanges, serializer);
     sse_encode_opt_String(self.lastError, serializer);
   }
 

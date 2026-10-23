@@ -6,7 +6,9 @@ use jni::sys::{jboolean, jint, JNI_FALSE, JNI_TRUE};
 use jni::JNIEnv;
 use mz_player::{Output, Player};
 
-use crate::preview_state;
+use jni::objects::JString;
+
+use crate::{perf_state, preview_state};
 
 fn detach(s: &mut preview_state::PreviewState) {
     // Stop the render thread (it owns the EGL surface) before releasing the window.
@@ -44,6 +46,9 @@ pub extern "system" fn Java_app_motionz_engine_PreviewBridge_nativeAttach(
                 s.size = size;
                 s.last_error = None;
                 preview_state::sync_player(s);
+                if let Some(p) = &s.player {
+                    let _ = p.set_policy(perf_state::current_knobs());
+                }
                 JNI_TRUE
             }
             Err(e) => {
@@ -61,4 +66,35 @@ pub extern "system" fn Java_app_motionz_engine_PreviewBridge_nativeDetach(
     _class: JClass,
 ) {
     preview_state::with(detach);
+}
+
+#[no_mangle]
+pub extern "system" fn Java_app_motionz_engine_PerfBridge_nativeSetDeviceProfile(
+    mut env: JNIEnv,
+    _class: JClass,
+    json: JString,
+) {
+    let Ok(s) = env.get_string(&json) else { return };
+    let s: String = s.into();
+    if let Err(e) = perf_state::set_profile_json(&s) {
+        preview_state::with(|p| p.last_error = Some(format!("device profile: {e}")));
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_app_motionz_engine_PerfBridge_nativeSetThermal(
+    _env: JNIEnv,
+    _class: JClass,
+    level: jint,
+) {
+    perf_state::set_thermal(level);
+}
+
+#[no_mangle]
+pub extern "system" fn Java_app_motionz_engine_PerfBridge_nativeSetMemoryPressure(
+    _env: JNIEnv,
+    _class: JClass,
+    level: jint,
+) {
+    perf_state::set_memory_pressure(level);
 }

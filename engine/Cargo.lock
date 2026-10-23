@@ -804,10 +804,12 @@ dependencies = [
  "mz-export",
  "mz-gpu",
  "mz-model",
+ "mz-perf",
  "mz-player",
  "mz-render",
  "mz-time",
  "ndk-sys",
+ "serde_json",
 ]
 
 [[package]]

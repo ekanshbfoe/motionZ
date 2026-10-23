@@ -5,6 +5,7 @@
 
 import 'api/engine.dart';
 import 'api/media.dart';
+import 'api/perf.dart';
 import 'api/preview.dart';
 
 import 'dart:async';
@@ -63,6 +64,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Uint8List? dco_decode_opt_list_prim_u_8_strict(dynamic raw);
 
   @protected
+  PerfSnapshot dco_decode_perf_snapshot(dynamic raw);
+
+  @protected
   PreviewStats dco_decode_preview_stats(dynamic raw);
 
   @protected
@@ -118,6 +122,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Uint8List? sse_decode_opt_list_prim_u_8_strict(SseDeserializer deserializer);
+
+  @protected
+  PerfSnapshot sse_decode_perf_snapshot(SseDeserializer deserializer);
 
   @protected
   PreviewStats sse_decode_preview_stats(SseDeserializer deserializer);
@@ -193,6 +200,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     Uint8List? self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_perf_snapshot(PerfSnapshot self, SseSerializer serializer);
 
   @protected
   void sse_encode_preview_stats(PreviewStats self, SseSerializer serializer);

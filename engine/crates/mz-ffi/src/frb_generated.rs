@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1903761095;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 2125186750;
 
 // Section: executor
 
@@ -277,6 +277,35 @@ fn wire__crate__api__engine__init_app_impl(
                     std::result::Result::Ok(output_ok)
                 })())
             }
+        },
+    )
+}
+fn wire__crate__api__perf__perf_snapshot_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "perf_snapshot",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let output_ok = Ok::<_, ()>(crate::api::perf::perf_snapshot())?;
+                std::result::Result::Ok(output_ok)
+            })())
         },
     )
 }
@@ -627,6 +656,62 @@ impl SseDecode for Option<Vec<u8>> {
     }
 }
 
+impl SseDecode for crate::api::perf::PerfSnapshot {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_hasProfile = <bool>::sse_decode(deserializer);
+        let mut var_sdk = <u32>::sse_decode(deserializer);
+        let mut var_ramMb = <u32>::sse_decode(deserializer);
+        let mut var_lowRam = <bool>::sse_decode(deserializer);
+        let mut var_bigCores = <u32>::sse_decode(deserializer);
+        let mut var_maxMhz = <u32>::sse_decode(deserializer);
+        let mut var_gpuRenderer = <String>::sse_decode(deserializer);
+        let mut var_hwVideoDecoders = <u32>::sse_decode(deserializer);
+        let mut var_hwVideoEncoders = <u32>::sse_decode(deserializer);
+        let mut var_scoreGpu = <f32>::sse_decode(deserializer);
+        let mut var_scoreDecode = <f32>::sse_decode(deserializer);
+        let mut var_scoreCpu = <f32>::sse_decode(deserializer);
+        let mut var_scoreMemory = <f32>::sse_decode(deserializer);
+        let mut var_previewScale = <f32>::sse_decode(deserializer);
+        let mut var_minPreviewScale = <f32>::sse_decode(deserializer);
+        let mut var_fpsCap = <f32>::sse_decode(deserializer);
+        let mut var_maxLiveDecoders = <u32>::sse_decode(deserializer);
+        let mut var_proxyAboveShortSide = <u32>::sse_decode(deserializer);
+        let mut var_texturePoolMb = <u32>::sse_decode(deserializer);
+        let mut var_effectLod = <f32>::sse_decode(deserializer);
+        let mut var_msaaSamples = <u32>::sse_decode(deserializer);
+        let mut var_halfFloat = <bool>::sse_decode(deserializer);
+        let mut var_thermal = <String>::sse_decode(deserializer);
+        let mut var_memoryPressure = <String>::sse_decode(deserializer);
+        return crate::api::perf::PerfSnapshot {
+            has_profile: var_hasProfile,
+            sdk: var_sdk,
+            ram_mb: var_ramMb,
+            low_ram: var_lowRam,
+            big_cores: var_bigCores,
+            max_mhz: var_maxMhz,
+            gpu_renderer: var_gpuRenderer,
+            hw_video_decoders: var_hwVideoDecoders,
+            hw_video_encoders: var_hwVideoEncoders,
+            score_gpu: var_scoreGpu,
+            score_decode: var_scoreDecode,
+            score_cpu: var_scoreCpu,
+            score_memory: var_scoreMemory,
+            preview_scale: var_previewScale,
+            min_preview_scale: var_minPreviewScale,
+            fps_cap: var_fpsCap,
+            max_live_decoders: var_maxLiveDecoders,
+            proxy_above_short_side: var_proxyAboveShortSide,
+            texture_pool_mb: var_texturePoolMb,
+            effect_lod: var_effectLod,
+            msaa_samples: var_msaaSamples,
+            half_float: var_halfFloat,
+            thermal: var_thermal,
+            memory_pressure: var_memoryPressure,
+        };
+    }
+}
+
 impl SseDecode for crate::api::preview::PreviewStats {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -641,6 +726,8 @@ impl SseDecode for crate::api::preview::PreviewStats {
         let mut var_width = <u32>::sse_decode(deserializer);
         let mut var_height = <u32>::sse_decode(deserializer);
         let mut var_gpuRenderer = <String>::sse_decode(deserializer);
+        let mut var_previewScale = <f32>::sse_decode(deserializer);
+        let mut var_scaleChanges = <u32>::sse_decode(deserializer);
         let mut var_lastError = <Option<String>>::sse_decode(deserializer);
         return crate::api::preview::PreviewStats {
             attached: var_attached,
@@ -654,6 +741,8 @@ impl SseDecode for crate::api::preview::PreviewStats {
             width: var_width,
             height: var_height,
             gpu_renderer: var_gpuRenderer,
+            preview_scale: var_previewScale,
+            scale_changes: var_scaleChanges,
             last_error: var_lastError,
         };
     }
@@ -724,7 +813,7 @@ fn pde_ffi_dispatcher_primary_impl(
         4 => wire__crate__api__media__export_demo_mp4_impl(port, ptr, rust_vec_len, data_len),
         5 => wire__crate__api__media__export_video_copy_impl(port, ptr, rust_vec_len, data_len),
         6 => wire__crate__api__engine__init_app_impl(port, ptr, rust_vec_len, data_len),
-        11 => wire__crate__api__preview__preview_probe_impl(port, ptr, rust_vec_len, data_len),
+        12 => wire__crate__api__preview__preview_probe_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -738,12 +827,13 @@ fn pde_ffi_dispatcher_sync_impl(
     // Codec=Pde (Serialization + dispatch), see doc to use other codecs
     match func_id {
         3 => wire__crate__api__engine__engine_version_impl(ptr, rust_vec_len, data_len),
-        7 => wire__crate__api__engine__ping_impl(ptr, rust_vec_len, data_len),
-        8 => wire__crate__api__preview__preview_load_demo_impl(ptr, rust_vec_len, data_len),
-        9 => wire__crate__api__preview__preview_pause_impl(ptr, rust_vec_len, data_len),
-        10 => wire__crate__api__preview__preview_play_impl(ptr, rust_vec_len, data_len),
-        12 => wire__crate__api__preview__preview_seek_impl(ptr, rust_vec_len, data_len),
-        13 => wire__crate__api__preview__preview_stats_impl(ptr, rust_vec_len, data_len),
+        7 => wire__crate__api__perf__perf_snapshot_impl(ptr, rust_vec_len, data_len),
+        8 => wire__crate__api__engine__ping_impl(ptr, rust_vec_len, data_len),
+        9 => wire__crate__api__preview__preview_load_demo_impl(ptr, rust_vec_len, data_len),
+        10 => wire__crate__api__preview__preview_pause_impl(ptr, rust_vec_len, data_len),
+        11 => wire__crate__api__preview__preview_play_impl(ptr, rust_vec_len, data_len),
+        13 => wire__crate__api__preview__preview_seek_impl(ptr, rust_vec_len, data_len),
+        14 => wire__crate__api__preview__preview_stats_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -778,6 +868,49 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::media::ExportSummary>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::perf::PerfSnapshot {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.has_profile.into_into_dart().into_dart(),
+            self.sdk.into_into_dart().into_dart(),
+            self.ram_mb.into_into_dart().into_dart(),
+            self.low_ram.into_into_dart().into_dart(),
+            self.big_cores.into_into_dart().into_dart(),
+            self.max_mhz.into_into_dart().into_dart(),
+            self.gpu_renderer.into_into_dart().into_dart(),
+            self.hw_video_decoders.into_into_dart().into_dart(),
+            self.hw_video_encoders.into_into_dart().into_dart(),
+            self.score_gpu.into_into_dart().into_dart(),
+            self.score_decode.into_into_dart().into_dart(),
+            self.score_cpu.into_into_dart().into_dart(),
+            self.score_memory.into_into_dart().into_dart(),
+            self.preview_scale.into_into_dart().into_dart(),
+            self.min_preview_scale.into_into_dart().into_dart(),
+            self.fps_cap.into_into_dart().into_dart(),
+            self.max_live_decoders.into_into_dart().into_dart(),
+            self.proxy_above_short_side.into_into_dart().into_dart(),
+            self.texture_pool_mb.into_into_dart().into_dart(),
+            self.effect_lod.into_into_dart().into_dart(),
+            self.msaa_samples.into_into_dart().into_dart(),
+            self.half_float.into_into_dart().into_dart(),
+            self.thermal.into_into_dart().into_dart(),
+            self.memory_pressure.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::perf::PerfSnapshot
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::perf::PerfSnapshot>
+    for crate::api::perf::PerfSnapshot
+{
+    fn into_into_dart(self) -> crate::api::perf::PerfSnapshot {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::preview::PreviewStats {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -792,6 +925,8 @@ impl flutter_rust_bridge::IntoDart for crate::api::preview::PreviewStats {
             self.width.into_into_dart().into_dart(),
             self.height.into_into_dart().into_dart(),
             self.gpu_renderer.into_into_dart().into_dart(),
+            self.preview_scale.into_into_dart().into_dart(),
+            self.scale_changes.into_into_dart().into_dart(),
             self.last_error.into_into_dart().into_dart(),
         ]
         .into_dart()
@@ -936,6 +1071,36 @@ impl SseEncode for Option<Vec<u8>> {
     }
 }
 
+impl SseEncode for crate::api::perf::PerfSnapshot {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.has_profile, serializer);
+        <u32>::sse_encode(self.sdk, serializer);
+        <u32>::sse_encode(self.ram_mb, serializer);
+        <bool>::sse_encode(self.low_ram, serializer);
+        <u32>::sse_encode(self.big_cores, serializer);
+        <u32>::sse_encode(self.max_mhz, serializer);
+        <String>::sse_encode(self.gpu_renderer, serializer);
+        <u32>::sse_encode(self.hw_video_decoders, serializer);
+        <u32>::sse_encode(self.hw_video_encoders, serializer);
+        <f32>::sse_encode(self.score_gpu, serializer);
+        <f32>::sse_encode(self.score_decode, serializer);
+        <f32>::sse_encode(self.score_cpu, serializer);
+        <f32>::sse_encode(self.score_memory, serializer);
+        <f32>::sse_encode(self.preview_scale, serializer);
+        <f32>::sse_encode(self.min_preview_scale, serializer);
+        <f32>::sse_encode(self.fps_cap, serializer);
+        <u32>::sse_encode(self.max_live_decoders, serializer);
+        <u32>::sse_encode(self.proxy_above_short_side, serializer);
+        <u32>::sse_encode(self.texture_pool_mb, serializer);
+        <f32>::sse_encode(self.effect_lod, serializer);
+        <u32>::sse_encode(self.msaa_samples, serializer);
+        <bool>::sse_encode(self.half_float, serializer);
+        <String>::sse_encode(self.thermal, serializer);
+        <String>::sse_encode(self.memory_pressure, serializer);
+    }
+}
+
 impl SseEncode for crate::api::preview::PreviewStats {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -950,6 +1115,8 @@ impl SseEncode for crate::api::preview::PreviewStats {
         <u32>::sse_encode(self.width, serializer);
         <u32>::sse_encode(self.height, serializer);
         <String>::sse_encode(self.gpu_renderer, serializer);
+        <f32>::sse_encode(self.preview_scale, serializer);
+        <u32>::sse_encode(self.scale_changes, serializer);
         <Option<String>>::sse_encode(self.last_error, serializer);
     }
 }
