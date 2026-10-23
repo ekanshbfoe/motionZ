@@ -159,3 +159,18 @@ The rows below were caused by JADX decompilation failures. They have been re-rea
 | `ScriptExecutorKt.runScriptsInternal` control flow | Resolved | Every skip is a `continue`; only BeforeRepeat-after-repeat returns | [15 §4.2](15-scripting-v8.md) |
 | MASK/EXCLUDE on opaque targets | Resolved | Plaintext shaders `tex2d_checker_{in,out}.frag`. Exact mix formulas against background plus 25 px checker. | [14 §10.2](14-element-types-deep-dive.md), [16 §5](16-rendering-pipeline.md) |
 | JS failure behaviour | Resolved | No catch handlers on the JS thread. A throw skips the latch, so the caller spins after one timeout report. | [15 §7.4](15-scripting-v8.md) |
+
+## Resolution pass (smali), part 2: storage, export, share, audio, account
+
+| Roadblock | Status | Result | Doc |
+|---|---|---|---|
+| `p113LM/Dsr.m7052nr` MissingMediaResolver | Resolved | Needs the ReadVisualMedia permission. Walks elements depth-first; `NotExist` media is relinked through a MediaStore `_display_name = label` query. Quirk: two repairs in one group overwrite each other. | [08 §5.5](08-storage-packages-backup.md) |
+| `backup/.../fuX.m52104J2` interrupted-upload registry | Resolved | Two cleanup passes 1 s apart on an active network. Removal rules by DeleteFromCloud result and a 60 s age. | [08 §8.2](08-storage-packages-backup.md) |
+| `p113LM/psW` name generator | Resolved | `stem.ext`, then `stem_i.ext`; first unused name wins; the MIME → extension table is confirmed | [08 §5.2](08-storage-packages-backup.md) |
+| `aUP/CN3` lambdas and audio feeder | Resolved | Video codec fallback happens only until a codec starts. Audio has no fallback. PTS comes from cumulative bytes queued. EOS is an empty buffer with flag 4. | [20 §5.3–5.4](20-export-pipeline.md) |
+| `ChooserResultReceiver.onReceive` | Resolved | The callback is invoked with Success(pkg, label, component, mime) or Error | [21 §2.2](21-share-and-links.md) |
+| `C7428n` licence pipeline (`uG`/`UF`/`EN`) | Resolved (data flow) | Names corrected. Active account licences plus active local licences, deduplicated by orderNumber; benefits are a union. | [22 §3.4](22-account-iap-monetization.md) |
+| `redeemTokens` optional field | Resolved | `region` = an Amazon marketplace domain | [22 §10](22-account-iap-monetization.md) |
+| Audio `loop` in the Fellini path | Resolved statically | Not read by the item builder; the audible item has no loop flag. Output after the portion ends still needs a device check. | [19 §6.2](19-media-decode-and-audio.md) |
+| `Asx/C0055w6.n()` | Verified | Sequential; only a CRITICAL error fails | [03 §6.1](03-startup-and-di.md) |
+| Legacy texture and PTS caches | Resolved | Both always return null (dead code) | [19 §3.6](19-media-decode-and-audio.md) |
