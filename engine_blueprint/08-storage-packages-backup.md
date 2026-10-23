@@ -421,8 +421,8 @@ The map is keyed by filename. A missing `manifest.txt` throws `MalformedSceneExc
 1. Parse each project and update the media cache with its `mediaInfo`. Take the union of `SceneKt.externalMediaSequence(scene)` URIs.
 2. For each URI, use the `MediaUriInfo` cache or probe it (`p449tu/AbstractC17290r.m82672te`). A failed probe gives an empty info.
 3. Base name = `filename` ?: `title` ?: `uri.lastPathSegment` ?: `uri.schemeSpecificPart`.
-4. The extension comes from the name. If it is blank, it comes from the MIME type: jpeg→`.jpg`, webp, bmp, gif, png, `audio/mp3`/`audio/mpeg`→`.mp3`, `video/mp4`→`.mp4`. **Quirk:** the MIME branch includes the dot, and the unique-name generator adds another, which yields `name..jpg`.
-5. Unique name: the lazy sequence `name.ext`, `name_1.ext`, `name_2.ext`, … up to `Int.MAX` (`psW.m7121KN:183`, decompiled body at `:85-160`). The first name not in `usedNames` wins.
+4. The extension comes from the name (`File(name).extension`). If it is blank, it comes from the MIME type: `image/jpeg`→`.jpg`, `image/webp`→`.webp`, `image/bmp`→`.bmp`, `image/gif`→`.gif`, `image/png`→`.png`, `audio/mp3`/`audio/mpeg`→`.mp3`, `video/mp4`→`.mp4`; any other or null MIME → `""` (`apktool/smali_classes5/LM/iwV.smali:995-1148`). The stem is `File(name).nameWithoutExtension` (`:1150`). **Quirk (Confirmed, smali):** the MIME branch includes the dot and the generator always inserts another, so a blank extension yields `name..jpg`, and an unknown MIME yields `name.` (trailing dot).
+5. Unique name: `psW.KN(stem, ext)` returns `sequence { yield("$stem.$ext"); for (i in 1..Int.MAX_VALUE) yield("${stem}_$i.$ext") }` (`apktool/smali_classes8/LM/psW.smali:44-58`; generator body `apktool/smali_classes8/LM/psW$j.smali:146-245`, loop bound `0x7fffffff` at `:234`). The caller takes the first candidate not in `usedNames`, adds it to `usedNames`, and records `uri → ProjectDependency(info, name)`. If the sequence ran out it would throw `NoSuchElementException("Sequence contains no element matching the predicate.")` (`iwV.smali:1154-1218`). **Confirmed (smali)**
 6. The result maps each URI to `ProjectDependency (C2021n)(info, filename)`.
 
 **Write `WPU(resolver, targetFile, sizeCb, progressCb)`** (`:489-846`):
@@ -475,7 +475,32 @@ Extension classes (`:56-62`): video `{mp4, mov, mpg, mpeg, 3gp, 3gpp}`, image `{
 ### 5.5 Media housekeeping
 
 - `cleanUnusedInternalMedia (psW.m7126gh:210-263)`: parse every `projects/*.xml`, collect the scheme-specific part of each `am:` URI, and delete every file in `files/media` not referenced. It is called at startup (`td9/C17167Ml:74`). **Confirmed**
-- `MissingMediaResolver (p113LM/Dsr)`: `m7049O(holder, ctx)` runs `m7052nr(scene, ctx)` on IO, which JADX failed to decompile (2,466 instructions). It then sets the root scene on the main thread. Its strings ("Scene/fillVideo Not found: … replacementId=…", "Scene/fillImage …") and the `HI0.UGc {NotExist, Exist, Error}` enum show that it checks each fill image or video URI and swaps in replacement IDs. It is used by `EditActivity` and the template preview. **Inferred**
+- `MissingMediaResolver (p113LM/Dsr)`: `O(holder, ctx)` runs `nr(holder.rootScene, ctx)` on the IO dispatcher (`LM/Dsr$I28`), then `holder.setRootScene(result)` on `Dispatchers.Main.immediate` (`LM/Dsr$w6`) (`apktool/smali_classes2/LM/Dsr.smali:54-184`). Callers: `EditActivity$l3D`, `$s4`, `$c` and `TemplateImportPreviewActivity$Wre`. JADX failed on `nr`; the smali (`Dsr.smali:236-2983`) gives this algorithm. **Confirmed (smali)**
+
+  ```text
+  resolve(scene, ctx):
+    if !hasPermission(ctx, ReadVisualMedia): return scene          # XoT/fuX.ck → CHm.j$Ml.KN (:645-651)
+    status = {}  (Uri → UGc, memoised per call); updated = []; stack = []
+    visit(element, path):                                            # path = list of ancestor elements, outermost first
+      for kind in [VIDEO (type.hasFillVideo, fillVideo, MediaStore.Video), IMAGE (type.hasFillImage, fillImage, MediaStore.Images)]:
+        if element.type.hasFill<kind> && element.fillType == MEDIA && uri != null:
+          st = status.getOrPut(uri) { HI0/r.n(resolver, uri) }       # "sample:" scheme → Exist; IO error → Error
+          if st == NotExist:
+            id = query(<kind>.EXTERNAL_CONTENT_URI, ["_id"], "_display_name=?", [element.label]).firstOrNull()?.getLong(0)
+            log("Scene/fill<Video|Image> Not found: <uri> (<label>) replacementId=<id>")
+            if id != null:
+              e2 = element.copy(fill<kind> = <kind>.EXTERNAL_CONTENT_URI/<id>)
+              # rebuild ancestors from the inside out (reduceRight over path + e2)
+              top = (path + e2).reduceRight { parent, acc -> parent.copy(nestedScene = parent.nestedScene.copyUpdatingElement(acc)) }
+              updated += top
+          break after the VIDEO branch matched (an element is checked for video OR image, video first)
+      if element.type.hasNestedScene: stack.push(path + element, element.nestedScene)
+    for e in scene.elements: visit(e, [])
+    while (p = stack.removeLast()) != null: for e in p.scene.elements: visit(e, p.path)
+    return scene.copyUpdatingElements(updated)
+  ```
+
+  Notes (smali facts, consequences **Inferred**): the replacement is matched by the element **label** against MediaStore `_display_name`, first row only; `Exist` and `Error` leave the element untouched. `path` holds the *original* ancestor elements, so if two media inside the same group are both repaired, two different rebuilt copies of the same top-level element are added to `updated`, and `copyUpdatingElements` keeps only one of them (the last). A rebuild should apply repairs cumulatively.
 
 ---
 
@@ -598,7 +623,7 @@ Writing the Firestore doc is not visible in the client. The server presumably mi
 | `DownloadFromCloud (C8223eO)` | Downloads `projectfiles.zip` to `cache/cloud/import_<ms>.tmp` (`:597`). Target ID: with overwrite and an existing link → that local ID; otherwise a new UUID (old link dropped), with `" [1]"` added when a link existed. Runs `qYU.m7155X` (`:108`), then `link(...)` and `cloudSyncTimeMillis[localId] = xml.lastModified` (`:459-460`). Errors: `VideoResolutionTooHighError(w,h,maxRes)`, `DeserializationError` (malformed), `MissingCloudProjectError`, `InternetConnectionError`, `CloudStorageLimitReached` and `Error(throwable)` (`Dsr.java`). | Confirmed |
 | `DeleteFromCloud (C8212C)` | Deletes `thumb-med.jpg`, `meta.json` and `projectfiles.zip` in parallel, unlinks, and returns whether the zip delete succeeded (`:212-232`) | Confirmed |
 | `LinkLocalAndCloud (UGc)` | Keeps `cloudToLocalIdMap[cloudId] = "<uid>?<localId>"` and `cloudSyncTimeMillis`. `status(uid)` builds `localId → {SYNCED, OUT_OF_SYNC}` for linked projects (sync means `xml.lastModified == cloudSyncTimeMillis[id]`, `okd/EnumC16242n:38`), `NOT_UPLOADED` for local-only and `NOT_DOWNLOADED` for cloud-only. Stale links are pruned on lookup. Local IDs are read from `pcache.json` (`:44-175`). | Confirmed |
-| `CloudUploadInterruptions (fuX)` | `register(uid,pid)` stores `unfinishedCloudUploadTimestamps["uid?pid"] = nowSeconds`, `unregister` removes it, and `cleanUp(uid)` deletes the cloud files of stale entries through `DeleteFromCloud` (`:121-133`; the body of `m52104J2` was not decompiled). | Confirmed / Inferred |
+| `CloudUploadInterruptions (fuX)` | Interface `wtO/n` has only two methods. `rl(uid, pid)` (register) logs `"registerUploadInterrupted: <pid>"` and stores `unfinishedCloudUploadTimestamps["uid?pid"] = Timestamp.now().seconds` (`apktool/smali_classes8/com/alightcreative/backup/domain/usecases/internal/fuX.smali:688-743`). `UploadToCloud (Ml)` calls it from its `finally` block whenever its in-flight project-id field `Ml.xMQ` is still non-null, then clears the field (`internal/Ml.smali:3465-3560`). There is **no public unregister**. Removal happens only inside the cleanup pass. `n(uid, delayMs)` (cleanUp): returns at once if `uid == null` or there is no active network (`XoT/fuX.Ik` → `ConnectivityManager.activeNetworkInfo.isConnectedOrConnecting`). Otherwise it runs pass `J2(uid, keys)` over a snapshot of the map's key set, and when `delayMs != null` it `delay(delayMs)`s and runs a second pass over the same key snapshot (`fuX.smali:468-686`; the only caller, `l/CN3$w6`, passes 1000 ms). Pass `J2` (the method JADX failed on): for each key split on `"?"`, skip if `key[0] != uid`; call `DeleteFromCloud(uid, pid)`; on `Success(true)` remove the entry (log `"unregisterUploadInterrupted: <pid>"`); on `Success(false)` remove it only if `now − storedSeconds > 60`; on `Failure` keep the entry, but rethrow if the error is a `CancellationException` (`fuX.smali:41-358`). | Confirmed (smali) |
 | `GetCloudProjects (l3D)` | Firestore listener → `List<ProjectInfo.Cloud>`. Docs with empty `projects` are skipped (`:44-111`). | Confirmed |
 | `C8230s4`, `C8222c`, `C8232z` | Allowed-storage and IAP-gated quota helpers. `C8232z` holds one encrypted constant. | Inferred |
 
@@ -649,5 +674,5 @@ All rows are **Confirmed**.
 3. What are the exact defaults of `newProjectAspect` (4 chars), `drawingTool` (3), `thumbBounds` (7), `colorTab` (5), `acctTestMode` (6), `recentMediaSize` (1), `verifiedPurchaseUid` (1), the 13 `colorSelector` swatches, and the `drawingColor` int? Only the lengths are known; recover them at runtime.
 4. `amPackageVersion` inputs (`str21`, `i32` in `gIX/AbstractC14533QJ:3249-3281`) are not traced, so the exact format is unknown.
 5. Does the export-cache pruner really delete "kept" entries, or was a `continue` lost in decompilation (§9)?
-6. `MissingMediaResolver (p113LM/Dsr.m7052nr)` and `CloudUploadInterruptions.m52104J2` were not decompiled by JADX. Use a bytecode-level view (smali, `rea inspect-android-method`) to confirm their logic.
+6. ~~`MissingMediaResolver (p113LM/Dsr.m7052nr)` and `CloudUploadInterruptions.m52104J2`~~ **Resolved (smali)**: see §5.5 (missing-media resolver), §5.2 (unique-name generator) and §8.2 (`CloudUploadInterruptions`).
 7. Which `Persist` delegates have the in-memory cache flag set? Many pass compiler-generated locals whose values are not certain from JADX. Only the explicit `true` ones are listed.
