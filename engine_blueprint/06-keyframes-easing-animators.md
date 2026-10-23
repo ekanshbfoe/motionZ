@@ -244,10 +244,27 @@ All edits are **frame-quantized**: two times are "the same keyframe" if they map
 `smoothedVector2DAtTime(keyable, env)` (`KeyableKt.java:772-930`) turns a keyed `Vector2D` into a curved motion path:
 
 1. With fewer than 2 keyframes, return the first value with animators applied.
-2. Otherwise, build and cache (in a `WeakHashMap<Keyable, MotionPathInfo>`) an `android.graphics.Path` through the keyframes sorted by time. A keyframe flagged `Auto` becomes a **quadratic control point**: the path runs to the midpoint between neighbours and curves through the `Auto` point with `quadTo`. Plain keyframes are `lineTo` vertices. Alongside it, build a `KeyableFloat timeToLengthMap` mapping each segment end time (the midpoint time `t_i + (t_{i+1} - t_i)/2` when midpointed) to the cumulative arc length, carrying each keyframe's easing.
-3. Evaluate: `len = valueAtTime(timeToLengthMap, env.time)`; `pos = PathMeasure.getPosTan(len)`; apply animators.
+2. Otherwise, build and cache (in `KeyableKt.motionPathInfoCache`, a `WeakHashMap<Keyable, MotionPathInfo>`) an `android.graphics.Path` plus a `KeyableFloat timeToLengthMap` (initially keyed, empty). The keyframes are sorted by time. For each index `i` with `cur = k[i]`, `prev = k[i-1]` (or null) and `next = k[i+1]` (or null):
 
-The decompiled `when` on `Smoothing` around `:840-900` is garbled ("Code duplicated" JADX warnings), so the exact branch polarity above is **Inferred** from the geometry. **No readable caller** of `smoothedVector2DAtTime` exists, and `transform.location` is a `Vector3D`, so it is either dead code or called from a PairIP stub (**Unknown**).
+```
+if prev == null and next?.smoothing == Auto:            # first key, next is Auto
+    path.moveTo(cur.value);  map += Kf(0f, cur.time, cur.easing)
+elif next != null:
+    if prev == null:                                     # first key, next is None
+        path.moveTo(cur.value);  map += Kf(0f, cur.time, cur.easing)
+    target = (next.smoothing == None) ? next.value : (cur.value + next.value) / 2
+    if cur.smoothing == None: path.lineTo(target)
+    else /* Auto */:          path.quadTo(cur.value /*control*/, target)
+    tEnd   = (next.smoothing == None) ? next.time : cur.time + 0.5·(next.time - cur.time)
+    map += Kf(pathMeasure(path).length, tEnd, cur.easing)
+elif prev != null:                                       # last key
+    path.lineTo(cur.value);  map += Kf(pathMeasure(path).length, cur.time, cur.easing)
+```
+
+   So an `Auto` keyframe is never passed through: it is the **control point** of a `quadTo` whose end point is the midpoint between it and the next keyframe (or the next keyframe itself if that one is `None`). The path always ends with a straight `lineTo` to the last keyframe, even if the last keyframe is `Auto`. The first-key `Auto` case only adds the `moveTo`; the curve towards the midpoint is added by the next iteration. Each map keyframe carries `cur.easing` (smoothing defaulted to `None`), and the time mapping is cumulative arc length at segment end. Length is measured with the shared `scratchPathMeasure` (`forceClosed = false`). A `when` on a smoothing value that is neither `None` (mapping 1) nor `Auto` (mapping 2) throws `NoWhenBranchMatchedException`. **Confirmed (smali)**: `apktool/smali_classes3/com/alightcreative/app/motion/scene/KeyableKt.smali:4912-5585`; helpers `d.j.mUb`=`moveTo`, `d.j.xMQ`=`lineTo`, `d.j.gh(path, c, e)`=`quadTo(c.x, c.y, e.x, e.y)` (`apktool/smali_classes5/d/j.smali:253, 289, 508`); `Smoothing` mapping None→1, Auto→2 (`KeyableKt$WhenMappings.smali`).
+3. Evaluate: `len = valueAtTime(timeToLengthMap, env.time)` (so the keyframe easing shapes speed along the path); `MotionPathInfo.pathMeasure.getPosTan(len, posAry, tanAry)`; result `Vector2D(pos[0], pos[1])` (the tangent is ignored); then apply every animator in order. **Confirmed (smali).**
+
+The earlier text described the `Auto` point as something the path "curves through"; the smali shows it is an off-curve control point, which this section now reflects. **No caller** of `smoothedVector2DAtTime` exists anywhere in the smali (only `KeyableKt` and its own `sortedBy` comparator reference it), and `transform.location` is a `Vector3D`. It is dead code unless a PairIP stub calls it (**Unknown**; PairIP cannot be recovered statically).
 
 ### 3.6 Serialization recap (`scene/KeyableSerializerKt.java:40-200`)
 
@@ -518,7 +535,27 @@ The code writes this as `v0 + f5·(sqrt(v0² - 4·(f5/2)·(s0 - s)) - v0)/(2·(f
 
 Inputs: `speedMap`, `inTime` (ns), element duration `D` (ns, at least 1 ms), sampling interval 50 ms (`EASYING_SAMPLING_INTERVAL_MILLIS`), maximum 250 intervals (`EASYING_SAMPLING_MAX_INTERVALS`).
 
-1. `interpolatedKeyframes(...)` (a coroutine sequence; JADX failed to decompile its body, `:46-106`) yields the original keyframes flagged `isOriginal = true`, plus synthetic keyframes sampled every ≤ 50 ms (≤ 250 per segment) inside Bézier-eased segments so the piecewise-linear engine approximates the curve (**Inferred** from names and parameters).
+1. `interpolatedKeyframes(speedMap, maxSamplingIntervalDuration, maxSamplingIntervals)` is `sequence { … }.toList()`. The body is the coroutine `TimeMappingKt$interpolatedKeyframes$1.invokeSuspend`, which JADX could not decompile. `toTimeMapping` passes `maxSamplingIntervalDuration = (float)` of the raw `FMSourceDuration` long, i.e. 50 ms = 50 000 000 ns (`d2n.j$j.t(ms)` multiplies by `0xf4240`), and `maxSamplingIntervals = 250` (the `$default` bridge supplies `50` ms and `0xfa`). **Confirmed (smali)**:
+
+```
+ks = speedMap.keyframes.sortedBy { it.time }          # times are source ns
+if ks.isEmpty(): return
+prev = ks[0];  yield IK(prev.coercedAtLeastToMinSpeed, isOriginal = true)
+for next in ks[1..]:
+    if next.easing !is LinearEasing:                    # easing of the arriving key
+        span = next.time - prev.time
+        n    = min(ceil(span / 5e7f).toInt(), 250)
+        step = span / n
+        t    = prev.time + step
+        repeat(n - 1):                                   # interior samples only
+            v = speedMap.valueAtTime(t)                  # full eased evaluation
+            yield IK(Keyframe(v, t /*Linear, None*/).coercedAtLeastToMinSpeed, isOriginal = false)
+            t += step
+    yield IK(next, isOriginal = true)                   # NOT coerced
+    prev = next
+```
+
+   `coercedAtLeastToMinSpeed` replaces a value `< 0.001` with `0.001` (`TimeMappingKt.smali:80-170`). Only the first original keyframe and the synthetic samples are coerced; later original keyframes are yielded as is. A segment whose arriving keyframe is linear gets no samples. A zero-length segment gives `n = 0` and no samples. Sources: `apktool/smali_classes8/com/alightcreative/app/motion/scene/timemapping/TimeMappingKt$interpolatedKeyframes$1.smali:404-785`; caller and defaults `apktool/smali_classes2/com/alightcreative/app/motion/scene/timemapping/TimeMappingKt.smali:227-256, 427-437, 800-852`. The kotlin metadata names the constants `EASYING_SAMPLING_INTERVAL_MILLIS` and `EASYING_SAMPLING_MAX_INTERVALS`.
 2. Find the timeline offset of `inTime`. If keyframes precede it, sum `itemDurationBetween` back from `inTime` and negate it; otherwise use `itemDurationBetween((speed(inTime), inTime), first)`. Here `itemDurationBetween(k1, k2) = 2·(s2 - s1)/(v1 + v2)` is the timeline time to traverse a linear speed segment (`:133-144`).
 3. Walk the keyframes accumulating timeline time `T`. Emit speed points `T → v` and, for original keyframes, an output keyframe with `time = T/D` (element-local fraction).
 4. Return `TimeMapping(itemKeyable = KeyableFloat(keyed, outputKeyframes), speedFunction = FMSpeedFunction(points, LINEAR))`.
@@ -593,8 +630,8 @@ The Fellini speed library (`jadx/sources/H7v/`, package `com.bendingspoons.felli
 ## Open questions
 
 1. Bodies of the `TimeKt` stubs: exact rounding of `frameNumberFromTime`, `roundToFrame*` and the PTS variants (**Inferred** in §2.1).
-2. `TimeMappingKt.interpolatedKeyframes` failed to decompile; the sampling rule for Bézier speed segments is **Inferred**.
-3. How `Location`-category Vector2D animators apply to `Vector3D` location, and whether `smoothedVector2DAtTime` (`Smoothing.Auto`) is reachable at all.
-4. Branch polarity of the `Smoothing` `when` blocks in `smoothedVector2DAtTime` (JADX duplicated code).
+2. ~~`TimeMappingKt.interpolatedKeyframes` sampling rule~~: resolved from smali (§8.3).
+3. How `Location`-category Vector2D animators apply to `Vector3D` location. `smoothedVector2DAtTime` has no smali caller, so it is reachable only through a PairIP stub, if at all.
+4. ~~Branch polarity of the `Smoothing` `when` blocks~~: resolved from smali (§3.5).
 5. Whether `sceneTimeToMediaTimeMicros`/`Nanos` adding unscaled `inTime` is an actual bug or the callers compensate.
 6. `Scene.reTimingAdaptFrameRate` is unused by `retimeNestedScene`; it may affect the fps boost in a stubbed path.
