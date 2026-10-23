@@ -1,0 +1,70 @@
+// Builds the Rust engine (engine/crates/mz-ffi) with cargo-ndk and packages libmz_ffi.so per ABI.
+
+group 'app.motionz.engine_native'
+version '1.0'
+
+buildscript {
+    repositories {
+        google()
+        mavenCentral()
+    }
+    dependencies {
+        classpath 'com.android.tools.build:gradle:8.7.0'
+    }
+}
+
+rootProject.allprojects {
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+apply plugin: 'com.android.library'
+
+def engineDir = file("${projectDir}/../../../engine")
+def abis = ['arm64-v8a', 'armeabi-v7a', 'x86_64']
+def cargo = System.getenv('CARGO') ?: 'cargo'
+
+android {
+    namespace 'app.motionz.engine_native'
+    compileSdkVersion 36
+    ndkVersion android.ndkVersion
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    defaultConfig {
+        minSdkVersion 26
+    }
+
+    sourceSets {
+        debug.jniLibs.srcDirs += "${buildDir}/rustJniLibs/debug"
+        release.jniLibs.srcDirs += "${buildDir}/rustJniLibs/release"
+        profile.jniLibs.srcDirs += "${buildDir}/rustJniLibs/release"
+    }
+
+    buildTypes {
+        profile { initWith release }
+    }
+}
+
+['debug', 'release'].each { profile ->
+    def task = tasks.register("cargoNdkBuild${profile.capitalize()}", Exec) {
+        description = "Builds libmz_ffi.so (${profile}) for ${abis.join(', ')} with cargo-ndk."
+        workingDir engineDir
+        inputs.dir("${engineDir}/crates")
+        inputs.file("${engineDir}/Cargo.toml")
+        outputs.dir("${buildDir}/rustJniLibs/${profile}")
+        environment 'ANDROID_NDK_HOME', android.ndkDirectory.absolutePath
+        def args = [cargo, 'ndk', '--platform', '26', '-o', "${buildDir}/rustJniLibs/${profile}"]
+        abis.each { args += ['-t', it] }
+        args += ['build', '-p', 'mz-ffi']
+        if (profile == 'release') args += ['--release']
+        commandLine args
+    }
+    def variants = profile == 'release' ? ['Release', 'Profile'] : ['Debug']
+    tasks.matching { t -> variants.any { t.name == "merge${it}JniLibFolders" } }.configureEach { dependsOn task }
+}
