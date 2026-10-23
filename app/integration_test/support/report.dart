@@ -10,6 +10,7 @@ class Report {
   static Object? _jsonable(Object? v) => switch (v) {
         BigInt b => b.toInt(),
         List<Object?> l => l.map(_jsonable).toList(),
+        Map<Object?, Object?> m => {for (final e in m.entries) '${e.key}': _jsonable(e.value)},
         _ => v,
       };
 
