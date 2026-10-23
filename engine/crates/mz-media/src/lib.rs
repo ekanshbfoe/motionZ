@@ -4,6 +4,7 @@
 //! NDK decoders build only for Android.
 
 mod info;
+pub mod proxy;
 pub mod select;
 pub mod yuv;
 
