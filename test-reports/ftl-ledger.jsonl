@@ -2,3 +2,5 @@
 {"day": "2026-10-22", "exit": 0, "form": "VIRTUAL", "matrix": "smoke", "model": "MediumPhone.arm", "results_dir": "motionz/20261023-060816-smoke", "version": "35"}
 {"day": "2026-10-23", "exit": 10, "form": "VIRTUAL", "matrix": "smoke", "model": "MediumPhone.arm", "results_dir": "motionz/20261023-065703-smoke", "version": "26"}
 {"day": "2026-10-23", "exit": 10, "form": "VIRTUAL", "matrix": "smoke", "model": "MediumPhone.arm", "results_dir": "motionz/20261023-065703-smoke", "version": "35"}
+{"day": "2026-10-23", "exit": 10, "form": "VIRTUAL", "matrix": "smoke", "model": "MediumPhone.arm", "results_dir": "motionz/20261023-071658-smoke", "version": "26"}
+{"day": "2026-10-23", "exit": 10, "form": "VIRTUAL", "matrix": "smoke", "model": "MediumPhone.arm", "results_dir": "motionz/20261023-071658-smoke", "version": "35"}
