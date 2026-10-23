@@ -14,6 +14,15 @@ pub struct ExportSummary {
     pub media_errors: Vec<String>,
 }
 
+pub struct VideoProbe {
+    pub width: u32,
+    pub height: u32,
+    pub rotation: u32,
+    pub duration_ms: i64,
+    pub mime: String,
+    pub hdr: bool,
+}
+
 pub struct PtsSummary {
     pub frames: u32,
     pub expected_frames: u32,
@@ -38,8 +47,29 @@ mod imp {
     use mz_render::{NoImages, RenderRequest, Renderer};
     use mz_time::FrameRate;
 
-    use super::{ExportSummary, PtsSummary};
+    use super::{ExportSummary, PtsSummary, VideoProbe};
     use crate::demo::demo_document;
+    use mz_export::android::make_proxy;
+
+    pub fn proxy(src: &str, dst: &str, short_side: u32) -> Result<ExportSummary> {
+        Ok(summary(
+            make_proxy(Path::new(src), Path::new(dst), short_side, |_, _| true)
+                .map_err(|e| anyhow!("{e}"))?,
+        ))
+    }
+
+    pub fn probe(path: &str) -> Result<VideoProbe> {
+        let info = mz_media::android::probe(Path::new(path)).map_err(|e| anyhow!("{e}"))?;
+        let v = info.video().ok_or_else(|| anyhow!("no video track"))?;
+        Ok(VideoProbe {
+            width: v.width,
+            height: v.height,
+            rotation: v.rotation as u32,
+            duration_ms: info.duration_us / 1000,
+            mime: v.mime.clone(),
+            hdr: v.hdr,
+        })
+    }
 
     fn summary(r: ExportReport) -> ExportSummary {
         ExportSummary {
@@ -136,8 +166,14 @@ mod imp {
 mod imp {
     use anyhow::{bail, Result};
 
-    use super::{ExportSummary, PtsSummary};
+    use super::{ExportSummary, PtsSummary, VideoProbe};
 
+    pub fn proxy(_: &str, _: &str, _: u32) -> Result<ExportSummary> {
+        bail!("proxies need Android's codecs")
+    }
+    pub fn probe(_: &str) -> Result<VideoProbe> {
+        bail!("probing needs Android's media framework")
+    }
     pub fn export_demo(_: &str, _: u32, _: u32, _: u32, _: i64) -> Result<ExportSummary> {
         bail!("export needs Android's codecs")
     }
@@ -188,4 +224,14 @@ pub fn compare_demo_export(
     times_ms: Vec<f64>,
 ) -> Result<Vec<f64>> {
     imp::compare_demo_export(&path, width, height, times_ms)
+}
+
+/// Transcodes `src_path` into a preview proxy with the given short side.
+pub fn make_proxy(src_path: String, dst_path: String, short_side: u32) -> Result<ExportSummary> {
+    imp::proxy(&src_path, &dst_path, short_side)
+}
+
+/// Size, rotation, duration and codec of a video file.
+pub fn probe_video(path: String) -> Result<VideoProbe> {
+    imp::probe(&path)
 }

@@ -57,6 +57,21 @@ Future<Float64List> compareDemoExport({
   timesMs: timesMs,
 );
 
+/// Transcodes `src_path` into a preview proxy with the given short side.
+Future<ExportSummary> makeProxy({
+  required String srcPath,
+  required String dstPath,
+  required int shortSide,
+}) => RustLib.instance.api.crateApiMediaMakeProxy(
+  srcPath: srcPath,
+  dstPath: dstPath,
+  shortSide: shortSide,
+);
+
+/// Size, rotation, duration and codec of a video file.
+Future<VideoProbe> probeVideo({required String path}) =>
+    RustLib.instance.api.crateApiMediaProbeVideo(path: path);
+
 class ExportSummary {
   final int frames;
   final String encoder;
@@ -137,4 +152,43 @@ class PtsSummary {
           maxErrorUs == other.maxErrorUs &&
           monotonic == other.monotonic &&
           ok == other.ok;
+}
+
+class VideoProbe {
+  final int width;
+  final int height;
+  final int rotation;
+  final PlatformInt64 durationMs;
+  final String mime;
+  final bool hdr;
+
+  const VideoProbe({
+    required this.width,
+    required this.height,
+    required this.rotation,
+    required this.durationMs,
+    required this.mime,
+    required this.hdr,
+  });
+
+  @override
+  int get hashCode =>
+      width.hashCode ^
+      height.hashCode ^
+      rotation.hashCode ^
+      durationMs.hashCode ^
+      mime.hashCode ^
+      hdr.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is VideoProbe &&
+          runtimeType == other.runtimeType &&
+          width == other.width &&
+          height == other.height &&
+          rotation == other.rotation &&
+          durationMs == other.durationMs &&
+          mime == other.mime &&
+          hdr == other.hdr;
 }

@@ -803,6 +803,7 @@ dependencies = [
  "jni",
  "mz-export",
  "mz-gpu",
+ "mz-media",
  "mz-model",
  "mz-perf",
  "mz-player",

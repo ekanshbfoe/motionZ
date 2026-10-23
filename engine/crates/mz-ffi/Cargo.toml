@@ -24,6 +24,7 @@ mz-player = { path = "../mz-player" }
 mz-time = { path = "../mz-time" }
 
 [target.'cfg(target_os = "android")'.dependencies]
+mz-media = { path = "../mz-media" }
 jni = "0.21"
 ndk-sys = "0.6"
 
