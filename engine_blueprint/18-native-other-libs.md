@@ -8,7 +8,7 @@ This doc lists every `.so` shipped in the APK for both ABIs. For each library it
 |---|---|
 | Binaries | `apktool/lib/arm64-v8a/*.so`, `apktool/lib/armeabi-v7a/*.so` (16 libraries per ABI) |
 | Static inspection | `readelf -d` (SONAME and NEEDED), `nm -D` (exports and imports), `strings` |
-| Disassembly | Ghidra 12.1.4 headless on arm64 `libalight-giflib.so`, decompiling `GIFLibWrapper_newInstance`, `_writeGLFrame`, `_freeInstance`, `GIFEncoder::writeGLFrame`, `GIFEncoder::writeFrame`, the three `*Quantizer::quantizeBuffer` methods and `FixedPaletteBuilder::FixedPaletteBuilder` |
+| Disassembly | Ghidra 12.1.4 headless on arm64 `apktool/lib/arm64-v8a/libalight-giflib.so` (re-run for this revision: decompilation plus a call-site listing), decompiling `GIFLibWrapper_newInstance`, `_writeGLFrame`, `_freeInstance`, `GIFEncoder::writeGLFrame`, `GIFEncoder::writeFrame`, both `GIFEncoder::~GIFEncoder` variants, the three `*Quantizer::quantizeBuffer` methods, `NearestColorMapper::mapColors` and `FixedPaletteBuilder::FixedPaletteBuilder`. Addresses `@0x…` are Ghidra image addresses with base 0x100000, the same convention as [17](17-native-nanovg.md) (`nm -D` value = address − 0x100000, e.g. `Java_…_newInstance` is `0xb18f0` in `nm -D`) |
 | GIF Java side | `jadx/sources/com/alightcreative/giflib/GIFLibWrapper.java`, `jadx/sources/p223XK/C3553j.java`, `jadx/sources/p223XK/EnumC3554n.java`, `jadx/sources/p160Qk/g9s.java`, `jadx/sources/p160Qk/AbstractC2752Ew.java` |
 | Loaders | `jadx/sources/lfy/AbstractC15901j.java`, `jadx/sources/td9/psW.java:34-35`, `MainActivity.java:817-818`, Fresco `com/facebook/imagepipeline/nativecode/*`, `com/caoccao/javet/interop/loader/JavetLibLoader.java` |
 | Manifest | `apktool/AndroidManifest.xml`: `extractNativeLibs="false"`, so the libraries are loaded directly from the APK |
@@ -114,6 +114,24 @@ Toolchain: `Android (8490178, based on r450784d) clang version 14.0.6` (NDK r25c
 
 ### 2.4 Native flow (Ghidra, arm64)
 
+Function addresses (Ghidra image base 0x100000; all exported symbols, **Confirmed** by `nm -DC`):
+
+| Symbol | Address | Role |
+|---|---|---|
+| `Java_com_alightcreative_giflib_GIFLibWrapper_newInstance` | @0x1b18f0 | Builds quantizer + `GIFEncoder`, opens file |
+| `Java_com_alightcreative_giflib_GIFLibWrapper_freeInstance` | @0x1b1db8 | Calls vtable slot +8 (deleting destructor) |
+| `Java_com_alightcreative_giflib_GIFLibWrapper_writeGLFrame` | @0x1b1dd0 | Null-checks the handle, tail-calls `GIFEncoder::writeGLFrame` (@0x1b1ddc) |
+| `GIFEncoder::writeGLFrame(int)` | @0x1b1de4 | Readback, byte rotate, calls `writeFrame` (@0x1b2080) |
+| `GIFEncoder::writeFrame(int)` | @0x1b3150 | Quantize, screen desc, NETSCAPE, GCE, image desc, rows |
+| `GIFEncoder::~GIFEncoder()` (complete / deleting) | @0x1b30ac / @0x1b3100 | `EGifCloseFile` then delete the quantizer |
+| `FixedPaletteBuilder::FixedPaletteBuilder()` | @0x1b1bf4 | Builds the fixed 256-entry map (`MakeMapObject` @0x1b1c1c) |
+| `FixedPaletteBuilder::updatePalette` | @0x1b217c | 4-byte body (`ret`): no-op |
+| `NearestColorMapper::mapColors` | @0x1b21cc | Nearest-entry mapping for FixedPalette mode |
+| `GeneralQuantizer::quantizeBuffer` | @0x1b2418 | FixedPalette path: virtual `updatePalette` then `mapColors`, each in a `Profiler` scope |
+| `OctreeQuantizer::quantizeBuffer` | @0x1b28d0 | `pixOctreeColorQuant` call @0x1b28fc |
+| `MedianCutQuantizer::quantizeBuffer` | @0x1b2b6c | Exact path, then `pixMedianCutQuant` call @0x1b2ee8 |
+| giflib: `EGifSetGifVersion` / `EGifOpenFileName` / `EGifPutScreenDesc` / `EGifPutImageDesc` / `EGifPutLine` / `EGifPutExtension` / `EGifPutExtensionFirst` / `EGifPutExtensionLast` / `EGifCloseFile` / `MakeMapObject` | @0x1af558 / @0x1af384 / @0x1af5a4 / @0x1af938 / @0x1afd3c / @0x1b0190 / @0x1b02e8 / @0x1b04f4 / @0x1b0740 / @0x1b10e0 | Statically linked giflib 4.x |
+
 ```mermaid
 sequenceDiagram
   participant J as Java (Qk/g9s)
@@ -140,21 +158,21 @@ sequenceDiagram
 
 Details (all **Confirmed** from decompilation unless marked):
 
-- **`newInstance`:** builds a quantizer by id:
-  - `3` → `MedianCutQuantizer`: 256-entry `ColorMapObject`, an input `PIX` of `pixCreate(w, h, 32)`, and the dither flag stored.
-  - `2` → `OctreeQuantizer`: same layout, and the dither flag stored.
-  - `1` **and any other value** → `GeneralQuantizer`: a `FixedPaletteBuilder`, a `NearestColorMapper` (a 0x8008-byte zeroed object, probably a 15-bit colour lookup cache, **Inferred**), a `w*h*4` RGBA buffer and a `w*h` index buffer. Dither is ignored.
+- **`newInstance`** (@0x1b18f0): gets the path with JNI `GetStringUTFChars` (env vtable +0x548), then builds a quantizer by id:
+  - `3` → `MedianCutQuantizer` (`operator new(0x30)`): 256-entry `ColorMapObject` (`MakeMapObject(0x100, 0)` @0x1b19bc), an input `PIX` of `pixCreate(w, h, 32)`, and the dither flag stored.
+  - `2` → `OctreeQuantizer`: same layout (`MakeMapObject` @0x1b1a14 / @0x1b1a58, `pixCreate` @0x1b1a28 / @0x1b1a6c), and the dither flag stored.
+  - `1` **and any other value** → `GeneralQuantizer` (two code paths, each constructing `FixedPaletteBuilder` at @0x1b1970 and @0x1b1aa0): a `FixedPaletteBuilder`, a `NearestColorMapper` (a 0x8008-byte zeroed object, probably a 15-bit colour lookup cache, **Inferred**), a `w*h*4` RGBA buffer and a `w*h` index buffer. Dither is ignored.
 
-  Then it allocates the `GIFEncoder` with fields `{GifFileType*, headerWritten=false, width, height, loop, quantizer, dither, errorCode=0}`, calls `EGifSetGifVersion("89a")`, then `EGifOpenFileName(path, 0)` (no existence test, overwrites). If the open fails, `errorCode = 1`.
-- **`writeGLFrame`:** if `errorCode != 0` or there is no file, it returns silently. It logs a warning if `glGetError()` is already set, then reads the **currently bound framebuffer** with `glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE)` straight into the quantizer's input buffer. Each 32-bit pixel is rotated `x → (x >> 24) | (x << 8)`, which turns memory order R,G,B,A into A,R,G,B. If `glGetError()` fails after the read, `errorCode = 8`. Then it calls `writeFrame(delay)`. Each step is wrapped in a `Profiler` that logs `[Profile:…] ENDED x ms` at debug level.
-- **`writeFrame`:**
-  1. `quantizer->quantizeBuffer()`, then get the palette (`ColorMapObject`, 256 entries). Each palette entry is logged as `colorMap[i]=r,g,b` at debug level.
-  2. On the first frame: `EGifPutScreenDesc(w, h, ColorRes=8, Background=0, palette)` (the first frame's palette becomes the global colour table). Then `EGifPutExtensionFirst(0xFF, 11, "NETSCAPE2.0")` and `EGifPutExtensionLast(0xFF, 3, {0x01, loop & 0xFF, loop >> 8})`. Errors set `errorCode` to 4, 2 or 3.
-  3. Graphic Control Extension (`0xF9`, 4 bytes): `packed = 0x05` (disposal method 1 "do not dispose", transparency flag set), delay little-endian, **transparent index 255**. An error sets 6.
-  4. `EGifPutImageDesc(0, 0, w, h, Interlace=false, palette)`: every frame repeats its palette as a **local colour table**. An error sets 5.
-  5. Writes rows from the bottom of the index buffer upwards (`EGifPutLine(row_ptr, w)` with `row_ptr` starting at row h−1 and stepping by −stride). This undoes GL's bottom-left origin. An error sets 7.
+  Then it allocates the `GIFEncoder` with fields `{GifFileType*, headerWritten=false, width, height, loop, quantizer, dither, errorCode=0}`, calls `EGifSetGifVersion("89a")` (call @0x1b1b64), then `EGifOpenFileName(path, 0)` (call @0x1b1b70; no existence test, overwrites). If the open fails, `errorCode = 1`.
+- **`writeGLFrame`** (@0x1b1de4): if `errorCode != 0` (field +0x28) or there is no file (field +0x8), it returns silently. It logs a warning (`"writeGLFrame: OpenGL already in error state (err=0x%08X)"`, tag `GIFLibJNI`) if `glGetError()` (@0x1b1e30) is already set, then reads the **currently bound framebuffer** with `glReadPixels(0, 0, w, h, GL_RGBA=0x1908, GL_UNSIGNED_BYTE=0x1401)` (call @0x1b1e94) straight into the quantizer's input buffer (quantizer vtable +0x10 = `getInputBufferPointer`). Each 32-bit pixel is rotated `x → (x >> 24) | (x << 8)`, which turns memory order R,G,B,A into A,R,G,B. If `glGetError()` (@0x1b204c) fails after the read, it logs `"writeGLFrame: glReadPixels failed (err=0x%08X)"` and sets `errorCode = 8`. Then it calls `writeFrame(delay)` (@0x1b2080). Each step (`writeGLFrame`, `readPixels`, `convertByteOrder`) is wrapped in a `Profiler` that logs `[Profile:…] ENDED x ms` at debug level (tag `Profiler`).
+- **`writeFrame`** (@0x1b3150):
+  1. `quantizer->quantizeBuffer()` (virtual call), then get the palette (`ColorMapObject`, 256 entries). Each palette entry is logged as `colorMap[i]=r,g,b` at debug level.
+  2. On the first frame: `EGifPutScreenDesc(w, h, ColorRes=8, Background=0, palette)` (call @0x1b345c; the first frame's palette becomes the global colour table). Then `EGifPutExtensionFirst(0xFF, 11, "NETSCAPE2.0")` (@0x1b3478) and `EGifPutExtensionLast(0xFF, 3, {0x01, loop & 0xFF, loop >> 8})` (@0x1b34a0). Errors set `errorCode` to 4, 2 or 3.
+  3. Graphic Control Extension (`0xF9`, 4 bytes): `packed = 0x05` (disposal method 1 "do not dispose", transparency flag set), delay little-endian, **transparent index 255** (`EGifPutExtension(gif, 0xF9, 4, {5, delay lo, delay hi, 0xFF})`, call @0x1b3308). An error sets 6.
+  4. `EGifPutImageDesc(0, 0, w, h, Interlace=false, palette)` (call @0x1b3328): every frame repeats its palette as a **local colour table**. An error sets 5.
+  5. Writes rows from the bottom of the index buffer upwards (`EGifPutLine(row_ptr, w)`, call @0x1b3420, with `row_ptr` starting at row h−1 and stepping by −stride; pointer and stride come from quantizer vtable +0x20 `getOutputBufferPointer` and +0x30 `getOutputBufferStride`). This undoes GL's bottom-left origin. An error sets 7.
   6. Frames are always full-canvas. There is no frame differencing or cropping.
-- **`freeInstance`:** calls the virtual deleting destructor. Closing the giflib file (`EGifCloseFile` writes the `;` trailer) is expected there (**Inferred**: the destructor was not decompiled).
+- **`freeInstance`** (@0x1b1db8): calls the virtual deleting destructor (vtable slot +8). The destructor `GIFEncoder::~GIFEncoder` (@0x1b3100, deleting; @0x1b30ac, complete) calls `EGifCloseFile(file)` **unconditionally** (call @0x1b3124 / @0x1b30d0; writes the `;` trailer), then deletes the quantizer through its virtual destructor, then frees the object. **Confirmed** (this revision's decompilation; previously Inferred).
 
 Errors never reach Java. Once `errorCode` is non-zero, every later call is a no-op and the file is left truncated.
 
@@ -162,9 +180,9 @@ Errors never reach Java. Once `errorCode` is non-zero, every later call is a no-
 
 | Quantizer | Algorithm | Colours | Dither |
 |---|---|---|---|
-| `MedianCutQuantizer` (**used**) | **Exact path first:** scans pixels and collects unique RGB triples. If there are 256 or fewer, the palette is exactly those colours and each pixel is written by palette lookup into an 8-bit `PIX` (logs `checkSimple: colorCount=…, tooManyColors=…`, `simpleQuant success=…`). Otherwise `pixMedianCutQuant(pix, dither)` and the Leptonica colormap is copied into the GIF map. | up to 256 | Leptonica Floyd–Steinberg when the flag is set (the app passes false) |
-| `OctreeQuantizer` | `pixOctreeColorQuant(pix, 240, dither)` | 240 | flag |
-| `GeneralQuantizer` (FixedPalette) | `FixedPaletteBuilder` builds a fixed map once: the 6×6×6 web-safe cube (0x00, 0x33, …, 0xFF; 216 entries), a grey ramp (… 0x29, 0x31, 0x39 … 0xF6, 0xFF) and zero padding up to 256. `updatePalette` is a no-op. `NearestColorMapper::mapColors` maps each pixel to the nearest entry. | 256 fixed | none |
+| `MedianCutQuantizer` (**used**, `quantizeBuffer` @0x1b2b6c) | **Exact path first:** scans pixels and collects unique RGB triples. If there are 256 or fewer, the palette is exactly those colours and each pixel is written by palette lookup into an 8-bit `PIX` (logs `checkSimple: colorCount=…, tooManyColors=…`, `simpleQuant success=…`). Otherwise `pixMedianCutQuant(pix, dither)` (call @0x1b2ee8; exact-path `pixCreate` @0x1b2d74, `pixSetPixel` @0x1b2e68) and the Leptonica colormap is copied into the GIF map. | up to 256 | Leptonica Floyd–Steinberg when the flag is set (the app passes false) |
+| `OctreeQuantizer` (`quantizeBuffer` @0x1b28d0) | `pixOctreeColorQuant(pix, 0xF0 = 240, dither)` (call @0x1b28fc) | 240 | flag |
+| `GeneralQuantizer` (FixedPalette, `quantizeBuffer` @0x1b2418; builder ctor @0x1b1bf4; `NearestColorMapper::mapColors` @0x1b21cc) | `FixedPaletteBuilder` builds a fixed map once: the 6×6×6 web-safe cube (0x00, 0x33, …, 0xFF; 216 entries), a grey ramp (… 0x29, 0x31, 0x39 … 0xF6, 0xFF) and zero padding up to 256. `updatePalette` (@0x1b217c, a single `ret`) is a no-op. `NearestColorMapper::mapColors` maps each pixel to the nearest entry. | 256 fixed | none |
 
 **Transparency quirk (Inferred):** the GCE always marks index 255 transparent. When median cut produces 256 colours, or when the exact path finds exactly 256 unique colours, whatever colour sits at index 255 shows as transparent in viewers. With disposal 1 that shows through to the previous frame. GIF export ignores alpha: the readback alpha byte is never consulted when building the palette or the indices. A rebuild should cap the palette at 255 colours and reserve one index for transparency, or clear the transparency flag.
 
@@ -172,10 +190,10 @@ Errors never reach Java. Once `errorCode` is non-zero, every later call is a no-
 
 | Aspect | This build | Upstream giflib 5.x (current) |
 |---|---|---|
-| Open | `EGifOpenFileName(name, TestExistence)`, two arguments; errors via the global `_GifError`/`GifLastError()` | `EGifOpenFileName(name, TestExistence, int *Error)` |
-| Version | `EGifSetGifVersion(const char*)` global (`"89a"`) | `EGifSetGifVersion(GifFileType*, bool)` |
-| Colour map | `MakeMapObject` | `GifMakeMapObject` |
-| GCE helpers | none (raw 4-byte `EGifPutExtension`) | `EGifGCBToExtension`, `EGifPutExtensionLeader/Block/Trailer` |
+| Open | `EGifOpenFileName(name, TestExistence)`, two arguments (call @0x1b1b70 passes `(path, 0)`); errors via the global `_GifError`/`GifLastError()` | `EGifOpenFileName(name, TestExistence, int *Error)` |
+| Version | `EGifSetGifVersion(const char*)` global (`"89a"`, call @0x1b1b64 with a single pointer argument) | `EGifSetGifVersion(GifFileType*, bool)` |
+| Colour map | `MakeMapObject` (@0x1b10e0) | `GifMakeMapObject` |
+| GCE helpers | none (raw 4-byte `EGifPutExtension`, call @0x1b3308) | `EGifGCBToExtension`, `EGifPutExtensionLeader/Block/Trailer` |
 | Verdict | **giflib 4.2.x** API (`GifErrorString` was added in 4.2; `GifLastError` was removed in 5.0). **Confirmed** from the decompiled call shapes and exports | — |
 
 The GIF stream produced is plain GIF89a: one global table, local tables per frame, LZW via giflib, no interlace, no comments.
@@ -203,7 +221,7 @@ The GIF stream produced is plain GIF89a: one global table, local tables per fram
 
 ## Open questions
 
-1. Exact Leptonica version (the version string is formatted at runtime), and whether the `GIFEncoder` destructor calls `EGifCloseFile` on every path, including after `errorCode` is set.
+1. Exact Leptonica version (the version string is formatted at runtime). (Resolved: the `GIFEncoder` destructor calls `EGifCloseFile` on every path, including after `errorCode` is set, @0x1b30ac/@0x1b3100; a stream left after an error is closed but incomplete.)
 2. Whether `NearestColorMapper` uses its 32 KiB table as an RGB555 cache (only relevant to the unused FixedPalette mode).
 3. Why the `newInstance` loop parameter is passed as `int` but written as 16-bit. Values above 65535 would wrap. The app always passes 0.
 4. Whether any remote-config path selects Octree, FixedPalette or dithering. No Java caller other than `Qk/g9s` constructs `XK/C3553j`.
