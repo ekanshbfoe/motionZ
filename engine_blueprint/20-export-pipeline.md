@@ -603,5 +603,5 @@ Base bundle `m9910Uo(params)` (`:2822`): `content_type = format.name()`, `fphs`,
 2. `SceneKt.checkCanExport` (PairIP): the precise thresholds for `ContentTooHeavy` and `ContentResTooHigh`.
 3. The body of `p119Lv/AbstractC2089n.fuX` (PairIP): whether it logs adjusted settings, whether `allowRotation` is always true, and how audio-only or silent scenes are handled (no audio track vs a silent AAC track).
 4. Meaning of `ExportInfo` fields `n` and `KN`.
-5. GIF native details (global vs local palette, transparency index, disposal method, loop extension). Disassemble `libalight-giflib.so` (`Java_com_alightcreative_giflib_GIFLibWrapper_writeGLFrame`).
+5. ~~GIF native details (global vs local palette, transparency index, disposal method, loop extension).~~ **Resolved:** answered by the Ghidra pass in [18 §2.4](18-native-other-libs.md) (median-cut quantizer, no dither, infinite loop, index 255 transparent, delay shifted by one frame).
 6. Which menu ids map to `ExportFlow` with `extension = "jpg"`/`"zip"` (the call sites are in PairIP `EditActivity.mo11925E2`).
