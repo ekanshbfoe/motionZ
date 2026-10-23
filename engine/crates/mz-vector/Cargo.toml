@@ -1,0 +1,15 @@
+[package]
+name = "mz-vector"
+description = "Vector geometry: shape paths, the parametric shape library, fill and stroke tessellation."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+lyon = "1.0"
+mz-model = { path = "../mz-model" }
+
+[dev-dependencies]
+proptest = "1"
