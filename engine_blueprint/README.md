@@ -59,3 +59,9 @@ An architectural audit of **Ultra Motion 6.6.6**, a modded build of Alight Motio
 ### Wave 7: synthesis
 - [x] [25-end-to-end-flows.md](25-end-to-end-flows.md)
 - [x] [26-rebuild-blueprint.md](26-rebuild-blueprint.md)
+
+## Verification status (2026-10-23)
+
+- **Docs:** 29 Markdown files (README, 00 glossary, 01–26, 99 roadblocks), 17,608 lines in total.
+- **Citation check:** all 1,471 inter-doc links resolve to an existing file; all 66 `#anchor` links match a GitHub-style heading slug; every `§x` in a link label (1,094 labelled links) resolves to a heading in the target doc. 2,752 cited source paths (`jadx/sources/…`, `apktool/…`, smali and shorthand such as `scene/X.java`, `p484z/Foo.java`), 2,101 of them with `:line` numbers, were checked against `analysis/ultra-motion-6.6.6/`. Fixed: 3 line ranges past end of file (docs 12, 14, 19) and 1 link label naming a non-heading (doc 26). Not checkable by design: Kotlin source names from `SourceDebugExtension` (`*.kt`, with original-source line numbers), backend URLs, on-device paths and schematic patterns.
+- **Roadblocks:** 83 rows in the consolidated [99-roadblocks.md](99-roadblocks.md#master-table): 16 Resolved-smali, 7 Resolved-other, 25 Partial, 28 Unrecoverable-static, 7 Needs-runtime-check (cause × status matrix in [99](99-roadblocks.md#summary-by-cause--status)).
