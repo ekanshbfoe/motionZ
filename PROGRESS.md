@@ -10,9 +10,13 @@ Updated at the end of every work session (PLAN.md §0).
 | P2 Testing pipeline | ✓ 2026-10-23 | ✓ smoke (2 virtual) | Test Lab runner, ledger and queue; integration harness; mz-testkit goldens; phone scripts. Mesa headless EGL context moves to P4 with `mz-gpu` |
 | P3 Engine foundations | ✓ 2026-10-23 | n/a | mz-time, mz-model, mz-format, mz-edit: 94 tests, 86% line coverage |
 | P4 GPU core and preview surface | ✓ 2026-10-23 | ✓ smoke (2 virtual) | mz-gpu (EGL + GLES3, Mesa host goldens), mz-render v0, mz-player v0, SurfaceProducer bridge; 165–196 frames in 3 s on SwiftShader |
-| P5 Media and MVP export | in progress | — | |
+| P5 Media and MVP export | ✓ code (FFmpeg path pending) | ◐ export ✓ on API 26 (90/90 frames, PTS within 1 µs); decode queued | mz-media (probe, frame-accurate decoder, YUV fallback), mz-export (plan, MediaCodec+muxer), API-26 symbol gate |
+| P6 Dynamic performance | in progress | — | |
 
 ## Device findings
+- 2026-10-23: `AMediaCodec_getName` is API 28+; a strong import made `libmz_ffi.so` fail to load on API 26. Now resolved at runtime, and `tools/check-android-symbols.sh` blocks such imports at build time.
+- 2026-10-23: The API 26 emulator rejects `AImageReader_newWithUsage(PRIVATE, GPU_SAMPLED_IMAGE)`; the decoder now falls back to YUV_420_888 + CPU conversion.
+- 2026-10-23: Export on the API 26 emulator: 3 s of 1280×720 at 30 fps in 0.97 s.
 - 2026-10-23: Flutter's SurfaceProducer surface does not block on `eglSwapBuffers`; the preview ran at ~200 fps until paced to the scene rate (fixed in `mz-player`).
 - 2026-10-23: Test Lab virtual devices render through ANGLE on SwiftShader (software Vulkan): ~18–25 ms per 1017×572 frame. Real-GPU numbers come from physical runs.
 
@@ -20,7 +24,7 @@ Updated at the end of every work session (PLAN.md §0).
 | Date (Pacific) | Virtual | Physical | Notes |
 |---|---|---|---|
 | 2026-10-22 | 2 | 0 | smoke: boot + ping passed on API 26 and 35 |
-| 2026-10-23 | 6 | 0 | P4 preview: timed out (test error handler), failed (report JSON), then passed |
+| 2026-10-23 | 9 | 0 | P4 preview: timed out, failed (report JSON), then passed. P5: failed (API 28 symbol), export passed on API 26 / decode failed. Quota reached; 2 P5 runs queued |
 
 ## Session log
 ### 2026-10-23
