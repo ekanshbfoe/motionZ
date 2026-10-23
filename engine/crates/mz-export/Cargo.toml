@@ -1,0 +1,21 @@
+[package]
+name = "mz-export"
+description = "Export: frame planning and MP4 encoding through MediaCodec input surfaces (Android)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+mz-gpu = { path = "../mz-gpu" }
+mz-model = { path = "../mz-model" }
+mz-render = { path = "../mz-render" }
+mz-time = { path = "../mz-time" }
+
+[target.'cfg(target_os = "android")'.dependencies]
+mz-media = { path = "../mz-media" }
+ndk = { version = "0.9", features = ["media", "api-level-26"] }
+
+[dev-dependencies]
+proptest = "1"

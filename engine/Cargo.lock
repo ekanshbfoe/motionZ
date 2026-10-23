@@ -782,13 +782,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "mz-export"
+version = "0.1.0"
+dependencies = [
+ "mz-gpu",
+ "mz-media",
+ "mz-model",
+ "mz-render",
+ "mz-time",
+ "ndk",
+ "proptest",
+]
+
+[[package]]
 name = "mz-ffi"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
  "flutter_rust_bridge",
  "jni",
+ "mz-export",
+ "mz-gpu",
  "mz-model",
  "mz-player",
+ "mz-render",
  "mz-time",
  "ndk-sys",
 ]
