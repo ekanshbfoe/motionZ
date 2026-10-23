@@ -474,3 +474,22 @@ Paths are relative to `analysis/ultra-motion-6.6.6/jadx/sources/`. The audit doc
 | `p482yc/LIz` | Screen-delta-to-scene mapper (camera, parent, element rotation) | C | |
 | `f0P/C14233oC.GRh` / `.m72642ex` / `.tdZ` | MoveTransform snap candidates XY / Z / snapHandler | C | |
 | `widget/LEl` | Vibrator helper (snap haptic) | C | |
+| `H9N/CN3`, `H9N/AbstractC1255w6`, `H9N/C1253j` | AlightTheme (Material2), AlightTheme3 (Material3), theme accessors | C | |
+| `p246aD/C3846j`, `p246aD/AbstractC3847n` | AlightColors and its default instance | C | |
+| `p058Fo/C1015j`, `AbstractC1016n`, `AbstractC1017w6`, `AbstractC1014Ml` | AlightTypography (45 styles), values, font families, Material2 typography | C | |
+| `Dj7/CN3`, `Dj7/Dsr`, `Dj7/fuX`, `Dj7/o7q`, `Dj7/crp`, `Dj7/xZD`, `Dj7/FKk` | ButtonStyle, ButtonColorSchema, style resolvers (PairIP), tab state, popup arrow, shadow, tab option | C | |
+| `zRY/*`, `p447tN/*` | Premade content screen, ViewModel, state and composables; premade content model | C | |
+| `p397nN/*`, `p007Ax/*`, `SNU/*`, `p123MO/*`, `p045F/*` | Creator program, ranking, reward list, redeem and edit-profile screens | C | |
+| `jEU/C15180n`, `jEU/Dsr` | Privacy banner and privacy settings fragments | C | |
+| `FXi/fuX`, `FXi/l3D`, `SFf/AbstractC2884o` | BS Legal privacy banner base, style; privacy settings base | C/I | |
+| `p057Fl/*` | PP/TOS fragment, ViewModel, state, composables | C | |
+| `pFG/*`, `iyp/*` | Secret-menu experiments screen; timed-discount testing screen | C | |
+| `p112LD/C1968w6`, `p213Wc/AbstractC3453j` | App and Oracle secret-menu items | C | |
+| `p071Gu/*` | Tutorial adapters and holders | C/I | |
+| `p165R5/*` | Paywall view-model state, view state, mapper, effects | C | |
+| `p022D/*`, `mb8/*`, `pTd/*`, `pBD/*`, `Zd1/*`, `p344g8/*`, `p400o/*`, `p333eo/*`, `p465wJ/*` | Paywall composables | C | |
+| `nYs/InterfaceC16090Ml`, `nYs/I28`, `nYs/AbstractC16093w6` | AlightSettings provider and helpers | C | |
+| `p188UB/*`, `p450u/*` | Project/template list sheet content; picker rows and fields | C | |
+| `six/Dsr`, `KA9/AbstractC1660Md`, `KA9/AbstractC1682o` | SceneType → ProjectType, type buttons row, project item list | C | |
+| `Vil/FKk`, `Vil/AbstractC3333C`, `Vil/Dsr`, `yvM/C18033aC`, `p326e/C13675j` | Preset rename, delete, bottom sheet, preview state, preset data | C | |
+| `D5a/C0443j`, `p388m/*`, `audiobrowser/C7664w6` | Audio list adapter, audio browser DI and categories | C | |
