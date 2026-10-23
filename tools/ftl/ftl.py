@@ -1,0 +1,215 @@
+#!/usr/bin/env python3
+"""Firebase Test Lab runner for motionZ (PLAN.md §3.2, ADR-0012).
+
+  ftl.py run <matrix> [--note TEXT] [--priority N]   run now, or queue whatever exceeds today's budget
+  ftl.py drain                                       run queued entries while budget remains
+  ftl.py status                                      today's usage and the queue
+
+Builds must already exist (tools/ftl/build.sh). Quota days follow Pacific time, when Test Lab resets.
+"""
+import argparse
+import datetime as dt
+import json
+import pathlib
+import re
+import subprocess
+import sys
+from zoneinfo import ZoneInfo
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+HERE = ROOT / "tools" / "ftl"
+REPORTS = ROOT / "test-reports"
+LEDGER = REPORTS / "ftl-ledger.jsonl"
+QUEUE = HERE / "queue.jsonl"
+APP_APK = ROOT / "app/build/app/outputs/apk/debug/app-debug.apk"
+TEST_APK = ROOT / "app/build/app/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
+PACKAGE = "app.motionz"
+# Spark allows 10 virtual + 5 physical per day; keep one of each in reserve for re-runs.
+BUDGET = {"VIRTUAL": 9, "PHYSICAL": 4}
+
+
+def today() -> str:
+    return dt.datetime.now(ZoneInfo("America/Los_Angeles")).date().isoformat()
+
+
+def read_jsonl(path: pathlib.Path) -> list:
+    if not path.exists():
+        return []
+    return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+
+
+def write_jsonl(path: pathlib.Path, rows: list) -> None:
+    path.write_text("".join(json.dumps(r, sort_keys=True) + "\n" for r in rows))
+
+
+def device_forms() -> dict:
+    cache = HERE / ".models-cache.json"
+    if cache.exists() and cache.stat().st_mtime > dt.datetime.now().timestamp() - 7 * 86400:
+        return json.loads(cache.read_text())
+    out = subprocess.run(
+        ["gcloud", "firebase", "test", "android", "models", "list", "--format=json(id,form)"],
+        check=True, capture_output=True, text=True).stdout
+    forms = {m["id"]: m["form"] for m in json.loads(out)}
+    cache.write_text(json.dumps(forms))
+    return forms
+
+
+def used_today() -> dict:
+    used = {"VIRTUAL": 0, "PHYSICAL": 0}
+    for row in read_jsonl(LEDGER):
+        if row["day"] == today():
+            used[row["form"]] += 1
+    return used
+
+
+def matrix(name: str) -> list:
+    data = json.loads((HERE / "matrices.json").read_text())
+    if name not in data or name.startswith("_"):
+        sys.exit(f"unknown matrix {name!r}; have {[k for k in data if not k.startswith('_')]}")
+    return data[name]
+
+
+def run_devices(devices: list, label: str, note: str) -> dict:
+    for apk in (APP_APK, TEST_APK):
+        if not apk.exists():
+            sys.exit(f"missing {apk}; run tools/ftl/build.sh first")
+    stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d-%H%M%S")
+    results_dir = f"motionz/{stamp}-{label}"
+    cmd = ["gcloud", "firebase", "test", "android", "run", "--type=instrumentation",
+           f"--app={APP_APK}", f"--test={TEST_APK}", "--timeout=15m", "--num-flaky-test-attempts=0",
+           f"--results-dir={results_dir}", f"--directories-to-pull=/sdcard/Android/data/{PACKAGE}/files/ftl",
+           "--environment-variables=clearPackageData=true", "--format=json"]
+    for d in devices:
+        cmd.append(f"--device=model={d['model']},version={d['version']},locale=en,orientation=portrait")
+    print("$", " ".join(cmd[:6]), "...", flush=True)
+    proc = subprocess.run(cmd, capture_output=True, text=True)
+    sys.stderr.write(proc.stderr[-4000:])
+    outcomes = []
+    try:
+        outcomes = json.loads(proc.stdout or "[]")
+    except json.JSONDecodeError:
+        pass
+    m = re.search(r"gs://([^/\s]+)/" + re.escape(results_dir), proc.stderr)
+    return {"results_dir": results_dir, "bucket": m.group(1) if m else None, "outcomes": outcomes,
+            "exit": proc.returncode, "stderr_tail": proc.stderr[-1500:], "note": note}
+
+
+def record(devices: list, forms: dict, label: str, result: dict) -> None:
+    rows = read_jsonl(LEDGER)
+    for d in devices:
+        rows.append({"day": today(), "form": forms[d["model"]], "model": d["model"], "version": d["version"],
+                     "matrix": label, "results_dir": result["results_dir"], "exit": result["exit"]})
+    write_jsonl(LEDGER, rows)
+    report(label, devices, result)
+
+
+def report(label: str, devices: list, result: dict) -> None:
+    lines = [f"# Test Lab run {result['results_dir']}", "",
+             f"- Matrix: `{label}`", f"- Note: {result['note'] or '—'}",
+             f"- Exit code: {result['exit']}",
+             f"- Results: `gs://{result['bucket']}/{result['results_dir']}`" if result["bucket"] else "- Results: (bucket not reported)",
+             "", "| Device | Outcome | Details |", "|---|---|---|"]
+    if result["outcomes"]:
+        for o in result["outcomes"]:
+            lines.append(f"| {o.get('axis_value', '?')} | {o.get('outcome', '?')} | {o.get('test_details', '')} |")
+    else:
+        for d in devices:
+            lines.append(f"| {d['model']}-{d['version']} | unknown | see stderr |")
+        lines += ["", "```", result["stderr_tail"], "```"]
+    pulled = pull_reports(result)
+    if pulled:
+        lines += ["", "## On-device reports", ""]
+        for name, body in pulled:
+            lines += [f"### {name}", "", "```json", body.strip(), "```", ""]
+    path = REPORTS / f"{result['results_dir'].split('/')[-1]}.md"
+    path.write_text("\n".join(lines) + "\n")
+    print(f"report: {path.relative_to(ROOT)}")
+
+
+def pull_reports(result: dict) -> list:
+    if not result["bucket"]:
+        return []
+    base = f"gs://{result['bucket']}/{result['results_dir']}"
+    ls = subprocess.run(["gcloud", "storage", "ls", "-r", base], capture_output=True, text=True)
+    out = []
+    for url in ls.stdout.split():
+        if "/artifacts/" in url and url.endswith(".json") and "/ftl/" in url:
+            body = subprocess.run(["gcloud", "storage", "cat", url], capture_output=True, text=True).stdout
+            device = url[len(base) + 1:].split("/")[0]
+            out.append((f"{device}: {url.rsplit('/', 1)[-1]}", body))
+    return out
+
+
+def split_by_budget(devices: list, forms: dict) -> tuple:
+    used = used_today()
+    now, later = [], []
+    for d in devices:
+        form = forms.get(d["model"])
+        if form is None:
+            sys.exit(f"model {d['model']} is not in the Test Lab catalog")
+        if used[form] < BUDGET[form]:
+            used[form] += 1
+            now.append(d)
+        else:
+            later.append(d)
+    return now, later
+
+
+def cmd_run(args) -> int:
+    forms = device_forms()
+    devices = matrix(args.matrix)
+    now, later = split_by_budget(devices, forms)
+    if later:
+        queue = read_jsonl(QUEUE)
+        queue.append({"queued": today(), "matrix": args.matrix, "devices": later, "note": args.note,
+                      "priority": args.priority})
+        write_jsonl(QUEUE, queue)
+        print(f"quota: queued {len(later)} device run(s) for the next quota day")
+    if not now:
+        return 0
+    result = run_devices(now, args.matrix, args.note)
+    record(now, forms, args.matrix, result)
+    return result["exit"]
+
+
+def cmd_drain(_args) -> int:
+    forms = device_forms()
+    queue = sorted(read_jsonl(QUEUE), key=lambda e: (-e.get("priority", 0), e["queued"]))
+    remaining, worst = [], 0
+    for entry in queue:
+        now, later = split_by_budget(entry["devices"], forms)
+        if now:
+            result = run_devices(now, entry["matrix"], f"(from queue {entry['queued']}) {entry.get('note') or ''}")
+            record(now, forms, entry["matrix"], result)
+            worst = max(worst, result["exit"])
+        if later:
+            remaining.append({**entry, "devices": later})
+    write_jsonl(QUEUE, remaining)
+    print(f"queue: {len(remaining)} entr(ies) left")
+    return worst
+
+
+def cmd_status(_args) -> int:
+    used = used_today()
+    print(f"day {today()}: virtual {used['VIRTUAL']}/{BUDGET['VIRTUAL']}, physical {used['PHYSICAL']}/{BUDGET['PHYSICAL']}")
+    for e in read_jsonl(QUEUE):
+        print(f"queued {e['queued']} p{e.get('priority', 0)} {e['matrix']}: {[d['model'] for d in e['devices']]}")
+    return 0
+
+
+def main() -> int:
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = p.add_subparsers(dest="cmd", required=True)
+    r = sub.add_parser("run")
+    r.add_argument("matrix")
+    r.add_argument("--note", default="")
+    r.add_argument("--priority", type=int, default=0)
+    r.set_defaults(fn=cmd_run)
+    sub.add_parser("drain").set_defaults(fn=cmd_drain)
+    sub.add_parser("status").set_defaults(fn=cmd_status)
+    args = p.parse_args()
+    return args.fn(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
