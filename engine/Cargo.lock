@@ -679,6 +679,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "mz-edit"
+version = "0.1.0"
+dependencies = [
+ "mz-format",
+ "mz-model",
+ "mz-time",
+ "proptest",
+ "serde_json",
+]
+
+[[package]]
 name = "mz-ffi"
 version = "0.1.0"
 dependencies = [
