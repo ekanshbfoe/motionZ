@@ -1148,150 +1148,167 @@ Should the rebuild read and/or write AM project XML ([07](07-project-xml-format.
 
 Resolution types (**Rec**): **D** = design decision (the rebuild defines its own behaviour, no need to know the original); **E** = runtime experiment (observe the stock app's *outputs* as an ordinary user, e.g. export a project and read the saved file; only worth doing when the AM importer needs parity); **I** = ignore (irrelevant to the rebuild).
 
-Runtime experiments should be limited to observing files and pixels the stock app produces for the team's own test projects. No circumvention of protection is needed or recommended ([24 Boundary](24-protection-and-mod.md)).
+Runtime experiments should be limited to observing files and pixels the stock app produces for the team's own test projects. No circumvention of protection is needed or recommended ([24 Scope & sources, "Boundary"](24-protection-and-mod.md#scope--sources)).
+
+The ID column gives the stable row ID in the consolidated [99 master table](99-roadblocks.md#master-table); Status is the status recorded there. Rows marked **Resolved** no longer hide original behaviour: the owning doc § documents it, so the recommendation stands as a design choice and the documented behaviour is available as a reference for the AM importer. Some IDs appear twice where 99 merged rows logged by two waves. These 99 IDs are a separate series from the rendering-quirk numbers in §5.4 (cited there and below as "§5.4 R*n*").
 
 ### 6.1 Main table
 
-| # | Unknown | Type | Recommendation |
-|---|---|---|---|
-| R1 | Bodies of EditActivity, Persist, MainActivity, SceneKt, TimelineLayoutManager, SceneExporterKt stubs | D | Redesign UI wiring from the documented models; reimplement small pure helpers (ids, traversal, time) from their contracts |
-| R2 | 510 encrypted effects | I | Never use (§3, §4) |
-| R3 | Stripped native libraries | D | Use upstream NanoVG/giflib or own code (§2.9, §2.18) |
+| ID | Unknown | Type | Status (99) | Recommendation |
+|---|---|---|---|---|
+| R1 | Bodies of EditActivity, Persist, MainActivity, SceneKt, TimelineLayoutManager, SceneExporterKt stubs | D | Unrecoverable-static | Redesign UI wiring from the documented models; reimplement small pure helpers (ids, traversal, time) from their contracts |
+| R2 | 510 encrypted effects | I | Unrecoverable-static | Never use (§3, §4) |
+| R3 | Stripped native libraries | D | Partial | Use upstream NanoVG/giflib or own code (§2.9, §2.18) |
 
 ### 6.2 From docs 05–06
 
-| Unknown | Type | Recommendation |
-|---|---|---|
-| `TimeKt` (21 stubs) rounding | D (+E for importer) | Define own integer frame maths with rational fps and document rounding; for import, verify on 3–4 frame rates by exporting test projects |
-| `SceneKt` (99 stubs) | D | Own traversal/update/id helpers |
-| `TimeMappingKt.interpolatedKeyframes` sampling | D | Own speed-curve integration (analytic for linear, adaptive sampling for Bézier) |
-| `EXCLUDE` / `FilledSquare` ids, `infoUpdated` attribute | E (importer only) | Save a test project in stock AM using these features and read the XML; otherwise accept both likely spellings |
-| `smoothedVector2DAtTime` reachability | D | Implement real spatial Bézier motion paths as a rebuild feature |
+| ID | Unknown | Type | Status (99) | Recommendation |
+|---|---|---|---|---|
+| R4 | `TimeKt` (21 stubs) rounding | D (+E for importer) | Partial | Define own integer frame maths with rational fps and document rounding; for import, verify on 3–4 frame rates by exporting test projects |
+| R1 | `SceneKt` (99 stubs) | D | Unrecoverable-static | Own traversal/update/id helpers |
+| R5 | `TimeMappingKt.interpolatedKeyframes` sampling | D | Resolved-smali | Own speed-curve integration (analytic for linear, adaptive sampling for Bézier). **Resolved-smali**: the original behaviour is now documented ([06 §8.3](06-keyframes-easing-animators.md)), usable as a reference for importer parity |
+| R6 | `EXCLUDE` / `FilledSquare` ids, `infoUpdated` attribute | E (importer only) | Needs-runtime-check | Save a test project in stock AM using these features and read the XML; otherwise accept both likely spellings |
+| R7 | `smoothedVector2DAtTime` reachability | D | Resolved-smali | Implement real spatial Bézier motion paths as a rebuild feature. **Resolved-smali** for the body ([06 §3.5](06-keyframes-easing-animators.md)); reachability stays open (no readable caller) |
 
 ### 6.3 From docs 01–03
 
-| Unknown | Type | Recommendation |
-|---|---|---|
-| PairIP `attachBaseContext`/`getPackageName` | I | Not part of the rebuild |
-| Mod providers and activity | I | Mod only |
-| `td9/C17189vd` MonorepoInitializer body | D | Own setup initializer (remote config, analytics identity, consent) |
-| `C7838ci` MainViewModel and intent helpers | D | Own routing (§2.1) |
-| Missing ad manifest components | I | No ads in v1 |
+| ID | Unknown | Type | Status (99) | Recommendation |
+|---|---|---|---|---|
+| R8 | PairIP `attachBaseContext`/`getPackageName` | I | Unrecoverable-static | Not part of the rebuild |
+| R9 | Mod providers and activity | I | Unrecoverable-static | Mod only |
+| R10 | `td9/C17189vd` MonorepoInitializer body | D | Unrecoverable-static | Own setup initializer (remote config, analytics identity, consent) |
+| R11 | `C7838ci` MainViewModel and intent helpers | D | Unrecoverable-static | Own routing (§2.1) |
+| R12 | Missing ad manifest components | I | Unrecoverable-static | No ads in v1 |
 
 ### 6.4 From docs 09–10
 
-| Unknown | Type | Recommendation |
-|---|---|---|
-| Effect-browser category predicates | D | Category is an explicit field in own definitions |
-| Effect signature comparison | D | Signed bundle verified at load (§2.6) |
-| Mod effect thumbnails and content | I | Not used |
-| `srcType="user"` textures | D | Implement user-media texture params (§5.4 R13) |
-| Missing raw videos and sample media | D | Produce own onboarding and sample content |
-| Renamed resource names | D | Fresh resources |
+| ID | Unknown | Type | Status (99) | Recommendation |
+|---|---|---|---|---|
+| R13 | Effect-browser category predicates | D | Partial | Category is an explicit field in own definitions |
+| R14 | Effect signature comparison | D | Partial | Signed bundle verified at load (§2.6) |
+| R2 | Mod effect thumbnails and content | I | Unrecoverable-static | Not used |
+| R15 | `srcType="user"` textures | D | Partial | Implement user-media texture params (§5.4 R13) |
+| R16 | Missing raw videos and sample media | D | Unrecoverable-static | Produce own onboarding and sample content |
+| R17 | Renamed resource names | D | Resolved-other | Fresh resources. **Resolved-other**: the original behaviour is now documented ([24 §3.6](24-protection-and-mod.md), [13 §3.1](13-property-panels-and-tools.md), [12 §2.1](12-timeline-and-playback.md)), usable as a reference for importer parity |
 
 ### 6.5 From docs 07–08
 
-| Unknown | Type | Recommendation |
-|---|---|---|
-| `hasUniqueIds`/`uniquifyIds`/`externalMediaSequence`/`copyUpdatingElement` | D | Own: max+1 id repair with `parent` remap; explicit media inventory function |
-| Effect attribute literals / writer constants | E (importer only) | Read stock-saved XML samples; already cross-checked against 275 samples ([07 §4.6](07-project-xml-format.md)) |
-| Upgrader step 106 | D | Importer treats it as a version bump |
-| Persist accessors | D | Own settings schema (§2.23) |
-| Encrypted pref defaults and Intent keys | D | Own names and defaults |
-| `am-internal:///` URIs | I | Not used |
-| JADX region-overflow methods (`MissingMediaResolver`, cloud cleanup, name generator) | D | Own relink dialog, own upload cleanup, own unique-name generator |
-| XOR-hidden constants (400 ms debounce, size 16..4096, fphs 1200..192000) | D | Choose own limits (keep similar values as starting points) |
+| ID | Unknown | Type | Status (99) | Recommendation |
+|---|---|---|---|---|
+| R18 | `hasUniqueIds`/`uniquifyIds`/`externalMediaSequence`/`copyUpdatingElement` | D | Unrecoverable-static | Own: max+1 id repair with `parent` remap; explicit media inventory function |
+| R19 | Effect attribute literals / writer constants | E (importer only) | Partial | Read stock-saved XML samples; already cross-checked against 275 samples ([07 §4.6](07-project-xml-format.md)) |
+| R20 | Upgrader step 106 | D | Partial | Importer treats it as a version bump |
+| R1 | Persist accessors | D | Unrecoverable-static | Own settings schema (§2.23) |
+| R21 | Encrypted pref defaults and Intent keys | D | Needs-runtime-check | Own names and defaults |
+| R22 | `am-internal:///` URIs | I | Unrecoverable-static | Not used |
+| R23, R24, R25 | JADX region-overflow methods (`MissingMediaResolver`, cloud cleanup, name generator) | D | Resolved-smali | Own relink dialog, own upload cleanup, own unique-name generator. **Resolved-smali**: the original behaviour is now documented ([08 §5.5](08-storage-packages-backup.md), [08 §8.2](08-storage-packages-backup.md), [08 §5.2](08-storage-packages-backup.md)), usable as a reference for importer parity |
+| R26 | XOR-hidden constants (400 ms debounce, size 16..4096, fphs 1200..192000) | D | Needs-runtime-check | Choose own limits (keep similar values as starting points) |
 
 ### 6.6 From docs 14–15
 
-| Unknown | Type | Recommendation |
-|---|---|---|
-| `renderGeneralElementSelectionAndEditMode` | D | Design own gizmos (transform box, pivot, motion path) |
-| `TextElementTypeImpl.render` vector/bitmap trigger | D | Own rule: raster cache for plain fills at ≤ 2× scale, outlines otherwise |
-| MASK/EXCLUDE on opaque targets | D | Own matte pipeline (§5.4 R21) |
-| Free-path knot gestures | D | Design own path editor (add/delete/convert/drag) |
-| `runScriptsInternal` control flow | D | Own script pass semantics (§2.11) |
-| Scripts in encrypted effects | I | Not used |
-| Javet/V8 build | I | QuickJS (§2.11) |
-| JS failure behaviour | D | Timeouts, catch, fallback (§5.3 S1–S2) |
+| ID | Unknown | Type | Status (99) | Recommendation |
+|---|---|---|---|---|
+| R27 | `renderGeneralElementSelectionAndEditMode` | D | Resolved-smali | Design own gizmos (transform box, pivot, motion path). **Resolved-smali**: the original behaviour is now documented ([14 §11](14-element-types-deep-dive.md), [16 §7](16-rendering-pipeline.md)), usable as a reference for importer parity |
+| R28 | `TextElementTypeImpl.render` vector/bitmap trigger | D | Resolved-smali | Own rule: raster cache for plain fills at ≤ 2× scale, outlines otherwise. **Resolved-smali**: the original behaviour is now documented ([14 §2.2, §2.4](14-element-types-deep-dive.md)), usable as a reference for importer parity |
+| R29 | MASK/EXCLUDE on opaque targets | D | Resolved-other | Own matte pipeline (§5.4 R21). **Resolved-other**: the original behaviour is now documented ([14 §10.2](14-element-types-deep-dive.md), [16 §5](16-rendering-pipeline.md)), usable as a reference for importer parity |
+| R30 | Free-path knot gestures | D | Unrecoverable-static | Design own path editor (add/delete/convert/drag) |
+| R31 | `runScriptsInternal` control flow | D | Resolved-smali | Own script pass semantics (§2.11). **Resolved-smali**: the original behaviour is now documented ([15 §4.2](15-scripting-v8.md)), usable as a reference for importer parity |
+| R2 | Scripts in encrypted effects | I | Unrecoverable-static | Not used |
+| R33 | Javet/V8 build | I | Partial | QuickJS (§2.11) |
+| R32 | JS failure behaviour | D | Resolved-smali | Timeouts, catch, fallback (§5.3 S1–S2). **Resolved-smali**: the original behaviour is now documented ([15 §7.4](15-scripting-v8.md)), usable as a reference for importer parity |
 
 ### 6.7 From docs 12–13
 
-| Unknown | Type | Recommendation |
-|---|---|---|
-| TimelineLayoutManager maths (zoom limits, ticks, snapping) | D | Own design: zoom 1 px/frame … whole project in view; adaptive tick levels; magnetic snapping |
-| EditActivity timeline/player glue | D | Store + player actor (§2.4, §2.14) |
-| Audio clock anchoring | D | `AudioTimestamp`/Oboe timestamp anchoring (§2.14) |
-| AudioThumbnailView constants | D | 5 s chunks, ~960 peaks/s as a starting point ([19 §6.8](19-media-decode-and-audio.md)) |
-| ElementEdit / Effects / ProjectSettings fragments | D | Own panels from data model (§2.16) |
-| Renamed layout/menu resources | I | Fresh UI |
-| Effect browser, template-import, preset-preview hosts, audio bucket fragment | D | Own MVI screens |
+| ID | Unknown | Type | Status (99) | Recommendation |
+|---|---|---|---|---|
+| R34 | TimelineLayoutManager maths (zoom limits, ticks, snapping) | D | Unrecoverable-static | Own design: zoom 1 px/frame … whole project in view; adaptive tick levels; magnetic snapping |
+| R35 | EditActivity timeline/player glue | D | Unrecoverable-static | Store + player actor (§2.4, §2.14) |
+| R36 | Audio clock anchoring | D | Partial | `AudioTimestamp`/Oboe timestamp anchoring (§2.14) |
+| R37 | AudioThumbnailView constants | D | Resolved-other | 5 s chunks, ~960 peaks/s as a starting point ([19 §6.8](19-media-decode-and-audio.md)). **Resolved-other**: the original behaviour is now documented ([19 §6.8](19-media-decode-and-audio.md)), usable as a reference for importer parity |
+| R38 | ElementEdit / Effects / ProjectSettings fragments | D | Unrecoverable-static | Own panels from data model (§2.16) |
+| R17 | Renamed layout/menu resources | I | Resolved-other | Fresh UI. **Resolved-other**: the original behaviour is now documented ([24 §3.6](24-protection-and-mod.md), [13 §3.1](13-property-panels-and-tools.md), [12 §2.1](12-timeline-and-playback.md)), usable as a reference for importer parity |
+| R39, R53 | Effect browser, template-import, preset-preview hosts, audio bucket fragment | D | Unrecoverable-static | Own MVI screens |
 
 ### 6.8 From docs 16–17
 
-| Unknown | Type | Recommendation |
-|---|---|---|
-| Backing-store trigger loop | D | Explicit render-graph rule: allocate a backdrop when any visible layer reads it |
-| Legacy video texture cache | I | Dead code |
-| NanoVG tessellator internals | D | Upstream NanoVG or own rasteriser |
-| 23 undeclared JNI exports | I | Unreachable |
+| ID | Unknown | Type | Status (99) | Recommendation |
+|---|---|---|---|---|
+| R40 | Backing-store trigger loop | D | Resolved-smali | Explicit render-graph rule: allocate a backdrop when any visible layer reads it. **Resolved-smali**: the original behaviour is now documented ([16 §4.2](16-rendering-pipeline.md)), usable as a reference for importer parity |
+| R41 | Legacy video texture cache | I | Resolved-smali | Dead code. **Resolved-smali**: the original behaviour is now documented ([19 §3.6](19-media-decode-and-audio.md), [16 §8.4](16-rendering-pipeline.md)), usable as a reference for importer parity |
+| R42 | NanoVG tessellator internals | D | Partial | Upstream NanoVG or own rasteriser |
+| R43 | 23 undeclared JNI exports | I | Unrecoverable-static | Unreachable |
 
 ### 6.9 From docs 04 and 11
 
-| Unknown | Type | Recommendation |
-|---|---|---|
-| EditActivity wiring (onCreate, handlers, popups, clipboard) | D | Own editor screen design |
-| MainActivity tab factories, project actions, intent dispatch | D | Own home and routing |
-| CreateProject size maths, premium limits, default names | D | Own: short side × aspect, rounded to even, clamped by device caps; names "Project N" |
-| Paste-style application | D | Own: copy selected categories, retime keyframes proportionally to target span |
-| `C18716.m88076` strings | I | Mod |
-| Prefs with no readers | I | Dead |
+| ID | Unknown | Type | Status (99) | Recommendation |
+|---|---|---|---|---|
+| R44 | EditActivity wiring (onCreate, handlers, popups, clipboard) | D | Unrecoverable-static | Own editor screen design |
+| R45 | MainActivity tab factories, project actions, intent dispatch | D | Unrecoverable-static | Own home and routing |
+| R46 | CreateProject size maths, premium limits, default names | D | Partial | Own: short side × aspect, rounded to even, clamped by device caps; names "Project N" |
+| R47 | Paste-style application | D | Partial | Own: copy selected categories, retime keyframes proportionally to target span |
+| R48 | `C18716.m88076` strings | I | Unrecoverable-static | Mod |
+| R49 | Prefs with no readers | I | Unrecoverable-static | Dead |
 
 ### 6.10 From docs 18–19
 
-| Unknown | Type | Recommendation |
-|---|---|---|
-| giflib encoder internals | I | Own GIF encoder (§2.18) |
-| Encrypted strings in the probe | I | Own probe |
-| `VolumeShaper` body (does parent gain/opacity scale audio?) | D | Rec: group gain multiplies child gain; opacity never affects audio |
-| AudioListFragment | D | Own audio picker with MediaStore and preview |
-| Audio `loop` in the playback path | D | Implement loop |
-| Speed-changed audio silent | D | Implement time-stretch |
-| Legacy texture and PTS caches | I | Dead |
+| ID | Unknown | Type | Status (99) | Recommendation |
+|---|---|---|---|---|
+| R50 | giflib encoder internals | I | Resolved-other | Own GIF encoder (§2.18). **Resolved-other**: the original behaviour is now documented ([18 §2.4–§2.5](18-native-other-libs.md), [20 §5.5](20-export-pipeline.md)), usable as a reference for importer parity |
+| R51 | Encrypted strings in the probe | I | Needs-runtime-check | Own probe |
+| R52 | `VolumeShaper` body (does parent gain/opacity scale audio?) | D | Partial | Rec: group gain multiplies child gain; opacity never affects audio |
+| R53 | AudioListFragment | D | Unrecoverable-static | Own audio picker with MediaStore and preview |
+| R54 | Audio `loop` in the playback path | D | Partial | Implement loop |
+| R55 | Speed-changed audio silent | D | Resolved-other | Implement time-stretch. **Resolved-other**: the original behaviour is now documented ([19 §6.2](19-media-decode-and-audio.md)), usable as a reference for importer parity |
+| R41 | Legacy texture and PTS caches | I | Resolved-smali | Dead. **Resolved-smali**: the original behaviour is now documented ([19 §3.6](19-media-decode-and-audio.md), [16 §8.4](16-rendering-pipeline.md)), usable as a reference for importer parity |
 
 ### 6.11 From doc 24
 
-| Unknown | Type | Recommendation |
-|---|---|---|
-| Attribution of native stubs (stock PairIP vs mod) | I | Irrelevant |
-| 20 `VMRunner.invoke` sites | I | Upstream libraries |
-| Mod dialogs | I | Mod |
-| `s.lame` / `s.qr` / `s.UmvMp4` | D | Use platform MP3 decoding, ZXing (Apache 2.0) for QR, platform muxer |
+| ID | Unknown | Type | Status (99) | Recommendation |
+|---|---|---|---|---|
+| R56 | Attribution of native stubs (stock PairIP vs mod) | I | Unrecoverable-static | Irrelevant |
+| R57 | 20 `VMRunner.invoke` sites | I | Resolved-other | Upstream libraries. **Resolved-other**: the original behaviour is now documented ([24 §2.1](24-protection-and-mod.md)), usable as a reference for importer parity |
+| R58 | Mod dialogs | I | Unrecoverable-static | Mod |
+| R59 | `s.lame` / `s.qr` / `s.UmvMp4` | D | Partial | Use platform MP3 decoding, ZXing (Apache 2.0) for QR, platform muxer |
 
 ### 6.12 From docs 22–23
 
-| Unknown | Type | Recommendation |
-|---|---|---|
-| `computeActiveLicenses` merge rules | D | Server computes entitlements; client merges only pending-verification purchases |
-| RewardedAdUnlockUseCase bodies | D | Own grant table `(project, feature, expiresAt)` |
-| CrisperManager trigger/init | D | Own declarative policy engine (§2.21) |
-| UI benefit checks discarded by the mod | D | Real gates |
-| SKU catalogue and benefits per SKU | D | Own catalogue on the server |
-| Download callable name, alternative bucket | I | Own backend |
-| Remote Config readers (`large_bg_watermark`, `extra_feed_content`) | I | Not needed |
-| 10 event classes without `toString` | I | Own event catalogue |
+| ID | Unknown | Type | Status (99) | Recommendation |
+|---|---|---|---|---|
+| R60 | `computeActiveLicenses` merge rules | D | Resolved-smali | Server computes entitlements; client merges only pending-verification purchases. **Resolved-smali**: the original behaviour is now documented ([22 §3.4](22-account-iap-monetization.md)), usable as a reference for importer parity |
+| R61 | RewardedAdUnlockUseCase bodies | D | Partial | Own grant table `(project, feature, expiresAt)` |
+| R62 | CrisperManager trigger/init | D | Partial | Own declarative policy engine (§2.21) |
+| R63 | UI benefit checks discarded by the mod | D | Resolved-other | Real gates. **Resolved-other**: the original behaviour is now documented ([22 §12](22-account-iap-monetization.md)), usable as a reference for importer parity |
+| R64 | SKU catalogue and benefits per SKU | D | Unrecoverable-static | Own catalogue on the server |
+| R65 | Download callable name, alternative bucket | I | Unrecoverable-static | Own backend |
+| R66 | Remote Config readers (`large_bg_watermark`, `extra_feed_content`) | I | Unrecoverable-static | Not needed |
+| R67 | 10 event classes without `toString` | I | Partial | Own event catalogue |
 
 ### 6.13 From docs 20–21
 
-| Unknown | Type | Recommendation |
-|---|---|---|
-| `SceneExporterKt` defaults (sample rate, channels, AAC bitrate, rounding) | D | Own: 48 kHz stereo, AAC-LC 192/128 kbit/s by size, sizes rounded to even |
-| MP4 coroutine body (rotation, silent scenes) | D | Own: portrait rotation optional per encoder caps; silent scenes export without an audio track |
-| `checkCanExport` thresholds | D | Own pre-flight (§2.17) using own device caps |
-| ExportListFragment and dispatch (menu id → params) | D | Own export sheet |
-| Encoder/muxer inner lambdas, audio feeder | D | Own encoder loop |
-| `ChooserResultReceiver` callback | D | Own share callback with tests |
-| GIF palette and disposal | D | Own GIF encoder (§2.18) |
+| ID | Unknown | Type | Status (99) | Recommendation |
+|---|---|---|---|---|
+| R68 | `SceneExporterKt` defaults (sample rate, channels, AAC bitrate, rounding) | D | Needs-runtime-check | Own: 48 kHz stereo, AAC-LC 192/128 kbit/s by size, sizes rounded to even |
+| R69 | MP4 coroutine body (rotation, silent scenes) | D | Partial | Own: portrait rotation optional per encoder caps; silent scenes export without an audio track |
+| R70 | `checkCanExport` thresholds | D | Partial | Own pre-flight (§2.17) using own device caps |
+| R71 | ExportListFragment and dispatch (menu id → params) | D | Partial | Own export sheet |
+| R72 | Encoder/muxer inner lambdas, audio feeder | D | Resolved-smali | Own encoder loop. **Resolved-smali**: the original behaviour is now documented ([20 §5.3–§5.4](20-export-pipeline.md)), usable as a reference for importer parity |
+| R73 | `ChooserResultReceiver` callback | D | Resolved-smali | Own share callback with tests. **Resolved-smali**: the original behaviour is now documented ([21 §2.2](21-share-and-links.md)), usable as a reference for importer parity |
+| R50 | GIF palette and disposal | D | Resolved-other | Own GIF encoder (§2.18). **Resolved-other**: the original behaviour is now documented ([18 §2.4–§2.5](18-native-other-libs.md), [20 §5.5](20-export-pipeline.md)), usable as a reference for importer parity |
+
+### 6.14 From the smali resolution passes and the verification pass
+
+| ID | Unknown | Type | Status (99) | Recommendation |
+|---|---|---|---|---|
+| R74 | `redeemTokens` optional request field | D | Resolved-smali | Own redeem API. **Resolved-smali**: `region` is an Amazon marketplace domain ([22 §10](22-account-iap-monetization.md)) |
+| R75 | `Asx/C0055w6.n()` SetupAppUseCase runner | D | Resolved-smali | Own setup initializer (§2.1). **Resolved-smali**: sequential, only a CRITICAL error fails ([03 §6.1](03-startup-and-di.md)) |
+| R76 | Template media-replace trigger | D | Partial | Own placeholder-swap flow in template preview (§2.26) |
+| R77 | Trackball / orientation canvas gesture caller | D (+E for parity) | Needs-runtime-check | Standard virtual trackball; confirm on device only if parity matters ([14 §8.5](14-element-types-deep-dive.md)) |
+| R78 | `EXPORT_LOCK` holder | D | Unrecoverable-static | Mutex around the export job (§2.17) |
+| R79 | Compose palette values | D | Needs-runtime-check | Own design tokens; the XML AppTheme palette is a starting point ([10 §8.2](10-other-assets.md)) |
+| R80 | AlightButton style values | D | Unrecoverable-static | Own component styles |
+| R81 | Tutorial locale fallback key | D | Partial | Fall back to `en` |
+| R82 | Remote UI settings consumers (landingTab, export menu items) | D | Partial | Own settings defaults (§2.23) |
+| R83 | Paywall unlock parser coroutine | D | Partial | Own unlock grant table (§2.21) |
 
 ---
 
