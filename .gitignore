@@ -24,3 +24,6 @@ build/
 .gradle/
 local.properties
 *.log
+
+# Rust
+engine/target/
