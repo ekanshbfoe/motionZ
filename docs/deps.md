@@ -25,6 +25,9 @@ Every direct dependency, with its licence and why it was chosen (ADR-0013). Tran
 | rtrb | 0.3 | MIT/Apache-2.0 | mz-player | Lock-free ring buffer between the mixer thread and the audio callback |
 | lyon | 1.0 | MIT/Apache-2.0 | mz-vector | Path building and fill/stroke tessellation (ADR-0007) |
 | file_picker (Dart) | 13 | MIT | app | System picker for importing photos and videos |
+| rustybuzz | 0.20 | MIT | mz-text | Text shaping (kerning, ligatures, complex scripts) |
+| ttf-parser | 0.25 | MIT/Apache-2.0 | mz-text | Glyph outlines and variable-font axes |
+| Inter font | 4.x | SIL OFL 1.1 | engine/assets/fonts | Bundled UI and default text font (licence alongside) |
 | proptest | 1 | MIT/Apache-2.0 | dev-dependency | Property tests for time maths, easing and format round-trips |
 
 ## Dart / Flutter (app)

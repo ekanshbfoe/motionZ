@@ -1,0 +1,14 @@
+[package]
+name = "mz-text"
+description = "Text: fonts, shaping, line layout and glyph outlines as vector paths."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+lyon = "1.0"
+mz-model = { path = "../mz-model" }
+rustybuzz = "0.20"
+ttf-parser = "0.25"
