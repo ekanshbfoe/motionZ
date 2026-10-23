@@ -1,0 +1,238 @@
+//! Frame-accurate video decoding into an `AImageReader` (zero copy to the GPU).
+
+use std::path::Path;
+use std::time::{Duration, Instant};
+
+use ndk::hardware_buffer::{HardwareBuffer, HardwareBufferUsage};
+use ndk::media::image_reader::{AcquireResult, Image, ImageFormat, ImageReader};
+
+use crate::android::ndkmedia::{
+    Codec, Extractor, MediaError, Output, Seek, BUFFER_FLAG_END_OF_STREAM,
+};
+use crate::select::{Decision, FrameSelector};
+
+/// How far ahead a request may be before seeking is cheaper than decoding forward.
+const SEEK_AHEAD_US: i64 = 2_000_000;
+const IO_TIMEOUT: Duration = Duration::from_millis(10);
+const IMAGE_TIMEOUT: Duration = Duration::from_millis(500);
+const MAX_STALL: Duration = Duration::from_secs(5);
+
+/// A decoded frame. The hardware buffer stays valid while this lives.
+pub struct DecodedFrame {
+    pub image: Image,
+    pub pts_us: i64,
+    pub width: u32,
+    pub height: u32,
+}
+
+impl DecodedFrame {
+    pub fn hardware_buffer(&self) -> Result<HardwareBuffer, MediaError> {
+        self.image
+            .hardware_buffer()
+            .map_err(|e| MediaError(format!("hardware buffer: {e:?}")))
+    }
+}
+
+pub struct VideoDecoder {
+    extractor: Extractor,
+    codec: Codec,
+    reader: ImageReader,
+    track: usize,
+    width: u32,
+    height: u32,
+    sample: Vec<u8>,
+    input_done: bool,
+    /// A decoded-but-unrendered output (codec buffer index) and its pts.
+    pending: Option<(i64, usize)>,
+    /// pts of the last frame handed out.
+    last_pts: Option<i64>,
+    current: Option<DecodedFrame>,
+}
+
+impl VideoDecoder {
+    pub fn open(path: &Path) -> Result<Self, MediaError> {
+        let extractor = Extractor::open(path)?;
+        let (track, mut format) = (0..extractor.track_count())
+            .find_map(|i| {
+                let mut f = extractor.track_format(i)?;
+                f.str("mime")
+                    .filter(|m| m.starts_with("video/"))
+                    .map(|_| ())?;
+                Some((i, f))
+            })
+            .ok_or_else(|| MediaError("no video track".into()))?;
+        let mime = format.str("mime").unwrap_or_default().to_owned();
+        let width = format.i32("width").unwrap_or(0).max(1) as u32;
+        let height = format.i32("height").unwrap_or(0).max(1) as u32;
+        extractor.select(track)?;
+        let reader = ImageReader::new_with_usage(
+            width as i32,
+            height as i32,
+            ImageFormat::PRIVATE,
+            HardwareBufferUsage::GPU_SAMPLED_IMAGE,
+            4,
+        )
+        .map_err(|e| MediaError(format!("ImageReader: {e:?}")))?;
+        let window = reader
+            .window()
+            .map_err(|e| MediaError(format!("ImageReader window: {e:?}")))?;
+        let mut codec = Codec::decoder(&mime)?;
+        codec.configure(&format, Some(&window), false)?;
+        codec.start()?;
+        Ok(VideoDecoder {
+            extractor,
+            codec,
+            reader,
+            track,
+            width,
+            height,
+            sample: vec![0; 4 << 20],
+            input_done: false,
+            pending: None,
+            last_pts: None,
+            current: None,
+        })
+    }
+
+    pub fn codec_name(&self) -> String {
+        self.codec.name()
+    }
+
+    pub fn track(&self) -> usize {
+        self.track
+    }
+
+    /// The frame shown at media time `t_us`: the last frame at or before it.
+    pub fn frame_at(&mut self, t_us: i64) -> Result<&DecodedFrame, MediaError> {
+        if let (Some(cur), Some(last)) = (&self.current, self.last_pts) {
+            let next_after = self.pending.map(|p| p.0);
+            if t_us >= last
+                && next_after.is_none_or(|n| t_us < n - crate::select::PTS_SLACK_US)
+                && cur.pts_us == last
+            {
+                return Ok(self.current.as_ref().unwrap());
+            }
+        }
+        let behind = self.last_pts.is_some_and(|l| t_us < l);
+        let far = self.last_pts.is_none_or(|l| t_us - l > SEEK_AHEAD_US);
+        if behind || far || self.last_pts.is_none() && self.pending.is_none() {
+            self.seek(t_us)?;
+        }
+        let pending = self.pending.take();
+        let mut sel = FrameSelector::with_pending(t_us, pending);
+        let started = Instant::now();
+        let show = loop {
+            if started.elapsed() > MAX_STALL {
+                return Err(MediaError("decoder stalled".into()));
+            }
+            self.feed()?;
+            match self.codec.dequeue_output(IO_TIMEOUT)? {
+                Output::Buffer(info) => {
+                    if info.flags & BUFFER_FLAG_END_OF_STREAM != 0 && info.size <= 0 {
+                        self.codec.release_output(info.index, false);
+                        match sel.finish() {
+                            Some(idx) => break idx,
+                            None => {
+                                return self
+                                    .current
+                                    .as_ref()
+                                    .ok_or_else(|| MediaError("no frames".into()))
+                            }
+                        }
+                    }
+                    match sel.offer(info.pts_us, info.index) {
+                        Decision::Continue { drop } => {
+                            if let Some(i) = drop {
+                                self.codec.release_output(i, false);
+                            }
+                        }
+                        Decision::Show { show, next } => {
+                            self.pending = next.map(|(p, i)| (p, i));
+                            break show;
+                        }
+                    }
+                    if info.flags & BUFFER_FLAG_END_OF_STREAM != 0 {
+                        match sel.finish() {
+                            Some(idx) => break idx,
+                            None => {
+                                return self
+                                    .current
+                                    .as_ref()
+                                    .ok_or_else(|| MediaError("no frames".into()))
+                            }
+                        }
+                    }
+                }
+                Output::TryAgain | Output::FormatChanged | Output::BuffersChanged => {}
+            }
+        };
+        // `show` is a codec buffer index; its pts is known by the selector's bookkeeping.
+        self.render(show, t_us)
+    }
+
+    fn render(&mut self, index: usize, t_us: i64) -> Result<&DecodedFrame, MediaError> {
+        // Drop the previous image first so the reader has room.
+        self.current = None;
+        self.codec.release_output(index, true);
+        let started = Instant::now();
+        let image = loop {
+            match self.reader.acquire_latest_image() {
+                Ok(AcquireResult::Image(img)) => break img,
+                _ if started.elapsed() > IMAGE_TIMEOUT => {
+                    return Err(MediaError("no image from decoder".into()))
+                }
+                _ => std::thread::sleep(Duration::from_millis(1)),
+            }
+        };
+        let pts_us = image.timestamp().map(|ns| ns / 1000).unwrap_or(t_us);
+        self.last_pts = Some(pts_us);
+        self.current = Some(DecodedFrame {
+            image,
+            pts_us,
+            width: self.width,
+            height: self.height,
+        });
+        Ok(self.current.as_ref().unwrap())
+    }
+
+    fn seek(&mut self, t_us: i64) -> Result<(), MediaError> {
+        if let Some((_, i)) = self.pending.take() {
+            self.codec.release_output(i, false);
+        }
+        self.codec.flush()?;
+        self.extractor.seek(t_us.max(0), Seek::PreviousSync)?;
+        self.input_done = false;
+        self.last_pts = None;
+        Ok(())
+    }
+
+    /// Queues compressed samples while the codec has free input buffers.
+    fn feed(&mut self) -> Result<(), MediaError> {
+        while !self.input_done {
+            let Some(idx) = self.codec.dequeue_input(Duration::ZERO) else {
+                break;
+            };
+            let buf = self.codec.input_buffer(idx);
+            match self.extractor.read_sample(&mut self.sample) {
+                Some(n) if n <= buf.len() => {
+                    buf[..n].copy_from_slice(&self.sample[..n]);
+                    self.codec
+                        .queue_input(idx, n, self.extractor.sample_time(), 0)?;
+                    self.extractor.advance();
+                }
+                Some(n) => {
+                    return Err(MediaError(format!(
+                        "sample of {n} bytes exceeds codec buffer {}",
+                        buf.len()
+                    )))
+                }
+                None => {
+                    self.codec
+                        .queue_input(idx, 0, 0, BUFFER_FLAG_END_OF_STREAM)?;
+                    self.input_done = true;
+                }
+            }
+        }
+        Ok(())
+    }
+}
