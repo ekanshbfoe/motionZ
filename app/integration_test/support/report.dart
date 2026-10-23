@@ -7,8 +7,18 @@ import 'package:path_provider/path_provider.dart';
 /// Writes per-test JSON that Test Lab pulls from the device (`tools/ftl`), and mirrors it into
 /// the integration_test report data.
 class Report {
+  static Object? _jsonable(Object? v) => switch (v) {
+        BigInt b => b.toInt(),
+        List<Object?> l => l.map(_jsonable).toList(),
+        _ => v,
+      };
+
   static Future<void> write(IntegrationTestWidgetsFlutterBinding binding, String name, Map<String, Object?> data) async {
-    final payload = {'test': name, 'at': DateTime.now().toUtc().toIso8601String(), ...data};
+    final payload = {
+      'test': name,
+      'at': DateTime.now().toUtc().toIso8601String(),
+      for (final e in data.entries) e.key: _jsonable(e.value),
+    };
     binding.reportData = {...?binding.reportData, name: payload};
     final base = await getExternalStorageDirectory();
     if (base == null) return;
