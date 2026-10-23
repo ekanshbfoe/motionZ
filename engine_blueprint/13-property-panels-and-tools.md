@@ -13,8 +13,9 @@ The data model is in [05-scene-model.md](05-scene-model.md). Keyframes, easing a
 | Canvas and timeline contracts implemented by panels | `jadx/sources/p482yc/{QhI,Buf,DAz,tpM,InterfaceC17971g,InterfaceC17901H,InterfaceC17950a}.java` |
 | Custom views | `jadx/sources/com/alightcreative/widget/` (55 files), `activities/edit/widgets/ColorPickerWidget.java`, `activities/edit/{GradientSlider,GradationBar,ColorView,TryIcon}.java` |
 | Add-element popup | `jadx/sources/p482yc/C17947Y5.java` (AddPopupController), `activities/C7627VS.java` (EditAddDelegate), `activities/C7465E3.java` (ShapeOption), `p482yc/{lej,C17915Ln,C18000qf}.java` (vector shapes) |
-| Browsers | `activities/effectbrowser/`, `p226Y/` (57), `activities/mediabrowser/`, `activities/audiobrowser/`, `activities/FontBrowserActivity.java`, `activities/ColorPickerActivity.java` |
+| Browsers | `activities/effectbrowser/`, `p226Y/` (57), `activities/mediabrowser/`, `activities/audiobrowser/` + `p388m/` (13) + `D5a/C0443j.java`, `activities/FontBrowserActivity.java`, `activities/ColorPickerActivity.java` |
 | Preset and template previews | `com/alightcreative/maineditor/presetpreview/p288ui/`, `Vil/` (14), `yvM/`, `com/alightcreative/template/importpreview/p291ui/`, `p036E/` (12), `p474xr/` |
+| Add-template / project picker sheet | `jadx/sources/p188UB/{Wre,Dsr}.java`, `p450u/` (15), `p089IG/` (9, EditBottomSheetViewModel), `six/{fuX,Dsr,I28}.java` |
 | Layouts and strings | `apktool/res/layout/APKTOOL_RENAMED_0x7f0d*.xml`, `apktool/res/values/{strings,public,ids}.xml`, `apktool/res/menu/*.xml` |
 | Numeric keypad | `jadx/sources/p428r/UGc.java` (`numerickeypad/NumericKeypadFragment`), `p428r/C16627n.java` (keypad field) |
 
@@ -140,13 +141,13 @@ sequenceDiagram
   - `beginBatch()` (`:289-293`) returns a `Ml` batch token.
   - `endBatch()` (`Ml.n`, `:105-113`) closes it, so every `update` inside one batch collapses into a single undo step.
   - It emits `canUndo`/`canRedo` changes to a listener (`:203-211`). **Confirmed** mechanics; snapshot granularity is **Inferred**. Full detail is in doc 11.
-- **Batch conventions**: sliders open the batch on `onStartTrackingTouch` and close it on stop (`BlendingOpacityFragment.java:199-205`). Keypad entry opens it lazily on the first value and closes it when the keypad is dismissed (`C16607Ln`). `ControlPad` opens on ACTION_DOWN and closes on UP (`widget/ControlPad.java:566-618`). Discrete taps use begin + end around one update.
+- **Batch conventions**: sliders open the batch on `onStartTrackingTouch` and close it on stop (BlendingOpacityFragment `f0P/C13939M5.java:197-209`, inner `w6` SeekBar listener at `:168`). Keypad entry opens it lazily on the first value and closes it when the keypad is dismissed (`C16607Ln`). `ControlPad` opens on ACTION_DOWN and closes on UP (`widget/ControlPad.java:566-618`). Discrete taps use begin + end around one update.
 - **Writing keyed values**: panels never touch keyframes directly. They call `KeyableKt.copyWithValueForTime(keyable, scene, el, fractionalTime(el, playhead), v)`. That replaces the static value when the property is unkeyed, and otherwise edits or creates the keyframe on the playhead frame (doc 06 §3.4). This is why turning a keyframe "on" is a separate explicit action.
 - **Numeric keypad**: tapping a numeric readout opens `NumericKeypadFragment` (`p428r/UGc`) as a fragment tagged `"NumericKeypad"` over `android.R.id.content`.
   - It gets a list of `KeypadField(value, default, min, max, label, flag)` (`p428r/C16627n`).
   - Its anchor rect is the `previewView` SurfaceView rect minus the status bar.
   - It calls back with `List<Float>`. The panel converts vectors and quaternions (`Quaternion.fromEulerAngles`), and slider/spinner values through `UserParameterKt.calcSliderTypeValueForSaving`.
-  - Evidence: `BlendingOpacityFragment.java:58-110` and `:236-266`, `ElementEditFragment.java` `Ml`.
+  - Evidence: BlendingOpacityFragment keypad callback `Ml` (`jadx/sources/f0P/C13939M5.java:82-164`, lazy batch open at `:120-122`) and keypad launch `m71647Zn` (`f0P/C13939M5.java:238-266`, `"NumericKeypad"` at `:265`); ElementEditFragment's equivalent `Ml` callback (`f0P/C14280tC.java:86-164`, Quaternion at `:132-133`, `calcSliderTypeValueForSaving` at `:150-152`). **Confirmed**.
 - **Colour edits**: panels launch `ColorPickerActivity` with `CURRENT_COLOR` and `COLOR_LENS` (a serialized lens string). On result, `AbstractC1305C.s7N` (`:518-546`) reads `NEW_COLOR` and `OLD_COLOR` and applies them through the lens, either keyed (`copyWithValueForTime`) or static. In ColorAndFill, request code 100 = keyed fill colour and 200/300 = gradient start/end (static) (`C14128cF.java:516-524`, `:721-735`).
 
 ### 1.6 Edit modes (`R.id.editmode_*` ids returned by `QhI.t()` or set on `SceneHolder.editMode`)
@@ -215,7 +216,7 @@ Tabs (`EditActivity.EnumC7492j` = `SHAPE, IMAGE_VIDEO, AUDIO, OBJECT, TEMPLATE`,
 └── Template (tabAddTemplates, "New" badge)
 ```
 
-Evidence: `AddPopupController` `:126-688`; `EditAddDelegate.java:817-1215`; the shape list is built in `EditActivity.java:3219-3301`; vector ids are in `p482yc/C17915Ln.java` (44 `C18000qf(id, svgPath)`); live shape ids are in `scene/liveshape/LiveShapeKt.java`. New elements are placed at the playhead (`AbstractC1305C.m4637ty` = playhead rounded to the frame start, or one frame earlier at the very end) and run to the project end or a default duration; then `p482yc/Qik.C17932j.n(activity, element)` is called on it; it most likely selects the element and opens its tool bar (**Inferred**). **Confirmed** for the factory calls; default durations are in the PairIP part of `C7627VS` (**Inferred**).
+Evidence: `AddPopupController` `:126-688`; EditAddDelegate public actions `jadx/sources/com/alightcreative/app/motion/activities/C7627VS.java:817-1214` (e.g. `XQ` freehand `:913-926`, `nHg` shape `:971-985`, `te` media list `:1094`, `wTp` text `:1199-1214`; earlier lambdas log `add_layer_video` `:190`, `add_layer_element`/`add_layer_project` `:381-389`, `add_layer_image` `:764`, `add_layer_audio` `:787`); the shape list is built in `EditActivity.java:3219-3301`; vector ids are in `p482yc/C17915Ln.java` (44 `C18000qf(id, svgPath)`); live shape ids are in `scene/liveshape/LiveShapeKt.java`. New elements are placed at the playhead (`AbstractC1305C.m4637ty` = playhead rounded to the frame start, or one frame earlier at the very end) and run to the project end or a default duration; then `p482yc/Qik.C17932j.n(activity, element)` is called on it; it most likely selects the element and opens its tool bar (**Inferred**). **Confirmed** for the factory calls; default durations are in the PairIP part of `C7627VS` (**Inferred**).
 
 The media and audio permission gate (`miniBrowserStorageAccessNotice`) uses `CHm.AbstractC0306j.Ml` permission sets (doc 03).
 
@@ -559,8 +560,57 @@ Categories and gating come from the effect XML (doc 09 §3.3–3.4). **Inferred*
 
 ### 5.4 AudioBrowserActivity (`activities/audiobrowser/`)
 
-- **Structure:** side menu Songs / Albums / Artists / Genres (`audiobrowser_sidemenu.xml`). `AudioBucketFragment` (`C7662j`, 38 stubs) lists items in a bucket. `AudioPlayCircleProgressBar` previews.
-- **Extras:** in `projectId`; out `selectedUri`, `mediaType`.
+Files (all under `jadx/sources/com/alightcreative/app/motion/activities/audiobrowser/` unless stated): `AudioBrowserActivity.java` (957 lines, readable, 0 PairIP stubs), Hilt base `AbstractActivityC7661Ml.java`, AudioBucketFragment `C7662j.java` (355 lines, 38 PairIP stubs), CategoryAdapter `C7664w6.java`, `AudioPlayCircleProgressBar.java`; helper lambdas and the category model live in `p388m/` (13 files); the per-track list adapter is AudioListAdapter (`D5a/C0443j.java`, 508 lines).
+
+**Layout and binding.** Binding `SJ0/C2969n` (layout `0x7f0d001d`, `jadx/sources/SJ0/C2969n.java:67-110`) has `buttonClose`, `title`, `categoryList` (RecyclerView), `fragmentHolder` (FrameLayout for bucket fragments), `divider`, `topBarGuide`, `content_frame`, and a permission block `storageAccessExplain` + `buttonAllowStorgeAccess`. **Confirmed**.
+
+**Launch / result contract** (**Confirmed**):
+
+| Direction | Key | Meaning | Evidence |
+|---|---|---|---|
+| in | `projectId` | Used only for the permission-analytics event | `AudioBrowserActivity.java:910-911` |
+| out | `selectedUri` (Uri), `mediaType` (`EnumC17274Ew.name()`, always `AUDIO`) | Result `RESULT_OK` then `finish()` | `:779` |
+| pass-through | request code 2 | A child picker's result (`selectedUri` + `mediaType`) is forwarded unchanged | `:867-885` |
+
+**State fields.** `audioBrowserMode` = `Persist.AudioBrowserMode` (`persist/C7987j.j`), initialised from the persisted value `C7987j.INSTANCE.getAudioBrowserMode()` (`:85`); `bucketMode` = BucketMode (`D5a/Dsr`: `ALBUMS, ARTISTS, GENRES, FOLDERS, NONE`, default `NONE`, `:88`); `bucketId`; `forInitializeCategory`; `categoryItems`; `audioListLoader` (`HI0/l4Z`, background loader whose result goes to `m50735Jk`). **Confirmed**.
+
+**Startup and permission flow** (**Confirmed**):
+1. `onCreate` (`:888-936`) inflates the binding, applies system-bar insets as top/bottom padding (`Org`, `:442-447`), wires `buttonClose` → `finish()` and `buttonAllowStorgeAccess` → `m50733GD` (`:361-368`), which requests the audio permission set through `HI0/AbstractC1267Ml.m4425ty(activity, CHm/AbstractC0306j.n.KN, …)` and on grant re-runs `qm()`.
+2. `qm()` (`:713-768`): if `XoT.fuX.m13297ty(this)` (audio read permission held) is false, hide `categoryList`, show the explanation text and the allow button, and stop. Otherwise set `forInitializeCategory = true`, show the list, configure a vertical `LinearLayoutManager` (initial prefetch 10) and start `audioListLoader`.
+3. `onRequestPermissionsResult` (`:939-956`, request code 1) logs the permission result via `HI0/AbstractC1276Zs.m4453t(eventLogger, granted, rWZ.fuX.AUDIO_BROWSER_4, [projectId], …)` and re-runs `qm()` on success.
+4. If permission is lost while loading, `m50735Jk` (`:378-439`) switches back to the permission UI and pops every fragment from the back stack.
+
+**Category list (first level).** On the first load (`forInitializeCategory`) the loader (`m50737n1`, `:478-710`) queries MediaStore audio (`p449tu/AbstractC17283ci.m82622KN(ctx, {AUDIO}, sortOrder)`) and builds four `CategoryItem(browserMode, label, icon, count)` rows (`p388m/C15946c.java`), shown by `C7664w6` (item binding `SJ0/C2926P`: icon, label, count; click → `mYa(mode)`):
+
+| Order | Mode | Label (res) | Icon | Count | Evidence |
+|---|---|---|---|---|---|
+| 1 | `SONGS` | "Songs" (`0x7f14008a`) | `0x7f080333` | number of audio files | `AudioBrowserActivity.java:552-556` |
+| 2 | `ALBUMS` | "Albums" (`0x7f140084`) | `0x7f080330` | distinct albums | `:558-562` |
+| 3 | `ARTISTS` | "Artists" (`0x7f140085`) | `0x7f080331` | distinct artists | `:564-568` |
+| 4 | `GENRES` | "Genres" (`0x7f140088`) | `0x7f080332` | distinct genres | `:570-575` |
+
+`Persist.AudioBrowserMode` also has `FOLDERS` (switch maps at `:268-329`), which is grouped by MediaStore `bucketId` but has no category row in 6.6.6 (**Confirmed** absent from `categoryItems`; reachable only if persisted). Counts are computed by grouping (`Grouping` helpers inside the activity with `keyOf` at `:119-264`: `CN3` = bucketId, `Dsr`/`I28` = artist, `C7655Ml`/`fuX` = album name, `Wre`/`C7656aC` = genreId; genre lists are first filled by `AbstractC17283ci.m82626nr` and sorted by genre name, `:114`, `:336`).
+
+**Second level: buckets** (`mYa`, `:462-476`). Selecting a category replaces any existing `"AudioBucketFragment:<MODE>"` with a new `AudioBucketFragment` in `fragmentHolder`, added to the back stack. For SONGS the fragment lists tracks directly; for the others the loader groups tracks into synthetic `MediaSummaryInfo` rows of type `BUCKET` whose `childCount` is the number of tracks (copy with `type = BUCKET`, `childCount + 1` per member). SONGS returns the flat track list (`:683-684`). Grouping keys for the bucket list and the key passed when a bucket is opened (**Confirmed**, grouping `:620-709`, open `:786-843`):
+
+| Mode | Grouped by (list) | Opened with (filter key) | Bucket title passed |
+|---|---|---|---|
+| ALBUMS | album name | `albumId` | `album`, else `title`, else "?" |
+| ARTISTS | `artist` | `artist` | artist |
+| GENRES | `genreId` | `genreId` | `genreName`, else "?" |
+| FOLDERS | `bucketId` | `bucketId` | `bucketDisplayName`, else "?" |
+
+**Third level: tracks in a bucket** (`EWS`, `:770-844`). Tapping a row: `IMAGE`/`VIDEO` → ignored; `AUDIO` → return result and finish; `BUCKET` → open a new `AudioBucketFragment` tagged `"AudioBucketFragment:<key>"` with arguments from `C7662j.Companion.m50772n` (`C7662j.java:168-195`): `audioBrowserMode`, `genreId`, `genreName`, `albumId`, `albumName`, `artistName`, `bucketId`, `bucketName`. The fragment (stubbed `onCreate`, **Inferred** caller) calls back `UhV(browserMode, bucketMode, bucketId)` (`:856-864`), which reloads with a filter: GENRES → `genreId == bucketId`, ARTISTS → `artist == bucketId`, ALBUMS → `albumId == bucketId`, otherwise `bucketId` (folder) (`:578-618`). **Confirmed**.
+
+**AudioBucketFragment (`C7662j`)** (mostly PairIP, **Inferred** where noted):
+- Holds a `MediaPlayer audioPreviewPlayer` (`C7662j.java:53`). Play/pause per row (`onItemPlayPauseClicked`, `:90-104`); a `Runnable` (`Wre`, `:110-131`) polls `getCurrentPosition()` every 15 ms and pushes it to the adapter's progress (`C0443j.m1550nY`). **Confirmed**.
+- Callbacks `onMediaSelected` (`:232-249`) → activity `EWS`; `showMediaInfo` (`:75-87`, long-press info dialog, **Inferred**); `MediaPlayerCreateFailed` handler shows an error dialog (`p388m/C15944Xo`, `DialogInterfaceOnClickListenerC15943QJ`, `DialogInterfaceOnClickListenerC15947eO`; **Inferred** text). Completion listener `p388m/l3D` resets the play state.
+- `m50768B(list)` (`:339`) receives the loaded list from the activity (stub). Body stubs: `onCreate`, `onCreateView`, `p5`/`rV9` (play/stop), `v` (binding `SJ0/C2945Zs`).
+- **AudioListAdapter** (`D5a/C0443j.java`): observable `playingUri` (`:79-104`), item binding `AudiobrowserAudioItemBinding` (`SJ0/C2967m`) with album title/info, album-art thumbnail (logs `"loadThumbnail Error : "`, `:190`) and duration formatted `hhh:mm:ss:ttt` (`:306`). **Confirmed**.
+
+**AudioPlayCircleProgressBar** (`AudioPlayCircleProgressBar.java`): a ring drawn with a stroke paint: full background track (`trackBackground`), then a foreground arc from 0° sweeping `currentDuration / totalDuration × 360°` (`:68-85`); `setCurrentDuration` ignores values ≤ 0 or when the total is unknown. **Confirmed**.
+
+**DI.** `p388m/fuX` is the Hilt injector interface (`qie(AudioBrowserActivity)`), `p388m/Dsr.m77889n` injects `eventLogger` (`QmE/iF`). **Confirmed**.
 
 ### 5.5 FontBrowserActivity (`activities/FontBrowserActivity.java`, 1699 lines)
 
@@ -585,6 +635,33 @@ An overlay fragment (§1.5). Fields are `p428r/C16627n(value, default, min, max,
 - **UI callbacks:** `onPresetClicked`, `onApplyButtonTapped`, `onCloseButtonTapped`, `onDiscoverMoreClicked`, `onPremadeItemClicked`, `onRenameRequest`/`onRenameCanceled`, `onDeleteRequested`/`onDeleteCanceled`, `onSelect`, `onPlayButtonClicked`, `onDragStart`/`onDragEnd` (preview scrub), `updatePlayerView`/`updatePlayerWidthPx` (`Vil/AbstractC3364mz`).
 - **Apply:** applying a preset copies style (properties, effects, animations) from the preset element onto the selected layers through `applyStyleToLayersUseCase`. **Inferred**.
 
+#### 6.1.1 Preset rename and delete flows (`Vil/FKk`, `Vil/AbstractC3333C`, VM `p288ui/fuX`)
+
+Paths below are under `jadx/sources/`; VM = `com/alightcreative/maineditor/presetpreview/p288ui/fuX.java`, activity = `…/p288ui/PresetPreviewActivity.java`.
+
+The ViewModel state `PresetPreviewViewModelState` (`yvM/C18033aC.java:133`) has `presetsData: List<PresetData>`, `appliedPreset`, `selectedPresets`, `previewTimelineRowState`, `isRenamingPreset: PresetData?` and `isDeletingPresets: List<PresetData>?`. `PresetData(id, sceneElement, title)` is `p326e/C13675j` (`:86`). The two dialogs are shown whenever the corresponding field is non-null (`PresetPreviewActivity.java:593-656`, repeated for the second layout at `:672-758`). **Confirmed**.
+
+| Step | Trigger | VM method | State change / side effect | Evidence |
+|---|---|---|---|---|
+| Open rename | `onRenameRequest(preset)` | `m52288J` | `isRenamingPreset = preset` | VM `:613-618`, activity `:346` |
+| Cancel rename | dialog Cancel / dismiss | `m52287FX` | `isRenamingPreset = null` | VM `:607-611`, activity `:384` |
+| Confirm rename | dialog Done | `m52284B(preset, newTitle)` via `C8252Ml.m52234Uo` | `savePresetToFileUseCase.rename(id, newTitle)` (`Ja/w6.mo5926rl`); the matching row in `presetsData` is replaced with the new title; `isRenamingPreset` cleared | VM `:567-585`, activity `:430-434` |
+| Toggle multi-select | `onSelect(preset)` | `m52285D` | add/remove in `selectedPresets` | VM `:587-598` |
+| Open delete | `onDeleteRequested(preset?)` | `m52298v(preset)` | `isDeletingPresets = [preset]`, or the current multi-selection when `preset` is null | VM `:787-795`, activity `:251` |
+| Cancel delete | dialog Cancel | `s7N` | `isDeletingPresets = null` | VM `:781-785`, activity `:403` |
+| Confirm delete | dialog Delete | `wTp(list)` via `C8252Ml.m52233KN` | `deleteProjectUseCase` on every id; if the applied preset was deleted, restore the original element on the `SceneHolder`; if no presets remain emit `ClosePreview(selectedPresetId = null, showDeleteToast = true)`, otherwise drop the deleted rows and clear `appliedPreset` (if deleted), `selectedPresets` and `isDeletingPresets` | VM `:797-831`, activity `:423-426` |
+
+**PresetRenameDialog** (`Vil/FKk.m12317t(initialTitle, onCancel, onRename)`, `Vil/FKk.java:300`; Kotlin source `PresetRenameDialog.kt`): title "Rename preset" (`0x7f140b45`, `:162`); a single text field (the shared `AlightTextField`, `p450u/AbstractC17306qz`, see §6.3) pre-filled with the current title, 16 dp horizontal padding, 6 dp rounded corners; buttons "Cancel" (`0x7f1400f4`) and "Done" (`0x7f140c4f`, `Vil/C3365n.java:58`, `:91`). On Done the typed text is used unless it is blank, in which case the original title is kept (`FKk.java:97-104`). **Confirmed**.
+
+**PresetsDeleteDialog** (`Vil/AbstractC3333C.m12300rl(titles, isAll, onCancel, onConfirm)`, `Vil/AbstractC3333C.java:218`; source `PresetDeleteDialog.kt`):
+- Title: "Delete all presets" (`0x7f140ab7`) when `isAll`, otherwise the plural `preset_delete_dialog_title` = "Delete %d preset(s)" (`:161-165`; `apktool/res/values/plurals.xml`). `isAll` = the delete list size equals `presetsData.size` (`PresetPreviewActivity.java:633`, `:723`).
+- Body: the titles joined by newlines, at most 15 lines then "…" (`GWY/AbstractC1193j.m4251rl`, `:171`; `GWY/AbstractC1193j.java:59-69`).
+- Two full-width 44 dp text buttons separated by 0.5 dp dividers: "Delete" (`0x7f1401f2`, in the destructive colour token `AbstractC3848w6.m14345n1`) and "Cancel" (`Vil/C3362j.java:58`, `:91`; `AbstractC3333C.java:173-180`). **Confirmed**.
+
+**PresetBottomSheet** (`Vil/Dsr.m12308rl(viewModelFactory, onPremadeItemClicked, onCloseButtonClicked)`, `Vil/Dsr.java:39-104`): opened by "Discover more" (`Wre.OpenBottomSheet`). It creates the PremadeContentViewModel (`zRY/g9s`) filtered to `PremadeContentType.PRESET` (`p447tN.fuX(CN3.PRESET)`, `:66`) and renders the PremadeContentScreen (`zRY/AbstractC18167c.m85922J2`, `:88`; screen documented in doc 04). Selecting an item calls `fuX.m52286E(item)`, which logs `InterfaceC2793j.C18777i(id, LIBRARY_UI)` and emits `Import(linkUri)` (VM `:600-605`). Host call: `PresetPreviewActivity.java:1027`. **Confirmed**.
+
+**My Elements.** Elements saved by the user (`SceneType.ELEMENT` projects) have no dedicated rename/delete dialog in the editor: in the template-import project picker (§6.3) they are only listed and picked; rename/delete of element projects is done from the Projects tab (doc 04 §5.3). **Inferred** (no element-specific dialog found under `Vil/`, `p450u/`, `p188UB/`).
+
 ### 6.2 TemplateImportPreviewActivity (`template/importpreview/p291ui/`, 43 stubs; UI `p036E/`; VM factory `Dsr`)
 
 - **Inputs:** `projectPackageId`, `origin` (`p474xr/AbstractC17784j`: `MainEditor`, `TemplateImport`, `TemplatesTab`) and `projectHolder`.
@@ -593,6 +670,49 @@ An overlay fragment (§1.5). Fields are `p428r/C16627n(value, default, min, max,
 - **Effects** (`CN3`): `CloseEditor`, `CloseVideoTrimmingSheet`, `ExpandVideoTrimmingSheet`, `GoBackToMainEditor`, `OnMediaSelectedVibration`, `OpenGalleryToReplaceMedia`, `ProceedToTimeline`, `ShowExitConfirmationDialog`.
 - **UI callbacks** (`p036E/AbstractC0732qz`, `AbstractC0720Q`, `AbstractC0731qf`, `rv6`): `onMediaClicked`, `onTextureCropButtonClicked`, `onReplaceMediaTooltipDismissed`, `onCropTooltipDismissed`, `onEditButtonClicked`, `onNextButtonClicked`, `onCloseTrimButtonClicked`, `onPlayButtonClicked`, `updateProgressOnInput`, `updateSelectionOnDrag`, `onHorizontalDrag`.
 - **Flow:** the user taps each placeholder media, picks a replacement (`pickMedia` + permission), optionally trims it in a bottom sheet and sets crop, then goes "Next" to the main editor. **Inferred**.
+
+### 6.3 Add-template / project picker sheet (`p188UB/`, `p450u/`, VM `p089IG/C1408Ml`)
+
+The editor's "add project / template / element" bottom sheet (Kotlin package `com.alightcreative.maineditor.templateimport.ui`) lets the user pick an existing project, element, template or preset and insert it into the open project. The same `ProjectListSheetContent` is also reused by MainActivity's main bottom sheet (`com/alightcreative/app/motion/activities/main/AbstractC7860s4.java:282`). Paths under `jadx/sources/`.
+
+**ViewModel** EditBottomSheetViewModel (`p089IG/C1408Ml.java`, readable). Injected use-cases (`:267`): `getProjectListSortOrderUseCase`, `getSceneByProjectIdUseCase`, `getPresetSceneElementByProjectIdUseCase`, `createProjectFromTemplateUseCase`, `countMediaUseCase`, `isAddTemplateVisitedUseCase`, `setAddTemplateVisitedUseCase`, `applyStyleToLayersUseCase`, `isAbleToSavePresetUseCase`, `savePresetToFileUseCase`, `newFeatureManager`, `eventLogger`.
+
+- **State** `EditViewModelState` (`p089IG/Wre.java:119`): `isAddTemplateVisited`, `bottomSheetCollection: BottomSheetCollection?` (`p089IG/EnumC1410j`: `PROJECTS, TEMPLATES, PREMADE_TEMPLATE, PREMADE_PRESET`), `selectedSceneType`, `selectedSortOption` (`KA9/EnumC1689u`: `NAME, DATE`), `isPopupMenuNewTagVisible`, `isSavePresetNewTagVisible`.
+- **View state** (`p089IG/InterfaceC1409aC`, mapped by `p089IG/I28.m5029n`): no collection → `Editing(isPopupMenuNewTagVisible, isSavePresetNewTagVisible)`; PROJECTS → `BrowsingProjects(selectedSceneType, selectedSortOption)`; TEMPLATES → `BrowsingTemplates(selectedSortOption)`; PREMADE_TEMPLATE / PREMADE_PRESET → `BrowsingPremadeContent(TEMPLATE / PRESET)` (`p089IG/I28.java:37-57`). **Confirmed**.
+- **Effects** (`p089IG/InterfaceC1411n`): `OpenTemplateEditor(projectId, projectPackageId)` (`I28`, `:52`), `Import(linkUri)` (`Ml`, `:85`), `ShowPresetAppliedToast` (`Wre`), `AddElement(projectId)` (`j`, `:141`), `AddTemplateAsGroup(projectId, projectPackageId)` (`n`, `:188`), `Close` (`w6`).
+
+| Action | VM method | Behaviour | Evidence |
+|---|---|---|---|
+| Open a collection | `T(collection)` | sets `bottomSheetCollection` | `C1408Ml.java:331-335` |
+| Switch Projects/Elements chip | `e(sceneType)` | sets `selectedSceneType` | `:426-430` |
+| Back from a collection | `ViF()` | if a collection is open, resets `selectedSceneType = ELEMENT` | `:342-348` |
+| Pick element/project | `g(projectId)` | emits `AddElement(projectId)` then `Close` | `:438-443` |
+| Pick template | `X(project)` | requires `templateId` (throws "onTemplateSelected was called on a project that isn't a template."); loads the scene, creates a copy with `createProjectFromTemplateUseCase`; if the template has media placeholders (`countMediaUseCase > 0`) logs `VY8(templateId, newId, type, mediaCount, origin = MainEditor)` and emits `OpenTemplateEditor` (goes to TemplateImportPreview, §6.2), else emits `AddTemplateAsGroup`; then `Close` | `:358-395` |
+| Discover templates | `nHg(projectId)` | logs `Pp`, marks the `DiscoverTemplate` new-feature tag seen, opens `PREMADE_TEMPLATE` | `:457-463` |
+| Discover presets | `N(projectId)` | logs `N`, opens `PREMADE_PRESET` | `:315-320` |
+| Premade item tapped | `E2(item)` | logs `C18777i(id, LIBRARY_UI)`, emits `Import(linkUri)` | `:308-313` |
+| Save as preset | `Z(projectId, scene, element, time, title)` | logs `op`, clears the `SavePresetButton` new tag, calls `savePresetToFileUseCase` | `:406-419` |
+| Apply preset | `XQ(projectId, presetId, element, holder)` / `S(...)` | coroutine applying style to layers | `:397-404`, `:322-329` |
+| Popup "Edit" | `iF(projectId)` | logs `V1`, clears the `PopupListEditButton` new tag | `:445-455` |
+| Close | `aYN` / `nY` / `te` | emit `Close` | `:421-424`, `:465-478` |
+
+**ProjectListSheetContent** (`p188UB/Wre.m11771J2(projectList, selectedSceneType, selectedSortOption, onSelectedSceneType, onProjectClicked, onCloseButtonClicked, bitmapLruCache, sceneThumbnailMaker)`, `p188UB/Wre.java:178`; host `p482yc/AbstractC18007t.java:121`). Column (**Confirmed**, `:290-410`):
+1. `BottomSheetHandle` (`Dj7/AbstractC0547Ml`).
+2. **ProjectTypeRow** (`p450u/AbstractC17299QJ.m82718rl(selectedProjectType, onCloseButtonClicked)`, `p450u/AbstractC17299QJ.java:74`): 16 dp horizontal padding; a 24 dp borderless close button at the start (12 dp end gap), then a centred title chosen from `ProjectType` (`six/fuX`: `SCENE, ELEMENT, TEMPLATE, PRESET`, plus a fifth obfuscated value): SCENE/5th → "Projects", ELEMENT → "Elements", TEMPLATE → "Templates", PRESET → "Presets" (`:134-146`). `SceneType` → `ProjectType` mapping is `six/Dsr.m81789n` (template id present → TEMPLATE, or PRESET for preset scenes; otherwise SCENE/ELEMENT/PRESET by type).
+3. 44 dp spacer (`:296`), then `SceneTypeButtonsRow` (`KA9/AbstractC1660Md.m6189nr`, the same Projects/Elements toggle as the Projects tab, `:300`), 32 dp / 16 dp spacers.
+4. If `projectList` is empty → **ProjectListSheetEmptyState** (`p450u/AbstractC17302eO.m82721rl(columnScope, projectType)`, `p450u/AbstractC17302eO.java:61`): text centred between two weighted spacers, 35 dp horizontal padding: TEMPLATE → "No templates", SCENE → "No projects", ELEMENT → "No elements", PRESET → "No presets", 5th → "No projects" (`:83-97`).
+5. Otherwise two `AnimatedVisibility` panes (`:364`, `:391`), one for `SceneType.SCENE` and one for `SceneType.ELEMENT`, each a `ProjectItemList` (`KA9/AbstractC1682o.m6251Uo`, the Projects-tab list component, doc 04 §5.2) filtered by type, sorted by `selectedSortOption`, with its own `LazyListState` from `six/I28.C17053j`; the pane for the unselected type is hidden.
+
+**TemplateListSheetContent** (`p188UB/Dsr.m11770t(viewState: BrowsingTemplates, templateList, onTemplateClicked, onCloseButtonClicked, …)`, `p188UB/Dsr.java:90`; host `p482yc/AbstractC18007t.java:174`): same handle + ProjectTypeRow ("Templates") + 44/16 dp spacers + template `ProjectItemList` or the empty state. **Confirmed**.
+
+**Shared components in `p450u/`:**
+
+| Component | Class | Notes |
+|---|---|---|
+| ProjectTypeRow | `AbstractC17299QJ` (+ close-icon lambda `C17298Pl`) | see above |
+| ProjectListSheetEmptyState | `AbstractC17302eO` | see above |
+| AlightTextField | `AbstractC17306qz` (stubbed `m82728nr`, `:207`; lambdas `C17295C`, `C17301aC`, `C17305o`) | text, onValueChange, modifier, label, leading icon res, placeholder, supporting/error texts, shape, padding, three text styles, keyboard options/actions, visual transformation. Used by PresetRenameDialog (§6.1.1) and the creator-program redeem screen (`p123MO/Wre.java`). Body is PairIP (**Inferred** from signature). |
+| AlightDropdownList | `Dsr.m82691KN(items, selected, itemContent, onSelect, label, placeholder)` (`:303`, stub) | Popup list clipped to 12 dp rounded corners, max height 170 dp, width = anchor width (`:267`); the selected row shows a check icon `0x7f0803b4` (`:118`); expanded flag in a `MutableState` (`I28`, `C17304n`, `C17297Ml`). Used by `p123MO/Wre.java:478`, `:509`. |
 
 ---
 
@@ -808,6 +928,8 @@ An overlay fragment (§1.5). Fields are `p428r/C16627n(value, default, min, max,
 ## Open questions
 
 - Bodies of `ElementEditFragment` (97 stubs), `EffectsFragment` (110) and `ProjectSettingsFragment` (108). In particular: the exact button visibility per element type, default durations for new elements, the resolution and fps option lists, the effect insertion position, and premium gating rules.
+- The fifth `ProjectType` value (`six/fuX.f109250r`, obfuscated name; labelled "Projects" / "No projects") is never produced by `six/Dsr.m81789n`; its meaning is unknown (§6.3).
+- `AudioBucketFragment` (`activities/audiobrowser/C7662j`, 38 stubs): row long-press info dialog contents and the MediaPlayer error text (§5.4).
 - `EditActivity` handlers for multi-select align/distribute and timeline expand/move (PairIP; doc 11).
 - The exact speed-slider mapping in `SpeedKeyframeFragment` (constants 0.35 and 1000 seen; formula not traced).
 - The meaning of `editmode_parent_indirect` and `editmode_live_shape_handle`. The per-row keyframe indicator behaviour in stubbed adapters is **Inferred**.
