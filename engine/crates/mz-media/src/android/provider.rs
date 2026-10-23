@@ -44,8 +44,14 @@ impl AndroidMediaProvider {
 }
 
 impl ImageProvider for AndroidMediaProvider {
-    fn image(&mut self, _media: Id) -> Option<(u32, u32, Vec<u8>)> {
-        None
+    fn image(&mut self, media: Id) -> Option<(u32, u32, Vec<u8>)> {
+        let mut f = crate::images::FileImages::new(
+            HashMap::from([(media, self.paths.get(&media)?.clone())]),
+            8192,
+        );
+        let out = f.decode(media);
+        self.errors.append(&mut f.errors);
+        out
     }
 
     fn video_frame(&mut self, gpu: &mut Gpu, media: Id, media_time_ms: f64) -> Option<Texture> {

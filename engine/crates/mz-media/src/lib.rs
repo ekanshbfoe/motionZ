@@ -3,6 +3,7 @@
 //! The platform-neutral parts (track descriptions, frame selection rules) build everywhere; the
 //! NDK decoders build only for Android.
 
+pub mod images;
 mod info;
 pub mod proxy;
 pub mod select;

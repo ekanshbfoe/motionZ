@@ -10,6 +10,7 @@ publish.workspace = true
 [dependencies]
 mz-audio = { path = "../mz-audio" }
 mz-gpu = { path = "../mz-gpu" }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif"] }
 mz-model = { path = "../mz-model" }
 mz-render = { path = "../mz-render" }
 mz-time = { path = "../mz-time" }

@@ -21,6 +21,8 @@ Every direct dependency, with its licence and why it was chosen (ADR-0013). Tran
 | ndk-sys | 0.6 | MIT/Apache-2.0 | mz-ffi, mz-media (Android) | Raw NDK bindings: MediaExtractor, MediaCodec, MediaMuxer, ANativeWindow |
 | jni | 0.21 | MIT/Apache-2.0 | mz-ffi (Android) | JNI entry points for the preview surface |
 | anyhow | 1 | MIT/Apache-2.0 | mz-ffi | Errors surfaced to Dart as exceptions |
+| image | 0.25 (png, jpeg, webp, gif) | MIT/Apache-2.0 | mz-media | Decodes imported still images |
+| rtrb | 0.3 | MIT/Apache-2.0 | mz-player | Lock-free ring buffer between the mixer thread and the audio callback |
 | proptest | 1 | MIT/Apache-2.0 | dev-dependency | Property tests for time maths, easing and format round-trips |
 
 ## Dart / Flutter (app)
