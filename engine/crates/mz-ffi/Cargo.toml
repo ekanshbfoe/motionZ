@@ -21,11 +21,13 @@ mz-gpu = { path = "../mz-gpu" }
 mz-model = { path = "../mz-model" }
 mz-render = { path = "../mz-render" }
 mz-perf = { path = "../mz-perf" }
+mz-project = { path = "../mz-project" }
+mz-edit = { path = "../mz-edit" }
+mz-media = { path = "../mz-media" }
 mz-player = { path = "../mz-player" }
 mz-time = { path = "../mz-time" }
 
 [target.'cfg(target_os = "android")'.dependencies]
-mz-media = { path = "../mz-media" }
 jni = "0.21"
 ndk-sys = "0.6"
 

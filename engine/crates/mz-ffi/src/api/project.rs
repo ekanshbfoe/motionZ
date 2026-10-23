@@ -1,0 +1,588 @@
+//! Projects and editing for the UI. One project is open at a time; every edit returns the new
+//! view and updates the live preview.
+
+use std::collections::{BTreeSet, HashMap};
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+
+use anyhow::{anyhow, bail, Result};
+use mz_model::{Color, Id, MediaKind, Vec2};
+use mz_project::session::{MediaFacts, Property, ShapeKind, Value};
+use mz_project::view::{doc_view, parse_ids};
+use mz_project::{NewProject, ProjectStore, Session};
+use mz_time::FrameRate;
+
+use crate::preview_state;
+
+pub struct ProjectInfo {
+    pub id: String,
+    pub title: String,
+    pub width: u32,
+    pub height: u32,
+    pub fps: f64,
+    pub duration_ms: i64,
+    pub modified_at: i64,
+    pub elements: u32,
+}
+
+pub struct ElementInfo {
+    pub id: String,
+    pub name: String,
+    pub kind: String,
+    pub start_ms: i64,
+    pub end_ms: i64,
+    pub hidden: bool,
+    pub locked: bool,
+    pub selected: bool,
+    pub keyframes_ms: Vec<i64>,
+    pub media_id: Option<String>,
+    pub text: Option<String>,
+}
+
+pub struct ProjectView {
+    pub revision: u64,
+    pub title: String,
+    pub width: u32,
+    pub height: u32,
+    pub fps: f64,
+    pub duration_ms: i64,
+    pub elements: Vec<ElementInfo>,
+    pub undo_label: Option<String>,
+    pub redo_label: Option<String>,
+    pub dirty: bool,
+}
+
+struct State {
+    store: ProjectStore,
+    cache_dir: PathBuf,
+    session: Option<Session>,
+}
+
+static STATE: Mutex<Option<State>> = Mutex::new(None);
+
+fn now_ms() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0)
+}
+
+fn with<R>(f: impl FnOnce(&mut State) -> Result<R>) -> Result<R> {
+    let mut g = STATE.lock().unwrap_or_else(|p| p.into_inner());
+    let st = g
+        .as_mut()
+        .ok_or_else(|| anyhow!("projects are not initialised"))?;
+    f(st)
+}
+
+fn with_session<R>(f: impl FnOnce(&mut Session, &Path) -> Result<R>) -> Result<R> {
+    with(|st| {
+        let cache = st.cache_dir.clone();
+        let s = st
+            .session
+            .as_mut()
+            .ok_or_else(|| anyhow!("no project is open"))?;
+        f(s, &cache)
+    })
+}
+
+fn view(s: &Session) -> ProjectView {
+    let v = doc_view(s.document(), s.editor());
+    ProjectView {
+        revision: v.revision,
+        title: v.title,
+        width: v.width,
+        height: v.height,
+        fps: v.fps,
+        duration_ms: v.duration_ms,
+        elements: v
+            .elements
+            .into_iter()
+            .map(|e| ElementInfo {
+                id: e.id,
+                name: e.name,
+                kind: e.kind,
+                start_ms: e.start_ms,
+                end_ms: e.end_ms,
+                hidden: e.hidden,
+                locked: e.locked,
+                selected: e.selected,
+                keyframes_ms: e.keyframes_ms,
+                media_id: e.media_id,
+                text: e.text,
+            })
+            .collect(),
+        undo_label: v.undo_label,
+        redo_label: v.redo_label,
+        dirty: v.dirty,
+    }
+}
+
+fn pcm_cache(cache: &Path, sha: &str) -> PathBuf {
+    cache.join("pcm").join(format!("{sha}.pcm"))
+}
+
+/// Hands the session's document and media locations to the preview.
+fn push_preview(s: &Session, cache: &Path) {
+    let doc = s.document().clone();
+    let mut media = HashMap::new();
+    let mut audio = HashMap::new();
+    for (id, m) in &doc.media {
+        if let Some(p) = s.media_path(*id) {
+            media.insert(*id, p);
+        }
+        let pcm = pcm_cache(cache, &m.sha256);
+        if pcm.exists() {
+            audio.insert(*id, pcm);
+        }
+    }
+    preview_state::with(|p| {
+        p.document = Some(doc);
+        p.media_paths = media;
+        p.audio_sources = audio;
+        preview_state::sync_player(p);
+    });
+}
+
+fn edited(f: impl FnOnce(&mut Session) -> Result<()>) -> Result<ProjectView> {
+    with_session(|s, cache| {
+        f(s)?;
+        push_preview(s, cache);
+        Ok(view(s))
+    })
+}
+
+fn id(s: &str) -> Result<Id> {
+    s.parse::<Id>().map_err(|e| anyhow!("bad id {s}: {e}"))
+}
+
+fn ids(v: &[String]) -> Result<BTreeSet<Id>> {
+    parse_ids(v).map_err(|e| anyhow!(e))
+}
+
+/// Points the project store at the signed-in user's directory (`users/<id>`) and a cache directory.
+pub fn projects_init(user_root: String, cache_dir: String, device_id: String) -> Result<()> {
+    let mut g = STATE.lock().unwrap_or_else(|p| p.into_inner());
+    *g = Some(State {
+        store: ProjectStore::new(user_root, device_id),
+        cache_dir: cache_dir.into(),
+        session: None,
+    });
+    Ok(())
+}
+
+pub fn projects_list() -> Result<Vec<ProjectInfo>> {
+    with(|st| {
+        Ok(st
+            .store
+            .list()
+            .into_iter()
+            .map(|p| ProjectInfo {
+                id: p.id,
+                title: p.title,
+                width: p.width,
+                height: p.height,
+                fps: p.fps,
+                duration_ms: p.duration_ms,
+                modified_at: p.modified_at,
+                elements: p.elements as u32,
+            })
+            .collect())
+    })
+}
+
+/// Creates a project and returns its id. `fps` may be fractional (29.97).
+pub fn projects_create(
+    title: String,
+    width: u32,
+    height: u32,
+    fps: f64,
+    duration_ms: i64,
+    background_rgba: u32,
+) -> Result<String> {
+    if !(16..=8192).contains(&width) || !(16..=8192).contains(&height) {
+        bail!("canvas must be between 16 and 8192 px");
+    }
+    let frame_rate = FrameRate::from_f64(fps).map_err(|e| anyhow!("{e}"))?;
+    with(|st| {
+        let p = NewProject {
+            title,
+            width,
+            height,
+            frame_rate,
+            duration_ms: duration_ms.max(100),
+            background: Color::from_rgba_u32(background_rgba),
+        };
+        Ok(st.store.create(&p, now_ms())?.header.id.to_string())
+    })
+}
+
+pub fn projects_delete(project_id: String) -> Result<()> {
+    with(|st| {
+        if st.session.as_ref().is_some_and(|s| s.id() == project_id) {
+            st.session = None;
+        }
+        Ok(st.store.delete(&project_id)?)
+    })
+}
+
+pub fn projects_duplicate(project_id: String, title: String) -> Result<String> {
+    with(|st| {
+        Ok(st
+            .store
+            .duplicate(&project_id, &title, now_ms())?
+            .header
+            .id
+            .to_string())
+    })
+}
+
+pub fn projects_rename(project_id: String, title: String) -> Result<()> {
+    with(|st| Ok(st.store.rename(&project_id, &title, now_ms())?))
+}
+
+/// Opens a project for editing (saving any previously open one) and shows it in the preview.
+pub fn project_open(project_id: String, undo_budget_mb: u32) -> Result<ProjectView> {
+    with(|st| {
+        if let Some(mut old) = st.session.take() {
+            old.save()?;
+        }
+        let s = Session::open(
+            st.store.clone(),
+            &project_id,
+            (undo_budget_mb.max(4) as usize) << 20,
+            now_ms,
+        )?;
+        push_preview(&s, &st.cache_dir);
+        let v = view(&s);
+        st.session = Some(s);
+        Ok(v)
+    })
+}
+
+/// Saves and closes the open project.
+pub fn project_close() -> Result<()> {
+    with(|st| {
+        if let Some(mut s) = st.session.take() {
+            s.save()?;
+        }
+        Ok(())
+    })
+}
+
+/// Saves if there are unsaved changes (autosave). Returns whether a write happened.
+pub fn project_save() -> Result<bool> {
+    with_session(|s, _| Ok(s.save()?))
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn project_view() -> Result<ProjectView> {
+    with_session(|s, _| Ok(view(s)))
+}
+
+fn facts_for(path: &Path, name: &str) -> Result<MediaFacts> {
+    let ext = Path::new(name)
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    let image_mime = match ext.as_str() {
+        "png" => Some("image/png"),
+        "jpg" | "jpeg" => Some("image/jpeg"),
+        "webp" => Some("image/webp"),
+        "gif" => Some("image/gif"),
+        _ => None,
+    };
+    if let Some(mime) = image_mime {
+        let (w, h) =
+            mz_media::images::image_size(path).ok_or_else(|| anyhow!("unreadable image"))?;
+        return Ok(MediaFacts {
+            kind: MediaKind::Image,
+            mime: mime.into(),
+            width: Some(w),
+            height: Some(h),
+            rotation: 0,
+            duration_ms: None,
+            fps: None,
+            has_audio: false,
+            hdr: false,
+        });
+    }
+    probe_av(path)
+}
+
+#[cfg(target_os = "android")]
+fn probe_av(path: &Path) -> Result<MediaFacts> {
+    let info = mz_media::android::probe(path).map_err(|e| anyhow!("{e}"))?;
+    let duration_ms = Some(info.duration_us / 1000);
+    if let Some(v) = info.video() {
+        return Ok(MediaFacts {
+            kind: MediaKind::Video,
+            mime: v.mime.clone(),
+            width: Some(v.width),
+            height: Some(v.height),
+            rotation: v.rotation,
+            duration_ms,
+            fps: v.frame_rate,
+            has_audio: info.audio().is_some(),
+            hdr: v.hdr,
+        });
+    }
+    let a = info
+        .audio()
+        .ok_or_else(|| anyhow!("no audio or video track"))?;
+    Ok(MediaFacts {
+        kind: MediaKind::Audio,
+        mime: a.mime.clone(),
+        width: None,
+        height: None,
+        rotation: 0,
+        duration_ms,
+        fps: None,
+        has_audio: true,
+        hdr: false,
+    })
+}
+
+#[cfg(not(target_os = "android"))]
+fn probe_av(_path: &Path) -> Result<MediaFacts> {
+    bail!("video and audio import needs Android's media framework")
+}
+
+/// Imports a file (copied into the media store) and adds it as a layer at `at_ms`.
+pub fn edit_import_media(path: String, name: String, at_ms: i64) -> Result<ProjectView> {
+    let src = PathBuf::from(&path);
+    let facts = facts_for(&src, &name)?;
+    with_session(|s, cache| {
+        let media = s.import_media(&src, &name, facts.clone())?;
+        if facts.has_audio {
+            decode_audio(s, cache, media)?;
+        }
+        s.add_media_layer(media, at_ms)?;
+        push_preview(s, cache);
+        Ok(view(s))
+    })
+}
+
+#[cfg(target_os = "android")]
+fn decode_audio(s: &Session, cache: &Path, media: Id) -> Result<()> {
+    let m = s.document().media[&media].clone();
+    let dst = pcm_cache(cache, &m.sha256);
+    if !dst.exists() {
+        std::fs::create_dir_all(dst.parent().unwrap())?;
+        let src = s
+            .media_path(media)
+            .ok_or_else(|| anyhow!("media file missing"))?;
+        let tmp = dst.with_extension("part");
+        mz_media::android::decode_audio_to_pcm(&src, &tmp).map_err(|e| anyhow!("{e}"))?;
+        std::fs::rename(tmp, dst)?;
+    }
+    Ok(())
+}
+
+#[cfg(not(target_os = "android"))]
+fn decode_audio(_s: &Session, _cache: &Path, _media: Id) -> Result<()> {
+    Ok(())
+}
+
+pub fn edit_add_shape(kind: String, at_ms: i64) -> Result<ProjectView> {
+    let k = match kind.as_str() {
+        "rectangle" => ShapeKind::Rectangle,
+        "rounded" => ShapeKind::RoundedRectangle,
+        "ellipse" => ShapeKind::Ellipse,
+        other => bail!("unknown shape {other}"),
+    };
+    edited(|s| s.add_shape(k, at_ms).map(|_| ()).map_err(Into::into))
+}
+
+pub fn edit_add_text(text: String, at_ms: i64) -> Result<ProjectView> {
+    edited(|s| s.add_text(&text, at_ms).map(|_| ()).map_err(Into::into))
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn edit_select(element_ids: Vec<String>) -> Result<ProjectView> {
+    let set = ids(&element_ids)?;
+    with_session(|s, _| {
+        s.select(set);
+        Ok(view(s))
+    })
+}
+
+pub fn edit_delete(element_ids: Vec<String>) -> Result<ProjectView> {
+    let set = ids(&element_ids)?;
+    edited(|s| Ok(s.delete(&set)?))
+}
+
+pub fn edit_duplicate(element_ids: Vec<String>) -> Result<ProjectView> {
+    let v: Vec<Id> = ids(&element_ids)?.into_iter().collect();
+    edited(|s| s.duplicate(&v).map(|_| ()).map_err(Into::into))
+}
+
+pub fn edit_move(element_ids: Vec<String>, delta_ms: i64, gesture: bool) -> Result<ProjectView> {
+    let set = ids(&element_ids)?;
+    edited(|s| Ok(s.move_by(&set, delta_ms, gesture)?))
+}
+
+pub fn edit_trim(
+    element_id: String,
+    start: bool,
+    at_ms: i64,
+    gesture: bool,
+) -> Result<ProjectView> {
+    let e = id(&element_id)?;
+    edited(|s| {
+        if start {
+            s.trim_start(e, at_ms, gesture)?
+        } else {
+            s.trim_end(e, at_ms, gesture)?
+        }
+        Ok(())
+    })
+}
+
+pub fn edit_split(element_id: String, at_ms: i64) -> Result<ProjectView> {
+    let e = id(&element_id)?;
+    edited(|s| s.split(e, at_ms).map(|_| ()).map_err(Into::into))
+}
+
+pub fn edit_reorder(element_id: String, to_index: u32) -> Result<ProjectView> {
+    let e = id(&element_id)?;
+    edited(|s| Ok(s.reorder(e, to_index as usize)?))
+}
+
+pub fn edit_rename(element_id: String, name: String) -> Result<ProjectView> {
+    let e = id(&element_id)?;
+    edited(|s| Ok(s.rename(e, &name)?))
+}
+
+pub fn edit_set_hidden(element_id: String, hidden: bool) -> Result<ProjectView> {
+    let e = id(&element_id)?;
+    edited(|s| Ok(s.set_hidden(e, hidden)?))
+}
+
+pub fn edit_set_text(element_id: String, text: String) -> Result<ProjectView> {
+    let e = id(&element_id)?;
+    edited(|s| Ok(s.set_text(e, &text)?))
+}
+
+fn property(name: &str) -> Result<Property> {
+    Ok(match name {
+        "position" => Property::Position,
+        "anchor" => Property::Anchor,
+        "scale" => Property::Scale,
+        "rotation" => Property::Rotation,
+        "opacity" => Property::Opacity,
+        "fillColor" => Property::FillColor,
+        "textSize" => Property::TextSize,
+        "volume" => Property::Volume,
+        other => bail!("unknown property {other}"),
+    })
+}
+
+/// Sets a property at `at_ms`: one value for scalars, two for x/y, four for RGBA (0..1).
+pub fn edit_set_property(
+    element_id: String,
+    name: String,
+    values: Vec<f32>,
+    at_ms: i64,
+    animate: bool,
+    gesture: bool,
+) -> Result<ProjectView> {
+    let e = id(&element_id)?;
+    let p = property(&name)?;
+    let v = match values.as_slice() {
+        [x] => Value::Scalar(*x),
+        [x, y] => Value::Vec2(Vec2::new(*x, *y)),
+        [r, g, b, a] => Value::Color(Color::rgba(*r, *g, *b, *a)),
+        _ => bail!("expected 1, 2 or 4 values"),
+    };
+    edited(|s| Ok(s.set_property(e, p, v, at_ms, animate, gesture)?))
+}
+
+pub fn edit_keyframe(
+    element_id: String,
+    name: String,
+    at_ms: i64,
+    add: bool,
+) -> Result<ProjectView> {
+    let e = id(&element_id)?;
+    let p = property(&name)?;
+    edited(|s| {
+        if add {
+            s.add_keyframe(e, p, at_ms)?
+        } else {
+            s.remove_keyframe(e, p, at_ms)?
+        }
+        Ok(())
+    })
+}
+
+pub fn edit_undo() -> Result<ProjectView> {
+    edited(|s| {
+        s.undo();
+        Ok(())
+    })
+}
+
+pub fn edit_redo() -> Result<ProjectView> {
+    edited(|s| {
+        s.redo();
+        Ok(())
+    })
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn edit_end_gesture() -> Result<()> {
+    with_session(|s, _| {
+        s.end_gesture();
+        Ok(())
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn create_open_edit_undo_close() {
+        let root = std::env::temp_dir().join(format!("mz-ffi-proj-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        projects_init(
+            root.join("users/local").to_string_lossy().into(),
+            root.join("cache").to_string_lossy().into(),
+            "dev".into(),
+        )
+        .unwrap();
+        let pid = projects_create("Clip".into(), 1080, 1920, 29.97, 6000, 0x000000ff).unwrap();
+        assert_eq!(projects_list().unwrap().len(), 1);
+        let v = project_open(pid.clone(), 32).unwrap();
+        assert_eq!((v.width, v.height), (1080, 1920));
+        assert!((v.fps - 29.97).abs() < 0.01);
+        let v = edit_add_shape("ellipse".into(), 0).unwrap();
+        let el = v.elements[0].id.clone();
+        assert!(v.elements[0].selected);
+        let v = edit_set_property(
+            el.clone(),
+            "position".into(),
+            vec![100.0, 200.0],
+            0,
+            true,
+            false,
+        )
+        .unwrap();
+        assert_eq!(v.elements[0].keyframes_ms, vec![0]);
+        let v =
+            edit_set_property(el.clone(), "opacity".into(), vec![0.5], 0, false, false).unwrap();
+        assert!(v.dirty);
+        let v = edit_add_text("Hi".into(), 500).unwrap();
+        assert_eq!(v.elements.len(), 2);
+        let v = edit_undo().unwrap();
+        assert_eq!(v.elements.len(), 1);
+        assert!(edit_set_property(el.clone(), "nope".into(), vec![1.0], 0, false, false).is_err());
+        assert!(project_save().unwrap());
+        project_close().unwrap();
+        assert!(project_view().is_err());
+        assert_eq!(projects_list().unwrap()[0].elements, 1);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+}

@@ -16,6 +16,8 @@ pub struct PreviewState {
     pub document: Option<Arc<Document>>,
     /// Decoded-audio caches for the current document's media.
     pub audio_sources: std::collections::HashMap<mz_model::Id, std::path::PathBuf>,
+    /// Image and video files for the current document's media.
+    pub media_paths: std::collections::HashMap<mz_model::Id, std::path::PathBuf>,
     pub playing: bool,
     pub last_error: Option<String>,
 }
@@ -34,6 +36,7 @@ pub fn sync_player(s: &PreviewState) {
         if let Some(d) = &s.document {
             let _ = p.set_document(d.clone());
         }
+        let _ = p.set_media_paths(s.media_paths.clone());
         let _ = p.set_audio_sources(s.audio_sources.clone());
         let _ = if s.playing { p.play() } else { p.pause() };
     }

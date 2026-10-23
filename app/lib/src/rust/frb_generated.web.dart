@@ -10,6 +10,7 @@ import 'api/engine.dart';
 import 'api/media.dart';
 import 'api/perf.dart';
 import 'api/preview.dart';
+import 'api/project.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -39,6 +40,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   bool dco_decode_bool(dynamic raw);
 
   @protected
+  ElementInfo dco_decode_element_info(dynamic raw);
+
+  @protected
   ExportSummary dco_decode_export_summary(dynamic raw);
 
   @protected
@@ -54,13 +58,28 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<String> dco_decode_list_String(dynamic raw);
 
   @protected
+  List<ElementInfo> dco_decode_list_element_info(dynamic raw);
+
+  @protected
+  List<double> dco_decode_list_prim_f_32_loose(dynamic raw);
+
+  @protected
+  Float32List dco_decode_list_prim_f_32_strict(dynamic raw);
+
+  @protected
   List<double> dco_decode_list_prim_f_64_loose(dynamic raw);
 
   @protected
   Float64List dco_decode_list_prim_f_64_strict(dynamic raw);
 
   @protected
+  Int64List dco_decode_list_prim_i_64_strict(dynamic raw);
+
+  @protected
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
+
+  @protected
+  List<ProjectInfo> dco_decode_list_project_info(dynamic raw);
 
   @protected
   String? dco_decode_opt_String(dynamic raw);
@@ -73,6 +92,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PreviewStats dco_decode_preview_stats(dynamic raw);
+
+  @protected
+  ProjectInfo dco_decode_project_info(dynamic raw);
+
+  @protected
+  ProjectView dco_decode_project_view(dynamic raw);
 
   @protected
   PtsSummary dco_decode_pts_summary(dynamic raw);
@@ -105,6 +130,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   bool sse_decode_bool(SseDeserializer deserializer);
 
   @protected
+  ElementInfo sse_decode_element_info(SseDeserializer deserializer);
+
+  @protected
   ExportSummary sse_decode_export_summary(SseDeserializer deserializer);
 
   @protected
@@ -120,13 +148,28 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<String> sse_decode_list_String(SseDeserializer deserializer);
 
   @protected
+  List<ElementInfo> sse_decode_list_element_info(SseDeserializer deserializer);
+
+  @protected
+  List<double> sse_decode_list_prim_f_32_loose(SseDeserializer deserializer);
+
+  @protected
+  Float32List sse_decode_list_prim_f_32_strict(SseDeserializer deserializer);
+
+  @protected
   List<double> sse_decode_list_prim_f_64_loose(SseDeserializer deserializer);
 
   @protected
   Float64List sse_decode_list_prim_f_64_strict(SseDeserializer deserializer);
 
   @protected
+  Int64List sse_decode_list_prim_i_64_strict(SseDeserializer deserializer);
+
+  @protected
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
+
+  @protected
+  List<ProjectInfo> sse_decode_list_project_info(SseDeserializer deserializer);
 
   @protected
   String? sse_decode_opt_String(SseDeserializer deserializer);
@@ -139,6 +182,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PreviewStats sse_decode_preview_stats(SseDeserializer deserializer);
+
+  @protected
+  ProjectInfo sse_decode_project_info(SseDeserializer deserializer);
+
+  @protected
+  ProjectView sse_decode_project_view(SseDeserializer deserializer);
 
   @protected
   PtsSummary sse_decode_pts_summary(SseDeserializer deserializer);
@@ -177,6 +226,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_bool(bool self, SseSerializer serializer);
 
   @protected
+  void sse_encode_element_info(ElementInfo self, SseSerializer serializer);
+
+  @protected
   void sse_encode_export_summary(ExportSummary self, SseSerializer serializer);
 
   @protected
@@ -192,6 +244,24 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_list_String(List<String> self, SseSerializer serializer);
 
   @protected
+  void sse_encode_list_element_info(
+    List<ElementInfo> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_prim_f_32_loose(
+    List<double> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_prim_f_32_strict(
+    Float32List self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_prim_f_64_loose(
     List<double> self,
     SseSerializer serializer,
@@ -204,8 +274,20 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_prim_i_64_strict(
+    Int64List self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_prim_u_8_strict(
     Uint8List self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_project_info(
+    List<ProjectInfo> self,
     SseSerializer serializer,
   );
 
@@ -223,6 +305,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_preview_stats(PreviewStats self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_project_info(ProjectInfo self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_project_view(ProjectView self, SseSerializer serializer);
 
   @protected
   void sse_encode_pts_summary(PtsSummary self, SseSerializer serializer);
