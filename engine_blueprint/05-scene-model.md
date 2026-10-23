@@ -335,7 +335,7 @@ Sources: Shape `ShapeElementTypeImpl.java:59-79`, Text `TextElementTypeImpl.java
 | 8 | `fillColor` | `Keyable<SolidColor>` | opaque **black** `(0,0,0,1)` | **white** | Solid fill colour. | C |
 | 9 | `fillImage` | `Uri?` | `null` | `null` | Image used when `fillType == MEDIA`. | C |
 | 10 | `fillVideo` | `Uri?` | `null` | `null` | Video used when `fillType == MEDIA`. | C |
-| 11 | `fillGradient` | `GradientFill` | `GradientFill.DEFAULT` | `<gradient>` | Gradient fill (§6.3). | C |
+| 11 | `fillGradient` | `GradientFill` | `GradientFill.DEFAULT` | `<gradient>` | Gradient fill (§6.2). | C |
 | 12 | `fillType` | `FillType` | `NONE` | inferred: `MEDIA` if fillImage or fillVideo is set; else `INTRINSIC` for Drawing or Scene; else `COLOR` for Shape or Text; else `NONE` (`:1886-1894`) | Fill source (§6.2). | C |
 | 13 | `mediaFillMode` | `TextureCropMode` | `FILL` | **`STRETCH`** (also for unknown values) | How a media fill maps to the shape's bounds (§6.2). | C |
 | 14 | `outline` | `KeyableCompoundCubicBSpline` | `EMPTY` (one empty closed contour) | `<path>` | Shape geometry (§6.9). | C |
@@ -347,7 +347,7 @@ Sources: Shape `ShapeElementTypeImpl.java:59-79`, Text `TextElementTypeImpl.java
 | 20 | `loop` | `boolean` | required | `false` | Loop media between `inTime` and `outTime`. | C |
 | 21 | `gain` | `Keyable<Float>` | `keyable(1.0)` | `<gain>` default 1 | Audio gain (linear multiplier, Inferred). | C / I |
 | 22 | `text` | `StyledText` | `StyledText("", 18, LEFT, 512, "")` | `<text>` | Text content and style (§6.8). | C |
-| 23 | `blendingMode` | `BlendingMode` | `NORMAL` | `NORMAL` (also for unknown ids) | Compositing mode (§6.4). | C |
+| 23 | `blendingMode` | `BlendingMode` | `NORMAL` | `NORMAL` (also for unknown ids) | Compositing mode (§6.3). | C |
 | 24 | `nestedScene` | `Scene` | `SceneKt.EMPTY_SCENE` | child `<scene>` | Child composition of a group or precomp. | C |
 | 25 | `linkedSceneUUID` | `UUID?` | `null` | attribute `link` | Non-null means the nested scene is a linked external project or element rather than a plain group. | C |
 | 26 | `visualEffects` | `Map<Long, KeyableVisualEffectRef>` | `emptyMap()` | `<effect>` children | Effect instances keyed by instance id (§6.11). | C |
@@ -355,13 +355,13 @@ Sources: Shape `ShapeElementTypeImpl.java:59-79`, Text `TextElementTypeImpl.java
 | 28 | `tag` | `ElementTag` | `NONE` | attribute `tag` | Colour label shown in the timeline (§6.5). | C |
 | 29 | `drawing` | `Drawing` | `Drawing.EMPTY` | `<drawing>` | Freehand strokes (§6.12). | C |
 | 30 | `userElementParamValues` | `Map<String, KeyableUserParameterValue>` | `emptyMap()` | `<property>` | Values for a template's exposed parameters (nested scenes). | C |
-| 31 | `stroke` | `KeyableEdgeDecoration` | `NO_STROKE` | `<path-stroke>` / stroke tag | Outline stroke (§6.4.2). | C |
+| 31 | `stroke` | `KeyableEdgeDecoration` | `NO_STROKE` | `<path-stroke>` / stroke tag | Outline stroke (§6.4). | C |
 | 32 | `borders` | `List<KeyableEdgeDecoration>` | `emptyList()` | `<border>` children | Any number of inner, outer or centred borders, each with a unique `borderId`. | C |
 | 33 | `dropShadow` | `KeyableEdgeDecoration` | `NO_SHADOW` | `<shadow>` | Drop shadow. A `<glow>` tag is parsed but throws `NotImplementedError("Implement glow support")` (`:2111+`, JADX comment block). | C |
 | 34 | `hidden` | `boolean` | `false` | `false` | Hidden layer (eye toggle). | C |
 | 35 | `cameraProperties` | `CameraProperties` | `CameraProperties.DEFAULT` | camera children | Camera settings (§6.7). | C |
 | 36 | `parent` | `Long?` | `null` | attribute `parent` | Id of the parent layer for **layer parenting** (§7). This is not the nesting container. | C |
-| 37 | `clippingMask` | `boolean` | `false` | `false` | This element acts as a clipping mask (§6.4.1). | C |
+| 37 | `clippingMask` | `boolean` | `false` | `false` | This element acts as a clipping mask (§6.3.1). | C |
 | 38 | `templatePPId` | `String?` | `null` | attribute | Template "placeholder" id used by template import. | I |
 | 39 | `presetId` | `String?` | `null` | attribute | Id of the preset this element came from. | I |
 | — | `nestedSceneSpeedFactor` | `float`, lazy | — | — | Only valid for type `Scene` and an **unkeyed** `speedMap`; returns the constant speed. Otherwise throws `IllegalStateException` (`SceneElement.java:218-227`). | C |
@@ -640,7 +640,47 @@ Text is not keyable; animation comes from transform and effects (per-character a
 | `KeyableCompoundCubicBSpline` | `contours: List<KeyableCubicBSpline>` | `EMPTY` = one empty contour. |
 | `OptionalKeyableVector2D` | sealed: `NONE` or a `KeyableVector2D` (which extends it) | — |
 
-Path morphing interpolates each knot keyable separately, so both keyframes must share the same knot topology. `MutableQBSpline`, `QBSpline`, `QBPoint` are quadratic variants used by the drawing tools (`CubicBSplineKt.java`, 1443 lines; [14](14-element-types-deep-dive.md)).
+Path morphing interpolates each knot keyable separately, so both keyframes must share the same knot topology.
+
+**Handle coordinates differ between the two knot forms** (**Confirmed**): in a `KeyableCBKnot` the handles are offsets from `p`; in an evaluated `CBKnot` they are absolute. `valueAtTime(KeyableCBKnot, t)` adds `p` to each present handle, and `keyable(CBKnot)` subtracts it (`CubicBSplineKt.java:1406-1410`, `:770-773`). `toPath`/`toPathSegment` on a `CubicBSpline` therefore use the handles as absolute control points (`:1222-1305`), while `toPathSegment(KeyableCubicBSpline, i, t)` adds `p` itself (`:1306-1344`).
+
+#### `CBSegment` and segment splitting (`scene/CBSegment.java:11-111`, **Confirmed**)
+
+`CBSegment(p1, p2, p3, p4: Vector2D)` is one cubic Bézier segment in absolute coordinates (start, start handle, end handle, end); a second constructor takes eight floats (`:18-20`). It is a plain data class (`copy`, `equals`, `hashCode`, `toString`) with no geometry of its own. Helpers in `CubicBSplineKt`:
+
+| Function | Behaviour | Lines |
+|---|---|---|
+| `segmentBetween(a: KeyableCBKnot, b: KeyableCBKnot, t)` | `p1 = a.p(t)`, `p2 = a.p(t) + (a.curveOut(t) or 0)`, `p3 = b.p(t) + (b.curveIn(t) or 0)`, `p4 = b.p(t)`. A missing handle becomes a zero offset, i.e. the control point sits on the knot | `:972-979` |
+| `splitCubicBezierSegment(u, seg)` | de Casteljau at parameter `u`: `q01 = lerp(p1,p2,u)`, `q12 = lerp(p2,p3,u)`, `q23 = lerp(p3,p4,u)`, `r0 = lerp(q01,q12,u)`, `r1 = lerp(q12,q23,u)`, `s = lerp(r0,r1,u)`; returns `(p1, q01, r0, s)` and `(s, r1, q23, p4)` | `:981-1004` |
+
+The only reader is "insert point on segment" in the point editor: if both adjacent handles are `NONE` the new knot is placed on the straight line; otherwise the segment at the current time is split, the left knot's `curveOut` becomes `q01 − p1`, the right knot's `curveIn` becomes `q23 − p4`, and the new knot `CBKnot(s, in = r0, out = r1)` is inserted after the left knot and converted with `keyable(…)` (handles relative again). All three are written as static (unkeyed) values (`f0P/Wqz.java:3786-3812`).
+
+#### Quadratic B-splines: `QBPoint`, `QBSpline`, `MutableQBSpline` (`scene/QBSplineKt.java:13-89`, **Confirmed**)
+
+| Type | Fields | Notes |
+|---|---|---|
+| `QBPoint` | `x, y: Float`, `onCurve: Boolean` (`QBPoint.java:13-17`) | TrueType-style point: on-curve point or off-curve quadratic control point |
+| `QBSpline` | interface, `points: List<QBPoint>` (`QBSpline.java:8-9`) | Always treated as a closed contour |
+| `MutableQBSpline` | extends `QBSpline` with a mutable `points` (`MutableQBSpline.java:8-10`) | — |
+
+Factories `qbSplineFromPoints(vararg)` / `qbMutableSplineFromPoints(vararg)` wrap an array in an anonymous implementation (`:14-52`). `QBSpline.toPath()` builds an `android.graphics.Path` with the TrueType implied-on-point rule (`:54-89`):
+
+```
+if points.size < 2: return empty path
+first, last, beforeLast = points[0], points[n−1], points[n−2]
+start = last.onCurve ? last
+      : !first.onCurve ? midpoint(first, last)
+      : beforeLast.onCurve ? beforeLast            # as decompiled
+      : midpoint(beforeLast, last)
+moveTo(start); prev = last
+for p in points + [first]:
+    if p.onCurve:  prev.onCurve ? lineTo(p) : quadTo(prev, p)
+    else if !prev.onCurve: quadTo(prev, midpoint(prev, p))   # implied on-curve point
+    prev = p
+close()
+```
+
+No class outside these four files references `QBSpline`, `QBPoint` or `QBSplineKt` in JADX output (grep over `jadx/sources`), so the quadratic spline is unused in this build. It is **not** used by the drawing tools (drawings are point lists, §6.12) or by shapes (always cubic). **Confirmed** (no references), **Inferred** (it is a leftover, perhaps from font outline import). A rebuild does not need it.
 
 ### 6.10 Live shapes: `LiveShapeRef` (`scene/liveshape/LiveShapeRef.java:16-46`)
 
