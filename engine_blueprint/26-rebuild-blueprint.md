@@ -3,7 +3,7 @@
 This is the planning document for a **from-scratch rebuild** of a motion-graphics and video editor with the capabilities of Alight Motion 6.6.6 (as shipped inside the "Ultra Motion" mod). It turns the 24 audit documents and the roadblock log into a buildable plan:
 
 1. an executive summary of the original architecture;
-2. a subsystem inventory for the rebuild (responsibilities, interface sketches, data contracts, key algorithms, recommended technology, complexity, risks);
+2. a subsystem inventory for the rebuild (responsibilities, interface sketches, data contracts, key algorithms, candidate technology options, complexity, risks);
 3. the compatibility decision for the Alight Motion (AM) project and effect formats;
 4. what to drop;
 5. bugs and quirks of the original that should **not** be reproduced;
@@ -13,13 +13,15 @@ This is the planning document for a **from-scratch rebuild** of a motion-graphic
 
 The rebuild is **original code**. No Alight Motion code, shader, script, effect definition, asset, string table, thumbnail or database is reused. The audit docs are used only as a functional description of *what* the product does.
 
+> **Status of technology choices: undecided.** The project owner will choose the frontend and backend technology stack. Every library, framework, language or engine named in this document (for example in the "Technology options" paragraphs, the module layout in §2.0 and the roadmap in §7) is a **candidate option** with its trade-offs, **not a decision**. The architecture-level content (responsibilities, data contracts, algorithms, quirks, unknowns) holds regardless of stack.
+
 ## Scope & sources
 
 | Item | Detail |
 |---|---|
 | Inputs | Docs [01](01-overview.md) to [24](24-protection-and-mod.md) and [99-roadblocks](99-roadblocks.md). No new decompiled code was read for this document. |
 | Citation style | `[NN §x](NN-file.md)` points at the audit section that holds the evidence. Those sections carry the underlying `jadx/sources/…:line` and `apktool/…` citations. |
-| Confidence | Statements about the **original app** carry the tag of the cited doc: **Confirmed**, **Inferred** or **Unknown**. Statements about the **rebuild** are design recommendations and are tagged **Rec**. |
+| Confidence | Statements about the **original app** carry the tag of the cited doc: **Confirmed**, **Inferred** or **Unknown**. Statements about the **rebuild** are design suggestions and are tagged **Rec**. A **Rec** that names a specific technology is a candidate option only (see the status note above). |
 | Obfuscated names | Written `RoleName (obf/Path)` as in [00-glossary](00-glossary.md). This doc introduces no new obfuscated names. |
 | Legal caveat | §3 discusses intellectual-property trade-offs as engineering risk. It is not legal advice. Get counsel to review §3 before committing to any compatibility feature. |
 
@@ -200,7 +202,7 @@ interface IntentRouter { fun route(intent: Intent): AppRoute? }   // content-sni
 
 **Key algorithms.** Initializer ordering and severity mapping ([03 §4, §6.1](03-startup-and-di.md)).
 
-**Technology (Rec).** Kotlin 2.x, coroutines and Flow; **Jetpack Compose** for every screen in a **single activity** (the original's Views/Compose split is a migration artefact, [01 §2](01-overview.md)); **Hilt** (compile-time DI, Android-lifecycle scopes, same choice as the original) or Koin if build speed matters more than compile-time checks; Navigation Compose with typed routes; androidx Startup only for libraries that need it.
+**Technology options (candidates; decision pending).** Kotlin 2.x, coroutines and Flow; **Jetpack Compose** for every screen in a **single activity** (the original's Views/Compose split is a migration artefact, [01 §2](01-overview.md)); **Hilt** (compile-time DI, Android-lifecycle scopes, same choice as the original) or Koin if build speed matters more than compile-time checks; Navigation Compose with typed routes; androidx Startup only for libraries that need it.
 
 **Complexity.** M. **Risks.** Over-eager startup work blocking first frame; ContentProvider-based init by SDKs; deep-link domain verification (`autoVerify`) requires owning the domains, so no AM domains can be claimed ([02 §5.1](02-manifest-and-components.md), [21 §7.1](21-share-and-links.md)).
 
@@ -237,7 +239,7 @@ interface LocalMediaStore { suspend fun put(stream: InputStream, ext: String): L
 
 **Key algorithms.** Save algorithm and restore order ([08 §2.1](08-storage-packages-backup.md)); index invalidation by mtime ([08 §3.3](08-storage-packages-backup.md)); export-cache key `SHA1(sceneHash + params + watermarkPlacement)` ([20 §4.5](20-export-pipeline.md)).
 
-**Technology (Rec).** Plain files for documents (source of truth) using `AtomicFile`-style replace plus an explicit `.bak`; **Room** for the project index and per-project feature grants (queryable, migratable) instead of a JSON cache; `kotlinx.serialization` for metadata; a content-hash media store (SHA-256). Use a monotonically increasing document `revision` as the dirty token instead of object identity, so the writer is independent of in-memory identity.
+**Technology options (candidates; decision pending).** Plain files for documents (source of truth) using `AtomicFile`-style replace plus an explicit `.bak`; **Room** for the project index and per-project feature grants (queryable, migratable) instead of a JSON cache; `kotlinx.serialization` for metadata; a content-hash media store (SHA-256). Use a monotonically increasing document `revision` as the dirty token instead of object identity, so the writer is independent of in-memory identity.
 
 **Complexity.** M. **Risks.** Data loss on low-storage devices (check free space before writing; keep the previous file until the new one is verified); storage-access-framework URIs that lose permission (take persistable permissions, record health per media ref).
 
@@ -276,7 +278,7 @@ interface TimeMap { fun sourceAt(timelineOffsetNs: Long): Long; fun timelineAt(s
 
 **Key algorithms (refs).** Keyframe lookup and evaluation ([06 §3.2–3.3](06-keyframes-easing-animators.md)); easing families ([06 §4.3](06-keyframes-easing-animators.md)) — these are standard curve families; implement from first principles and only match the documented shape and parameter meaning; speed-map integration ([06 §8.2–8.3](06-keyframes-easing-animators.md)); retiming ([06 §9](06-keyframes-easing-animators.md)); parenting and bend parenting ([05 §7](05-scene-model.md), [14 §12](14-element-types-deep-dive.md)); camera projection, fog and focus blur ([05 §6.7](05-scene-model.md)); trimming with keyframe remap ([14 §13](14-element-types-deep-dive.md)); bounds and hit testing ([14 §11](14-element-types-deep-dive.md)).
 
-**Technology (Rec).** Pure Kotlin, `kotlinx.collections.immutable` for structural sharing, explicit `Lens` helpers (or a small optics library such as Arrow Optics) for deep updates, `Float`/`Double` value classes for vectors. Keep the module free of Android types (`Uri` → `MediaRef`) so it can run in JVM tests and later on iOS through KMP.
+**Technology options (candidates; decision pending).** Pure Kotlin, `kotlinx.collections.immutable` for structural sharing, explicit `Lens` helpers (or a small optics library such as Arrow Optics) for deep updates, `Float`/`Double` value classes for vectors. Keep the module free of Android types (`Uri` → `MediaRef`) so it can run in JVM tests and later on iOS through KMP.
 
 **Complexity.** L. **Risks.** Sealed types make AM import harder than a wide record (one adapter per type); hashing deep trees for caches (use per-node cached hashes or revision ids, not data-class deep `hashCode`); choosing one skew convention (the original is inconsistent, §5).
 
@@ -306,7 +308,7 @@ interface UndoHistory { val canUndo: StateFlow<Boolean>; val canRedo: StateFlow<
 
 **Contracts.** One undo step per gesture or tap; validate the nested path after undo/load (pop entries that no longer resolve); changing edit mode resets the eyedropper; "hidden selection" modes suppress overlays and allow cheap rendering ([11 Rebuild notes](11-editor-architecture.md)).
 
-**Technology (Rec).** A Redux/MVI-style store in a ViewModel, `StateFlow` output, reducers as pure functions in `:core:model` (testable), snapshot undo with **structural sharing** and a byte budget (estimate size by layer count), spill to disk only on process death (Protobuf or the native format, compressed).
+**Technology options (candidates; decision pending).** A Redux/MVI-style store in a ViewModel, `StateFlow` output, reducers as pure functions in `:core:model` (testable), snapshot undo with **structural sharing** and a byte budget (estimate size by layer count), spill to disk only on process death (Protobuf or the native format, compressed).
 
 **Complexity.** L. **Risks.** Memory growth from snapshots of large projects (budget plus eviction of oldest steps); reducer bugs that break clip-mask groups (property tests).
 
@@ -337,7 +339,7 @@ interface LegacyImporter { fun canRead(head: ByteArray): Boolean; fun import(byt
 
 **Contracts (Rec).** Own format: versioned root, unknown-field tolerance with warnings, migrations on an untyped tree, a strict maximum version, canonical ordering for stable diffs, IDs unique across nested compositions (repair on load and remap `parent`, [07 Rebuild notes](07-project-xml-format.md)). For the AM importer (optional, §3): all reading rules of [07 §2–5](07-project-xml-format.md), including the legacy decimal-comma vector tolerance, `local` easing prefix, 107/108 → 106 mapping and the upgrader steps.
 
-**Technology (Rec).** Two reasonable choices: (a) **JSON with `kotlinx.serialization`** (fast, schema evolves through default values, easy diff tooling), or (b) a new XML dialect with a hand-written streaming writer. JSON is recommended for the native format because the original's XML conventions (default elision, `%f`, attribute vs child choice) are a large compatibility surface that the rebuild does not need. Use a pure-Kotlin XML pull parser (kxml2, MIT/BSD-licensed, which Android itself ships) only inside the optional AM importer.
+**Technology options (candidates; decision pending).** Two reasonable choices: (a) **JSON with `kotlinx.serialization`** (fast, schema evolves through default values, easy diff tooling), or (b) a new XML dialect with a hand-written streaming writer. JSON is recommended for the native format because the original's XML conventions (default elision, `%f`, attribute vs child choice) are a large compatibility surface that the rebuild does not need. Use a pure-Kotlin XML pull parser (kxml2, MIT/BSD-licensed, which Android itself ships) only inside the optional AM importer.
 
 **Complexity.** M for the native format; L for the AM importer (§3). **Risks.** Silent data loss on unknown fields (keep them in an `extras` bag or refuse to save over newer versions); float formatting and locale (always `Locale.ROOT`).
 
@@ -372,7 +374,7 @@ fun evaluate(instance: EffectInstance, def: EffectDef, p: Float, durationSec: Do
 
 **Key algorithms (refs).** Visibility via enable targets ([09 §4.1](09-effects-xml-format.md)); accumulation for frequency and rotation-rate parameters ([09 §4.3](09-effects-xml-format.md)); iteration × group expansion ([09 §6.3–6.4](09-effects-xml-format.md)); preset timing modes ([09 §9.4](09-effects-xml-format.md)); affinity score ([09 §3.2](09-effects-xml-format.md)).
 
-**Technology (Rec).** Definitions authored as **JSON or TOML plus separate `.glsl` files** in the repository, compiled at build time by a Gradle task into a binary bundle (validated schema, pre-checked shader compile, generated thumbnails, signature). Localised strings live in Android resources or a strings JSON per locale, keyed by effect id.
+**Technology options (candidates; decision pending).** Definitions authored as **JSON or TOML plus separate `.glsl` files** in the repository, compiled at build time by a Gradle task into a binary bundle (validated schema, pre-checked shader compile, generated thumbnails, signature). Localised strings live in Android resources or a strings JSON per locale, keyed by effect id.
 
 **Content workstream.** The original ships about 255 shader effects ([09 §13](09-effects-xml-format.md)). The rebuild must author its own library from scratch (blur family, colour correction, distortions, glows, keys, transitions, procedurals). Plan a v1 of about 40–60 effects that cover the most common needs, written from published image-processing algorithms (separable Gaussian, box/Kawase blur, Sobel edges, HSL/curves, chroma key, displacement, etc.). Complexity of the system: **L**; content: **XL** and ongoing.
 
@@ -399,7 +401,7 @@ interface UniformBinder { fun bind(p: GpuProgram, b: FrameBuiltins, v: Evaluated
 
 **Contracts (Rec).** Built-ins in a **uniform block** (GLES 3.0 UBO) with original names chosen by the rebuild; a sampling helper that every effect must use; prelude always contains the integer and `saturate` helpers (no retry dance); column-vector convention (standard GLSL) throughout — do not inherit the row-vector convention unless loading legacy effects.
 
-**Technology (Rec).** **OpenGL ES 3.0** with GLSL ES 3.00 as the authoring dialect. Reasons: universal on Android 7+ hardware still in use, direct EGL interop with `MediaCodec` input surfaces and `SurfaceTexture` (both needed for decode and export), UBOs, MRT, `RGBA16F` render targets and `glBlitFramebuffer`. Keep the backend behind an interface so a **Vulkan** backend can be added later (shaders cross-compiled with glslang/SPIRV-Cross at build time). Filament is a 3D PBR engine and does not fit a 2D layer compositor; Skia's public Android API does not allow custom multi-pass GPU effects with this control, so neither is recommended as the core.
+**Technology options (candidates; decision pending).** **OpenGL ES 3.0** with GLSL ES 3.00 as the authoring dialect. Reasons: universal on Android 7+ hardware still in use, direct EGL interop with `MediaCodec` input surfaces and `SurfaceTexture` (both needed for decode and export), UBOs, MRT, `RGBA16F` render targets and `glBlitFramebuffer`. Keep the backend behind an interface so a **Vulkan** backend can be added later (shaders cross-compiled with glslang/SPIRV-Cross at build time). Filament is a 3D PBR engine and does not fit a 2D layer compositor; Skia's public Android API does not allow custom multi-pass GPU effects with this control, so neither is recommended as the core.
 
 **Complexity.** M. **Risks.** Driver bugs on low-end GPUs (Mali/Adreno/PowerVR matrix; pre-compile on a device farm); precision issues with `mediump` (default to `highp` where supported).
 
@@ -433,7 +435,7 @@ interface TexturePool { fun acquire(spec: TexSpec, tag: String): PooledTexture; 
 
 **Key algorithms (refs).** Layer decision ([16 §4.5](16-rendering-pipeline.md)); blend table ([16 §5.3](16-rendering-pipeline.md)); clip-mask grouping ([14 §10.1](14-element-types-deep-dive.md)); Z sort ([14 §10.4](14-element-types-deep-dive.md)); overdraw margin ([16 §4.2](16-rendering-pipeline.md) step 5); editor caches ([16 §4.3](16-rendering-pipeline.md)); nested-scene render target sizing and caching ([14 §6.1](14-element-types-deep-dive.md)); repeat effects instancing ([09 §11](09-effects-xml-format.md)); media fill crop modes ([14 §5](14-element-types-deep-dive.md)).
 
-**Technology (Rec).** Own renderer in Kotlin on GLES3 with a small **render graph** per frame (nodes = layer passes, edges = textures) so caching and backdrop copies are explicit. Optional `RGBA16F` intermediates as a "high quality" export setting. Linear-light blending is a product decision; matching AM look requires gamma-space blending ([16 §9](16-rendering-pipeline.md)).
+**Technology options (candidates; decision pending).** Own renderer in Kotlin on GLES3 with a small **render graph** per frame (nodes = layer passes, edges = textures) so caching and backdrop copies are explicit. Optional `RGBA16F` intermediates as a "high quality" export setting. Linear-light blending is a product decision; matching AM look requires gamma-space blending ([16 §9](16-rendering-pipeline.md)).
 
 **Complexity.** XL. **Risks.** The hardest subsystem for performance; mobile tile-based GPUs punish frequent FBO switches (batch, reuse, avoid needless clears); correctness of mattes on opaque targets; memory spikes with deep nesting.
 
@@ -461,7 +463,7 @@ interface VectorRasterizer {
 interface StrokeDecorations { fun endCap(kind: EndDecoration, at: PointTangent, size: Float): VPath }
 ```
 
-**Technology (Rec).** Two viable routes. (1) **Upstream NanoVG** (zlib licence, which permits modification and redistribution) compiled with the GLES3 backend and the rebuild team's **own** implementation of the stencil-nibble clip behaviour described in [17 §4.3](17-native-nanovg.md); fastest path to parity. (2) A custom **stencil-then-cover** or analytic-coverage rasteriser in C++/Kotlin that outputs either colour or an R8 coverage mask; more work but removes the 16-overlap winding limit and gives a clean clip API. Recommend (1) for M5 and keep the interface so (2) can replace it. Avoid Android `Canvas` rasterisation into bitmaps for the render path (CPU cost and upload per frame).
+**Technology options (candidates; decision pending).** Two viable routes. (1) **Upstream NanoVG** (zlib licence, which permits modification and redistribution) compiled with the GLES3 backend and the rebuild team's **own** implementation of the stencil-nibble clip behaviour described in [17 §4.3](17-native-nanovg.md); fastest path to parity. (2) A custom **stencil-then-cover** or analytic-coverage rasteriser in C++/Kotlin that outputs either colour or an R8 coverage mask; more work but removes the 16-overlap winding limit and gives a clean clip API. Recommend (1) for M5 and keep the interface so (2) can replace it. Avoid Android `Canvas` rasterisation into bitmaps for the render path (CPU cost and upload per frame).
 
 **Complexity.** L. **Risks.** AA quality differences across GPUs; tessellation cost for very large paths (glyph-heavy text) — cache tessellations per (path, transform scale bucket).
 
@@ -488,7 +490,7 @@ interface TextEngine {
 }
 ```
 
-**Technology (Rec).** Start with the platform (`StaticLayout`/`Layout` for line breaking and bidi, `Paint.getTextPath` for outlines) because it handles shaping, fallback and complex scripts. Use **glyph-cluster data from the layout** for letter/word/line grouping instead of contour-overlap heuristics. Plan an optional **HarfBuzz + FreeType** path for cross-device determinism (golden tests, export identical on all phones). Never block the GL thread on font downloads: resolve fonts before rendering and render a placeholder state with a warning.
+**Technology options (candidates; decision pending).** Start with the platform (`StaticLayout`/`Layout` for line breaking and bidi, `Paint.getTextPath` for outlines) because it handles shaping, fallback and complex scripts. Use **glyph-cluster data from the layout** for letter/word/line grouping instead of contour-overlap heuristics. Plan an optional **HarfBuzz + FreeType** path for cross-device determinism (golden tests, export identical on all phones). Never block the GL thread on font downloads: resolve fonts before rendering and render a placeholder state with a warning.
 
 **Complexity.** L. **Risks.** Platform text differs by Android version (minikin changes) → golden test drift; complex-script correctness in per-letter animation (group by grapheme cluster).
 
@@ -515,7 +517,7 @@ interface ParametricShape { val id: ShapeId; val params: List<ParamDef>; fun pat
     fun handles(values: EvaluatedParams): List<PositionedHandle> }   // native Kotlin implementations
 ```
 
-**Technology (Rec).** **QuickJS** (MIT) through a small JNI binding (or an existing maintained Android binding) rather than V8/Javet: about 1 MB instead of 35 MB ([15 §10](15-scripting-v8.md)), fast context creation, an interrupt handler for **real** timeouts, and bytecode serialisation. Run scripts on one worker thread (or a small pool) with a context per owner and an LRU of contexts. Implement **parametric shapes natively in Kotlin** (circle, rect, round rect, polygon, star, arc, pie, arrow, line, callout, etc.); expose JS only for user/third-party effects. Memoise script results by `(layerRevision, effectRevision, frame, mode)` in a bounded LRU.
+**Technology options (candidates; decision pending).** **QuickJS** (MIT) through a small JNI binding (or an existing maintained Android binding) rather than V8/Javet: about 1 MB instead of 35 MB ([15 §10](15-scripting-v8.md)), fast context creation, an interrupt handler for **real** timeouts, and bytecode serialisation. Run scripts on one worker thread (or a small pool) with a context per owner and an LRU of contexts. Implement **parametric shapes natively in Kotlin** (circle, rect, round rect, polygon, star, arc, pie, arrow, line, callout, etc.); expose JS only for user/third-party effects. Memoise script results by `(layerRevision, effectRevision, frame, mode)` in a bounded LRU.
 
 **Complexity.** M. **Risks.** Script purity cannot be enforced (document the contract, include the frame in the cache key); JS on the render path adds latency (budget per frame, render unscripted on timeout and badge the layer).
 
@@ -543,7 +545,7 @@ interface FrameUploader { fun toTexture(frame: DecodedFrame, target: PooledTextu
 interface ThumbnailService { suspend fun video(ref: MediaRef, tMs: Long, box: Int): ImageBitmap?; suspend fun image(ref: MediaRef, box: Int): ImageBitmap? }
 ```
 
-**Technology (Rec).** Raw **`MediaCodec` in async mode** with **Media3 extractors** (`media3-extractor`, Apache 2.0) for container parsing robustness, or `MediaExtractor` for MVP. Output to `SurfaceTexture`/`HardwareBuffer` on a shared EGL context. Rationale: an NLE needs N independent readers seeking to arbitrary times in lock-step with a timeline; ExoPlayer instances per layer are heavy and not frame-exact. Media3's `CompositionPlayer` is worth evaluating for simple sequences, but the layered compositor needs its own frame scheduling. Use platform `ImageDecoder` (API 28+) for stills and animated GIF/WebP, `BitmapFactory` below that. Store probed metadata in the project and in a global Room cache keyed by content hash.
+**Technology options (candidates; decision pending).** Raw **`MediaCodec` in async mode** with **Media3 extractors** (`media3-extractor`, Apache 2.0) for container parsing robustness, or `MediaExtractor` for MVP. Output to `SurfaceTexture`/`HardwareBuffer` on a shared EGL context. Rationale: an NLE needs N independent readers seeking to arbitrary times in lock-step with a timeline; ExoPlayer instances per layer are heavy and not frame-exact. Media3's `CompositionPlayer` is worth evaluating for simple sequences, but the layered compositor needs its own frame scheduling. Use platform `ImageDecoder` (API 28+) for stills and animated GIF/WebP, `BitmapFactory` below that. Store probed metadata in the project and in a global Room cache keyed by content hash.
 
 **Complexity.** XL. **Risks.** Vendor codec quirks (B-frames, odd strides, HDR/10-bit sources, VFR phone video); decoder count limits per device; HDR tone mapping (decide: SDR-only output with tone mapping, or HDR export later).
 
@@ -569,7 +571,7 @@ interface AudioOutput { fun start(source: AudioRenderer, fromNs: Long); fun stop
 interface WaveformService { fun peaks(ref: MediaRef, range: LongRange, peaksPerSecond: Int = 960): Flow<PeakChunk> }
 ```
 
-**Technology (Rec).** `MediaCodec` to PCM16/float; **float32 mixing** with a soft limiter; resampling with **libsamplerate** (BSD-2) or **soxr** (LGPL-2.1, dynamic linking) via JNI; speed changes with **Sonic** (Apache 2.0, already used inside Media3's `SonicAudioProcessor`) for pitch-preserving time-stretch, with a "tape" mode (pitch follows speed) as an option; output with **Oboe** (Apache 2.0) on AAudio/OpenSL for callback-driven, low-latency playback and `getTimestamp()` for clock anchoring. Export renders the same graph offline at full speed into the AAC encoder.
+**Technology options (candidates; decision pending).** `MediaCodec` to PCM16/float; **float32 mixing** with a soft limiter; resampling with **libsamplerate** (BSD-2) or **soxr** (LGPL-2.1, dynamic linking) via JNI; speed changes with **Sonic** (Apache 2.0, already used inside Media3's `SonicAudioProcessor`) for pitch-preserving time-stretch, with a "tape" mode (pitch follows speed) as an option; output with **Oboe** (Apache 2.0) on AAudio/OpenSL for callback-driven, low-latency playback and `getTimestamp()` for clock anchoring. Export renders the same graph offline at full speed into the AAC encoder.
 
 **Complexity.** L. **Risks.** Clock drift between audio and video (anchor to `AudioTimestamp`); performance of time-stretch on many clips (cap simultaneous stretched clips, pre-render cache); A/V offset from encoder priming samples (handle AAC encoder delay in the muxer).
 
@@ -593,7 +595,7 @@ interface AudioClock { fun nowNs(): Long /* timeline position */; val running: B
 
 **Contracts.** Audio is the master clock; never stretch audio to wait for video; scrubbing renders the exact frame; the same `frameAt(timeNs)` mapping as export ([20 §5.3](20-export-pipeline.md)).
 
-**Technology (Rec).** A single coroutine actor (`Channel` of commands) owning the GL thread handoff; `Choreographer.postFrameCallback` for vsync; `AudioTrack.getTimestamp`/Oboe timestamps to map device frame position to wall clock, with a fallback to the system clock when muted or audio-less.
+**Technology options (candidates; decision pending).** A single coroutine actor (`Channel` of commands) owning the GL thread handoff; `Choreographer.postFrameCallback` for vsync; `AudioTrack.getTimestamp`/Oboe timestamps to map device frame position to wall clock, with a fallback to the system clock when muted or audio-less.
 
 **Complexity.** M. **Risks.** Silent projects (no audio clock) must still play at the right speed; Bluetooth output latency (use reported latency in the timestamp mapping).
 
@@ -620,7 +622,7 @@ sealed interface TimelineIntent {
 @Composable fun Timeline(state: TimelineState, onIntent: (TimelineIntent) -> Unit, modifier: Modifier = Modifier)
 ```
 
-**Technology (Rec).** A single Compose `Canvas` per visible region (virtualised by rows and time), custom pointer-input handlers (`awaitPointerEventScope`), thumbnails and waveforms from async caches. Add **magnetic snapping** (clip edges, playhead, markers) as an improvement, with a toggle.
+**Technology options (candidates; decision pending).** A single Compose `Canvas` per visible region (virtualised by rows and time), custom pointer-input handlers (`awaitPointerEventScope`), thumbnails and waveforms from async caches. Add **magnetic snapping** (clip edges, playhead, markers) as an improvement, with a toggle.
 
 **Complexity.** L. **Risks.** Gesture conflicts (horizontal scroll vs drag vs pinch); performance with hundreds of layers and long projects (draw only visible rows and ticks).
 
@@ -644,7 +646,7 @@ interface PanelHost { val editor: EditorStore; val playheadFrame: StateFlow<Long
 @Composable fun ParamRow(def: ParamDef, value: ParamValue, keyed: Boolean, onChange: (ParamValue) -> Unit, onToggleKey: () -> Unit)
 ```
 
-**Technology (Rec).** Compose with a small design system; MVI per panel; parameter rows generated from `ParamDef`; keep the "keyframe at playhead" test frame-quantised ([13 Rebuild notes](13-property-panels-and-tools.md)); Compose screenshot tests (Paparazzi or Roborazzi).
+**Technology options (candidates; decision pending).** Compose with a small design system; MVI per panel; parameter rows generated from `ParamDef`; keep the "keyframe at playhead" test frame-quantised ([13 Rebuild notes](13-property-panels-and-tools.md)); Compose screenshot tests (Paparazzi or Roborazzi).
 
 **Complexity.** XL (many panels). **Risks.** Scope creep; inconsistent keyframe semantics across panels (enforce through `PanelHost` only).
 
@@ -670,7 +672,7 @@ interface EncoderSelector { fun select(spec: VideoEncodeSpec, size: IntSize, fps
 interface PreflightChecker { fun check(doc: Composition, spec: ExportSpec, caps: DeviceCaps): List<ExportProblem> }
 ```
 
-**Technology (Rec).** Hand-rolled **`MediaCodec` (async, Surface input) + `MediaMuxer`** or Media3's muxer module, driven by the shared renderer on an offscreen EGL context with `EGL_RECORDABLE_ANDROID` and `eglPresentationTimeANDROID`. Media3 **Transformer** is excellent for clip-based edits with GL effects, but this product renders an arbitrary layered composition per frame; using the custom renderer directly keeps preview and export pixel-identical. A foreground service (type `mediaProcessing` on Android 15+, `dataSync` before) keeps long exports alive; WorkManager is not needed for interactive exports.
+**Technology options (candidates; decision pending).** Hand-rolled **`MediaCodec` (async, Surface input) + `MediaMuxer`** or Media3's muxer module, driven by the shared renderer on an offscreen EGL context with `EGL_RECORDABLE_ANDROID` and `eglPresentationTimeANDROID`. Media3 **Transformer** is excellent for clip-based edits with GL effects, but this product renders an arbitrary layered composition per frame; using the custom renderer directly keeps preview and export pixel-identical. A foreground service (type `mediaProcessing` on Android 15+, `dataSync` before) keeps long exports alive; WorkManager is not needed for interactive exports.
 
 **Complexity.** L. **Risks.** Encoder fragmentation (size alignment, max fps, HEVC availability); odd sizes (round to even); A/V start offset; long exports killed by the OS (foreground service + wake lock + partial resume).
 
@@ -692,7 +694,7 @@ class GifEncoder(out: OutputStream, val size: IntSize, val loop: Int = 0, val tr
 }
 ```
 
-**Technology (Rec).** A Kotlin (or small C) GIF89a writer with LZW, a median-cut or octree quantiser written in-house (avoid **libimagequant**, which is GPL-3.0 unless a commercial licence is bought); optional giflib 5.2 (MIT) if native is preferred; frame differencing with sub-rectangle frames to cut size; PBO-based async readback.
+**Technology options (candidates; decision pending).** A Kotlin (or small C) GIF89a writer with LZW, a median-cut or octree quantiser written in-house (avoid **libimagequant**, which is GPL-3.0 unless a commercial licence is bought); optional giflib 5.2 (MIT) if native is preferred; frame differencing with sub-rectangle frames to cut size; PBO-based async readback.
 
 **Complexity.** S. **Risks.** Banding without dithering (offer ordered or Floyd–Steinberg); memory for long GIFs (stream frames).
 
@@ -718,7 +720,7 @@ interface LinkResolver { suspend fun resolve(uri: Uri): PackageLocator? }
 
 **Contracts (Rec).** Own package format (zip with a JSON manifest, SHA-256 content addressing, relative media paths, required effect ids with versions); zip-slip protection and size limits; server-side validation of shared packages before others can download them (the original validates XML server-side, [08 §6.2](08-storage-packages-backup.md)); provenance stamped on imported projects.
 
-**Technology (Rec).** Android Sharesheet with `Intent.createChooser(…, IntentSender)` for the chosen-component callback; App Links on the rebuild's **own** domain; a short-link service you control (Firebase Dynamic Links is shut down, [21 Rebuild notes](21-share-and-links.md)); `java.util.zip` with streaming and hash verification.
+**Technology options (candidates; decision pending).** Android Sharesheet with `Intent.createChooser(…, IntentSender)` for the chosen-component callback; App Links on the rebuild's **own** domain; a short-link service you control (Firebase Dynamic Links is shut down, [21 Rebuild notes](21-share-and-links.md)); `java.util.zip` with streaming and hash verification.
 
 **Complexity.** M. **Risks.** Abuse of shared packages (malware-like payloads, oversized media): validate, cap, scan; link spoofing (signed package ids).
 
@@ -743,7 +745,7 @@ interface CloudBackup {
 }
 ```
 
-**Technology (Rec).** Backend choice is a product decision: **Firebase** (Auth, Storage, Firestore, Functions; fastest to build, same shape as the original) or **Supabase**/own S3-compatible storage. Uploads via **WorkManager** with resumable uploads (the original had no background workers and lost uploads on process death, [01 §5.4](01-overview.md), [08 §8.2](08-storage-packages-backup.md)). Use a document revision counter rather than file mtime for sync state.
+**Technology options (candidates; decision pending).** Backend choice is a product decision: **Firebase** (Auth, Storage, Firestore, Functions; fastest to build, same shape as the original) or **Supabase**/own S3-compatible storage. Uploads via **WorkManager** with resumable uploads (the original had no background workers and lost uploads on process death, [01 §5.4](01-overview.md), [08 §8.2](08-storage-packages-backup.md)). Use a document revision counter rather than file mtime for sync state.
 
 **Complexity.** M. **Risks.** Large media uploads on mobile networks (resumable chunks, Wi-Fi-only option); quota enforcement must be server-side.
 
@@ -770,7 +772,7 @@ interface FeatureGate { fun exportBlockers(doc: Composition, projectId: ProjectI
 interface PaywallPolicy { suspend fun onHook(hook: HookId, ctx: PolicyContext): PolicyAction /* None, Paywall, Popup, Ad, Block */ }
 ```
 
-**Technology (Rec).** **Google Play Billing Library** (current major) directly; server verification through the Google Play Developer API and Real-Time Developer Notifications; entitlements computed **server-side** and pushed to the client; SKU → benefit mapping in server config ([22 Rebuild notes](22-account-iap-monetization.md)). A declarative paywall policy (remote JSON rules with typed actions) instead of a JS decision engine. Ads optional behind an `AdsProvider` interface.
+**Technology options (candidates; decision pending).** **Google Play Billing Library** (current major) directly; server verification through the Google Play Developer API and Real-Time Developer Notifications; entitlements computed **server-side** and pushed to the client; SKU → benefit mapping in server config ([22 Rebuild notes](22-account-iap-monetization.md)). A declarative paywall policy (remote JSON rules with typed actions) instead of a JS decision engine. Ads optional behind an `AdsProvider` interface.
 
 **Complexity.** L (with backend). **Risks.** Client-trusted flags (staff, test modes) must not exist in requests ([23 Rebuild notes](23-backend-network-analytics.md)); clock tampering (use server time, as the original does, [22 §2.4](22-account-iap-monetization.md)); app-store policy compliance for paywalls and subscriptions.
 
@@ -790,7 +792,7 @@ interface AnalyticsSink { fun track(e: AnalyticsEvent); fun setUserProperty(k: S
 class Analytics(private val sinks: Set<AnalyticsSink>, private val consent: ConsentState) { fun track(e: AnalyticsEvent) }
 ```
 
-**Technology (Rec).** One facade; a single product-analytics vendor (Firebase Analytics, PostHog or Amplitude); **Crashlytics or Sentry** for crashes with NDK support (native renderer and codecs crash natively); event names generated from one Kotlin source of truth; consent-first defaults.
+**Technology options (candidates; decision pending).** One facade; a single product-analytics vendor (Firebase Analytics, PostHog or Amplitude); **Crashlytics or Sentry** for crashes with NDK support (native renderer and codecs crash natively); event names generated from one Kotlin source of truth; consent-first defaults.
 
 **Complexity.** S. **Risks.** PII in params (project titles, emails); event volume during playback (never log per frame).
 
@@ -811,7 +813,7 @@ interface SettingsRepository { val settings: Flow<AppSettings>; suspend fun upda
 interface RemoteFlags { fun <T> value(flag: Flag<T>): T; val minSupportedBuild: Int; val suggestedBuild: Int }
 ```
 
-**Technology (Rec).** **Proto DataStore** (typed, migratable) for settings; Room for lists that grow (recents, favourites); one remote-config system (Firebase Remote Config or own endpoint), not two ([23 Rebuild notes](23-backend-network-analytics.md)).
+**Technology options (candidates; decision pending).** **Proto DataStore** (typed, migratable) for settings; Room for lists that grow (recents, favourites); one remote-config system (Firebase Remote Config or own endpoint), not two ([23 Rebuild notes](23-backend-network-analytics.md)).
 
 **Complexity.** S. **Risks.** Settings sprawl; dead keys (the original has many with no readers, [04 §8.1](04-onboarding-home-projects.md)).
 
@@ -831,7 +833,7 @@ data class DeviceCaps(val maxVideoLayers: Map<ShortSide, Int>, val maxResolution
 interface DeviceCapabilities { val caps: StateFlow<DeviceCaps?>; suspend fun benchmark(force: Boolean = false): DeviceCaps }
 ```
 
-**Technology (Rec).** Own benchmark (MediaCodecList queries + short parallel decode test, run lazily on first video import rather than at first launch) plus optional anonymous telemetry to build the rebuild's **own** device table served by remote config. Do not ship AM's CSV (§3).
+**Technology options (candidates; decision pending).** Own benchmark (MediaCodecList queries + short parallel decode test, run lazily on first video import rather than at first launch) plus optional anonymous telemetry to build the rebuild's **own** device table served by remote config. Do not ship AM's CSV (§3).
 
 **Complexity.** M. **Risks.** Benchmarks that heat the device or take long (cap duration, run once, cache by build fingerprint).
 
