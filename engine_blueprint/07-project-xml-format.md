@@ -10,6 +10,7 @@ All paths are relative to `analysis/ultra-motion-6.6.6/`. Java paths are under `
 |---|---|
 | Root reader and writer | `com/alightcreative/app/motion/scene/serializer/SceneSerializerKt.java` (`readScene` :171, `serializeScene` :784, `unserializeScene` :836, `writeScene` :884, `getSerializedFormatVersion` :89, `getDeserializedSceneVersion` :77, `fpsStringFromFPHS` :63) |
 | Version migrations | `.../serializer/SceneUpgraderKt.java` (`upgradeIfNeeded` :66) |
+| Media-replacement fix-ups | `.../scene/bugfix/MediaOrientationUpdaterKt.java` (`withUpdatedMediaFillOf` :122/:207); callers `f0P/C14128cF.java:760`, `com/alightcreative/template/importpreview/p291ui/AbstractC8337aC.java:170` (§5.3) |
 | Error type | `.../serializer/MalformedSceneException.java` |
 | Element dispatch | `.../scene/SceneElementKt.java` (`elementReaders` :88/:222, `serializeCommonAttributes` :1634, `serializeCommonChildTags` :1718, `unserializeBaseSceneElement` :1767, `unserializeCommonChildTag`, `serialize(Stroke)` :1601, `unserializeStroke`) |
 | Element types | `.../scene/SceneElementType.java` (Audio :32, Camera :213, NullObject :635), `ShapeElementTypeImpl.java` (:977 write, :1190 read), `DrawingElementTypeImpl.java` (:500/:516), `NestedSceneElementTypeImpl.java` (:435/:455), `TextElementTypeImpl.java` (:7867/:7894), `SceneElementTypeKt.java` |
@@ -173,16 +174,16 @@ Tokens are separated by single spaces. Numbers are Java `Float.toString` on writ
 
 | Token | Arguments (in order) | Class | Notes |
 |---|---|---|---|
-| `linear` | – | `LinearEasing` | never written on a `<kf>` |
-| `cubicBezier` | p1x p1y p2x p2y | `CubicBezierEasing` | e.g. `cubicBezier 0.42 0.0 0.58 1.0` |
-| `elastic` | stepLength attack decay magnitude | `ElasticEasing` | |
-| `elasticStep` | stepLength magnitude | `ElasticStepEasing` | |
-| `bounce` | firstStepLength bounciness | `BounceEasing` | |
-| `cyclic` | stepLength sharpness skew decay reserved | `CyclicEasing` | |
-| `step` | stepLength smoothing | `StepEasing` | |
-| `random` | frequency magnitude seed [attenuation warp tilt] | `RandomEasing` | with fewer than 7 tokens: attenuation=0.5, warp=0.5, tilt=0 |
-| `reverse` | *another easing string* | `ReversedEasing(base)` | recursive |
-| `local` | *another easing string* | – | Prefix that is unwrapped recursively. In package mode a leading `local` is always dropped. |
+| `linear` | – | `LinearEasing` | never written on a `<kf>` (read `EasingUtilsKt.java:47-51`; write `easing/LinearEasing.java:49`) |
+| `cubicBezier` | p1x p1y p2x p2y | `CubicBezierEasing` | e.g. `cubicBezier 0.42 0.0 0.58 1.0` (read `EasingUtilsKt.java:27-31`; write `easing/CubicBezierEasing.java:233`) |
+| `elastic` | stepLength attack decay magnitude | `ElasticEasing` | (read `EasingUtilsKt.java:32-36`; write `easing/ElasticEasing.java:161`) |
+| `elasticStep` | stepLength magnitude | `ElasticStepEasing` | (read `EasingUtilsKt.java:72-76`; write `easing/ElasticStepEasing.java:127`) |
+| `bounce` | firstStepLength bounciness | `BounceEasing` | (read `EasingUtilsKt.java:37-41`; write `easing/BounceEasing.java:139`) |
+| `cyclic` | stepLength sharpness skew decay reserved | `CyclicEasing` | (read `EasingUtilsKt.java:42-46`; write `easing/CyclicEasing.java:204`) |
+| `step` | stepLength smoothing | `StepEasing` | (read `EasingUtilsKt.java:57-61`; write `easing/StepEasing.java:126`) |
+| `random` | frequency magnitude seed [attenuation warp tilt] | `RandomEasing` | with fewer than 7 tokens: attenuation=0.5, warp=0.5, tilt=0 (read `EasingUtilsKt.java:52-56`; write `easing/RandomEasing.java:208-209`) |
+| `reverse` | *another easing string* | `ReversedEasing(base)` | recursive (read `EasingUtilsKt.java:67-71`; write `easing/ReversedEasing.java:85`) |
+| `local` | *another easing string* | – | Prefix that is unwrapped recursively. In package mode a leading `local` is always dropped. (read `EasingUtilsKt.java:22-24, 62-66`) |
 
 An unknown head token gives `null`, so the easing falls back to linear. A missing argument throws `IndexOutOfBounds`, which is not wrapped. The math for each easing is in [06](06-keyframes-easing-animators.md).
 
@@ -240,26 +241,26 @@ This is a restricted SVG path syntax. **Confirmed** (`CubicBSplineKt.java:84`, `
 
 | Attr | Type | Write rule | Read default | Model field |
 |---|---|---|---|---|
-| `title` | string | always | `""` | `title` |
-| `width`, `height` | int | always | 1280, 720 | `width`, `height` |
-| `exportWidth`, `exportHeight` | int | always | = width / height | export size |
-| `precompose` | enum 2.7 | always | `dynamicResolution` | `precompose` |
-| `bgcolor` | color | always | `LIGHT_GRAY` (0.85 gray, #FFD8D8D8) | `background` |
-| `totalTime` | int ms | always | **ignored on read**. Recomputed as the max `endTime` of the direct child elements (`Scene.java:74-93`). | – |
-| `fps` | decimal | `fpsStringFromFPHS(fphs)` | 30 | `framesPerHundredSeconds = round(fps*100)` |
-| `modifiedTime` | long epoch ms | now or the stored value (1.1) | 0 | `modifiedTime` |
-| `amver` | int | `1028425` | ignored | – |
-| `ffver` | int | `getSerializedFormatVersion` (§5) | 106 | `formatVersion` |
-| `am` | string | `<packageName>/5.0.273.1028425` | ignored | – |
-| `amplatform` | string | `android` (iOS writes `ios`) | ignored | – |
-| `templateLink` | string | only if non-null | null | `templateLink` |
-| `type` | enum | only if not SCENE (lowercase) | `scene` | `type` |
-| `retime` | enum | always (lowercase, `_` becomes `-`) | `freeze` | `reTimingMethod` |
-| `thumbnailTime` | int ms | only if ≥ 0 | -1 | `thumbnailTime` |
-| `retimeIn`, `retimeOut` | int ms | only if ≠ 0 | 0 | `reTimingInMark/OutMark` |
-| `retimeAdaptFPS` | bool | always | `EMPTY_SCENE.reTimingAdaptFrameRate` (false, **Inferred**) | `reTimingAdaptFrameRate` |
+| `title` | string | always | `""` | `title` (`SceneSerializerKt.java` w :889, r :244) |
+| `width`, `height` | int | always | 1280, 720 | `width`, `height` (`SceneSerializerKt.java` w :890-891, r :230-233) |
+| `exportWidth`, `exportHeight` | int | always | = width / height | export size (`SceneSerializerKt.java` w :892-893, r :235-237) |
+| `precompose` | enum 2.7 | always | `dynamicResolution` | `precompose` (`SceneSerializerKt.java` w :894, r :248) |
+| `bgcolor` | color | always | `LIGHT_GRAY` (0.85 gray, #FFD8D8D8) | `background` (`SceneSerializerKt.java` w :895, r :239) |
+| `totalTime` | int ms | always | **ignored on read**. Recomputed as the max `endTime` of the direct child elements (`Scene.java:74-93`). | – (`SceneSerializerKt.java` w :896; not read) |
+| `fps` | decimal | `fpsStringFromFPHS(fphs)` | 30 | `framesPerHundredSeconds = round(fps*100)` (`SceneSerializerKt.java` w :897, r :290) |
+| `modifiedTime` | long epoch ms | now or the stored value (1.1) | 0 | `modifiedTime` (`SceneSerializerKt.java` w :898, r :327) |
+| `amver` | int | `1028425` | ignored | – (`SceneSerializerKt.java` w :899; not read) |
+| `ffver` | int | `getSerializedFormatVersion` (§5) | 106 | `formatVersion` (`SceneSerializerKt.java` w :900, r :271) |
+| `am` | string | `<packageName>/5.0.273.1028425` | ignored | – (`SceneSerializerKt.java` w :901; not read) |
+| `amplatform` | string | `android` (iOS writes `ios`) | ignored | – (`SceneSerializerKt.java` w :902; not read) |
+| `templateLink` | string | only if non-null | null | `templateLink` (`SceneSerializerKt.java` w :903-905, r :340) |
+| `type` | enum | only if not SCENE (lowercase) | `scene` | `type` (`SceneSerializerKt.java` w :906-913, r :277-278) |
+| `retime` | enum | always (lowercase, `_` becomes `-`) | `freeze` | `reTimingMethod` (`SceneSerializerKt.java` w :914-919, r :298) |
+| `thumbnailTime` | int ms | only if ≥ 0 | -1 | `thumbnailTime` (`SceneSerializerKt.java` w :920-922, r :321) |
+| `retimeIn`, `retimeOut` | int ms | only if ≠ 0 | 0 | `reTimingInMark/OutMark` (`SceneSerializerKt.java` w :923-928, r :309-315) |
+| `retimeAdaptFPS` | bool | always | `EMPTY_SCENE.reTimingAdaptFrameRate` (false, **Inferred**) | `reTimingAdaptFrameRate` (`SceneSerializerKt.java` w :929, r :333) |
 
-All rows are **Confirmed** (`SceneSerializerKt.java:229-358`, `:888-929`) unless marked otherwise. The JADX output of `readScene` is badly mangled, with duplicated blocks and inverted null tests (`if (attr != null || …) default`). The defaults above give the intended meaning: a missing or unparseable value uses the default.
+All rows are **Confirmed** (`SceneSerializerKt.java:229-358`, `:888-929`) unless marked otherwise. In the per-row citations, "w" is the `writeScene` line and "r" the `readScene` line in `SceneSerializerKt.java`. The JADX output of `readScene` is badly mangled, with duplicated blocks and inverted null tests (`if (attr != null || …) default`). The defaults above give the intended meaning: a missing or unparseable value uses the default.
 
 `fpsStringFromFPHS(f)`: if `f % 100 == 0` it gives `f/100`. For a remainder of 1–9 it gives `f/100 + ".0" + r`. For 10–99 it gives `f/100 + "." + r`. A remainder in −9…−1 gives `""`. Examples: 3000 becomes `30`, 2997 becomes `29.97`, 2405 becomes `24.05`.
 
@@ -300,15 +301,15 @@ URI schemes: inside `.amproj` packages media is referenced as `amproj:<entry>` (
 
 `SceneElementType` enum (`SceneElementType.java:28-635`). Capability flags come from each `*ElementTypeImpl`. They control which common attributes and children are written. **Confirmed.**
 
-| Enum | XML tag | Transform | FillType + fillColor/gradient/fillImage/fillVideo | Outline (`<path>`) | Stroke (`path-stroke`) | Border/Shadow | Effects | Blending | Gain | SourceMedia (`src`) | Nested scene | Opacity |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Shape | `shape` | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | – | – | ✔ |
-| Drawing | `drawing` | ✔ | ✔ | – | – | ✔ | ✔ | ✔ | ✔ | – | – | ✔ |
-| Scene (group / embedded project) | `embedScene` | ✔ | ✔ | – | – | ✔ | ✔ | ✔ | ✔ | – | ✔ | ✔ |
-| Text | `text` | ✔ | ✔ | – | ✔ | ✔ | ✔ | ✔ | ✔ | – | – | ✔ |
-| Audio | `audio` | – | – | – | – | – | – | – | ✔ | ✔ | – | – |
-| Camera | `camera` | ✔ | – | – | – | – | ✔ | – | – | – | – | – |
-| NullObject | `nullobj` | ✔ | – | – | – | – | ✔ | – | – | – | – | – |
+| Enum | XML tag | Transform | FillType + fillColor/gradient/fillImage/fillVideo | Outline (`<path>`) | Stroke (`path-stroke`) | Border/Shadow | Effects | Blending | Gain | SourceMedia (`src`) | Nested scene | Opacity | Evidence |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Shape | `shape` | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | – | – | ✔ | `SceneElementType.java:28`; flags `ShapeElementTypeImpl.java:59-79` (tag :64) |
+| Drawing | `drawing` | ✔ | ✔ | – | – | ✔ | ✔ | ✔ | ✔ | – | – | ✔ | `SceneElementType.java:29`; flags `DrawingElementTypeImpl.java:43-63` (tag :50) |
+| Scene (group / embedded project) | `embedScene` | ✔ | ✔ | – | – | ✔ | ✔ | ✔ | ✔ | – | ✔ | ✔ | `SceneElementType.java:30`; flags `NestedSceneElementTypeImpl.java:55-75` (tag :61) |
+| Text | `text` | ✔ | ✔ | – | ✔ | ✔ | ✔ | ✔ | ✔ | – | – | ✔ | `SceneElementType.java:31`; flags `TextElementTypeImpl.java:50-70` (tag :55) |
+| Audio | `audio` | – | – | – | – | – | – | – | ✔ | ✔ | – | – | `SceneElementType.java:32`; flags `SceneElementType.java:34-53` (tag :50) |
+| Camera | `camera` | ✔ | – | – | – | – | ✔ | – | – | – | – | – | `SceneElementType.java:213`; flags `SceneElementType.java:215-236` (tag :233) |
+| NullObject | `nullobj` | ✔ | – | – | – | – | ✔ | – | – | – | – | – | `SceneElementType.java:635`; flags `SceneElementType.java:637-657` (tag :654) |
 
 The `Stroke` column is the type's `hasStroke` flag, which drives the editor UI. The writer emits `<path-stroke>`, `<border>` and `<shadow>` for every type with `hasBorderAndShadow`, whenever the value is not the default (§4.3).
 
@@ -316,26 +317,26 @@ Image and video layers are **shapes** (or text, drawings or groups) with `fillTy
 
 ### 4.2 Common attributes (`serializeCommonAttributes` :1634 / `unserializeBaseSceneElement` :1767)
 
-| Attr | Type | Write rule | Read default |
-|---|---|---|---|
-| `id` | long | always | 0 (then uniquified) |
-| `tag` | ElementTag id | if not blank | NONE |
-| `label` | string | if not blank | `""` |
-| `hidden` | bool | only `true` | false |
-| `startTime`, `endTime` | int ms (scene time) | always | **required** (XmlPullParserException) |
-| `clippingMask` | bool | only `true` | false |
-| `fillType` | enum | if `hasFillType` | see below |
-| `blending` | BlendingMode id | if `hasBlendingMode` and not normal | normal |
-| `fillImage` | Uri | if `hasFillImage` and non-null | null |
-| `src` | Uri | if `hasSourceMedia` (audio). The attribute name is string-encrypted on write; the reader uses `src`. | `Uri.EMPTY` |
-| `fillVideo` | Uri | if `hasFillVideo` and non-null (and not source media) | null |
-| `inTime`, `outTime` | int ms (media trim) | for embedScene with `retime=off`, for source media, or with fillVideo: `inTime` if ≠ 0, `outTime` if ≠ `Int.MAX_VALUE` | 0, `Int.MAX_VALUE` |
-| `loop` | bool | source media or fillVideo, only `true` | false |
-| `speed` | float | only if speedMap has exactly 1 keyframe and it is ≠ 1 | 1.0 (becomes a single-keyframe speedMap) |
-| `mediaFillMode` | enum | **always** (lowercase) | `stretch` |
-| `parent` | long (element id) | if non-null | null |
-| `templatePPId` | string | if non-null | null |
-| `presetId` | string | if non-null | null |
+| Attr | Type | Write rule | Read default | Evidence (`SceneElementKt.java`) |
+|---|---|---|---|---|
+| `id` | long | always | 0 (then uniquified) | w :1637; r :1822 |
+| `tag` | ElementTag id | if not blank | NONE | w :1638-1640; r :1813 |
+| `label` | string | if not blank | `""` | w :1641-1643; r :1791 |
+| `hidden` | bool | only `true` | false | w :1644-1646; r :1875 |
+| `startTime`, `endTime` | int ms (scene time) | always | **required** (XmlPullParserException) | w :1647-1648; r :1781-1786 |
+| `clippingMask` | bool | only `true` | false | w :1649-1651; r :1877 |
+| `fillType` | enum | if `hasFillType` | see below | w :1652-1659; r :1824 |
+| `blending` | BlendingMode id | if `hasBlendingMode` and not normal | normal | w :1660-1662; r :1835 |
+| `fillImage` | Uri | if `hasFillImage` and non-null | null | w :1663-1665; r :1858 |
+| `src` | Uri | if `hasSourceMedia` (audio). The attribute name is string-encrypted on write; the reader uses `src`. | `Uri.EMPTY` | w :1673-1674; r :1879 |
+| `fillVideo` | Uri | if `hasFillVideo` and non-null (and not source media) | null | w :1684-1685; r :1860 |
+| `inTime`, `outTime` | int ms (media trim) | for embedScene with `retime=off`, for source media, or with fillVideo: `inTime` if ≠ 0, `outTime` if ≠ `Int.MAX_VALUE` | 0, `Int.MAX_VALUE` | w :1666-1672, 1675-1680, 1686-1691; r :1798-1800 |
+| `loop` | bool | source media or fillVideo, only `true` | false | w :1681-1683, 1692-1694; r :1802 |
+| `speed` | float | only if speedMap has exactly 1 keyframe and it is ≠ 1 | 1.0 (becomes a single-keyframe speedMap) | w :1696-1699; r :1796 |
+| `mediaFillMode` | enum | **always** (lowercase) | `stretch` | w :1702-1704; r :1862 |
+| `parent` | long (element id) | if non-null | null | w :1705-1707; r :1884 |
+| `templatePPId` | string | if non-null | null | w :1708-1711; r :1886 |
+| `presetId` | string | if non-null | null | w :1712-1715; r :1888 |
 
 **fillType inference on read** (if `fillType` is absent): if `fillVideo` or `fillImage` is present it is `media`. Otherwise, if the type supports intrinsic fill (drawing, embedScene), it is `intrinsic`. Otherwise shape and text get `color`, and all other types get `none`. **Confirmed** (:1880ff).
 
@@ -548,6 +549,44 @@ flowchart LR
 | →105 | Root: if `type==ELEMENT`, `precompose = FIXED if shouldUseFixedRes(root) else DYNAMIC`. Otherwise DYNAMIC. Each nested scene: `precompose = FIXED if shouldUseFixedRes(nested) else DYNAMIC`. `shouldUseFixedRes(s)` is true when width ≤ 2048, height ≤ 2048, the scene has elements, and some element has an effect whose definition `getHasWarpEffects`. |
 | →106 | **Intended:** set `mediaFillMode = STRETCH` on all elements. **Actual:** the result of `SceneKt.copyUpdatingElement` is discarded (`:430`, `:440`), so this is a version bump only. Because a missing `mediaFillMode` already reads as `stretch`, the outcome is the same. **Inferred** (bug or decompiler artifact). |
 | final | If the version is not 106: `IllegalStateException("Project upgrade failed; expected 106 but got N")`. This includes any future `ffver` > 108. |
+
+### 5.3 Media-replacement orientation fix-ups (`scene/bugfix/MediaOrientationUpdaterKt`)
+
+Paths in this section are under `jadx/sources/com/alightcreative/app/motion/scene/` unless given in full. Source file: `bugfix/MediaOrientationUpdaterKt.java` (271 lines; Kotlin source `MediaOrientationUpdater.kt`).
+
+**When it runs.** Despite the `bugfix` package name, this code is **not** part of loading or of `upgradeIfNeeded` (§5.2): no reader, `unserializeScene` or upgrader calls it, and it does not change `ffver`. **Confirmed** (the only call sites in the readable code are the two below; `grep` over `jadx/sources`). It runs when the media of an existing media-filled element is **replaced**, and it edits the scene model so that the result is then saved with the normal writer. The two entry points are:
+
+| Caller | Trigger | What it passes | Evidence | Conf. |
+|---|---|---|---|---|
+| `ColorAndFillFragment (f0P/C14128cF).onActivityResult` | The user picks new media for the selected element from `MediaBrowser` (extras `selectedUri`, `mediaType`; result code `RESULT_OK`) | `withUpdatedMediaFillOf(scene, selectedElement, uri, mediaType, ContentResolverExt(context))`, then `SceneHolder.setScene(result)` | `jadx/sources/f0P/C14128cF.java:721-764` (call at `:760`, `setScene` at `:763`) | C |
+| Template import preview: `TemplateMediaReplace (template/importpreview/p291ui/AbstractC8337aC).qie(scene, path, targets, mediaUriInfo, j2, i2, j3, resolver)` | The user swaps a template's placeholder media for their own media before importing the template | For every element whose `(parentPath, id)` is in `targets` (built by `AbstractC8337aC.m52621KN(scene, oldUri)`, which collects every `fillType=media` element using the old URI at any depth, `:59-99`): first re-trims it (`m52624gh`, `:110-126`), forces `mediaFillMode = fill` (`TextureCropMode.FILL`), then calls `withUpdatedMediaFillOf(scene, element, mediaUriInfo.uri, mediaTypeOf(mediaUriInfo), resolver)`; recurses into nested scenes with the path extended by the group's id | `jadx/sources/com/alightcreative/template/importpreview/p291ui/AbstractC8337aC.java:153-179` (call at `:170`, recursion at `:175`) | C (code); I (trigger: the synthetic accessor `aC.O` at `apktool/smali_classes5/com/alightcreative/template/importpreview/ui/aC.smali:380` has no readable caller, so it is reached from PairIP-stubbed preview code) |
+
+`m52624gh` only touches video replacements (`mediaTypeOf` = `p493zd/AbstractC18209w6.m86034KN`, a MIME-prefix test, `:172`). If the new media is shorter than the required span it clamps `inTime`/`outTime` to the media length (`AbstractC18209w6.m86036Uo` = `duration / 1000`, `:210-213`); otherwise it shifts the trim window by the offsets passed in (`j3`, `i2`). An image-filled element that becomes a video gets `inTime = j3` and `outTime = j3 + (endTime − startTime)`. **Confirmed** (code); the meaning of `j2`/`i2`/`j3` (required span, old trim origin, new start offset) is **Inferred**.
+
+**Algorithm of `withUpdatedMediaFillOf(scene, element, newUri, mediaType, resolver)`** (`bugfix/MediaOrientationUpdaterKt.java:122-205`, **Confirmed**):
+
+1. `mediaType` must be in `MediaType.Companion.rl()` (`p449tu/EnumC17274Ew.java:60-62`, a 2-element set whose constants are obfuscated; **Inferred** to be `{IMAGE, VIDEO}` because `withUpdatedMediaFill` handles only those two and throws `IllegalStateException("Unexpected fill type")` otherwise, `:110-119`). Otherwise it throws `IllegalArgumentException("Cannot replace fill uri of … since it has media type …")` (`:129-131`).
+2. `newOrientation` = `mediaUriInfoOf(resolver, newUri, scene).orientation` (`MediaUriInfoKt.java:24`), `oldOrientation` = the same for `element.fillImage ?: element.fillVideo`. A value that is missing or not in `VALID_MEDIA_ORIENTATIONS = [0, 90, 180, 270]` (`:40`, `:68-70`) counts as 0 (`:132-162`).
+3. `delta = oldOrientation − newOrientation` in degrees (`:163`). Possible values: 0, ±90, ±180, ±270.
+4. If `delta == 0`: only swap the media URI (step 6) and return (`:164-166`).
+5. Otherwise, keep the element looking the same on screen with the new media's pixel orientation:
+   1. **Children detached.** Every element whose `parent` is this element is re-parented to `null` with `LayerParentingKt.updateParent(child, scene, null, 0)` (`LayerParentingKt.java:838`), which bakes the parent transform into the child's keyframes (`:167-190`).
+   2. **Rotation and pivot** (`withUpdatedRotationAndPivot`, `:238-240` → `TransformKt.rotatedWithPivotBy(transform, delta)`, `TransformKt.java:341+`): the pivot keyframes are rotated by `delta` about the origin (`KeyableKt.rotatedBy`, `KeyableKt.java:663`); each location keyframe is shifted by `−(rotatedPivot(t) − pivot(t))` so the pivot stays in place; each rotation keyframe gets `− delta`.
+   3. **Skew** (`withUpdatedSkewIfNeeded`, `:242-264`): only when `delta % 180 != 0`. Each skew keyframe `(x, y)` becomes `(−y, −x)` (`KeyableKt.flipped` swaps components, `KeyableKt.java:426`; `KeyableKt.mirrored` negates, `:592`; composed at `:267-270`).
+   4. **Live-shape size** (`withUpdatedLiveShapeIfNeeded`, `:78-102`): only when the element's live shape has a `size` parameter (`:60-62`) and `delta != 180`. The `size` keyable's keyframes are flipped (width and height swapped) and written back into `liveShape.paramValues["size"]` (`:105-108`).
+   5. **Outline** (`withUpdatedOutlineIfNeeded`, `:220-236`): only when the element has no live shape and a non-empty `outline` (`isOutline`, `:64-66`). Every knot's `p`, `curveIn` and `curveOut` is rotated by `delta` (`KeyableKt.rotatedBy` / `optionalRotatedBy`, `KeyableKt.java:617`).
+   6. Order of application: rotation and pivot → skew → live shape → outline → media swap (`:191`).
+6. **Media swap** (`withUpdatedMediaFill`, `:110-119`): IMAGE sets `fillImage = newUri, fillVideo = null`; VIDEO sets `fillVideo = newUri, fillImage = null`. `fillType`, trim times and `mediaFillMode` are not changed here.
+7. The updated element replaces the old one (`SceneKt.copyUpdatingElement`), then each former child is re-parented back to the element with `updateParent(child, newScene, element.id, 0)` so its world placement is preserved under the new parent transform (`:192-204`).
+
+The list overload `withUpdatedMediaFillOf(scene, toReplace, newUri, mediaType, resolver)` folds the single-element version over `toReplace` (`:207-218`).
+
+**Effect on the saved format.** Nothing new is written: the result is ordinary `<transform>` (`location`, `rotation`, `pivot`, `skew` keyables), live-shape `<property name="size">` value (§4.7) and outline `<path>` data, plus `fillImage`/`fillVideo` attributes (§4.2–§4.7). A reader therefore never needs this code. A **writer or editor** that offers "replace media" must reproduce it, or replacing, for example, a landscape clip with a portrait phone video (orientation 90) makes the layer appear rotated by 90°. **Confirmed** (behaviour); purpose **Inferred** from the names and the arithmetic.
+
+**Quirks (Inferred from the code).**
+- The live-shape check compares `delta == 180` only, so `delta = −180` (old 0°, new 180°) swaps the shape's width and height although a half-turn needs no swap. Skew uses `delta % 180`, which handles both signs.
+- Only the element's own outline, transform, skew and live-shape size are adjusted. Effects with geometric parameters (for example, points in layer space) and masks on other layers are not rotated.
+- Orientation comes from the media probe cache (`mediaUriInfoOf`); if the probe fails both sides count as 0 and nothing is adjusted.
 
 ---
 
