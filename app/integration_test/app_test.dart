@@ -9,6 +9,7 @@ import 'package:motionz/src/rust/api/engine.dart' as engine;
 import 'package:motionz/src/rust/api/media.dart' as media;
 import 'package:motionz/src/rust/api/perf.dart' as perf;
 import 'package:motionz/src/rust/api/preview.dart' as preview;
+import 'package:motionz/src/rust/api/project.dart' as projects;
 
 import 'package:path_provider/path_provider.dart';
 
@@ -184,5 +185,64 @@ void main() {
     expect(s.attached, isTrue);
     expect(s.audioActive, isTrue, reason: s.lastError ?? 'audio did not start');
     expect(s.avOffsetMsP95, lessThan(50), reason: 'video follows the audio clock');
+  });
+
+  testWidgets('end to end: create a project in the UI, add and animate a shape, preview it, export it', (tester) async {
+    final report = <String, Object?>{};
+    Future<void> settle([int ms = 800]) async {
+      for (var i = 0; i < ms ~/ 100; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    try {
+      await app.start();
+      await settle();
+      await tester.tap(find.byKey(const Key('newProject')));
+      await settle();
+      await tester.tap(find.byKey(const Key('aspect-16:9')));
+      await settle(300);
+      await tester.tap(find.byKey(const Key('createProject')));
+      await settle(2000);
+      expect(find.byKey(const Key('enginePreview')), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('tool-add')));
+      await settle();
+      await tester.tap(find.byKey(const Key('add-rectangle')));
+      await settle(1500);
+      final view = projects.projectView();
+      report['elements'] = view.elements.length;
+      expect(view.elements.single.kind, 'shape');
+      final id = view.elements.single.id;
+
+      // Keyframe the position: centre at 0 ms, moved right at 2 s.
+      await projects.editSetProperty(elementId: id, name: 'position', values: [view.width / 2, view.height / 2], atMs: 0, animate: true, gesture: false);
+      await projects.editSetProperty(elementId: id, name: 'position', values: [view.width * 0.8, view.height / 2], atMs: 2000, animate: true, gesture: false);
+      final v2 = projects.projectView();
+      report['keyframesMs'] = v2.elements.single.keyframesMs.map((b) => b.toInt()).toList();
+      expect(v2.elements.single.keyframesMs.length, 2);
+
+      preview.previewSeek(ms: 0);
+      await settle(1000);
+      final s = preview.previewStats();
+      final centre = await preview.previewProbe(x: s.width ~/ 2, y: s.height ~/ 2);
+      report['previewCentre'] = centre;
+      expect(centre, isNotNull);
+      // The default shape fill is #6B5CE8-ish; the black background would read near 0.
+      expect(centre![2], greaterThan(150), reason: 'the shape is drawn at the canvas centre');
+
+      final dir = await getTemporaryDirectory();
+      final out = '${dir.path}/e2e.mp4';
+      final e = await projects.projectExportMp4(outPath: out);
+      final pts = await media.checkExportPts(path: out, fps: 30, durationMs: view.durationMs);
+      report['export'] = {'frames': e.frames, 'ms': e.elapsedMs, 'bytes': e.bytes, 'ptsOk': pts.ok, 'maxPtsErrorUs': pts.maxErrorUs};
+      expect(pts.ok, isTrue);
+      File(out).deleteSync();
+    } catch (err) {
+      report['error'] = err.toString();
+      rethrow;
+    } finally {
+      await Report.write(binding, 'e2e', report);
+    }
   });
 }
