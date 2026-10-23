@@ -15,6 +15,7 @@ Updated at the end of every work session (PLAN.md §0).
 | P7 Player and audio | ◐ host ✓ | queued | mz-audio mixer (sinc, ramps, fades, limiter, block-size independent), PCM caches, Android audio decode, AAC export track, AAudio output as master clock, A/V sync fixture + analysis |
 
 ## Device findings
+- 2026-10-23 (physical S24, A10): ANR / timeout at launch. `nativeAttach` held the preview lock and computed quality knobs, which re-locked it to read GPU facts: a main-thread deadlock. Fixed by pushing the policy after releasing the lock; `preview_state::with` now detects re-entry and fails loudly instead of hanging.
 - 2026-10-23: `AMediaCodec_getName` is API 28+; a strong import made `libmz_ffi.so` fail to load on API 26. Now resolved at runtime, and `tools/check-android-symbols.sh` blocks such imports at build time.
 - 2026-10-23: The API 26 emulator rejects `AImageReader_newWithUsage(PRIVATE, GPU_SAMPLED_IMAGE)`; the decoder now falls back to YUV_420_888 + CPU conversion.
 - 2026-10-23: Export on the API 26 emulator: 3 s of 1280×720 at 30 fps in 0.97 s.
