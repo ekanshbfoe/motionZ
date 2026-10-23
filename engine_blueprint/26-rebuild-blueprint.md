@@ -119,24 +119,24 @@ flowchart TB
 
 **Rec.** A Gradle multi-module project. Pure-Kotlin modules (no Android dependency) hold everything that can be unit-tested on the JVM, which keeps the hardest maths (time, easing, retiming, layout of keyframes, serialisation) fast to test and portable to Kotlin Multiplatform later.
 
-| Module | Kind | Holds subsystems |
-|---|---|---|
-| `:core:time` | pure Kotlin | Time/frame maths, rational fps, speed-curve integration |
-| `:core:model` | pure Kotlin | Document model, animatable tracks, easing, modifiers, capability table |
-| `:core:format` | pure Kotlin | Native document codec, migrations, package manifest; optional `:core:format-amimport` |
-| `:core:effects` | pure Kotlin | Effect definitions, parameter schema, parameter evaluation |
-| `:engine:gpu` | Android + NDK | GLES3 backend, texture pool, program cache, shader runtime |
-| `:engine:vector` | NDK | Vector rasteriser (NanoVG-class) |
-| `:engine:text` | Android | Text layout, glyph outlines, fonts |
-| `:engine:render` | Android | Frame renderer and layer compositor |
-| `:engine:script` | NDK | JS host (QuickJS) and script adapters |
-| `:engine:media` | Android | Probe, decoder pool, thumbnails, image/GIF input |
-| `:engine:audio` | Android + NDK | Audio graph, resampler, time-stretch, output (Oboe) |
-| `:engine:player` | Android | Preview player and clock |
-| `:engine:export` | Android | Encoders, muxer, GIF and image writers |
-| `:feature:editor`, `:feature:timeline`, `:feature:panels`, `:feature:home`, `:feature:export`, `:feature:share`, `:feature:account` | Android + Compose | UI features |
-| `:data:projects`, `:data:settings`, `:data:cloud`, `:data:billing`, `:data:analytics` | Android | Repositories and service facades |
-| `:app` | Android | Application, DI graph, navigation |
+| Module | Kind | Holds subsystems | Source docs (what the module re-specifies) |
+|---|---|---|---|
+| `:core:time` | pure Kotlin | Time/frame maths, rational fps, speed-curve integration | [06 §2](06-keyframes-easing-animators.md), [06 §8](06-keyframes-easing-animators.md); §2.3 |
+| `:core:model` | pure Kotlin | Document model, animatable tracks, easing, modifiers, capability table | [05 §1–§6](05-scene-model.md), [06 §3–§5](06-keyframes-easing-animators.md), [05 §4.2](05-scene-model.md); §2.3 |
+| `:core:format` | pure Kotlin | Native document codec, migrations, package manifest; optional `:core:format-amimport` | [07](07-project-xml-format.md), [08 §5](08-storage-packages-backup.md); §2.5, §3.5 |
+| `:core:effects` | pure Kotlin | Effect definitions, parameter schema, parameter evaluation | [09 §3–§6](09-effects-xml-format.md), [09 §4.3](09-effects-xml-format.md); §2.6 |
+| `:engine:gpu` | Android + NDK | GLES3 backend, texture pool, program cache, shader runtime | [16 §2](16-rendering-pipeline.md), [16 §8](16-rendering-pipeline.md), [09 §5](09-effects-xml-format.md), [10 §1](10-other-assets.md); §2.7 |
+| `:engine:vector` | NDK | Vector rasteriser (NanoVG-class) | [17](17-native-nanovg.md), [16 §6](16-rendering-pipeline.md); §2.9 |
+| `:engine:text` | Android | Text layout, glyph outlines, fonts | [14 §2](14-element-types-deep-dive.md), [10 §3](10-other-assets.md); §2.10 |
+| `:engine:render` | Android | Frame renderer and layer compositor | [16 §3–§5](16-rendering-pipeline.md), [14](14-element-types-deep-dive.md); §2.8 |
+| `:engine:script` | NDK | JS host (QuickJS) and script adapters | [15 §4–§8](15-scripting-v8.md); §2.11 |
+| `:engine:media` | Android | Probe, decoder pool, thumbnails, image/GIF input | [19 §2–§5](19-media-decode-and-audio.md); §2.12 |
+| `:engine:audio` | Android + NDK | Audio graph, resampler, time-stretch, output (Oboe) | [19 §6](19-media-decode-and-audio.md), [10 §5](10-other-assets.md); §2.13 |
+| `:engine:player` | Android | Preview player and clock | [12 §7–§8](12-timeline-and-playback.md); §2.14 |
+| `:engine:export` | Android | Encoders, muxer, GIF and image writers | [20 §3–§5](20-export-pipeline.md), [18 §2](18-native-other-libs.md); §2.17, §2.18 |
+| `:feature:editor`, `:feature:timeline`, `:feature:panels`, `:feature:home`, `:feature:export`, `:feature:share`, `:feature:account`; optional `:feature:templates` | Android + Compose | UI features | [11](11-editor-architecture.md), [12 §2–§6](12-timeline-and-playback.md), [13](13-property-panels-and-tools.md), [04 §2–§7](04-onboarding-home-projects.md), [20 §2, §7](20-export-pipeline.md), [21 §2–§6](21-share-and-links.md), [22 §4, §6](22-account-iap-monetization.md); §2.15, §2.16, §2.19, §2.21, §2.25, §2.26 |
+| `:data:projects`, `:data:settings`, `:data:cloud`, `:data:billing`, `:data:analytics` | Android | Repositories and service facades | [08 §2–§4, §8](08-storage-packages-backup.md), [22 §2–§3](22-account-iap-monetization.md), [23 §6–§7](23-backend-network-analytics.md); §2.2, §2.20–§2.23 |
+| `:app` | Android | Application, DI graph, navigation | [03 §3–§7](03-startup-and-di.md), [02 §2, §5](02-manifest-and-components.md), [04 §1](04-onboarding-home-projects.md); §2.1 |
 
 | # | Subsystem | Original components | Complexity | Phase (§7) |
 |---|---|---|:-:|:-:|
@@ -164,6 +164,8 @@ flowchart TB
 | 2.22 | Analytics | `QmE/*`, composite EventLogger | S | M10 |
 | 2.23 | Settings | `Persist (persist/C7987j)`, `preferences.xml` | S | M2 |
 | 2.24 | Device capabilities | `CapabilityChecker (p358j/C15137Ml)`, `p017C6/*` | M | M11 |
+| 2.25 | Home, onboarding, project browser and create project | `MainActivity`, `HomeFragment (D3C/C0398Ml)`, `HomeViewModel (D3C/C0401QJ)`, `OnboardingActivity`, `MainTabProjectListFragment (p120M/Sis)`, `CreateProjectFragment (p103KC/C1726Q)` | M | M4 (list, create), M10 (onboarding polish) |
+| 2.26 | Templates gallery and content feed (optional; owner decision) | `TemplatesFragment (f52/I28)`, `PublicTemplatesRepository (v5Z/C17507j)`, `TemplateExportFlow (gIX/afx)`, `MainTabHomeFeedFragment (p120M/C2184qf)`, tutorials `p120M/xTb` | M–L (with backend) | after M10, if kept |
 
 Complexity scale (**Rec**): **S** ≤ 2 engineer-weeks, **M** 2–6, **L** 6–12, **XL** > 12. These are first-pass estimates for one experienced engineer, excluding content production (the effect library is a separate content workstream, §2.6).
 
@@ -839,6 +841,111 @@ interface DeviceCapabilities { val caps: StateFlow<DeviceCaps?>; suspend fun ben
 
 ---
 
+### 2.25 Home, onboarding, project browser and create project (additional subsystem)
+
+**Responsibilities.** First-run onboarding; the main shell with bottom tabs and a centre Create action; a Home screen that aggregates recent projects and entry points; a project browser (list, filter, sort, multi-select, rename, duplicate, delete, export, upload) over the project index from §2.2; the create-project form (type, title, aspect, resolution, frame rate, background) with persisted defaults and capability/entitlement limits; opening a project (local, template, cloud) into the editor; routing of in-app import actions.
+
+**What the original does.**
+
+| Area | Original behaviour | Ref | Conf. |
+|---|---|---|---|
+| Navigation | One `MainActivity` hosts tabs Home, Tutorials (or Creators ranking when a remote flag is on), Projects, Templates, plus a centre Create button. With projects selected, the bar becomes Export / Duplicate / Delete (Duplicate hidden on Templates). A bottom sheet handles ranking opt-in/out, premade content and upload picking. Tab fragment factories are PairIP stubs. | [04 §1](04-onboarding-home-projects.md), [04 §3.1–§3.4](04-onboarding-home-projects.md) | Confirmed (tab set, bars); Inferred (stub-driven parts) |
+| Onboarding | `OnboardingActivity` (Compose): 5 pages of (looping raw video, title, subtitle); Next / Got it / Skip; Got it and Skip set `onboardingCompletedOrSkipped = true` and finish with `RESULT_OK`. Started from the main ViewModel's `LaunchOnboarding` effect; the trigger condition is in a stub. | [04 §2](04-onboarding-home-projects.md) | Confirmed (pages, actions); Inferred (trigger) |
+| Home | `HomeFragment (D3C/C0398Ml)` + `HomeViewModel (D3C/C0401QJ)`: get-started cards (Projects, Templates, Tutorials), latest 5 non-template `SCENE` projects, a template tag carousel and preview grid, pull-to-refresh (reload after 50 ms with `forceRefresh`), Create entry. Unidirectional state + one-shot effects. | [04 §4](04-onboarding-home-projects.md) | Confirmed |
+| Project list | `ProjectListRefresher (project/AbstractC7992j)` scans `files/projects/`, reuses `pcache.json` entries keyed by id + `lastModified`, falls back across `.xml` → `.xmlbak` → `.xmltmp` → `.xml.bak`, shows an "ERROR" placeholder when nothing parses, sorts NAME / MODIFIED_ASC / MODIFIED_DESC, and GCs stale thumbnails named `<id>_<lastModified>.jpg`. | [04 §5.1](04-onboarding-home-projects.md), [08 §3](08-storage-packages-backup.md) | Confirmed |
+| Projects tab | Sub-tabs Projects / Elements / Your Templates / Cloud (filter values `SCENE`, `TEMPLATE`, `ELEMENT`, `CLOUD`; presets hidden); sort by date or name; per-item menu Select, Rename, Duplicate, Export, Upload, Download, Delete (device / cloud); empty states; XML import banner and picker; storage-usage meter for cloud. | [04 §5.2](04-onboarding-home-projects.md) | Confirmed (UI); Inferred (actions, [04 §5.3](04-onboarding-home-projects.md)) |
+| Create project | `CreateProjectFragment (p103KC/C1726Q)`: type Project/Element, title (default numbered name, Inferred), aspect 16:9, 9:16, 4:5, 1:1, 4:3, Custom (linked W/H), short-side resolution 2160…180 filtered by device caps and badged when premium, frame rates from `STANDARD_FRAME_RATES` (default 30), background Black/White/Light grey/Green/Blue/Transparent (default light grey). An Injet hook runs before creation; the editor receives `(projectID, title, type, w, h, fphs, bgColor)` and clamps size to [16, 4096] and fphs to [1200, 192000]; the file appears on first autosave. | [04 §7.1–§7.3](04-onboarding-home-projects.md), [11 §7.1](11-editor-architecture.md) | Confirmed (UI, defaults, extras); Inferred (size maths, validation `Nxk`) |
+| Open project | Local → editor; template with media → template editor to replace placeholders; cloud → download, then open; list refresh on return. | [04 §7.4](04-onboarding-home-projects.md) | Inferred |
+| Import entry points | Feed `SaveElement`, tutorial samples, element download page, templates and the bottom sheet all funnel into `MainActivity.KN(uri)` / `Import(uri)`. | [04 §9](04-onboarding-home-projects.md), [21 §7](21-share-and-links.md) | Confirmed |
+
+**Interface sketch (Rec; notation only).**
+
+```kotlin
+enum class MainTab { Home, Projects, Templates /* optional, §2.26 */, Learn /* optional */ }
+data class MainUiState(val tab: MainTab, val selection: Set<ProjectId>, val sheet: MainSheet?)
+sealed interface MainEffect { data class OpenEditor(val id: ProjectId) : MainEffect; data class OpenTemplateEditor(val id: ProjectId) : MainEffect
+    data class StartImport(val source: ImportSource) : MainEffect; data object ShowOnboarding : MainEffect }
+interface OnboardingGate { suspend fun shouldShow(): Boolean; suspend fun markCompleted(skipped: Boolean) }
+data class ProjectBrowserQuery(val filter: ProjectFilter /* Projects, Elements, Templates, Cloud */, val sort: ProjectSort /* Name, ModifiedDesc, ModifiedAsc */)
+interface ProjectBrowser { fun list(q: ProjectBrowserQuery): Flow<List<ProjectSummary>>       // §2.2 index
+    suspend fun rename(id: ProjectId, title: String); suspend fun duplicate(ids: Set<ProjectId>); suspend fun delete(ids: Set<ProjectId>, scope: DeleteScope) }
+data class NewProjectSpec(val kind: DocumentKind /* Composition, Element */, val title: String, val aspect: Aspect, val shortSide: Int,
+    val customSize: IntSize?, val frameRate: FrameRate, val background: Rgba)
+interface CreateProjectPolicy { fun options(caps: DeviceCaps?, ent: Entitlements): CreateOptions   // allowed sizes / fps, premium badges
+    fun validate(spec: NewProjectSpec): List<CreateBlocker> }
+```
+
+**Data contracts.**
+
+| Contract | Rule (**Rec** unless tagged) |
+|---|---|
+| Project index row | `ProjectSummary` from §2.2 (id, title, kind, size, duration, frame rate, modified, bytes, format version, provenance, health). The original's `ProjectInfo.Local` fields are the minimum ([04 §5.1](04-onboarding-home-projects.md)). |
+| Health | An unreadable project stays visible with a typed reason (the original's "ERROR" placeholder, [04 §5.1](04-onboarding-home-projects.md)) and offers delete / export-for-support. |
+| Thumbnails | Cache key includes the document revision (the original embeds `lastModified` in the file name for automatic GC, [04 §5.1](04-onboarding-home-projects.md) step 6). |
+| New-project defaults | Persisted per user (§2.23): last aspect, `min(1080, caps.maxShortSide)` (540 if unknown), 30 fps, light grey, custom link on with 16:9 ([04 §7.2](04-onboarding-home-projects.md), Confirmed for the original). |
+| Editor hand-off | `NewProjectSpec` only; the editor (§2.4) creates the document, clamps size and frame rate, and the file appears on first autosave (same contract as the original, [04 §7.3](04-onboarding-home-projects.md)). |
+| Onboarding | A single persisted `onboardingCompleted` flag; skipping counts as completed (Confirmed for the original, [04 §2](04-onboarding-home-projects.md)). |
+
+**Key algorithms.** Index scan with orphan `.bak`/`.tmp` recovery and mtime/revision cache reuse ([04 §5.1](04-onboarding-home-projects.md), [08 §3.3](08-storage-packages-backup.md)); locale-independent case-insensitive name sort; aspect → size computation (short side × aspect, rounded to even for encoders, orientation from the aspect) validated against device caps (§2.24) and entitlements (§2.21) ([04 §7.2](04-onboarding-home-projects.md) for the original's inputs; its exact maths is Unknown); linked custom W/H (`round(h·ratio)` / `round(w/ratio)`, [04 §7.2](04-onboarding-home-projects.md)).
+
+**Technology options (candidates; decision pending).** A declarative UI toolkit with unidirectional state and one-shot effects (the original uses Jetpack Compose with `StateFlow` + `Channel`, [04 Rebuild notes](04-onboarding-home-projects.md)); single-host navigation with typed routes; the project index from §2.2 (a local database or a JSON cache over the files); a small shared component kit (button, card, tag, bottom sheet, popup, selector, tab row, progress), which is what the original's design system covers ([04 §4](04-onboarding-home-projects.md)). Onboarding media as short looping videos or vector animations; the choice depends on the UI stack.
+
+**Complexity.** M (list, create, home, onboarding; templates and feed excluded, §2.26). **Risks.** Index drift from files (always rebuildable from disk; never the source of truth); slow first launch with many projects (incremental scan, cache by revision); create-form premium/capability rules duplicated in UI and editor (keep one `CreateProjectPolicy`); onboarding videos inflating the install size; copying AM's onboarding copy, videos or Lottie files (do not, §3.2).
+
+---
+
+### 2.26 Templates gallery and content feed (optional; owner decision)
+
+Whether this subsystem exists at all is a **product decision** (see Open question 8 and §4). It needs a backend, moderation and a link service; none of it is required for the engine. This section specifies it so the decision can be made with the scope visible.
+
+**Responsibilities.** Publish a project as a template (package upload + share link + optional QR/link image + optional QR intro/outro in the exported video); browse public templates (paged grid, tag carousel, filters, reel and story viewers with preview videos); save/import a template and open it in a media-replacement editor; track seen and saved templates; optionally a server-driven content feed (cards, notices, CTAs) and a tutorials/learn area.
+
+**What the original does.**
+
+| Area | Original behaviour | Ref | Conf. |
+|---|---|---|---|
+| Templates tab | `TemplatesFragment (f52/I28)`: staggered grid, header, filter row, tag circles, "Tap to load more"; states Loading / Content / Error; effects to a vertical reel pager, tag stories (tap halves) and "Your Templates"; preview screens with Use / Save / See all saved. Use → `MainActivity.KN(uri)` import. | [04 §6.1](04-onboarding-home-projects.md) | Confirmed |
+| Template model | `Template` (Moshi, Parcelable): `firebase_user_id`, `template_id`, `created_at`, `original_template_id`, `video_url` (small variant by filename swap), `thumbnail_url`, `downloads_count`, tags (default "For You"); `downloadURI = alightcreative.com/am/share/u/<uid>/p/<templateId>`; built-in effect and style tags; ordering `UnseenFirst(seen, min)`. | [04 §6.1](04-onboarding-home-projects.md), [21 §6.2](21-share-and-links.md) | Confirmed |
+| Templates backend | `PublicTemplatesRepository (v5Z/C17507j)`: GET `…/v1/templates/public-templates?limit=200&offset=<page·200>` with an in-memory page cache; POST `…/<templateId>/increment-downloads-count`; DataStore sets `seenTemplateIds`, `savedTemplateIds`, bool `hasEverSwipedReelsVertically`. | [21 §6.2](21-share-and-links.md), [23 §3.3](23-backend-network-analytics.md) | Confirmed |
+| Template publish | `TemplateExportFlow (gIX/afx)`: build and upload a project package, obtain a link, compose a link image and QR bitmaps (`?source=` `link`, `qr` or `videoqr`), optionally prepend/append a 3,000 ms QR card to the exported MP4 (remote `exported_video_attachment`), then hand off to the normal export flow and preview screen. Image failures show "Template Export Failed" and export continues. | [21 §6.1](21-share-and-links.md), [20 §7.4](20-export-pipeline.md) | Confirmed |
+| Template import | Import resolves the link through the package importer, then opens the template editor to replace media placeholders (`showTemplateEditor = media > 0`). | [21 §7.3](21-share-and-links.md), [04 §7.4](04-onboarding-home-projects.md), [13 §6.2](13-property-panels-and-tools.md) | Confirmed (import), Inferred (editor launch) |
+| Home feed | `MainTabHomeFeedFragment (p120M/C2184qf)`: callable `getFeedContent` with device/app/usage fields and `cachedFeedHash` + `sig`; `Feed(cards, notices)`; 13 CTA action types (view, email, YouTube, Instagram, Twitter, save element, playlist/channel, survey, new-feature pager, in-app navigation, none). Whether any tab still hosts it is Unknown. | [04 §6.2](04-onboarding-home-projects.md), [23 §5.1](23-backend-network-analytics.md) | Confirmed (model); Unknown (reachability) |
+| Tutorials / samples | Static JSON of tutorials, tips and sample projects; sample links import as packages. Element recommendations JSON drives a "new" badge and an embedded element-download page. | [04 §6.3–§6.4](04-onboarding-home-projects.md), [23 §3.1–§3.2](23-backend-network-analytics.md) | Confirmed |
+
+**Interface sketch (Rec; notation only).**
+
+```kotlin
+data class TemplateCard(val id: TemplateId, val author: UserId, val createdAt: Instant, val previewVideo: Uri, val previewVideoSmall: Uri?,
+    val thumbnail: Uri, val downloads: Int, val tags: List<TemplateTag>, val packageLocator: PackageLocator, val derivedFrom: TemplateId?)
+interface TemplateCatalog { suspend fun page(index: Int, filter: TemplateFilter, force: Boolean = false): Page<TemplateCard>
+    fun seen(): Flow<Set<TemplateId>>; suspend fun markSeen(id: TemplateId); suspend fun save(id: TemplateId, saved: Boolean)
+    suspend fun recordUse(id: TemplateId) }                                    // server-side download counter
+interface TemplatePublisher { suspend fun publish(id: ProjectId, options: PublishOptions /* qrIntro, qrOutro, linkImage */): PublishResult }
+interface TemplateImporter { suspend fun use(card: TemplateCard): ImportReport }  // §2.19 package import, then media-replace editor
+sealed interface FeedItem { data class Card(/* layout, title, body, media, ctas */) : FeedItem; data class Notice(/* icon, text, cta */) : FeedItem }
+interface ContentFeed { suspend fun load(cachedHash: String?): FeedResult /* Unchanged | Updated(items, hash) */ }
+```
+
+**Data contracts.**
+
+| Contract | Rule (**Rec**) |
+|---|---|
+| Template = package + metadata | A template is a §2.19 package plus server metadata (`TemplateCard`). The client never trusts metadata it can recompute (downloads, author). |
+| Placeholders | The package marks replaceable media slots explicitly (the original infers them from media count, [04 §7.4](04-onboarding-home-projects.md)); the media-replace editor lists slots with duration and aspect. |
+| Paging | Offset/limit pages (the original uses 200 per page, [21 §6.2](21-share-and-links.md)); server-side ordering, with "unseen first" applied client-side as a re-rank only. |
+| Seen / saved | Local sets keyed by template id, optionally synced to the account. |
+| Link tracking | Source attribution (`link`, `qr`, `videoqr` in the original, [21 §5.2](21-share-and-links.md)) carried as a query parameter on the rebuild's **own** domain. |
+| Feed | Server-driven cards with a closed set of typed CTA actions validated on the client; content hash for caching; no client-sent signatures as a trust mechanism (the original's `sig`, dropped in §4). |
+| QR in video | If kept: an inserted card is an ordinary composition layer added at export time, never saved into the user's document; it is excluded from watermark rules only by explicit policy. |
+
+**Key algorithms.** QR intro/outro insertion (shift by the card length for an intro, add the card at the old end for an outro, extend the export range; [21 §6.1](21-share-and-links.md)); unseen-first re-ranking ([04 §6.1](04-onboarding-home-projects.md)); preview-video player pooling for the reel pager (acquire/release per visible item, [04 §6.1](04-onboarding-home-projects.md)).
+
+**Technology options (candidates; decision pending).** Backend: a hosted BaaS (Firebase or Supabase) or own service plus object storage and a CDN for preview videos; a moderation pipeline (automated + manual review) before templates become public; a QR encoder library (the original bundles a ZXing-style encoder, [21 §5.3](21-share-and-links.md)); a short-link service on the rebuild's own domain (§2.19). Feed: a static JSON on a CDN with a content hash is enough for most needs; a callable is only needed for per-user targeting.
+
+**Complexity.** M client-side; L with backend, moderation and abuse handling. **Risks.** User-generated content moderation and legal exposure (copyrighted media inside templates, takedown process); storage and CDN cost of preview videos; link and template spam; product scope creep. If the owner drops this subsystem, §2.25 still works: the Templates tab and the Home template carousel are simply absent, and package import (§2.19) still covers sharing.
+
+---
+
 ## 3. Compatibility decisions
 
 ### 3.1 The question
@@ -916,7 +1023,8 @@ Should the rebuild read and/or write AM project XML ([07](07-project-xml-format.
 | Exported Compose `PreviewActivity`, placeholder `fb_your_app_id` scheme, generic `myapp://callback` | [02 §2.3](02-manifest-and-components.md), [02 Rebuild notes](02-manifest-and-components.md) | Release-build hygiene | Nothing |
 | `ZipPathValidator.clearCallback()` | [03 §3](03-startup-and-di.md) | Disables zip-slip guard | Keep the guard and validate entries |
 | Staff gates by email domain, `acctTestMode` and similar client-sent test flags | [22 §2.3](22-account-iap-monetization.md), [23 §4.1](23-backend-network-analytics.md) | Client-trusted privileges | Server-side roles |
-| Creator program, ranking, token redemption, surveys, "what's new" pager, home feed callables | [04 §6, §8.10–8.12](04-onboarding-home-projects.md), [23 §5](23-backend-network-analytics.md) | Product features tied to AM's backend | Re-decide per product roadmap; not part of the engine rebuild |
+| Creator program, ranking, token redemption, surveys | [04 §8.10](04-onboarding-home-projects.md), [04 §8.12](04-onboarding-home-projects.md), [22 §10](22-account-iap-monetization.md), [23 §5.2](23-backend-network-analytics.md) | Product features tied to AM's backend and community programme | Nothing by default; re-decide per product roadmap; not part of the engine rebuild |
+| **Optional / owner decision (not a drop):** public templates gallery and template publishing, home content feed (`getFeedContent` callable), "what's new" pager, tutorials and element-recommendation feeds | [04 §6.1–§6.4](04-onboarding-home-projects.md), [04 §8.11](04-onboarding-home-projects.md), [21 §6](21-share-and-links.md), [23 §3](23-backend-network-analytics.md), [23 §5.1](23-backend-network-analytics.md), [23 §5.3](23-backend-network-analytics.md) | Need a backend, moderation and a link service; not needed by the engine | If kept, build the rebuild's own version as specified in §2.26; if not, §2.25 works without them. Either way, never reuse AM's endpoints, content or `sig` scheme |
 | Dev preferences without readers (`grayTheme`, `useTestAds`, `testEEA`, `iapPrompt*` …) | [04 §8.1](04-onboarding-home-projects.md) | Dead | Nothing |
 | The mod's neutralised gate checks (benefit tests discarded at 15 sites) | [22 §12](22-account-iap-monetization.md) | Mod behaviour | Real gates (§2.21) |
 
@@ -1284,15 +1392,15 @@ flowchart LR
 
 ### 8.5 Other targeted checks
 
-| Area | Check |
-|---|---|
-| Export container | Frame count = ⌈duration·fps⌉ for the range; strictly increasing PTS; rotation metadata; codec, size, bitrate within encoder clamps; file plays in Media3 and in a desktop player |
-| GIF | Decode back: frame count, per-frame delays (G1), palette ≤ 256, transparency only when requested, loop extension present |
-| Storage crash safety | Kill the process at each step of the save algorithm; reopening always yields the previous or the new document, never a corrupt one |
-| Scripting | Infinite loop is interrupted within budget; exceptions fall back to the unscripted layer; no thread leak after 1,000 effects created/destroyed |
-| Memory | Texture pool stays within budget under deep nesting and many effects; undo stays within its byte budget |
-| Performance budgets | Preview ≥ 30 fps for a reference project on a mid-range device at divisor ≤ 2; export ≥ 1× real time for 1080p30 reference |
-| Device matrix | Firebase Test Lab (or similar) across Adreno, Mali, PowerVR, Xclipse; Android 8–16; low-RAM devices |
+| Area | Check | Source / spec ref |
+|---|---|---|
+| Export container | Frame count = ⌈duration·fps⌉ for the range; strictly increasing PTS; rotation metadata; codec, size, bitrate within encoder clamps; file plays in Media3 and in a desktop player | [20 §5.3–§5.4](20-export-pipeline.md), [20 §3.2](20-export-pipeline.md); §2.17 |
+| GIF | Decode back: frame count, per-frame delays (G1), palette ≤ 256, transparency only when requested, loop extension present | [20 §5.5](20-export-pipeline.md), [18 §2](18-native-other-libs.md); §2.18, §5.2 |
+| Storage crash safety | Kill the process at each step of the save algorithm; reopening always yields the previous or the new document, never a corrupt one | [08 §2.1](08-storage-packages-backup.md), [11 §7.1](11-editor-architecture.md); §2.2 |
+| Scripting | Infinite loop is interrupted within budget; exceptions fall back to the unscripted layer; no thread leak after 1,000 effects created/destroyed | [15 §7.1](15-scripting-v8.md), [15 §7.4](15-scripting-v8.md); §2.11, §5.3 |
+| Memory | Texture pool stays within budget under deep nesting and many effects; undo stays within its byte budget | [16 §8](16-rendering-pipeline.md), [11 §4](11-editor-architecture.md); §2.4, §2.8 |
+| Performance budgets | Preview ≥ 30 fps for a reference project on a mid-range device at divisor ≤ 2; export ≥ 1× real time for 1080p30 reference | [12 §7.4](12-timeline-and-playback.md), [16 §10](16-rendering-pipeline.md); §2.14, §2.17 |
+| Device matrix | A device farm (candidate option: Firebase Test Lab or similar) across Adreno, Mali, PowerVR, Xclipse; Android 8–16; low-RAM devices | [03 §8](03-startup-and-di.md), [01 §1](01-overview.md); §2.24 |
 
 ---
 
@@ -1322,4 +1430,4 @@ These need a product or business decision before or during planning:
 5. **Backend:** Firebase versus own (Supabase, custom); this decides cloud backup, sharing, accounts and analytics vendors.
 6. **Business model:** subscription tiers, which benefits are premium, whether ads and rewarded unlocks exist at all.
 7. **Colour pipeline:** match AM-style gamma-space blending (faithful look) or move to linear-light / HDR (better quality, different look)?
-8. **Templates and community sharing:** in scope for v1 (needs moderation, storage and link service) or later?
+8. **Templates and community sharing:** in scope for v1 (needs moderation, storage and link service) or later? Also whether a server-driven home feed and tutorials area exist. Scope of both is laid out in §2.26; §4 lists them as optional.
