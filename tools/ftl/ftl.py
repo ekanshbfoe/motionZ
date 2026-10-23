@@ -89,7 +89,8 @@ def run_devices(devices: list, label: str, note: str) -> dict:
         outcomes = json.loads(proc.stdout or "[]")
     except json.JSONDecodeError:
         pass
-    m = re.search(r"gs://([^/\s]+)/" + re.escape(results_dir), proc.stderr)
+    m = (re.search(r"gs://([^/\s]+)/" + re.escape(results_dir), proc.stderr)
+         or re.search(r"storage/browser/([^/\s]+)/" + re.escape(results_dir), proc.stderr))
     return {"results_dir": results_dir, "bucket": m.group(1) if m else None, "outcomes": outcomes,
             "exit": proc.returncode, "stderr_tail": proc.stderr[-1500:], "note": note}
 
@@ -189,6 +190,21 @@ def cmd_drain(_args) -> int:
     return worst
 
 
+def cmd_report(args) -> int:
+    """Regenerates a report from a ledger entry (e.g. after a fix to report parsing)."""
+    rows = [r for r in read_jsonl(LEDGER) if r["results_dir"] == args.results_dir]
+    if not rows:
+        sys.exit(f"no ledger rows for {args.results_dir}")
+    devices = [{"model": r["model"], "version": r["version"]} for r in rows]
+    outcomes = [{"axis_value": f"{d['model']}-{d['version']}", "outcome": "see console", "test_details": ""} for d in devices]
+    if args.outcomes:
+        outcomes = json.loads(pathlib.Path(args.outcomes).read_text())
+    result = {"results_dir": args.results_dir, "bucket": args.bucket, "outcomes": outcomes,
+              "exit": rows[0]["exit"], "stderr_tail": "", "note": args.note}
+    report(rows[0]["matrix"], devices, result)
+    return 0
+
+
 def cmd_status(_args) -> int:
     used = used_today()
     print(f"day {today()}: virtual {used['VIRTUAL']}/{BUDGET['VIRTUAL']}, physical {used['PHYSICAL']}/{BUDGET['PHYSICAL']}")
@@ -207,6 +223,12 @@ def main() -> int:
     r.set_defaults(fn=cmd_run)
     sub.add_parser("drain").set_defaults(fn=cmd_drain)
     sub.add_parser("status").set_defaults(fn=cmd_status)
+    rp = sub.add_parser("report")
+    rp.add_argument("results_dir")
+    rp.add_argument("--bucket", required=True)
+    rp.add_argument("--note", default="")
+    rp.add_argument("--outcomes", help="JSON file with gcloud outcome rows")
+    rp.set_defaults(fn=cmd_report)
     args = p.parse_args()
     return args.fn(args)
 
