@@ -8,7 +8,8 @@ Updated at the end of every work session (PLAN.md §0).
 |---|---|---|---|
 | P1 Toolchain and scaffolding | ✓ 2026-10-23 | n/a | Debug APK with 3 ABIs; FRB `ping`/`engine_version`; ADR-0001…0014; service seams |
 | P2 Testing pipeline | ✓ 2026-10-23 | ✓ smoke (2 virtual) | Test Lab runner, ledger and queue; integration harness; mz-testkit goldens; phone scripts. Mesa headless EGL context moves to P4 with `mz-gpu` |
-| P3 Engine foundations | in progress | n/a | |
+| P3 Engine foundations | ✓ 2026-10-23 | n/a | mz-time, mz-model, mz-format, mz-edit: 94 tests, 86% line coverage |
+| P4 GPU core and preview surface | in progress | — | |
 
 ## Device findings
 None yet.
@@ -24,4 +25,6 @@ None yet.
 - Toolchain: Flutter 3.47.7, Android SDK 36, NDK 28.2, Rust 1.99 with Android targets, cargo-ndk, FRB 2.13, cargo-deny, Mesa EGL/GLES.
 - First Test Lab smoke run passed (`test-reports/20261023-060816-smoke.md`); boot 0.6–1.2 s on virtual devices.
 - Verified raw TCP through a Cloudflare quick tunnel with no account; phone scripts use it.
+- P3: own easing family and simplex noise; frame starts round up so every frame round-trips at 29.97 fps; canonical JSON with byte-stable re-encode; crash-safe saves with `.bak` fallback; `.mzp` packages with zip-slip and hash checks; snapshot undo with byte budget and drag coalescing.
+- Disk: `/data` filled up (20 GB). Moved decompiler output to `/opt/motion-analysis` (symlinked) and cut dev debug info; 4.4 GB free now.
 - Replaced FRB's cargokit with a cargo-ndk Gradle task (ADR-0002) after cargokit's armv7 C-compiler setup failed.
