@@ -321,12 +321,15 @@ impl Loop {
         self.answer_probes();
         let _ = self.ctx.swap();
         if self.offscreen.is_some() {
-            // No vsync offscreen: pace to the scene's frame rate.
             self.renderer.gpu.finish();
-            let frame = Duration::from_secs_f64(
-                doc.root.frame_rate.den() as f64 / doc.root.frame_rate.num() as f64,
-            );
-            if let Some(rest) = frame.checked_sub(started.elapsed()) {
+        }
+        // Swap does not block on every surface (offscreen, Flutter's texture producers), so pace to
+        // the scene frame rate, capped at 60: drawing more frames than the scene has wastes battery.
+        if self.playing {
+            let fps = doc.root.frame_rate.as_f64().min(60.0);
+            let frame = Duration::from_secs_f64(1.0 / fps);
+            let due = self.last_present.map(|p| p + frame).unwrap_or(started);
+            if let Some(rest) = due.checked_duration_since(Instant::now()) {
                 std::thread::sleep(rest);
             }
         }
