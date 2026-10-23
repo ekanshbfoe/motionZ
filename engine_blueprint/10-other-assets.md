@@ -14,6 +14,7 @@ This doc covers every bundled asset except the effect XMLs, which are in [09-eff
 | Resampler coefficient tables | `unknown/{low,mid,high}_qual_coeffs.txt` (APK root) | `SincCoeffTable (Mgn/I28)` |
 | Misc | `assets/hometab/beta_anim.xml`, `assets/crisper/mnt.js`, `assets/almo_jump.gif`, `assets/dexopt/*`, `res/raw/*.json` | see section 6 |
 | Android resources | `res/` | AAPT/R |
+| Design tokens (section 8) | `res/values/{colors,styles,dimens,attrs}.xml`, `res/values-*/dimens.xml` | XML theme `AppTheme`; Compose `AlightTheme` (`H9N/`, `p246aD/`, `p058Fo/`, `Dj7/`) |
 
 The mod renamed the names of many resources. `apktool` shows them as `APKTOOL_RENAMED_0x7f…`, and `R.java` in jadx shows them as offensive garbage strings. This doc refers to them by resource id or calls them "mod-renamed". It never reproduces those names.
 
@@ -446,6 +447,227 @@ The `effect_*` and `shape_*` names had to survive because the effect and shape X
 
 ---
 
+## 8. Design system tokens
+
+The app has two parallel token systems. XML screens (the editor, panels, dialogs) use theme attributes declared on `AppTheme` in `res/values/styles.xml`. Compose screens (home, onboarding, paywalls, creator program) use `AlightTheme` / `AlightTheme3` from `com.alightcreative.common.compose.theme` (packages `H9N/`, `p246aD/`, `p058Fo/`) and the components in `Dj7/`. Both are dark-only. The component names are listed in [04 §4](04-onboarding-home-projects.md#4-home-tab-compose-d3c).
+
+### 8.1 XML theme `AppTheme` (`res/values/styles.xml:49`)
+
+`AppTheme` extends `Theme.AppCompat.Light`, but every colour it sets is dark. It sets `android:splitMotionEvents=false`, `android:windowOptOutEdgeToEdgeEnforcement=true`, `android:navigationBarColor=#121215`, `alertDialogTheme=UltraDarkAlertDialog` and `alightSliderStyle=alightSliderNormal`. **Confirmed.**
+
+The colour resource names were renamed by the mod. The attribute names survive in `attrs.xml`, and colour ids `0x7f060000`–`0x7f0600eb` are allocated in the same alphabetical order as the attributes, so the colour resources almost certainly had the same names (**Inferred**). Values are ARGB.
+
+**Short-name palette** (`styles.xml:54-142`, values from `res/values/colors.xml`, **Confirmed**):
+
+| Group | Tokens and values | Observed role |
+|---|---|---|
+| A (surfaces, dark blue-greys) | A1 `#191C25`, A2 `#1E2239`, A3 `#1F1F22`, A4 `#2B2F39`, A5 `#2A2F36`, A6 `#363942`, A7 `#2E2E33`, A8 `#202B36`, A9 `#1C1C1F`, A9_W5P `#262629`, A10 `#121215`, A11 `#101013`, A12 `#0F0F10` | Screen and panel backgrounds. A10/A11/A9 also colour the system bars (8.3) |
+| B | B1 `#F16586` | Pink accent (also `amElement4GradStart`, `amTimeBookmark1`) |
+| Bl (black) | Bl1 `#000000`, Bl1_a10 `#19000000`, Bl1_a30 `#4C000000`, Bl1_a70 `#B2000000` | Scrims and shadows |
+| C (greens) | C1 `#69FC97`, C2 `#29E59C`, C3 `#52CC91` | Brand green ramp |
+| D | D1 `#BDBDBD`, D2 `#64666B` | Disabled text |
+| E | E1 `#29E59C`, E2 `#138366`, E3 `#F9DE66` | Success / warning |
+| G (light greys) | G1 `#EAEAEC`, G2 `#E9E9E9`, G3 `#D8D8D8` | Light text on dark |
+| HT | HT `#1C1C1F` | Export screen bars |
+| I | I1 `#9AA1AF`, I2 `#828A93` | Icon tints |
+| K | K1 `#191C29`, K2 `#121215`, K3 `#1B202A` | Dark backgrounds |
+| L (gradient pairs, `_A` start, `_B` end) | L1 `#52CCBC`→`#46A8D6`, L2 `#6F92D5`→`#A772D4`, L3 `#48C3F5`→`#156AE0`, L4 `#F16586`→`#F66A28`, L5 `#FAD961`→`#F89436`, L6 `#5236D1`→`#AF62D6` | Six decorative gradients |
+| M | M1 `#63F2C6` | Mint |
+| P (neutral greys) | P1 `#C4C5CB`, P2 `#BFC0C3`, P3 `#A9ABB4`, P4 `#9395A1`, P5 `#8C8E93`, P6 `#9D9FA5`, P7 `#535766`, P8 `#3F4361`, P9 `#4A4A52`, P10 `#44444B`, P11 `#3A3A40` | Secondary text and dividers |
+| S (dark greys) | S1 `#818390`, S2 `#747479`, S3 `#626575`, S4 `#494C5A`, S5 `#53565E`, S6 `#35353A`, S7 `#35353A`, S8 `#262629`, S9 `#2F2F33`, S10 `#262629` | Cards, list rows, the font browser |
+| T | T1 `#5CE5FF`, T3 `#4D9EB6` | Cyan accent |
+| TG (tag gradients) | TG1 `#66F9A8`→`#2ABBDD`, TG2 `#B222FF`→`#52CEFD` | Tag chips |
+| W (white) | W1 `#FFFFFF`; W1_a5 `#0CFFFFFF`, a10 `#19…`, a20 `#33…`, a30 `#4C…`, a50 `#7F…`, a60 `#99…`, a80 `#CC…`; W2 `#FBFBFC`, W3 `#F2F3F5`, W4 `#EDEEF0` | Primary text and overlays |
+| X | X1 `#B32D72`, X2 `#356C7C` | Misc accents |
+| Y | Y1 `#00FFA8` | **Signature accent green** |
+
+**Editor tokens (`am*`)** (`styles.xml:143-209`, **Confirmed**):
+
+| Token | Value | Token | Value |
+|---|---|---|---|
+| amAccentColor | `#00FFA8` | amPanelSolidBgDark | `#323238` |
+| amAccentGradMain / PartialTint / Tint | `#69FC97` / `#63F2C6` / `#5CE5FF` | amPanelSolidBgExtraDark / Light | `#212332` / `#494D60` |
+| amAccentSelectionDark | `#7D07E79A` | amPanelButtonBgColor / Pressed | `#8010141A` / `#9C07090B` |
+| amBackgroundGradientTop / Bottom | `#0E1317` / `#121215` | amPanelButtonTextColor | `#7FFFFFFF` |
+| amBackgroundShade | `#6610151B` | amPanelCoordBg | `#8010151B` |
+| amDarkSubpanelBg | `#4C1C1C1F` | amPanelLightButtonBg / Pressed | `#4CFFFFFF` / `#66FFFFFF` |
+| amDragLayerBg | `#46464D` | amPanelListIconTint | `#EAEBED` |
+| amAddPopupElementPanelBg | `#201B1F32` | amPanelListItemBg / ExpandedBg | `#B21F233B` / `#D81F233B` |
+| amAddPopupElementSideTabBg / Sel | `#4C1B1F32` / `#B21B1F32` | amPanelListItemAddBg / Border | `#20FFFFFF` / `#75FFFFFF` |
+| amLightText | `#B2FFFFFF` | amSubPanelLightButtonBgColor / Pressed | `#14FFFFFF` / `#24FFFFFF` |
+| amNoBlurMenuBG, amSubmenuActionBarBG | → amPanelSolidBgDark | amSelectedButtonBg | `#B210151B` |
+| amOutlineScrollerBase | `#C7DCF4` | amSelectionShade | `#2C1A1B1B` |
+| amPlayheadLine | `#FFFFFF` | amSliderIconTint | `#EBF6FF` |
+| amTickMarks | `#26FFFFFF` | amTimelineHeaderColor | `#171B29` |
+| amTrackHeader / Border | `#2C313F` / `#414652` | amTimeBookmark1–4 | `#F16586`, `#FAD3A5`, `#4BE29D`, `#3C8CE7` |
+| colorPrimary / colorPrimaryDark | `#121215` / `#0E1317` | colorAccent | `#29E59C` |
+| colorSurface | `#FFFFFF` | | |
+
+Element-type gradients `amElement{1..8}Grad{Start,End}` (start→end): 1 `#69FC97`→`#5CE5FF`, 2 `#5FEBFF`→`#3C8CE7`, 3 `#7466F0`→`#CE9FFC`, 4 `#F16586`→`#FAD3A5`, 5 `#E6D68C`→`#E6F597`, 6 `#52EEE6`→`#4EA3D5`, 7 `#D17EDA`→`#B32D72`, 8 `#4BE29D`→`#9AD843`. They tint timeline element bars by type (doc 12). **Confirmed** values; **Inferred** role from the names.
+
+**`AppThemeSubtle`** (`styles.xml:236`) redefines every token above as a neutral grey (for example A1 `#1C1C1C`, Y1 `#C2C2C2`, amAccentColor `#E1E1E1`, colorAccent `#AFAFAF`) and sets `navigationBarColor=#0C0D13`. It is the "Desaturated UI Theme (Experimental)" behind the `grayTheme` preference (04 §8.1.2). No readable code applies it, so the switch must be in PairIP-stubbed code. **Inferred.**
+
+**`UltraDarkAlertDialog`** (`styles.xml:7795`): background and floating background `#1C1C1F`, primary text `#FFFFFF`, secondary text `#8C8E93`, accent `#00FFA8`. **Confirmed.**
+
+The most used colours in XML layouts and drawables (count of `@color/` references): W1 `#FFFFFF` (219), Y1 `#00FFA8` (60), A11 `#101013` (45), A9 `#1C1C1F` (42), S9 `#2F2F33` (36), Bl1 (32), S10 `#262629` (23). **Confirmed** by grep over `res/layout*`, `res/drawable*`, `res/color*`.
+
+### 8.2 Compose theme (`H9N/`, `p246aD/`, `p058Fo/`)
+
+| Item | Where | Content |
+|---|---|---|
+| `AlightTheme` (Theme.kt:32) | `H9N/CN3.java:112-127` | Provides two CompositionLocals, `LocalAlightTypography` (`CN3.f5258rl`) and `LocalAlightColors` (`CN3.f5259t`), turns off the elevation overlay, and wraps Material 2 `MaterialTheme` with the colours and typography below. **Confirmed** |
+| Material 2 colours | `H9N/CN3.java:77` (`darkColors`, `androidx/compose/material/ColorsKt.java:85-122`) | primary White, secondary White, background Black, surface `#26121215`, onPrimary Black, onSecondary Black, onBackground White, onSurface White. primaryVariant, secondaryVariant, error and onError use the library defaults. **Confirmed** |
+| Material 2 typography | `p058Fo/AbstractC1014Ml.java:12` | defaultFontFamily Roboto (`roboto_regular`/`_medium`/`_bold`); only `button` is overridden, with `PW_RB_SB18`. **Confirmed** |
+| `AlightTheme.colors` / `.typography` accessors | `H9N/C1253j.java:19-44` | Read the two locals. **Confirmed** |
+| `AlightTheme3` (Theme3.kt:23) | `H9N/AbstractC1255w6.java:24-27, 47-48` (used by `StackedOffersPaywallActivity.java:383`) | Material 3 `ColorScheme`: primary `#00CCAD`, onPrimary Black, secondary White, onSecondary Black, background Black, onBackground White, surface `#26121215`, onSurface White, everything else default. Used by the stacked-offers paywall (`StackedOffersPaywallActivity`). **Confirmed** |
+
+`AlightColors` (`p246aD/C3846j.java`, built in `p246aD/AbstractC3847n.java:12-15`, **Confirmed**):
+
+| Field | Value |
+|---|---|
+| baseBackground | Black |
+| baseMainContent | White |
+| baseSecondaryContent | `AbstractC3848w6.ViF` (value obfuscated, see below) |
+| paywallMainBackground | `AbstractC3848w6.M7` (obfuscated) |
+| paywallMainContent | `AbstractC3848w6.dR0` (obfuscated) |
+
+**Shared palette `p246aD/AbstractC3848w6`** (about 120 static colours plus 7 gradient arrays, static block at `:323-483`). Its getters are PairIP native stubs (`:484+`), and the getter names do not match the field names (for example getter `D()` returns `Pair[]` but field `D` is a `long`), so getter→value mapping is **Unknown**. The values that are readable are:
+
+| Kind | Values (`AbstractC3848w6.java` line) |
+|---|---|
+| Black alpha ramp | 80 % (`:325`), 60 %, 50 %, 40 %, 20 % (`:327-331`) |
+| White alpha ramp | 90 %, 70 %, 50 %, 40 %, 20 %, 15 %, 10 %, 5 %, 0 % (`:332-340`) |
+| Literal ARGB ints | `#26121215` (`nY`, `:351`; also the theme surface), `#2601FFA8` (accent at 15 %, `:352`), `#99000000` (`:378`, `:407`), `#33101013` (`:404`), `#26121215` (`:405`), `#0C101013` (`:406`), `#7F000000` (`:415`), `#0DFFFFFF` (`:460`) |
+| Gradients (`Pair<stop, colour>[]`) | Transparent→Transparent→C→C at stops 0/0.109/0.311/1 (`:374`), 0/0.2324/0.422/1 (`:375`), 0/0.13/0.393/1 (`:376`); Transparent→C (`:377`); Transparent→Black 40 %→Black 80 % at 0/0.33/1 (`:379`); Transparent→C at 0/0.8/1 (`:380`) and 0/0.4/1 (`:381`). `C` is the obfuscated colour `te` (`:353`). These are bottom fades over images and video |
+| Obfuscated | The other ~80 colours pass their ARGB through the mod's constant encoder `p438s/C18716.m88077(long)` (a native method). Fields that share the same encoded literal have the same colour, which gives about 30 distinct values. The values are **Unknown** here: this project does not decode mod-obfuscated constants. The XML palette in 8.1 is the best source for the real values, and many probably coincide (for example `#121215`, `#101013` and `#00FFA8` appear as literals in both) |
+
+### 8.3 System bars per activity theme (`styles.xml:212-235`, `:7805-7860`, **Confirmed**)
+
+| Style | Status / navigation bar |
+|---|---|
+| `AppTheme.MainScreen` (post-splash theme of `Theme.App.Starting`, `:4667-4672`) | status `#121215`, light status bar off |
+| `AppTheme.NoActionBar.BarsWhite`, `.BarsGray` | `#121215` / `#121215` |
+| `.BarsA9` | A9 `#1C1C1F` |
+| `.BarsA10` | A10 `#121215` |
+| `.BarsA11` | A11 `#101013` |
+| `.BarsExport` | HT `#1C1C1F` |
+| `.BarsS9` | S9 `#2F2F33` |
+| `.BarsFontBrowser` | S10 `#262629` |
+| `AppTheme.TransparentStatusBar`, `AppThemeSubtle` | transparent status, navigation `#0C0D13` |
+| `SecretMenuTransparent`, `TransparentTheme`, `Theme.Transparent` | translucent, no dim, transparent window |
+
+All of these set light status and navigation icons off (dark UI only).
+
+### 8.4 Typography
+
+**Font families** (`p058Fo/AbstractC1017w6.java:25-28`, **Confirmed**):
+
+| Family | Fonts (`res/font`) | Used by |
+|---|---|---|
+| Roboto | regular, medium (500), bold (700) | Material 2 default family |
+| Space Grotesk | light (300), regular, medium (500), semibold (600), bold (700) | All `SG_*` and `TAG_*` styles |
+| Hind | light, regular, medium, semibold, bold | Declared but no getter is ever called (unused) |
+| System default (`FontFamily.Default`, `p058Fo/AbstractC1016n.java:59`) | — | All `PW_RB_*` styles and `SG_SB15`, `SG_SB16`. "RB" most likely means Roboto, the Android system default |
+
+**`AlightTypography`** (`p058Fo/C1015j.java:124`, names from `toString` at `:429`; values from `p058Fo/AbstractC1016n.java:21-58`; **Confirmed**). Name pattern: family_weight+size. Weight: B Bold 700, SB SemiBold 600, M Medium 500, R Normal 400. Sizes and line heights in sp; letter spacing in sp where set (**Inferred** unit).
+
+| Token | Family | Weight | Size / line height | Letter spacing |
+|---|---|---|---|---|
+| SG_B8 | Space Grotesk | Bold | 8 / 10.67 | 0 |
+| SG_B10 | SG | Bold | 10 / 10 | 0 |
+| SG_B12 | SG | Bold | 12 / 16 | 0 |
+| SG_B14 | SG | Bold | 14 / 16 | 0 |
+| SG_B16 | SG | Bold | 16 / 20 | 0 |
+| SG_B18 | SG | Bold | 18 / 24 | 0 |
+| SG_B20 | SG | Bold | 20 / 26 | 0 |
+| SG_B24 | SG | Bold | 24 / 30 | 0 |
+| SG_B28 | SG | Bold | 28 / 32 | 0 |
+| SG_M10 | SG | Medium | 10 / 10 | 0 |
+| SG_M12 | SG | Medium | 12 / 16 | 0 |
+| SG_M14 | SG | Medium | 14 / 16 | 0 |
+| SG_M16 | SG | Medium | 16 / 20 | 0 |
+| SG_M18 | SG | Medium | 18 / 24 | 0 |
+| SG_R12 | SG | Normal | 12 / 16 | 0 |
+| SG_R14 | SG | Normal | 14 / 20 | 0 |
+| SG_R16 | SG | Normal | 16 / 20 | 0 |
+| SG_R18 | SG | Normal | 18 / 24 | 0 |
+| SG_SB15 | System default | SemiBold | 15 / 20 | 0 |
+| SG_SB16 | System default | SemiBold | 16 / 20 | 0 |
+| SG_SB18 | SG | SemiBold | 18 / 24 | 0 |
+| TAG_B10 | SG | Bold | 10 / 12 | 0 |
+| TAG_B15 | SG | Bold | 15 / 12 | 0 |
+| PW_RB_B20 | System | Bold | 20 / 23 | 0 |
+| PW_RB_B28 | System | Bold | 28 / 36 | 0 |
+| PW_RB_B30 | System | Bold | 30 / 36 | 0 |
+| PW_RB_B36 | System | Bold | 36 / 40 | 1 |
+| PW_RB_B56 | System | Bold | 56 / 64 | 0 |
+| PW_RB_M10 | System | Medium | 10 / 12 | 0 |
+| PW_RB_M13 | System | Medium | 13 / 18 | 0 |
+| PW_RB_M14 | System | Medium | 14 / 16 | 0 |
+| PW_RB_M16 | System | Medium | 16 / 20 | 0 |
+| PW_RB_M17 | System | Medium | 17 / 22 | 0 |
+| PW_RB_M18 | System | Medium | 18 / 24 | 0.5 |
+| PW_RB_M24 | System | Medium | 24 / 32 | 0.5 |
+| PW_RB_R11 | System | Normal | 11 / 14 | 0 |
+| PW_RB_R14 | System | Normal | 14 / 16 | 0 |
+| PW_RB_R15 | System | Normal | 15 / 18 | 0 |
+| PW_RB_R16 | System | Normal | 16 / 16 | 0 |
+| PW_RB_SB14 | System | SemiBold | 14 / 16 | 0.5 |
+| PW_RB_SB16 | System | SemiBold | 16 / 24 | 0.5 |
+| PW_RB_SB18 | System | SemiBold | 18 / 24 | 0.5 (also Material `button`) |
+| PW_RB_M3_BM | System | Normal | 14 / 20 | 0.25 (Material 3 bodyMedium) |
+| PW_RB_M3_HS | System | Normal | 24 / 32 | 0 (Material 3 headlineSmall) |
+| PW_RB_M3_LL | System | Medium | 14 / 20 | 0.1 (Material 3 labelLarge) |
+
+The `PW_` prefix (paywall) marks the paywall-only styles. The XML side uses its own sizes, for example `actionBarTextSize=14sp`, `actionBarTextSizeSmall=11sp`, and auto-sized panel buttons between 7 and 11.5 dp (`panelbutton_autotext_*`, `res/values/dimens.xml`). **Confirmed.**
+
+### 8.5 Shapes and component metrics (Compose, `Dj7/`)
+
+| Component | Metric | Evidence |
+|---|---|---|
+| `AlightButton` styles | enum `ButtonStyle (Dj7/CN3)`: PRIMARY, SECONDARY, TERTIARY, QUATERNARY, PAYWALL, MAIN_TAB_SELECTED, MAIN_TAB_UNSELECTED. Each style resolves to a `ButtonColorSchema (Dj7/Dsr)` with six colours (idle content and background, pressed content and background, disabled content and background; `toString` at `Dj7/Dsr.java:99-101`), a text style, a shape, padding and an elevation. The resolvers in `Dj7/fuX.java` (`n` schema, `rl` elevation, `t` shape, `nr`/`O` text style, `J2` full config) are PairIP stubs, so per-style values are **Unknown** | `Dj7/CN3.java:7-14`, `Dj7/fuX.java` |
+| `AlightCard` | 12 dp rounded corners | `Dj7/AbstractC0553QJ.java:109` |
+| `AlightTag` | 4 dp corners, 6 × 4 dp text padding | `Dj7/AbstractC0575hQ.java:87-97, 128-138` |
+| `Popup` | 12 dp corners, 32 dp padding, 168 dp tall button area; arrow direction enum `crp` POINT_UP / POINT_DOWN | `Dj7/AbstractC0581m.java:200, 566`; `Dj7/crp.java` |
+| `Selector` | 12 dp corners | `Dj7/AbstractC0546Mf.java:850` |
+| `BottomSheetHandle` | 54 × 4 dp pill (100 % corners) | `Dj7/AbstractC0547Ml.java:64` |
+| `BottomSheetHeader` | 12 dp top corners, 28 dp spacer | `Dj7/Wre.java:47-48, 74` |
+| `ProgressBar` | 4 dp track, 50 % (pill) corners, 28 dp side padding in the dialog | `Dj7/l4Z.java:1490-1619` |
+| `TabButtonsRow` | 40 dp height, 16 / 12 dp padding; tab state enum `o7q` IDLE / SELECTED; option model `TabButtonOption(text, option, isNew)` | `Dj7/AbstractC0587pq.java:806`, `Dj7/o7q.java`, `Dj7/FKk.java:56-58` |
+| `ShadowOverlay` | direction enum `xZD` TOP_DOWN / BOTTOM_UP | `Dj7/xZD.java` |
+
+The most common corner radii in app Compose code (counted on literal `RoundedCornerShape(Dp)` calls in non-library packages, so variables are missed) are 16 dp (31), 4 dp (28), 12 dp (11), 50 % (35) and 100 % (7). The most common literal padding values are 20, 16, 25, 36, 2, 4, 24, 8, 12, 28, 6 and 32 dp. **Confirmed** counts, **Inferred** as the de facto scale.
+
+### 8.6 Spacing and dimension tokens (XML, `res/values/dimens.xml`)
+
+The dimension names survived (362 app dimensions after removing library prefixes). **Confirmed.**
+
+| Group | Tokens |
+|---|---|
+| Generic spacing | `margin_{2,2point5,3,4,5,8,9,10,12,15,20,30,32}dp` (note `margin_17dp` and `margin_18dp` are both 15 dp), `padding_{2,3,5,6,8,10,15,20}dp`, `default_margin=8dp`, `icon_margin=8dp`, `am_1dp`, `border_2dp` |
+| Radii | `radius_{3,4,5,6,10,15}dp`, `tagCornerRadius=2dp`, `textBgCornerRadius=5dp`, `timeline_item_corner_rad=1.5dp`, `ac_blend_corner=5dp`, `color_item_round=5dp` |
+| Editor panels | `edit_panel_height=200dp`, `edit_panel_half_height=100dp`, `edit_timeline_height=280dp`, `list_panel_item_height=37dp`, `list_panel_padding=6.5dp`, `panel_divider_width=0.7dp`, `slider_height=44dp`, `effect_setting_height=38dp` (`_large` 57, `_double` 76), `popupMaxHeight=450dp`, `popupMenuWidth=250dp`, `menu_item_height=40dp`, `alight_popup_menu_item_height=41dp` |
+| Timeline | `timeline_base_dp_per_sec=100dp`, `timeline_scroll_per_second=120dp`, `timeline_row_height=28dp`, `timeline_top_space=42dp`, `timeline_grip_width=35dp`, `timeline_element_trim_grip_size=30dp`, `timeline_header_width_expanded=70dp`, tick heights `timeline_tick_{frame,halfsec,sec}=5/12/18dp`, `timeline_tick_min_space=4dp`, `playhead_width=1.5dp` |
+| Canvas handles | `knotRadius=4.5dp`, `selectedKnotRadius=5.25dp`, `shapeHandleRadius=5dp`, `selectedShapeHandleRadius=6dp`, `curveHandleRadius=3.75dp`, `rotateGripSize=35dp`, `singleSelectionStroke{Bg,Fg}Width=2.5/2dp`, `multiSelectionStroke{Bg,Fg,Shade}Width=2.5/1.5/3dp`, `snapGuideWidth=0.5dp`, `motionPath*`, `editPoints*`, `cameraBoundsStroke*` |
+| Add popup | `add_button_size=73dp`, `add_button_radius=28dp`, `add_popup_height=251dp`, `add_popup_bottom_panel_height=125dp`, `add_shape_size=48dp` |
+| Effects browser | `effect_item_ver2_width=88dp`, `effect_item_ver2_height=135dp`, `effect_item_thumb_size=69dp`, `effect_popup_width=300dp`, `effect_tag_height=23dp` |
+| Colour picker | `color_picker_width=281.25dp`, `color_picker_height=127.5dp`, `color_item_wh=27dp` (large 30), `cp_hsv_slider_height=132dp`, `cp_rgb_slider_height=176dp` |
+| Easing editor | `easingEditorControlPointRadius=12dp`, `easingEditorCurveWidth=3dp`, `easingEditorMargin=15dp`, grid lines 0.5 / 1 dp |
+| Export | `export_popup_width=270dp`, `export_list_item_height=76dp`, `export_list_height=340dp` |
+| Legacy XML paywall | `purchase_option_width=282dp`, `purchase_option_height=50dp`, `purchase_continue_height=43dp`, `purchase_feature_icon_size=106dp`, `purchase_top_guideline=243dp` |
+
+**Qualifiers** (`res/values-*/dimens.xml`, **Confirmed**):
+
+| Qualifier | Overrides |
+|---|---|
+| `sw360dp` | `effect_popup_width=320dp`, `purchase_option_width=300dp`, mini colour picker 28 / 62 dp |
+| `sw380dp` | `effect_popup_width=345dp`, `purchase_option_width=320dp`, mini colour picker 32 / 64 dp |
+| `sw600dp` | `isTablet=true` (plus ad-SDK sizes) |
+| `h580dp` | `popupMaxHeight=540dp` |
+| `h650dp` | `popupMaxHeight=620dp`, and taller paywall metrics (`purchase_continue_height=60dp`, `purchase_feature_icon_size=126dp`, `purchase_top_guideline=313dp`, option text 16 sp) |
+
+---
+
 ## Rebuild notes
 
 - **Shaders**: keep the 20 program variants as small GLSL ES 1.00 or GLSL 3 programs. Keep:
@@ -460,6 +682,7 @@ The `effect_*` and `shape_*` names had to survive because the effect and shape X
 - **Fonts**: projects store `googlefonts?name=…&weight=…[&italic=1]`. Keep that format and the code scheme (`weight/100 + 10*italic`). Ship an updated catalog; the 2018-era gstatic URLs in `f` may be stale. Prefer HTTPS and drop the cleartext exception. Thumbnails can be generated at build time instead of downloaded from the `alight-fonts.firebaseapp.com` CDN.
 - **Device capabilities**: keep the key derivation (SHA-1 of `PRODUCT:BOARD`, upper-cased, commas replaced, first 7 hex characters) if the existing CSV is reused. Otherwise use the live codec benchmark with the same output fields, including the derived `maxResWithVideo`.
 - **Audio resampling**: use upstream libsamplerate (BSD-2) or its tables directly instead of parsing text files.
+- **Design tokens**: carry over the `AppTheme` attribute palette (8.1), the `AlightTypography` table (8.4) and the dimension tokens (8.6) as a single token set shared by all screens; one option is a generated token file consumed by both the XML-era and the declarative UI. Keep the dark-only UI and the signature accent `#00FFA8`. The Compose palette values that the mod obfuscated (8.2) can be taken from the XML palette or from screenshots.
 - **Resources**: the original resource names are lost. Rebuild strings from the translated `values-*` content by id, and use the effect and shape string names that survived.
 
 ## Open questions
@@ -470,3 +693,5 @@ The `effect_*` and `shape_*` names had to survive because the effect and shape X
 4. Where were the 22 tutorial and onboarding videos and the `samplemedia/` assets in the original distribution: a Play asset pack, a removed split, or something the mod stripped?
 5. What are the exact semantics of `maxLayers` = 0 compared with -1? The likely reading is 0 = still images only and -1 = resolution unsupported. **Inferred.**
 6. What is the full original list of `fxcat_*` category strings? Only `fxcat_other` kept its name.
+7. Which `AbstractC3848w6` getter returns which palette field, and what the ~80 mod-encoded colour literals are. The getters are PairIP stubs and the literals go through `p438s/C18716.m88077`; a runtime dump of the Compose palette would answer both (section 8.2).
+8. The per-style values of `AlightButton` (`Dj7/fuX` resolvers are PairIP stubs, section 8.5).
