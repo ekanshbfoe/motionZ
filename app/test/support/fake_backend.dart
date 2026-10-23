@@ -1,0 +1,330 @@
+import 'dart:typed_data';
+
+import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
+    show Int64List;
+import 'package:motionz/data/projects/editor_backend.dart';
+import 'package:motionz/features/editor/playback.dart';
+
+class FakeElement {
+  FakeElement(this.id, this.name, this.kind, this.start, this.end, {this.text});
+  final String id;
+  String name;
+  final String kind;
+  int start;
+  int end;
+  String? text;
+  bool selected = false;
+  double opacity = 1;
+  double x = 500;
+  double y = 500;
+  final keyframes = <int>{};
+}
+
+class FakeProject {
+  FakeProject(
+    this.id,
+    this.title,
+    this.width,
+    this.height,
+    this.fps,
+    this.durationMs,
+  );
+  final String id;
+  String title;
+  final int width;
+  final int height;
+  final double fps;
+  final int durationMs;
+  final elements = <FakeElement>[];
+  final history = <List<FakeElement>>[];
+}
+
+/// In-memory stand-in for the engine.
+class FakeBackend implements EditorBackend {
+  final projects = <String, FakeProject>{};
+  final calls = <String>[];
+  FakeProject? open_;
+  var _next = 0;
+
+  String _id() => 'id-${_next++}';
+
+  FakeProject get p => open_!;
+
+  ProjectView _view() => ProjectView(
+    revision: BigInt.from(p.history.length),
+    title: p.title,
+    width: p.width,
+    height: p.height,
+    fps: p.fps,
+    durationMs: p.durationMs,
+    elements: [
+      for (final e in p.elements)
+        ElementInfo(
+          id: e.id,
+          name: e.name,
+          kind: e.kind,
+          startMs: e.start,
+          endMs: e.end,
+          hidden: false,
+          locked: false,
+          selected: e.selected,
+          keyframesMs: Int64List.fromList(e.keyframes.toList()..sort()),
+          mediaId: null,
+          text: e.text,
+        ),
+    ],
+    undoLabel: p.history.isEmpty ? null : 'Edit',
+    redoLabel: null,
+    dirty: p.history.isNotEmpty,
+  );
+
+  void _snapshot() => p.history.add([for (final e in p.elements) e]);
+
+  @override
+  Future<List<ProjectInfo>> list() async => [
+    for (final x in projects.values)
+      ProjectInfo(
+        id: x.id,
+        title: x.title,
+        width: x.width,
+        height: x.height,
+        fps: x.fps,
+        durationMs: x.durationMs,
+        modifiedAt: 0,
+        elements: x.elements.length,
+      ),
+  ];
+
+  @override
+  Future<String> create({
+    required String title,
+    required int width,
+    required int height,
+    required double fps,
+    required int durationMs,
+    required int backgroundRgba,
+  }) async {
+    calls.add('create $title ${width}x$height ${fps.toInt()}');
+    final id = _id();
+    projects[id] = FakeProject(id, title, width, height, fps, durationMs);
+    return id;
+  }
+
+  @override
+  Future<void> delete(String id) async => projects.remove(id);
+
+  @override
+  Future<String> duplicate(String id, String title) async => create(
+    title: title,
+    width: 100,
+    height: 100,
+    fps: 30,
+    durationMs: 1000,
+    backgroundRgba: 0,
+  );
+
+  @override
+  Future<void> rename(String id, String title) async =>
+      projects[id]!.title = title;
+
+  @override
+  Future<ProjectView> open(String id) async {
+    open_ = projects[id];
+    return _view();
+  }
+
+  @override
+  Future<void> close() async => calls.add('close');
+
+  @override
+  Future<bool> save() async {
+    calls.add('save');
+    return true;
+  }
+
+  FakeElement _add(String name, String kind, int at, {String? text}) {
+    _snapshot();
+    for (final e in p.elements) {
+      e.selected = false;
+    }
+    final e = FakeElement(_id(), name, kind, at, at + 3000, text: text)
+      ..selected = true;
+    p.elements.add(e);
+    return e;
+  }
+
+  @override
+  Future<ProjectView> addShape(String kind, int atMs) async {
+    calls.add('addShape $kind $atMs');
+    _add(kind, 'shape', atMs);
+    return _view();
+  }
+
+  @override
+  Future<ProjectView> addText(String text, int atMs) async {
+    _add('Text', 'text', atMs, text: text);
+    return _view();
+  }
+
+  @override
+  Future<ProjectView> importMedia(String path, String name, int atMs) async {
+    _add(name, 'media', atMs);
+    return _view();
+  }
+
+  @override
+  ProjectView select(List<String> ids) {
+    for (final e in p.elements) {
+      e.selected = ids.contains(e.id);
+    }
+    return _view();
+  }
+
+  @override
+  Future<ProjectView> delete_(List<String> ids) async {
+    _snapshot();
+    p.elements.removeWhere((e) => ids.contains(e.id));
+    return _view();
+  }
+
+  @override
+  Future<ProjectView> duplicate_(List<String> ids) async {
+    for (final id in ids) {
+      final e = p.elements.firstWhere((e) => e.id == id);
+      _add('${e.name} copy', e.kind, e.start);
+    }
+    return _view();
+  }
+
+  @override
+  Future<ProjectView> move(
+    List<String> ids,
+    int deltaMs, {
+    bool gesture = false,
+  }) async {
+    calls.add('move $deltaMs');
+    for (final e in p.elements.where((e) => ids.contains(e.id))) {
+      e.start += deltaMs;
+      e.end += deltaMs;
+    }
+    return _view();
+  }
+
+  @override
+  Future<ProjectView> trim(
+    String id, {
+    required bool start,
+    required int atMs,
+    bool gesture = false,
+  }) async {
+    final e = p.elements.firstWhere((e) => e.id == id);
+    start ? e.start = atMs : e.end = atMs;
+    return _view();
+  }
+
+  @override
+  Future<ProjectView> split(String id, int atMs) async {
+    calls.add('split $atMs');
+    final e = p.elements.firstWhere((e) => e.id == id);
+    final r = _add('${e.name} 2', e.kind, atMs)..end = e.end;
+    e.end = atMs;
+    r.selected = true;
+    return _view();
+  }
+
+  @override
+  Future<ProjectView> setText(String id, String text) async {
+    p.elements.firstWhere((e) => e.id == id).text = text;
+    return _view();
+  }
+
+  @override
+  Future<ProjectView> setProperty(
+    String id,
+    String name,
+    List<double> values,
+    int atMs, {
+    bool animate = false,
+    bool gesture = false,
+  }) async {
+    calls.add(
+      'set $name ${values.map((v) => v.toStringAsFixed(2)).join(',')}${animate ? ' key' : ''}',
+    );
+    final e = p.elements.firstWhere((e) => e.id == id);
+    if (name == 'opacity') e.opacity = values.first;
+    if (name == 'position') {
+      e.x = values[0];
+      e.y = values[1];
+    }
+    if (animate) e.keyframes.add(atMs);
+    return _view();
+  }
+
+  @override
+  Future<ProjectView> keyframe(
+    String id,
+    String name,
+    int atMs, {
+    required bool add,
+  }) async {
+    final e = p.elements.firstWhere((e) => e.id == id);
+    add ? e.keyframes.add(atMs) : e.keyframes.remove(atMs);
+    return _view();
+  }
+
+  @override
+  Future<ProjectView> undo() async {
+    calls.add('undo');
+    if (p.history.isNotEmpty) {
+      final last = p.history.removeLast();
+      p.elements
+        ..clear()
+        ..addAll(last);
+    }
+    return _view();
+  }
+
+  @override
+  Future<ProjectView> redo() async => _view();
+
+  @override
+  void endGesture() => calls.add('endGesture');
+
+  @override
+  ElementProps props(String id, int atMs) {
+    final e = p.elements.firstWhere((e) => e.id == id);
+    return ElementProps(
+      x: e.x,
+      y: e.y,
+      scaleX: 1,
+      scaleY: 1,
+      rotation: 0,
+      opacity: e.opacity,
+      fillRgba: Float32List.fromList([1, 1, 1, 1]),
+      textSize: e.kind == 'text' ? 64 : null,
+      volume: null,
+      keyedHere: e.keyframes.contains(atMs) ? ['position'] : [],
+      animated: e.keyframes.isEmpty ? [] : ['position'],
+    );
+  }
+}
+
+class FakePlayback implements Playback {
+  double time = 0;
+  bool _playing = false;
+
+  @override
+  bool get isPlaying => _playing;
+
+  @override
+  void pause() => _playing = false;
+
+  @override
+  void play() => _playing = true;
+
+  @override
+  void seek(int ms) => time = ms.toDouble();
+
+  @override
+  double timeMs() => time;
+}

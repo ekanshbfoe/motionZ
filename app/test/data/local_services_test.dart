@@ -14,12 +14,18 @@ void main() {
     expect(auth.currentUser.id, 'local');
     expect(auth.currentUser.isGuest, isTrue);
     expect(auth.canSignIn, isFalse);
-    await expectLater(auth.signIn(const GoogleSignIn()), throwsA(isA<SignInUnavailable>()));
+    await expectLater(
+      auth.signIn(const GoogleSignIn()),
+      throwsA(isA<SignInUnavailable>()),
+    );
     expect(await auth.userChanges.first, LocalGuestAuth.guest);
   });
 
   test('storage is namespaced per user and rejects unsafe ids', () {
-    final layout = StorageLayout(root: Directory('/r'), cacheRoot: Directory('/c'));
+    final layout = StorageLayout(
+      root: Directory('/r'),
+      cacheRoot: Directory('/c'),
+    );
     expect(layout.projectsDir('local').path, '/r/users/local/projects');
     expect(layout.mediaDir('u_1').path, '/r/users/u_1/media');
     expect(layout.proxiesDir().path, '/c/proxies');
