@@ -1,0 +1,25 @@
+# Dependency register
+
+Every direct dependency, with its licence and why it was chosen (ADR-0013). Transitive Rust licences are enforced by `cargo deny check` (`engine/deny.toml`).
+
+## Rust (engine)
+
+| Crate | Version | Licence | Used by | Why |
+|---|---|---|---|---|
+| flutter_rust_bridge | =2.13.0 | MIT | mz-ffi | Generated Dart↔Rust bindings, streams and async (ADR-0002) |
+
+## Dart / Flutter (app)
+
+| Package | Version | Licence | Why |
+|---|---|---|---|
+| flutter_rust_bridge | 2.13.0 | MIT | Runtime half of the generated bindings |
+| integration_test (SDK) | — | BSD-3-Clause | On-device tests driven by Test Lab |
+| flutter_lints (dev) | ^6.0.0 | BSD-3-Clause | Static analysis rules |
+
+## Build tools (not shipped)
+
+| Tool | Licence | Why |
+|---|---|---|
+| cargo-ndk 4.1 | MIT/Apache-2.0 | Builds the engine for Android ABIs |
+| flutter_rust_bridge_codegen 2.13 | MIT | Generates bindings |
+| cargo-deny 0.20 | MIT/Apache-2.0 | Licence and advisory gate |
