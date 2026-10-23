@@ -64,7 +64,7 @@ pendingCallback = WeakReference(result -> log + callback)   # static AbstractC83
 pendingMime     = mimeType                                    # static f73132rl
 ```
 
-A failure to start the chooser is logged as an error result (§2.4). **Confirmed**
+A failure to start the chooser is logged as an error result (`ShareResult.Error`, below; error events per §2.3). **Confirmed**
 
 `ChooserResultReceiver` (`BroadcastReceiver`, registered in the manifest, not exported) (`:40-109`, Confirmed):
 1. A null context, intent or extras → error `"Malformed intent or missing context"`.
@@ -135,7 +135,7 @@ Upload result `BuildAndUploadProjectPackageResult (gIX/C14524C)`: `link`, `large
 - **Share link:** `aYN` text share (`"Import Alight Motion Project: " + link`).
 - **Copy link:** clipboard label `"Alight Motion Project Link"`.
 
-QR generation (`gIX/nKK.HI(text, margin?)`, `:116-146`): a bundled ZXing-style encoder (`ICC/C3436w6.n(text, QR_CODE, 500, 500, hints{MARGIN})`) produces a 500×500 bitmap, black `0xFF000000` on white `0xFFFFFFFF`. `QrCodeStyle (gIX/rv6)` variants: `QrCodeDark`, `QrCodeLight`, `ThumbDark`, `ThumbLight`, `Custom(width, …)`; each has a `bgRect` and corner radius. The link image composes the project thumbnail with the QR and the title (`nKK.gh`, `:443-468`). Error dialog: `"<title>"`, `"<message>\n\nReason: <throwable>\n\nVersion: 5.0.273.1028425(1028425)"` (`nKK.aYN`, `:369-380`). **Confirmed (decoded)**
+QR generation (`gIX/nKK.HI(text, margin?)`, `:116-146`): a bundled ZXing-style encoder (`QrMultiFormatWriter (p210WS/C3436w6).n(text, QR_CODE, 500, 500, hints{MARGIN})`, `jadx/sources/p210WS/C3436w6.java:29-34`, which accepts only `QR_CODE` and delegates to `QRCodeWriter (p218X5/C3523j)`; call site `gIX/nKK.java:133`) produces a 500×500 bitmap, black `0xFF000000` on white `0xFFFFFFFF`. `QrCodeStyle (gIX/rv6)` variants: `QrCodeDark`, `QrCodeLight`, `ThumbDark`, `ThumbLight`, `Custom(width, …)`; each has a `bgRect` and corner radius. The link image composes the project thumbnail with the QR and the title (`nKK.gh`, `:443-468`). Error dialog: `"<title>"`, `"<message>\n\nReason: <throwable>\n\nVersion: 5.0.273.1028425(1028425)"` (`nKK.aYN`, `:369-380`). **Confirmed (decoded)**
 
 ---
 
