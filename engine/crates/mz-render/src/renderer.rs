@@ -71,6 +71,8 @@ pub struct Renderer {
     /// Multisampling for the composite (0 = off). Export keeps the default; preview follows the device policy.
     msaa_samples: u32,
     msaa: Option<MsaaTarget>,
+    /// Fonts available to text layers (the bundled font plus any the app registers).
+    pub fonts: mz_text::FontStore,
 }
 
 impl Renderer {
@@ -80,6 +82,7 @@ impl Renderer {
             images: HashMap::new(),
             msaa_samples: 4,
             msaa: None,
+            fonts: mz_text::FontStore::with_bundled(),
         }
     }
 
@@ -159,6 +162,63 @@ impl Renderer {
             let m = viewport.then_after(w.matrix);
             let ctx = el.ctx_at(req.time);
             match &el.content {
+                Content::Text(t) => {
+                    let Some(font) = self.fonts.resolve(&t.style.font) else {
+                        continue;
+                    };
+                    let params = mz_text::TextParams {
+                        size: t.style.size.sample(ctx).max(0.5),
+                        weight: t.style.font.weight,
+                        align: t.style.align,
+                        wrap_width: t.style.wrap_width,
+                        letter_spacing: t.style.letter_spacing.sample(ctx),
+                        line_spacing: t.style.line_spacing.sample(ctx),
+                    };
+                    let Some(layout) = mz_text::layout(&font, &t.text, params) else {
+                        continue;
+                    };
+                    // The text block is centred on the element origin.
+                    let path = mz_text::text_path(
+                        &font,
+                        t.style.font.weight,
+                        &layout,
+                        -layout.width / 2.0,
+                        -layout.height / 2.0,
+                    );
+                    let screen_scale = m.determinant().abs().sqrt().max(1e-3);
+                    let tolerance = 0.2 / screen_scale;
+                    // Outline under the fill: glyphs from variable fonts overlap, and drawing the stroke
+                    // first hides their inner edges (the usual outlined-text look).
+                    if let Some(st) = &el.decorations.stroke {
+                        let c = st.color.sample(ctx);
+                        let a = (c.a * w.opacity).clamp(0.0, 1.0);
+                        let style = mz_vector::StrokeStyle {
+                            width: st.width.sample(ctx),
+                            cap: st.cap,
+                            join: st.join,
+                            miter_limit: 4.0,
+                        };
+                        let mesh = mz_vector::stroke(&path, style, tolerance);
+                        self.gpu.draw_mesh(
+                            &mesh.positions,
+                            &mesh.indices,
+                            affine6(m),
+                            [c.r * a, c.g * a, c.b * a, a],
+                            BlendState::Over,
+                        );
+                    }
+                    if let Some(rgba) = solid(&t.fill, ctx, w.opacity) {
+                        let mesh = mz_vector::fill(&path, false, tolerance);
+                        self.gpu.draw_mesh(
+                            &mesh.positions,
+                            &mesh.indices,
+                            affine6(m),
+                            rgba,
+                            BlendState::Over,
+                        );
+                        stats.layers_drawn += 1;
+                    }
+                }
                 Content::Shape(s) => {
                     let (path, even_odd) = mz_vector::geometry_path(&s.geometry, ctx);
                     // Flatten finely enough for a quarter-pixel error at the on-screen size.

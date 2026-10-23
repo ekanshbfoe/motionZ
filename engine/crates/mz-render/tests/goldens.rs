@@ -263,3 +263,89 @@ fn vector_shapes_with_msaa() {
         Tolerance::EXACT_ISH,
     );
 }
+
+#[test]
+fn text_layout_and_rendering() {
+    use mz_model::content::{TextAlign, TextContent, TextStyle};
+    let ctx = EglContext::new(Target::Headless).unwrap();
+    let gpu = unsafe { Gpu::new(|n| ctx.get_proc_address(n)) }.unwrap();
+    let mut r = Renderer::new(gpu);
+    let mut doc = Document::new("text", 480, 270, FrameRate::FPS_30, 2000, 0, "test");
+    doc.root.background = Color::rgba(0.08, 0.08, 0.1, 1.0);
+    let text = |s: &str,
+                size: f32,
+                weight: u16,
+                align: TextAlign,
+                wrap: Option<f32>,
+                at: (f32, f32),
+                color: Color| {
+        let mut style = TextStyle {
+            size: Track::fixed(size),
+            align,
+            wrap_width: wrap,
+            ..Default::default()
+        };
+        style.font.weight = weight;
+        let mut e = Element::new(
+            "t",
+            Lifespan::new(0, 2000),
+            Content::Text(TextContent {
+                text: s.into(),
+                style,
+                fill: Fill::solid(color),
+            }),
+        );
+        e.transform.position = Track::fixed(Vec3::new(at.0, at.1, 0.0));
+        e
+    };
+    let mut outlined = text(
+        "Outline",
+        52.0,
+        800,
+        TextAlign::Center,
+        None,
+        (330.0, 200.0),
+        Color::rgba(1.0, 0.8, 0.25, 1.0),
+    );
+    outlined.decorations.stroke = Some(mz_model::paint::Stroke::solid(Color::BLACK, 3.0));
+    doc.root.elements = vec![
+        Arc::new(text(
+            "motionZ",
+            64.0,
+            700,
+            TextAlign::Center,
+            None,
+            (240.0, 50.0),
+            Color::WHITE,
+        )),
+        Arc::new(text(
+            "Wrapped text keeps to its width and stays left aligned.",
+            18.0,
+            400,
+            TextAlign::Left,
+            Some(200.0),
+            (120.0, 160.0),
+            Color::rgba(0.8, 0.8, 0.9, 1.0),
+        )),
+        Arc::new(outlined),
+    ];
+    let req = RenderRequest {
+        document: &doc,
+        scene: &doc.root,
+        time: 0.0,
+        output: (480, 270),
+    };
+    let px = r.render_to_rgba8(&req, &mut Checker).unwrap();
+    let img = Rgba8Image {
+        width: 480,
+        height: 270,
+        pixels: px,
+    };
+    assert_golden(
+        Path::new(env!("CARGO_MANIFEST_DIR")),
+        "host",
+        "text",
+        &img,
+        Tolerance::EXACT_ISH,
+    );
+}
