@@ -1,0 +1,391 @@
+use std::ffi::c_void;
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
+use std::sync::{Arc, Mutex};
+use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
+
+use mz_gpu::egl::{EglContext, Target};
+use mz_gpu::{Format, Gpu, RenderTarget};
+use mz_model::Document;
+use mz_render::{ImageProvider, NoImages, RenderRequest, Renderer};
+
+use crate::stats::{FrameTimes, PlayerStats};
+
+/// Where frames go.
+pub enum Output {
+    /// An `ANativeWindow*` (already acquired; released by the caller after `Player` drops).
+    Window(*mut c_void),
+    /// An offscreen target of this size (host tests, benchmarks).
+    Offscreen(u32, u32),
+}
+
+// The window pointer is only dereferenced by EGL on the render thread.
+struct SendOutput(Output);
+unsafe impl Send for SendOutput {}
+
+#[derive(Debug)]
+pub enum PlayerError {
+    Start(String),
+    Stopped,
+}
+
+impl std::fmt::Display for PlayerError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            PlayerError::Start(m) => write!(f, "player failed to start: {m}"),
+            PlayerError::Stopped => f.write_str("player stopped"),
+        }
+    }
+}
+
+impl std::error::Error for PlayerError {}
+
+enum Cmd {
+    Document(Arc<Document>),
+    Play,
+    Pause,
+    Seek(f64),
+    Resize(u32, u32),
+    /// Reads one pixel (top-down coordinates) of the next rendered frame.
+    Probe(u32, u32, Sender<[u8; 4]>),
+    Quit,
+}
+
+pub struct Player {
+    tx: Sender<Cmd>,
+    stats: Arc<Mutex<PlayerStats>>,
+    thread: Option<JoinHandle<()>>,
+}
+
+impl Player {
+    pub fn spawn(output: Output, size: (u32, u32)) -> Result<Player, PlayerError> {
+        let (tx, rx) = mpsc::channel();
+        let stats = Arc::new(Mutex::new(PlayerStats {
+            output: size,
+            ..Default::default()
+        }));
+        let (ready_tx, ready_rx) = mpsc::channel();
+        let out = SendOutput(output);
+        let st = stats.clone();
+        let thread = std::thread::Builder::new()
+            .name("mz-render".into())
+            .spawn(move || {
+                let out = out;
+                match Loop::new(out.0, size, st) {
+                    Ok(mut l) => {
+                        let _ = ready_tx.send(Ok(()));
+                        l.run(rx);
+                    }
+                    Err(e) => {
+                        let _ = ready_tx.send(Err(e));
+                    }
+                }
+            })
+            .map_err(|e| PlayerError::Start(e.to_string()))?;
+        match ready_rx.recv() {
+            Ok(Ok(())) => Ok(Player {
+                tx,
+                stats,
+                thread: Some(thread),
+            }),
+            Ok(Err(e)) => Err(PlayerError::Start(e)),
+            Err(_) => Err(PlayerError::Start("render thread exited".into())),
+        }
+    }
+
+    fn send(&self, c: Cmd) -> Result<(), PlayerError> {
+        self.tx.send(c).map_err(|_| PlayerError::Stopped)
+    }
+
+    pub fn set_document(&self, doc: Arc<Document>) -> Result<(), PlayerError> {
+        self.send(Cmd::Document(doc))
+    }
+
+    pub fn play(&self) -> Result<(), PlayerError> {
+        self.send(Cmd::Play)
+    }
+
+    pub fn pause(&self) -> Result<(), PlayerError> {
+        self.send(Cmd::Pause)
+    }
+
+    pub fn seek(&self, ms: f64) -> Result<(), PlayerError> {
+        self.send(Cmd::Seek(ms))
+    }
+
+    pub fn resize(&self, w: u32, h: u32) -> Result<(), PlayerError> {
+        self.send(Cmd::Resize(w, h))
+    }
+
+    /// The colour at (x, y) of the next frame. Blocks up to `timeout`.
+    pub fn probe(&self, x: u32, y: u32, timeout: Duration) -> Result<[u8; 4], PlayerError> {
+        let (tx, rx) = mpsc::channel();
+        self.send(Cmd::Probe(x, y, tx))?;
+        rx.recv_timeout(timeout).map_err(|_| PlayerError::Stopped)
+    }
+
+    pub fn stats(&self) -> PlayerStats {
+        self.stats.lock().map(|s| s.clone()).unwrap_or_default()
+    }
+}
+
+impl Drop for Player {
+    fn drop(&mut self) {
+        let _ = self.tx.send(Cmd::Quit);
+        if let Some(t) = self.thread.take() {
+            let _ = t.join();
+        }
+    }
+}
+
+struct Loop {
+    ctx: EglContext,
+    renderer: Renderer,
+    offscreen: Option<RenderTarget>,
+    size: (u32, u32),
+    doc: Option<Arc<Document>>,
+    playing: bool,
+    /// Timeline time at `anchor`.
+    base_ms: f64,
+    anchor: Instant,
+    render_times: FrameTimes,
+    intervals: FrameTimes,
+    last_present: Option<Instant>,
+    frames: u64,
+    stats: Arc<Mutex<PlayerStats>>,
+    probes: Vec<(u32, u32, Sender<[u8; 4]>)>,
+    dirty: bool,
+    images: Box<dyn ImageProvider>,
+}
+
+impl Loop {
+    fn new(
+        output: Output,
+        size: (u32, u32),
+        stats: Arc<Mutex<PlayerStats>>,
+    ) -> Result<Loop, String> {
+        let (target, offscreen_size) = match output {
+            Output::Window(w) => (
+                Target::Window {
+                    window: w,
+                    recordable: false,
+                },
+                None,
+            ),
+            Output::Offscreen(w, h) => (Target::Headless, Some((w, h))),
+        };
+        let ctx = EglContext::new(target).map_err(|e| e.to_string())?;
+        ctx.set_swap_interval(1);
+        let gpu = unsafe { Gpu::new(|n| ctx.get_proc_address(n)) }.map_err(|e| e.to_string())?;
+        let mut renderer = Renderer::new(gpu);
+        let offscreen = match offscreen_size {
+            Some((w, h)) => Some(
+                renderer
+                    .gpu
+                    .create_target(w, h, Format::Rgba8)
+                    .map_err(|e| e.to_string())?,
+            ),
+            None => None,
+        };
+        let size = offscreen_size
+            .or_else(|| ctx.surface_size().map(|(w, h)| (w as u32, h as u32)))
+            .unwrap_or(size);
+        if let Ok(mut s) = stats.lock() {
+            s.gpu_renderer = renderer.gpu.caps().renderer.clone();
+            s.output = size;
+        }
+        Ok(Loop {
+            ctx,
+            renderer,
+            offscreen,
+            size,
+            doc: None,
+            playing: false,
+            base_ms: 0.0,
+            anchor: Instant::now(),
+            render_times: FrameTimes::default(),
+            intervals: FrameTimes::default(),
+            last_present: None,
+            frames: 0,
+            stats,
+            probes: Vec::new(),
+            dirty: true,
+            images: Box::new(NoImages),
+        })
+    }
+
+    fn now_ms(&self) -> f64 {
+        if self.playing {
+            self.base_ms + self.anchor.elapsed().as_secs_f64() * 1000.0
+        } else {
+            self.base_ms
+        }
+    }
+
+    fn run(&mut self, rx: Receiver<Cmd>) {
+        loop {
+            // While idle, block for commands; while playing, drain them and keep rendering.
+            let wait = if self.playing || self.dirty || !self.probes.is_empty() {
+                Duration::ZERO
+            } else {
+                Duration::from_millis(250)
+            };
+            match rx.recv_timeout(wait) {
+                Ok(cmd) => {
+                    if !self.handle(cmd) {
+                        return;
+                    }
+                    while let Ok(cmd) = rx.try_recv() {
+                        if !self.handle(cmd) {
+                            return;
+                        }
+                    }
+                }
+                Err(RecvTimeoutError::Timeout) => {}
+                Err(RecvTimeoutError::Disconnected) => return,
+            }
+            if self.doc.is_some() && (self.playing || self.dirty || !self.probes.is_empty()) {
+                self.frame();
+            }
+        }
+    }
+
+    fn handle(&mut self, cmd: Cmd) -> bool {
+        match cmd {
+            Cmd::Document(d) => {
+                self.doc = Some(d);
+                self.dirty = true;
+            }
+            Cmd::Play => {
+                if !self.playing {
+                    self.anchor = Instant::now();
+                    self.playing = true;
+                }
+            }
+            Cmd::Pause => {
+                self.base_ms = self.now_ms();
+                self.playing = false;
+                self.dirty = true;
+            }
+            Cmd::Seek(ms) => {
+                self.base_ms = ms.max(0.0);
+                self.anchor = Instant::now();
+                self.dirty = true;
+            }
+            Cmd::Resize(w, h) => {
+                self.size = (w.max(1), h.max(1));
+                if let Some(t) = self.offscreen.take() {
+                    self.renderer.gpu.delete_target(t);
+                    self.offscreen = self
+                        .renderer
+                        .gpu
+                        .create_target(self.size.0, self.size.1, Format::Rgba8)
+                        .ok();
+                }
+                self.dirty = true;
+            }
+            Cmd::Probe(x, y, tx) => self.probes.push((x, y, tx)),
+            Cmd::Quit => return false,
+        }
+        true
+    }
+
+    fn frame(&mut self) {
+        let Some(doc) = self.doc.clone() else { return };
+        let duration = doc.root.duration.max(1) as f64;
+        let mut t = self.now_ms();
+        if t >= duration {
+            // Loop playback.
+            t %= duration;
+            self.base_ms = t;
+            self.anchor = Instant::now();
+        }
+        if let Some((w, h)) = self.ctx.surface_size() {
+            self.size = (w as u32, h as u32);
+        }
+        let started = Instant::now();
+        let req = RenderRequest {
+            document: &doc,
+            scene: &doc.root,
+            time: t,
+            output: self.size,
+        };
+        let result = self
+            .renderer
+            .render(&req, self.offscreen.as_ref(), self.images.as_mut());
+        if let Err(e) = &result {
+            if let Ok(mut s) = self.stats.lock() {
+                s.last_error = Some(e.to_string());
+            }
+        }
+        self.answer_probes();
+        let _ = self.ctx.swap();
+        if self.offscreen.is_some() {
+            // No vsync offscreen: pace to the scene's frame rate.
+            self.renderer.gpu.finish();
+            let frame = Duration::from_secs_f64(
+                doc.root.frame_rate.den() as f64 / doc.root.frame_rate.num() as f64,
+            );
+            if let Some(rest) = frame.checked_sub(started.elapsed()) {
+                std::thread::sleep(rest);
+            }
+        }
+        let now = Instant::now();
+        self.render_times
+            .push((now - started).as_secs_f32() * 1000.0);
+        if let Some(prev) = self.last_present {
+            self.intervals.push((now - prev).as_secs_f32() * 1000.0);
+        }
+        self.last_present = Some(now);
+        self.frames += 1;
+        self.dirty = false;
+        if let Ok(mut s) = self.stats.lock() {
+            s.frames_rendered = self.frames;
+            s.playing = self.playing;
+            s.time_ms = t;
+            s.render_ms_mean = self.render_times.mean();
+            s.render_ms_p95 = self.render_times.percentile(95.0);
+            s.interval_ms_mean = self.intervals.mean();
+            s.interval_ms_p95 = self.intervals.percentile(95.0);
+            s.output = self.size;
+        }
+    }
+
+    fn answer_probes(&mut self) {
+        for (x, y, tx) in self.probes.drain(..) {
+            let _ = tx.send(self.renderer.gpu.read_pixel(x, y));
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use mz_model::fixtures::sample_document;
+
+    #[test]
+    fn offscreen_loop_renders_and_reports() {
+        let p = Player::spawn(Output::Offscreen(64, 36), (64, 36)).unwrap();
+        let mut doc = sample_document();
+        doc.root.frame_rate = mz_time::FrameRate::FPS_60;
+        p.set_document(Arc::new(doc)).unwrap();
+        p.play().unwrap();
+        std::thread::sleep(Duration::from_millis(400));
+        // The portrait fixture is letterboxed into the landscape output: bars are transparent,
+        // the centre shows the opaque scene.
+        assert_eq!(p.probe(1, 1, Duration::from_secs(2)).unwrap()[3], 0);
+        assert_eq!(p.probe(32, 18, Duration::from_secs(2)).unwrap()[3], 255);
+        let s = p.stats();
+        assert!(s.frames_rendered >= 5, "{s:?}");
+        assert!(s.playing);
+        assert!(
+            s.interval_ms_mean > 10.0 && s.interval_ms_mean < 40.0,
+            "{s:?}"
+        );
+        assert!(s.gpu_renderer.contains("llvmpipe") || !s.gpu_renderer.is_empty());
+        p.pause().unwrap();
+        p.seek(1500.0).unwrap();
+        std::thread::sleep(Duration::from_millis(100));
+        assert!((p.stats().time_ms - 1500.0).abs() < 1.0);
+    }
+}

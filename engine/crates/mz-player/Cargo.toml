@@ -1,0 +1,17 @@
+[package]
+name = "mz-player"
+description = "Preview player: a render thread that owns the GPU context, paces frames and reports timing."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+mz-gpu = { path = "../mz-gpu" }
+mz-model = { path = "../mz-model" }
+mz-render = { path = "../mz-render" }
+mz-time = { path = "../mz-time" }
+
+[dev-dependencies]
+mz-model = { path = "../mz-model", features = ["fixtures"] }

@@ -161,6 +161,11 @@ impl EglContext {
         Ok(())
     }
 
+    /// 1 = wait for vsync on swap (preview pacing), 0 = do not wait.
+    pub fn set_swap_interval(&self, n: i32) -> bool {
+        self.egl.swap_interval(self.display, n).is_ok()
+    }
+
     /// Sets the presentation timestamp of the next swap (encoder input surfaces), via
     /// `eglPresentationTimeANDROID` when available.
     pub fn set_presentation_time_ns(&self, ns: i64) -> bool {

@@ -427,6 +427,25 @@ impl Gpu {
         Ok(flipped)
     }
 
+    /// Reads one pixel from the bound target at top-down coordinates (debug probes).
+    pub fn read_pixel(&self, x: u32, y: u32) -> [u8; 4] {
+        let (w, h) = self.target_size;
+        let (x, y) = (x.min(w.saturating_sub(1)), y.min(h.saturating_sub(1)));
+        let mut px = [0u8; 4];
+        unsafe {
+            self.gl.read_pixels(
+                x as i32,
+                (h - 1 - y) as i32,
+                1,
+                1,
+                glow::RGBA,
+                glow::UNSIGNED_BYTE,
+                glow::PixelPackData::Slice(Some(&mut px)),
+            );
+        }
+        px
+    }
+
     pub fn check_error(&self, what: &str) -> Result<(), GpuError> {
         let e = unsafe { self.gl.get_error() };
         if e == glow::NO_ERROR {
