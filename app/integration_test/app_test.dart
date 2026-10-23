@@ -6,6 +6,7 @@ import 'package:integration_test/integration_test.dart';
 import 'package:motionz/main.dart' as app;
 import 'package:motionz/src/rust/api/engine.dart' as engine;
 import 'package:motionz/src/rust/api/media.dart' as media;
+import 'package:motionz/src/rust/api/perf.dart' as perf;
 import 'package:motionz/src/rust/api/preview.dart' as preview;
 
 import 'package:path_provider/path_provider.dart';
@@ -32,6 +33,35 @@ void main() {
     final centre = await preview.previewProbe(x: s.width ~/ 2, y: s.height ~/ 2);
     final corner = await preview.previewProbe(x: 2, y: 2);
 
+    final p = perf.perfSnapshot();
+    await Report.write(binding, 'perf', {
+      'hasProfile': p.hasProfile,
+      'sdk': p.sdk,
+      'ramMb': p.ramMb,
+      'lowRam': p.lowRam,
+      'bigCores': p.bigCores,
+      'maxMhz': p.maxMhz,
+      'gpu': p.gpuRenderer,
+      'hwVideoDecoders': p.hwVideoDecoders,
+      'hwVideoEncoders': p.hwVideoEncoders,
+      'scores': {'gpu': p.scoreGpu, 'decode': p.scoreDecode, 'cpu': p.scoreCpu, 'memory': p.scoreMemory},
+      'knobs': {
+        'previewScale': p.previewScale,
+        'minPreviewScale': p.minPreviewScale,
+        'fpsCap': p.fpsCap,
+        'maxLiveDecoders': p.maxLiveDecoders,
+        'proxyAboveShortSide': p.proxyAboveShortSide,
+        'texturePoolMb': p.texturePoolMb,
+        'effectLod': p.effectLod,
+        'msaa': p.msaaSamples,
+        'halfFloat': p.halfFloat,
+      },
+      'thermal': p.thermal,
+      'memoryPressure': p.memoryPressure,
+    });
+    expect(p.hasProfile, isTrue, reason: 'Kotlin DeviceProbe should have sent a profile');
+    expect(p.sdk, greaterThanOrEqualTo(26));
+
     await Report.write(binding, 'preview', {
       'engineVersion': engine.engineVersion(),
       'bootMs': bootMs,
@@ -43,6 +73,8 @@ void main() {
       'intervalMsMean': s.intervalMsMean,
       'intervalMsP95': s.intervalMsP95,
       'gpu': s.gpuRenderer,
+      'previewScale': s.previewScale,
+      'scaleChanges': s.scaleChanges,
       'error': s.lastError,
       'centrePixel': centre,
       'cornerPixel': corner,
