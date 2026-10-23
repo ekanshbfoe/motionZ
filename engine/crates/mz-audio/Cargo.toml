@@ -1,0 +1,16 @@
+[package]
+name = "mz-audio"
+description = "Audio engine: sample-accurate mixing of timeline clips, sinc resampling, gain ramps, fades and a master limiter."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+mz-model = { path = "../mz-model" }
+mz-time = { path = "../mz-time" }
+
+[dev-dependencies]
+mz-model = { path = "../mz-model", features = ["fixtures"] }
+proptest = "1"

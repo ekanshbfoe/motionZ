@@ -771,6 +771,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "mz-audio"
+version = "0.1.0"
+dependencies = [
+ "mz-model",
+ "mz-time",
+ "proptest",
+]
+
+[[package]]
 name = "mz-edit"
 version = "0.1.0"
 dependencies = [
