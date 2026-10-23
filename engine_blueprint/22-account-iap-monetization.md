@@ -207,16 +207,54 @@ When signed out, only the required tasks count. **Confirmed**
 
 ### 3.4 Computing active licences
 
-The body of the central `computeActiveLicenses` coroutine (`m49855uG`) failed to decompile (JADX overflow). Its log strings give the pipeline (`:3279, 3454, 3464, 3872, 3020`):
+JADX failed on all three methods of this pipeline (region overflow, not PairIP). They were re-read from smali (`apktool/smali_classes3/com/alightcreative/account/n.smali`). **Correction:** `m49855uG` is **not** `computeActiveLicenses`. The log lambdas name the methods:
 
-1. **localLicenses.** Google Play purchases from Monopoly, mapped through the SKU list. For each SKU it takes the type, period and benefits; the item type gives the licence type.
-2. **validLocalPurchases.** Local purchases that have a verified expiry in pref `verifiedPurchaseExpirationTime[sku]`, recorded under the same uid (`verifiedPurchaseUid[sku]`).
-3. **activeLocalLicenses.** Valid local licences that pass the active predicate (§2.4).
-4. **activeAccountLicenses.** Licences from the Firestore account document, or from `getAccountStatusAndLicenses`, that pass the active predicate.
-5. **allActiveLicenses** = 3 ∪ 4. `activeBenefits` is the union of their benefits.
-6. Publish the new `PurchaseState`. Push `{"active_benefits":[crisper names]}` to Crisper and log it as an analytics event (`LPV`, `:3282-3295`). Persist the licences to the cache (`setLicenseInfo` JSON, `:3684`).
+| JADX name | smali | Role (log tag) | Lines |
+|---|---|---|---|
+| `m49855uG` | `uG` | `computePurchaseStateAndNotifyObservers` | `:3855-4364` |
+| `m49821UF` | `UF` | `computeActiveLicenses` | `:2444-2773` |
+| `m49793EN` | `EN` | `verifyPurchases` (called from `refreshPurchaseStateInternal` = `Fp`) | `:575-1100`, `Fp` `:1138-1530` |
 
-**Inferred** from strings and surrounding code.
+The rules below are **Confirmed (smali)**. They are given at the level a rebuild needs for its own entitlement model.
+
+**Inputs**
+
+- *Store purchases* (`Fp`, `:1290-1511`): Monopoly's purchase list is split by `purchaseState`. `PENDING` purchases only feed `PurchaseState.pendingPurchases` (field `U`, the SKU ids). All other states (`PURCHASED`, `UNSPECIFIED_STATE`) with a non-null `productId` go into `wTp: Map<productId, Purchase>` (the last one wins per SKU), logged as "validLocalPurchases". Then the flag `s7N` ("first store query done") is set, and `verifyPurchases(wTp.values)` runs.
+- *Verification results* (`EN`): for each purchase whose SKU is in the SKU list (`Aum(sku)`; unknown SKUs are skipped), it first tries the local record: if `Persist.verifiedPurchaseExpirationTime[sku] > serverNow` **and** `Persist.verifiedPurchaseUid[sku] == (currentUid ?: "")`, the result is `Verified(expiry)` with no network call (`:812-910`). Otherwise it calls `IAPMiddleware.aYN(purchase, skuInfo)` (server verification, `:931`). `Verified(expiryMs)` is stored in `nY[purchaseToken]`. The "not verified" result (`account/qz$j`) adds the token to the set `nHg` and records an `AppError` on the `VerifyPurchases` task. A thrown error also records an `AppError`. The method returns whether any server call was made.
+- *Account licences* (`n7b`, `:3432-3501`): if signed in **and** the account licences were loaded for the current uid (`fD == uid`), it uses `iF`, which comes from the Firestore `account/{uid}` snapshot or from the 15-day licence cache. If signed in for a different uid, the list is empty. If signed out, it uses `g`, the licence list returned by the middleware call `getAccountStatusAndLicenses` (`n$g9s`), or an empty list.
+
+**Local licence construction** (`H`, `:1629-1810`). For each store purchase:
+
+```text
+sku = skuList[purchase.productId] ?: return null
+type = licenseTypeOf(sku.type) ?: return null            # consumable → no licence; item → Promotional
+LicenseInfo(valid = true, type, store = GooglePlayStore, productId = sku.sku,
+            autoRenewing = purchase.isAutoRenewing, orderNumber = purchase.orderId,
+            period = sku.period, expires = nY[purchase.purchaseToken]?.expiryMs,   # null until verified
+            benefits = sku.benefits)
+```
+
+**Merge** (`UF`, `computeActiveLicenses`):
+
+```text
+local          = wTp.values.mapNotNull(H)                          # "localLicenses"
+activeAccount  = n7b().filter(isActive)                            # "activeAccountLicenses"
+activeLocal    = local.filter(isActive)                            # "activeLocalLicenses"
+dedupedLocal   = activeLocal.filter { l -> activeAccount.none { a -> a.orderNumber != null && a.orderNumber == l.orderNumber } }
+return activeAccount + dedupedLocal                                # "allActiveLicenses" (account licences first)
+```
+
+`isActive` is the predicate in §2.4 (`account/n$j.t`/`nr`: `valid && !(expires != null && expires < serverNow) && benefits.isNotEmpty()`, with `serverNow = IAPManager.az()`). Precedence: an account licence replaces a local licence **only when both are active and carry the same order number**. A local licence whose order matches an *expired* account licence stays. There is no per-SKU or per-benefit precedence; benefits are a plain union. Expiry handling: account licences use the server's `expires`. Local licences use the server-verified expiry (from the middleware or the uid-bound local record). An unverified local purchase has `expires = null` and so never expires on the client while the store still reports it. The rejection set `nHg` is **not** consulted by the merge. A rebuild should make server verification authoritative instead (Rebuild note 2).
+
+**Publish** (`uG`, `computePurchaseStateAndNotifyObservers`):
+
+1. Re-entrancy guard: if a computation is already running (field `v`), return at once. The call is dropped, not queued. The guard is cleared in `finally`.
+2. `licences = computeActiveLicenses()`. `activeBenefits = licences.flatMap { it.benefits }.toSet()`.
+3. Only after the first store query (`s7N`): push `active_benefits` to Crisper and analytics (`LPV`), and complete the `awaitReady` deferred (`rV9`).
+4. `availablePurchases` = `isEligibleToFreeTrial ? trialOffers + regularOffers : regularOffers` (maps `X` and `e`; trial offers are the base plans with a free-trial phase, `:4600-4745`). With Kotlin `Map.plus`, a regular entry wins on a key clash.
+5. `pendingPurchases` = the SKU info of each `PENDING` SKU in `U`. `errors` = the errors of the tasks that count for the current sign-in state (§3.3). Then `PurchaseState(activeBenefits, licences, availablePurchases, queryState, signedIn, accountInfoSource, Persist.accountCreated, errors, pendingPurchases, isEligibleToFreeTrial)` is published through `kgE/Sis.ck`.
+
+The licence cache (`Persist.licenseInfo` JSON) is written by `uQ(licences, uid)` (`n.smali:4366-4414`), which also sets `iF`, `fD` and `accountInfoSource`. It runs when account licences arrive (Firestore snapshot `n$Wre` via `QZ6`), not in these three methods.
 
 **Caches** (preferences, [08](08-storage-packages-backup.md)):
 
@@ -656,7 +694,7 @@ The result is the blockers whose benefit is **not** in `activeBenefits` **and** 
 | Crisper flag | `is_creator_program_active` (true when an account document exists) suppresses the creator popup | `C7428n.java:3589` |
 | Reward prices | `FetchRewardPricesInitializer (td9/C17183o)` calls `fetchGifts{campaign, platform:"android"}`. Result `success` → `gifts` map (giftId → token price, as long); `campaign-not-found` → error. Stored by `RewardPricesRepository (cg/C7363qz)` | `td9/C17183o.java:155-191` |
 | Reward list | AlightSettings `creator_program_reward_list` (gift IDs). Screen `CreatorRewardListActivity` | [04 §8.12](04-onboarding-home-projects.md) |
-| Redeem | `redeemTokens{campaign, gift ∈ AMP2W, AMP1M, AMP3M, AMP6M, AMZ10, AMZ50, TOK10, TOK50, platform, email, region?, phone?}`. AMP* gifts grant Alight Motion Pro time, presumably as a backend `promotional` licence (Inferred) | `activities/creatorprogram/redeem/fuX.java` |
+| Redeem | `redeemTokens{campaign, gift ∈ AMP2W, AMP1M, AMP3M, AMP6M, AMZ10, AMZ50, TOK10, TOK50, platform:"android", email, region?, phone?}`. AMP* gifts grant Alight Motion Pro time, presumably as a backend `promotional` licence (Inferred). **`region` (Confirmed, smali):** JADX shows an empty `if (region != null) {}`, but the bytecode does `put("region", region.rl())` (`apktool/smali_classes3/com/alightcreative/app/motion/activities/creatorprogram/redeem/fuX.smali:306-320`). The value is the `cg/j` enum's Amazon marketplace domain (`apktool/smali_classes2/cg/j.smali:63-316`): `amazon.com.au`, `amazon.at`, `amazon.ca`, `amazon.com.br`, `amazon.cn`, CZECH_REPUBLIC (domain string is obfuscated), `amazon.eg`, `amazon.fr`, `amazon.de`, `amazon.in`, `amazon.it`, `amazon.co.jp`, `amazon.com.mx`, `amazon.nl`, `amazon.pl`, `amazon.com.sg`, `amazon.es`, `amazon.ae`, `amazon.co.uk`, `amazon.com`. So it selects the marketplace for the Amazon gift-card rewards (AMZ*). `phone` is added only when non-null. | `activities/creatorprogram/redeem/fuX.java` |
 | Ranking | `getRanking{campaign:"iar_2023"}` | `Jfs/C1597n.java` |
 | Gates | AlightSettings `creatorProgramEnabled/Standby`, `creatorRankingEnabled/Standby` | `nYs/AbstractC16092n` |
 
@@ -720,7 +758,8 @@ These observations explain why the decompiled behaviour differs from stock. They
 | `p154Q/C2653eO` RewardedAdUnlockUseCase | 8 `native` | §8.3 table (**Inferred**) |
 | `xAo/I28` CrisperManager | `m84559HI(String)` (log or set the current project), `m84560Ik(activity)` (attach), `m84561r(hook, onContinue)` (trigger), `m84562ty()` (init) | §5.1 (**Inferred**) |
 | `MyAccountActivity` (58), `AgreeDeleteAccountActivity` (30) | PairIP | [04](04-onboarding-home-projects.md) |
-| `C7428n.m49855uG` (computeActiveLicenses), `m49793EN`, `m49821UF`, `p336f/AbstractC13812Ew$j.invokeSuspend` | JADX region overflow (not PairIP) | §3.4 from logs; smali available |
+| `C7428n.m49855uG` (computePurchaseStateAndNotifyObservers), `m49793EN` (verifyPurchases), `m49821UF` (computeActiveLicenses) | JADX region overflow (not PairIP) | **Resolved from smali**, §3.4 |
+| `p336f/AbstractC13812Ew$j.invokeSuspend` | JADX region overflow (not PairIP) | Not covered in this pass |
 
 ---
 
@@ -738,7 +777,7 @@ These observations explain why the decompiled behaviour differs from stock. They
 
 ## Open questions
 
-- The exact merge order and conflict rules inside `computeActiveLicenses` (`m49855uG`). For example: does an account licence for the same SKU override a local purchase? Does `PremiumFeatures` or `InfiniteProjectSharing` ever reach a client? (Readable via smali.)
+- ~~Merge order and conflict rules in `computeActiveLicenses`~~ **Resolved (smali)**, §3.4: account licences come first, and a local licence is dropped only when an active account licence has the same order number. Still open: does `PremiumFeatures` or `InfiniteProjectSharing` ever reach a client? That is server data.
 - The bodies of `RewardedAdUnlockUseCase`, especially `Uo(projectId)`: does it mean "watermark unlocked" or "all export blockers unlocked"?
 - The SKU catalogue (`getIAPSkus`) and which SKUs grant `CloudStorageHighTier`. These are server data and are not in the APK.
 - How redeemed `AMP*` gifts appear: as a `promotional` licence in `account/{uid}.licenses` (Inferred), or through another path.
