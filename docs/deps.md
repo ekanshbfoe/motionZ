@@ -9,6 +9,8 @@ Every direct dependency, with its licence and why it was chosen (ADR-0013). Tran
 | flutter_rust_bridge | =2.13.0 | MIT | mz-ffi | Generated Dart↔Rust bindings, streams and async (ADR-0002) |
 | png | 0.17 | MIT/Apache-2.0 | mz-testkit (tests only) | Reads and writes golden images |
 | serde | 1 | MIT/Apache-2.0 | mz-time and model crates | Serialisation derive for the document format |
+| uuid | 1 (v4, serde) | MIT/Apache-2.0 | mz-model | Stable random ids for projects, elements and media (ADR-0008) |
+| serde_json | 1 | MIT/Apache-2.0 | mz-format; dev-dependency elsewhere | JSON document codec |
 | proptest | 1 | MIT/Apache-2.0 | dev-dependency | Property tests for time maths, easing and format round-trips |
 
 ## Dart / Flutter (app)
