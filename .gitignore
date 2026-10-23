@@ -30,3 +30,6 @@ engine/target/
 
 # Golden failures written by mz-testkit
 **/target-golden-failures/
+
+# Decompiler output lives on the root disk (/opt/motion-analysis); this is a symlink to it
+analysis/ultra-motion-6.6.6

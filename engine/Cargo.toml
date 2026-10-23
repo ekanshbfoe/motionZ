@@ -19,6 +19,14 @@ panic = "abort"
 strip = true
 opt-level = 3
 
+# Line tables keep backtraces useful while cutting debug artifacts several-fold (the build box has a small disk).
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
 # Test builds stay fast but keep maths-heavy crates optimised enough for property tests.
 [profile.test]
 opt-level = 1
+debug = "line-tables-only"
