@@ -180,3 +180,5 @@ The rows below were caused by JADX decompilation failures. They have been re-rea
 | Area | Cause | What is known | Workaround |
 |---|---|---|---|
 | Template media-replace trigger (`AbstractC8337aC.qie` via accessor `aC.O`) | Only called from PairIP-virtualized preview code | `qie` and its helpers are fully readable ([07 §5.3](07-project-xml-format.md)) | Treat the trigger as "user swaps placeholder media in template preview" (Inferred) |
+| Trackball / orientation canvas gesture | Caller in PairIP | Algorithm readable (`TrackballKt.java:12-41`, [14 §8.5](14-element-types-deep-dive.md)) | Standard virtual trackball |
+| `EXPORT_LOCK` user | Referenced only from PairIP code | Declaration only ([16 §3.4](16-rendering-pipeline.md)) | Mutex around the export job |
