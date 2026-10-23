@@ -1,0 +1,201 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+
+import '../../data/projects/editor_backend.dart';
+import 'playback.dart';
+
+/// Editor state: the engine's view of the project, the playhead, playback and autosave.
+class EditorController extends ChangeNotifier {
+  EditorController({
+    required this.backend,
+    required this.projectId,
+    required this.playback,
+    this.autosaveDelay = const Duration(milliseconds: 1500),
+  });
+
+  final EditorBackend backend;
+  final String projectId;
+  final Playback playback;
+  final Duration autosaveDelay;
+
+  ProjectView? view;
+  String? error;
+  int playheadMs = 0;
+  bool playing = false;
+
+  /// When on, property changes write keyframes at the playhead.
+  bool autoKey = false;
+
+  /// Timeline zoom.
+  double pxPerSecond = 120;
+
+  Timer? _autosave;
+  Timer? _clock;
+
+  List<ElementInfo> get elements => view?.elements ?? const [];
+  List<ElementInfo> get selected => elements.where((e) => e.selected).toList();
+  ElementInfo? get single => selected.length == 1 ? selected.first : null;
+  int get durationMs => view?.durationMs ?? 0;
+  double get fps => view?.fps ?? 30;
+
+  int get frameMs => (1000 / fps).round();
+
+  Future<void> open() => _run(() => backend.open(projectId));
+
+  Future<void> close() async {
+    _autosave?.cancel();
+    _clock?.cancel();
+    if (playing) playback.pause();
+    await backend.save();
+    await backend.close();
+  }
+
+  Future<void> _run(
+    Future<ProjectView> Function() op, {
+    bool save = true,
+  }) async {
+    try {
+      view = await op();
+      error = null;
+      if (save) _scheduleSave();
+    } catch (e) {
+      error = e.toString();
+    }
+    notifyListeners();
+  }
+
+  void _scheduleSave() {
+    _autosave?.cancel();
+    _autosave = Timer(autosaveDelay, () => backend.save());
+  }
+
+  /// Saves now (app going to the background).
+  Future<void> flush() async {
+    _autosave?.cancel();
+    await backend.save();
+  }
+
+  // ------------------------------------------------------------ playback
+
+  void togglePlay() => playing ? pause() : play();
+
+  void play() {
+    playback.play();
+    playing = true;
+    _clock?.cancel();
+    _clock = Timer.periodic(const Duration(milliseconds: 33), (_) {
+      playheadMs = playback.timeMs().round();
+      notifyListeners();
+    });
+    notifyListeners();
+  }
+
+  void pause() {
+    playback.pause();
+    playing = false;
+    _clock?.cancel();
+    playheadMs = playback.timeMs().round();
+    notifyListeners();
+  }
+
+  /// Moves the playhead to the frame containing `ms`.
+  void seek(int ms) {
+    final clamped = ms.clamp(0, durationMs > 0 ? durationMs - 1 : 0);
+    final frame = (clamped * fps / 1000).floor();
+    playheadMs = (frame * 1000 / fps).ceil();
+    playback.seek(playheadMs);
+    notifyListeners();
+  }
+
+  void stepFrames(int n) => seek(playheadMs + n * frameMs);
+
+  // ------------------------------------------------------------ selection and layers
+
+  void select(List<String> ids) {
+    try {
+      view = backend.select(ids);
+    } catch (e) {
+      error = e.toString();
+    }
+    notifyListeners();
+  }
+
+  Future<void> addShape(String kind) =>
+      _run(() => backend.addShape(kind, playheadMs));
+  Future<void> addText([String text = 'Text']) =>
+      _run(() => backend.addText(text, playheadMs));
+  Future<void> importMedia(String path, String name) =>
+      _run(() => backend.importMedia(path, name, playheadMs));
+  Future<void> deleteSelected() =>
+      _run(() => backend.delete_(selected.map((e) => e.id).toList()));
+  Future<void> duplicateSelected() =>
+      _run(() => backend.duplicate_(selected.map((e) => e.id).toList()));
+
+  Future<void> splitSelected() async {
+    final e = single;
+    if (e == null || playheadMs <= e.startMs || playheadMs >= e.endMs) return;
+    await _run(() => backend.split(e.id, playheadMs));
+  }
+
+  Future<void> undo() => _run(() => backend.undo());
+  Future<void> redo() => _run(() => backend.redo());
+
+  // ------------------------------------------------------------ timeline gestures
+
+  Future<void> moveBy(List<String> ids, int deltaMs) =>
+      _run(() => backend.move(ids, deltaMs, gesture: true));
+  Future<void> trim(String id, {required bool start, required int atMs}) =>
+      _run(() => backend.trim(id, start: start, atMs: atMs, gesture: true));
+
+  void endGesture() => backend.endGesture();
+
+  // ------------------------------------------------------------ properties
+
+  ElementProps? propsOf(String id) {
+    try {
+      return backend.props(id, playheadMs);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> setProperty(
+    String id,
+    String name,
+    List<double> values, {
+    bool gesture = true,
+  }) => _run(
+    () => backend.setProperty(
+      id,
+      name,
+      values,
+      playheadMs,
+      animate: autoKey,
+      gesture: gesture,
+    ),
+  );
+
+  Future<void> toggleKeyframe(String id, String name, bool present) =>
+      _run(() => backend.keyframe(id, name, playheadMs, add: !present));
+
+  Future<void> setText(String id, String text) =>
+      _run(() => backend.setText(id, text));
+
+  void setAutoKey(bool on) {
+    autoKey = on;
+    notifyListeners();
+  }
+
+  void zoom(double factor) {
+    pxPerSecond = (pxPerSecond * factor).clamp(10, 2000);
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _autosave?.cancel();
+    _clock?.cancel();
+    super.dispose();
+  }
+}
