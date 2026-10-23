@@ -12,7 +12,7 @@ void main() {
 
   testWidgets('app boots, engine answers, preview renders the animated demo', (tester) async {
     final started = DateTime.now();
-    await app.main();
+    await app.start();
     await tester.pump(const Duration(milliseconds: 500));
     final bootMs = DateTime.now().difference(started).inMilliseconds;
 

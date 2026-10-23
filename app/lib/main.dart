@@ -8,15 +8,22 @@ import 'features/preview/preview_demo_page.dart';
 import 'src/rust/frb_generated.dart';
 
 Future<void> main() async {
-  WidgetsFlutterBinding.ensureInitialized();
-  await RustLib.init();
-  final services = await AppServices.local();
+  final services = await start();
   FlutterError.onError = (details) => services.crashes.record(details.exception, details.stack ?? StackTrace.current);
   PlatformDispatcher.instance.onError = (error, stack) {
     services.crashes.record(error, stack, fatal: true);
     return true;
   };
+}
+
+/// Starts the engine and the app. Tests call this directly so the test framework keeps its own
+/// error handlers.
+Future<AppServices> start() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await RustLib.init();
+  final services = await AppServices.local();
   runApp(ServicesScope(services: services, child: const MotionZApp()));
+  return services;
 }
 
 class MotionZApp extends StatelessWidget {
