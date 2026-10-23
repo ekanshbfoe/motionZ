@@ -398,7 +398,7 @@ impl SseDecode for crate::api::preview::PreviewStats {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut var_attached = <bool>::sse_decode(deserializer);
-        let mut var_framesRendered = <u64>::sse_decode(deserializer);
+        let mut var_framesRendered = <u32>::sse_decode(deserializer);
         let mut var_playing = <bool>::sse_decode(deserializer);
         let mut var_timeMs = <f64>::sse_decode(deserializer);
         let mut var_renderMsMean = <f32>::sse_decode(deserializer);
@@ -430,13 +430,6 @@ impl SseDecode for u32 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         deserializer.cursor.read_u32::<NativeEndian>().unwrap()
-    }
-}
-
-impl SseDecode for u64 {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
-        deserializer.cursor.read_u64::<NativeEndian>().unwrap()
     }
 }
 
@@ -589,7 +582,7 @@ impl SseEncode for crate::api::preview::PreviewStats {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <bool>::sse_encode(self.attached, serializer);
-        <u64>::sse_encode(self.frames_rendered, serializer);
+        <u32>::sse_encode(self.frames_rendered, serializer);
         <bool>::sse_encode(self.playing, serializer);
         <f64>::sse_encode(self.time_ms, serializer);
         <f32>::sse_encode(self.render_ms_mean, serializer);
@@ -607,13 +600,6 @@ impl SseEncode for u32 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         serializer.cursor.write_u32::<NativeEndian>(self).unwrap();
-    }
-}
-
-impl SseEncode for u64 {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
-        serializer.cursor.write_u64::<NativeEndian>(self).unwrap();
     }
 }
 

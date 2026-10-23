@@ -9,7 +9,8 @@ use crate::preview_state;
 /// Player state for the UI and test reports.
 pub struct PreviewStats {
     pub attached: bool,
-    pub frames_rendered: u64,
+    /// Saturates at u32::MAX (Dart sees a plain int).
+    pub frames_rendered: u32,
     pub playing: bool,
     pub time_ms: f64,
     pub render_ms_mean: f32,
@@ -73,7 +74,7 @@ pub fn preview_stats() -> PreviewStats {
         let st = s.player.as_ref().map(|p| p.stats()).unwrap_or_default();
         PreviewStats {
             attached: s.player.is_some(),
-            frames_rendered: st.frames_rendered,
+            frames_rendered: st.frames_rendered.min(u32::MAX as u64) as u32,
             playing: st.playing,
             time_ms: st.time_ms,
             render_ms_mean: st.render_ms_mean,

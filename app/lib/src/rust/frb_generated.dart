@@ -377,7 +377,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       throw Exception('unexpected arr length: expect 12 but see ${arr.length}');
     return PreviewStats(
       attached: dco_decode_bool(arr[0]),
-      framesRendered: dco_decode_u_64(arr[1]),
+      framesRendered: dco_decode_u_32(arr[1]),
       playing: dco_decode_bool(arr[2]),
       timeMs: dco_decode_f_64(arr[3]),
       renderMsMean: dco_decode_f_32(arr[4]),
@@ -395,12 +395,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   int dco_decode_u_32(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as int;
-  }
-
-  @protected
-  BigInt dco_decode_u_64(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return dcoDecodeU64(raw);
   }
 
   @protected
@@ -473,7 +467,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   PreviewStats sse_decode_preview_stats(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_attached = sse_decode_bool(deserializer);
-    var var_framesRendered = sse_decode_u_64(deserializer);
+    var var_framesRendered = sse_decode_u_32(deserializer);
     var var_playing = sse_decode_bool(deserializer);
     var var_timeMs = sse_decode_f_64(deserializer);
     var var_renderMsMean = sse_decode_f_32(deserializer);
@@ -504,12 +498,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   int sse_decode_u_32(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return deserializer.buffer.getUint32();
-  }
-
-  @protected
-  BigInt sse_decode_u_64(SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    return deserializer.buffer.getBigUint64();
   }
 
   @protected
@@ -590,7 +578,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   void sse_encode_preview_stats(PreviewStats self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_bool(self.attached, serializer);
-    sse_encode_u_64(self.framesRendered, serializer);
+    sse_encode_u_32(self.framesRendered, serializer);
     sse_encode_bool(self.playing, serializer);
     sse_encode_f_64(self.timeMs, serializer);
     sse_encode_f_32(self.renderMsMean, serializer);
@@ -607,12 +595,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   void sse_encode_u_32(int self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     serializer.buffer.putUint32(self);
-  }
-
-  @protected
-  void sse_encode_u_64(BigInt self, SseSerializer serializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    serializer.buffer.putBigUint64(self);
   }
 
   @protected

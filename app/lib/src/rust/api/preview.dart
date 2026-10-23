@@ -29,7 +29,9 @@ Future<Uint8List?> previewProbe({required int x, required int y}) =>
 /// Player state for the UI and test reports.
 class PreviewStats {
   final bool attached;
-  final BigInt framesRendered;
+
+  /// Saturates at u32::MAX (Dart sees a plain int).
+  final int framesRendered;
   final bool playing;
   final double timeMs;
   final double renderMsMean;
