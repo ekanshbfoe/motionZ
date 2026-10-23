@@ -1,9 +1,14 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:motionz/main.dart' as app;
 import 'package:motionz/src/rust/api/engine.dart' as engine;
+import 'package:motionz/src/rust/api/media.dart' as media;
 import 'package:motionz/src/rust/api/preview.dart' as preview;
+
+import 'package:path_provider/path_provider.dart';
 
 import 'support/report.dart';
 
@@ -49,5 +54,43 @@ void main() {
     expect(centre, isNotNull);
     expect(centre![3], 255, reason: 'scene is opaque');
     expect(corner, isNotNull);
+  });
+
+  testWidgets('exports the demo to MP4 with exact frames, decodes it back, re-exports a video project', (tester) async {
+    final dir = await getTemporaryDirectory();
+    final demo = '${dir.path}/demo.mp4';
+    final copy = '${dir.path}/copy.mp4';
+    final timesMs = [0.0, 1000.0, 2000.0, 2966.0];
+    final report = <String, Object?>{};
+    try {
+      final e1 = await media.exportDemoMp4(outPath: demo, width: 1280, height: 720, fps: 30, durationMs: 3000);
+      report['demoExport'] = {'frames': e1.frames, 'encoder': e1.encoder, 'ms': e1.elapsedMs, 'bytes': e1.bytes, 'bitrate': e1.bitrate};
+      final p1 = await media.checkExportPts(path: demo, fps: 30, durationMs: 3000);
+      report['demoPts'] = {'frames': p1.frames, 'expected': p1.expectedFrames, 'maxErrorUs': p1.maxErrorUs, 'monotonic': p1.monotonic, 'ok': p1.ok};
+      final psnr = await media.compareDemoExport(path: demo, width: 640, height: 360, timesMs: timesMs);
+      report['decodePsnrDb'] = {for (var i = 0; i < timesMs.length; i++) '${timesMs[i].toInt()}ms': psnr[i].isFinite ? double.parse(psnr[i].toStringAsFixed(2)) : 'inf'};
+      final e2 = await media.exportVideoCopy(srcPath: demo, outPath: copy, durationMs: 3000);
+      report['copyExport'] = {'frames': e2.frames, 'encoder': e2.encoder, 'ms': e2.elapsedMs, 'bytes': e2.bytes, 'mediaErrors': e2.mediaErrors};
+      final p2 = await media.checkExportPts(path: copy, fps: 30, durationMs: 3000);
+      report['copyPts'] = {'frames': p2.frames, 'expected': p2.expectedFrames, 'maxErrorUs': p2.maxErrorUs, 'monotonic': p2.monotonic, 'ok': p2.ok};
+
+      expect(e1.frames, 90);
+      expect(p1.ok, isTrue);
+      for (final p in psnr) {
+        expect(p, greaterThan(30), reason: 'decoded frames should match direct renders (lossy H.264)');
+      }
+      expect(e2.frames, 90);
+      expect(e2.mediaErrors, isEmpty);
+      expect(p2.ok, isTrue);
+    } catch (e) {
+      report['error'] = e.toString();
+      rethrow;
+    } finally {
+      await Report.write(binding, 'export', report);
+      for (final f in [demo, copy]) {
+        final file = File(f);
+        if (file.existsSync()) file.deleteSync();
+      }
+    }
   });
 }
