@@ -837,6 +837,7 @@ dependencies = [
 name = "mz-media"
 version = "0.1.0"
 dependencies = [
+ "libloading",
  "mz-gpu",
  "mz-model",
  "mz-render",

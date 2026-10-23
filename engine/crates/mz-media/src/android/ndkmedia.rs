@@ -323,16 +323,33 @@ impl Codec {
         )
     }
 
+    /// The codec component name (e.g. `c2.android.avc.encoder`). `AMediaCodec_getName` is API 28+,
+    /// so it is looked up at runtime; older devices report an empty name.
     pub fn name(&self) -> String {
+        type GetName = unsafe extern "C" fn(
+            *mut sys::AMediaCodec,
+            *mut *mut std::ffi::c_char,
+        ) -> sys::media_status_t;
+        type ReleaseName = unsafe extern "C" fn(*mut sys::AMediaCodec, *mut std::ffi::c_char);
+        let Ok(lib) = (unsafe { libloading::Library::new("libmediandk.so") }) else {
+            return String::new();
+        };
+        let (Ok(get), Ok(release)) = (
+            unsafe { lib.get::<GetName>(b"AMediaCodec_getName") },
+            unsafe { lib.get::<ReleaseName>(b"AMediaCodec_releaseName") },
+        ) else {
+            return String::new();
+        };
         let mut out: *mut std::ffi::c_char = std::ptr::null_mut();
-        let ok = unsafe { sys::AMediaCodec_getName(self.raw.as_ptr(), &mut out) };
-        if ok != sys::media_status_t::AMEDIA_OK || out.is_null() {
+        if unsafe { get(self.raw.as_ptr(), &mut out) } != sys::media_status_t::AMEDIA_OK
+            || out.is_null()
+        {
             return String::new();
         }
         let s = unsafe { std::ffi::CStr::from_ptr(out) }
             .to_string_lossy()
             .into_owned();
-        unsafe { sys::AMediaCodec_releaseName(self.raw.as_ptr(), out) };
+        unsafe { release(self.raw.as_ptr(), out) };
         s
     }
 }
