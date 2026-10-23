@@ -94,7 +94,19 @@ else:
     cached bitmap    (COLOR → tinted bitmap, GRADIENT → bitmap masked by gradient, MEDIA → nothing)
 ```
 
-The JADX output of the condition at `:591` is garbled (a duplicated block). The list of triggers is **Confirmed**; reading it as "any trigger forces the vector path" is **Inferred** from the fact that the bitmap branch has no stroke or media support.
+**Confirmed (smali)**: the condition is a plain OR chain, and any trigger forces the vector path (`apktool/smali_classes5/com/alightcreative/app/motion/scene/TextElementTypeImpl.smali:1670-1826`):
+
+```
+partial = (double)start > 1e-5 || (double)end < 0.99999     # :1722-1751
+path    = getTextPath(text', style)                         # computed before the test, even for the bitmap branch
+if partial || tf.scale.x > 2f || tf.scale.y > 2f || el.stroke.enabled
+   || texttransformRef != null || el.fillType == MEDIA:     # :1770-1816
+    vector path
+else:
+    bitmap = getTextBitmap(text', canvas.rl(), style)       # :1822-1828
+```
+
+`texttransformRef` is the first entry of `el.visualEffects.values` whose id is `com.alightcreative.effects.texttransform` and that is not `hidden` (`:800-849`). `text'` is `el.text.copy(text = substituted string)`, copy mask `0x1e`. The draw-nothing test before it is `text == null || isBlank(text) || (fillType == NONE && !stroke.enabled)` (`:1669-1697`). The `scale` compared is the element's evaluated `Transform.scale` (not the scene-space scale).
 
 Fill dispatch on the vector path (`:1306-1333`). The path is transformed by the element transform. Then:
 
@@ -155,12 +167,19 @@ if easeIn or easeOut ≠ 0:
     s = CubicBezier(max(easeIn/2,0), max(-easeIn/2,0), 1-max(0,easeOut/2), 1-max(0,-easeOut/2)).interpolate(s)
 ```
 
-The smooth and triangle branches are reconstructed from duplicated JADX blocks (`:696-705`, `:901-909`), so they are **Inferred**. The square branch and the easing are **Confirmed**.
+All three branches and the easing are **Confirmed (smali)** (`apktool/smali_classes5/com/alightcreative/app/motion/scene/TextElementTypeImpl.smali:2315-2579`). Exact details:
+
+- `shape` is compared as an int: 0 = square, 1 = smooth, 2 = triangle. Any other value goes to a separate fall-through (`:cond_4a`).
+- Square uses `pos`, not `c`, as written above.
+- Smooth: `x = (c − start)/(end − start)`, `s = (float) pow(2.71828, −pow((x − 0.5)·2·Math.PI, 2)/2)`. It is computed in double, and the base is the literal `2.71828`, **not** `Math.E`.
+- Triangle: `s = x < 0.5f ? 2x : 2(1 − x)`.
+- For both smooth and triangle, `s = 0` when `c < start` or `c > end`. So with `start > end` they are always 0, unlike square, which inverts.
+- The easing is skipped only when `easeIn == 0 && easeOut == 0`.
 
 **Applying strength `s` to a component** (`:713-811`, **Confirmed**):
 
 - `anchor = 0` (layer). The component path is transformed by a copy of the layer transform with `location += offset·layerScale·s`, `rotation += angle·s`, `scale = layerScale + scale·s + (0, stretch·s)`.
-- `anchor = 1` (component). The path is moved by `location + offset·layerScale·s`. Then a matrix about the component's bounds centre is applied: scale `(1 + scale·s, 1 + scale·s + stretch·s)` and rotate `angle·s + 1`°. The extra `+1°` is visible in the decompiled code; it is probably a bug or a decompiler artefact, so treat it as **Unknown**.
+- `anchor = 1` (component). The path is moved by `location + offset·layerScale·s`. Then a matrix about the component's bounds centre is applied: scale `(1 + scale·s, 1 + scale·s + stretch·s)` and rotate `angle·s + 1`°. **Confirmed (smali), the `+1°` is real bytecode, not a decompiler artefact.** The matrix is `postTranslate(−cx, −cy)`, then `postScale(scale·s + 1, stretch·s + (scale·s + 1))`, then `postRotate(angle·s + p5)` with `p5 = 1.0f`, then a translate back by `(cx, cy)`, where `(cx, cy)` is the centre of the component's bounds before the move. The register `p5` holds the constant `1.0f` loaded at `:2529`/`:2559` and copied at `:2654`/`:2700`. It is added both to the scale (correctly) and to the rotation (`TextElementTypeImpl.smali:2780-2794`). Every component-anchored texttransform therefore rotates each component by an extra 1°, even at `s = 0`. It is almost certainly a source bug, but it is what shipped.
 - Opacity: THUMB → 1. If `alpha < 0`, `clamp(opacity + alpha·s, 0, 1)`; otherwise `clamp(opacity − (1 − s)·alpha, 0, 1)`. A positive alpha therefore fades components in as `s → 1`.
 - Colour: `useFillColor ? mix(fillColor, overrideColor, s) : fillColor`.
 - Each component is filled with the §2.2 dispatch, then stroked with `drawStroke(..., opacityOverride)`.
@@ -173,7 +192,7 @@ The smooth and triangle branches are reconstructed from duplicated JADX blocks (
 
 - Hit test and outline use the layout box from §2.1 (§11).
 - `renderOutline` is empty (`:7780-7786`).
-- `renderSelection` (`:7789-7864`): first the shared `renderGeneralElementSelectionAndEditMode` (motion path and general handles; **not decompiled**, see Open questions). In `editmode_text_move` nothing more is drawn. If the element is not directly selected, or the mode is not `editmode_text` or `editmode_text_wrapwidth`, the box outline is drawn in the selection style. Otherwise:
+- `renderSelection` (`:7789-7864`): first the shared `renderGeneralElementSelectionAndEditMode` (motion path, pivot, gradient grips and parent arrow; recovered from smali in §11). If it returns true, nothing more is drawn. In `editmode_text_move` nothing more is drawn. If the element is not directly selected, or the mode is not `editmode_text` or `editmode_text_wrapwidth`, the box outline is drawn in the selection style. Otherwise:
   - `editmode_text`: box outline plus a filled circle of radius `24 × density` at `(±wrapWidth/2, 0)`. The circle is on the right edge, or on the left when align = RIGHT. This is the wrap-width grip.
   - `editmode_text_wrapwidth`: the same, plus a vertical line through the grip spanning `±2 × canvas height` (`aYN()`).
   - Both are drawn twice: a 5 px 50 %-black base stroke and a 3 px top stroke in the theme accent colour (`TextElementKt.java:60-71`).
@@ -394,7 +413,30 @@ When a layer has no effects of its own, it is composited by fixed-function GL bl
 | MASK | target has alpha: `(ZERO, SRC_ALPHA)`, which is destination-in and keeps what is below only where the mask is opaque. Opaque target: program `C18065R6` with the scene background and a 25 px checkerboard (`SPz.f16934rl`, `f16935t`). | Alpha matte |
 | EXCLUDE | target has alpha: `(ZERO, ONE_MINUS_SRC_ALPHA)`, which is destination-out and cuts out what is below. Opaque target: program `C18046Fl` (same inputs). | Inverted matte |
 
-The opaque-target case (no destination alpha, as in the editor and in video export) cannot express a matte by blending. The special programs are believed to re-draw the background colour or checkerboard where the mask removes content (**Inferred** from their arguments).
+The opaque-target case (no destination alpha, as in the editor and in video export) cannot express a matte by blending, so the app **repaints the scene background over the content the mask removes**. **Confirmed (smali + shader source).** Dispatch in `endLayer` (`apktool/smali_classes2/WzY/P.smali:8895-9181`; `WzY/P$n.$EnumSwitchMapping$1`: SCREEN→1, CLIPPING_MASK→2, MASK→3, EXCLUDE→4, `apktool/smali_classes4/WzY/P$n.smali:76-130`):
+
+- MASK, `!targetHasAlpha` → `z.R6` (`CheckerOutProgram`), shaders `tex2d.vert` + `tex2d_checker_out.frag`.
+- EXCLUDE, `!targetHasAlpha` → `z.Fl` (`CheckerInProgram`), shaders `tex2d.vert` + `tex2d_checker_in.frag`.
+- Both take `texture` = the mask layer's texture, `alpha` = the layer opacity, `color` = `scene.background`, `color_a`/`color_b` = `SPz.nr()`/`SPz.O()` (the editor checkerboard colours), and `oneOverCheckSize = 1/25`.
+- Unlike the other branches, these two do **not** call `glEnable(GL_BLEND)`/`glBlendFunc`. They inherit the canvas's standing state, premultiplied source-over `(ONE, ONE_MINUS_SRC_ALPHA)` with `FUNC_ADD`, which every branch restores at `:goto_9` (`:8946-8952`). The only state change before the switch is `glDisable(GL_STENCIL_TEST)` (XOR-decoded `0xB90`, `:8881-8885`).
+
+The shader sources are plain GLSL ES 1.00 in `apktool/assets/shaders/` (not XOR-obfuscated). Both compute, per fragment (`m` = premultiplied mask texel):
+
+```
+f      = step(mod(floor(fragX/25) + floor(fragY/25), 2.0), 0.5)   # 1 on even cells
+check  = mix(color_a, color_b, f)
+B      = color + check·(1 − color.a)          # background over the checkerboard
+checker_in  (EXCLUDE):  S = (B·m.a + m·(1 − B.a)·(1,1,1,m.a)) · alpha
+checker_out (MASK):     S = (B·(1 − m.a) + vec4(m.rgb, 1 − m.a)·(1 − B.a)·(1,1,1,1 − m.a)) · alpha
+framebuffer = S + D·(1 − S.a)                 # fixed-function source-over
+```
+
+With an opaque background (`B.a = 1`) this reduces to:
+
+- EXCLUDE: `out = mix(D, B, m.a·alpha)`, i.e. the background is painted where the mask is opaque.
+- MASK: `out = mix(D, B, (1 − m.a)·alpha)`, i.e. the background is painted where the mask is transparent.
+
+The mask layer's own colour never reaches the output. With a transparent or partly transparent scene background, the checkerboard shows through `B`, which matches the transparency grid the editor shows. The `(1 − B.a)` terms only matter when `B` itself is not opaque, which happens only if the checker colours have alpha < 1.
 
 ### 10.3 Shader blend modes (`usesBackingStore = true`)
 
@@ -460,7 +502,60 @@ The z-order of candidates and the tap cycling are in the editor gesture code ([1
 6. Equal to `selectableHint` → SELECTABLE_HINT.
 7. Otherwise NONE.
 
-**Motion path** (part of `renderGeneralElementSelectionAndEditMode`, not decompiled; its helpers are readable at `SceneElementRenderingKt.java:200-235`). The path of `location + pivot` after camera and parenting is drawn by adaptive bisection of the time interval. A midpoint is added while it is more than √1.5 px from the chord midpoint, to a maximum recursion depth of 10.
+**`renderGeneralElementSelectionAndEditMode(el, canvas, env, selection, viewport): Boolean`**, **Confirmed (smali)**, `apktool/smali_classes5/com/alightcreative/app/motion/scene/rendering/SceneElementRenderingKt.smali:506-1876`. JADX failed on it. It runs first in every type's `renderSelection` (Shape, Text, Drawing, Nested, generic `SceneElementType`). If it returns **true**, the caller draws nothing more. If it returns false, the caller draws its own outline/handles.
+
+Resource ids are decoded from `apktool/res/values/public.xml`. Selection styles: `WzY/c.N` = PARENT_CONNECTION, `.E2` = MOTION_PATH, `.e` = MOTION_PATH_HINT. Handles are `WzY/l3D` = `SelectionPoint(p, active, selected, pivot, square, <6th flag>)`, with the unset flags defaulting via the `$default` mask. `canvas.Uo()` is `WPU = 1/S` (logical units per view pixel; [16 §5](16-rendering-pipeline.md)). `canvas.XQ(viewport)` has an empty body in `C3473P`, so it is a no-op. `SPz.qie(canvas, path, style, handles = [], color = null)` draws a path plus handles in a selection style.
+
+Two position helpers are used:
+
+- `posForTime(t) = applyCameraAndParenting(el, t).location(t) + el.pivot(t)` uses the element's **own** pivot.
+- `posForTime$3(t) = parented.location(t) + parented.pivot(t)` uses the **parented** pivot.
+
+Two subdivision helpers are used, both checking `|chordMid − curveMid|² > 1.5` with a maximum depth of 10:
+
+- `addPoints` always subdivides at least once (`depth < 1`).
+- `addPoints$6` does not force a subdivision.
+
+The key handle's position is `applyCameraAndParenting(el, kf.time).location(kf.time).xy + el.pivot(kf.time)`. Its `active` flag is `env.currentFrame == frameNumberFromTime((int)(el.startTime + kf.time·env.durationInSeconds·1000.0), env.fphs)`. The keyframes are `el.transform.location.keyframes` sorted by time.
+
+```
+if !selection.isElementDirectlySelected(el.id): return false
+when env.editMode:
+  editmode_gradient_endpoints (0x7f0a0337):
+      if el.fillType != GRADIENT: return false
+      b = boundsAtTime(el, scene, t, frame, fphs)
+      S = (b.left + b.w·grad.startLocation.x, b.top + b.h·grad.startLocation.y);  E likewise with endLocation
+      line S→E   STROKE uiColors.singleSelectionBg width @dimen/multiSelectionStrokeBgWidth
+      circle S,E FILL   singleSelectionBg  r @dimen/gradientGripBgRadius
+      line S→E   STROKE singleSelectionFg width @dimen/multiSelectionStrokeFgWidth
+      circle S,E FILL   singleSelectionFg  r @dimen/gradientGripFgRadius
+      circle S   FILL   grad.startColor    r @dimen/gradientGripColorRadius;  circle E with grad.endColor
+      return true                                        # no save/restore, no motion path
+  editmode_motion_path, editmode_motion_path_hidden_selection, editmode_pivot, editmode_pivot_hidden_selection:
+      path = moveTo(posForTime(k0.time)); for each next key: addPoints(prev, cur, depth 0); lineTo(posForTime(cur.time))
+      handles = keys.map { SelectionPoint(keyPos, active = editMode != editmode_pivot && location.keyed && isCurrentFrame) }
+      if editMode == editmode_pivot:
+          handles += SelectionPoint(el.transform.location(t).xy + el.transform.pivot(t), pivot = true)   # raw transform, no camera/parenting
+      save(); qie(canvas, path, MOTION_PATH, handles); restore(); return true
+  else:
+      if el.parent != null:                              # parent-connection arrow
+          P = getParentTransform(el, scene, t).location.xy + .pivot;   C = posForTime$3(t).xy
+          d = normalize(P − C);  L = 20·WPU
+          path: moveTo(C + d·L) lineTo(P);  moveTo(P) lineTo(P + rot(d, −145°)·L);  moveTo(P) lineTo(P + rot(d, 145°)·L)
+          colour = parent.tag?.colors ? mix(colors.n, colors.rl, 0.5) : WHITE
+          save(); qie(canvas, path, PARENT_CONNECTION, [], colour)
+          if parent element exists:
+              renderSelection(parent, canvas,
+                              env.withTimingForElement(parent).withMode(editMode == editmode_parent ? editmode_parent_indirect : editmode_parent),
+                              singleElementSelection(parent.id), viewport)          # recurses up the chain
+          restore()
+      if editMode not in {editmode_parent, editmode_parent_indirect}:
+          path via posForTime$3 + addPoints$6;  handles as above (active = isCurrentFrame)
+          save(); qie(canvas, path, MOTION_PATH_HINT, handles); restore()
+      return false                                       # caller still draws its own outline
+```
+
+So the motion path of the selected element is always shown as a hint, with key dots and the dot for the current frame active, under every other edit mode except the two parent modes. The dedicated motion-path and pivot modes draw it in MOTION_PATH style and suppress the type-specific handles. The parent arrow is 20 view pixels long with ±145° barbs. Because each recursive `renderSelection` sees `editMode == editmode_parent` for the first ancestor, the grandparent gets `editmode_parent_indirect` and the great-grandparent `editmode_parent` again (literal behaviour of the comparison).
 
 ## 12. Layer parenting: bend parenting
 
@@ -511,9 +606,9 @@ Both return `null` when the new duration is under 1 ms. With `allowExtend = fals
 
 ## Open questions
 
-1. `SceneElementRenderingKt.renderGeneralElementSelectionAndEditMode` (1,340 instructions) failed to decompile ("Type update failed"). It draws the motion path, transform handles and edit-mode overlays shared by all types. Only its helpers are readable. Use smali or `rea inspect-android-method` to recover it.
-2. The exact boolean of the text vector-versus-bitmap decision (`TextElementTypeImpl.java:591`) and the smooth/triangle branches of the text animator are reconstructed from duplicated JADX blocks.
-3. The extra `+1°` rotation in component-anchored text transforms: is it real or a decompiler artefact? Verify on a device.
-4. What `C18065R6` and `C18046Fl` (MASK and EXCLUDE on opaque targets) draw exactly. Their shader sources are in the `p484z` program classes ([16](16-rendering-pipeline.md), [17](17-native-nanovg.md)).
+1. ~~`renderGeneralElementSelectionAndEditMode` failed to decompile~~: recovered from smali (§11, "renderGeneralElementSelectionAndEditMode"). Still open: the label of the sixth `SelectionPoint` flag (its `toString` label is not a plain string) and the exact look of each `WzY/c` style in `SPz.gh`.
+2. ~~Text vector-versus-bitmap boolean and the smooth/triangle branches~~: resolved from smali (§2.2, §2.4).
+3. ~~The extra `+1°` rotation~~: it is real bytecode (§2.4). Device verification is optional.
+4. ~~What `C18065R6` and `C18046Fl` draw~~: resolved (§10.2; shaders `assets/shaders/tex2d_checker_{out,in}.frag`).
 5. The free-path editing gestures (add, delete and convert knots, drag handles) are not in the readable shape code. They are presumably in `EditActivity` (PairIP) or the `f0P`/`p482yc` controllers.
 6. Whether the stroke width is meant to ignore element scale (current reading), or whether the canvas matrix re-applies it.
