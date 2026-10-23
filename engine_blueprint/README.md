@@ -58,4 +58,4 @@ An architectural audit of **Ultra Motion 6.6.6**, a modded build of Alight Motio
 
 ### Wave 7: synthesis
 - [x] [25-end-to-end-flows.md](25-end-to-end-flows.md)
-- [ ] [26-rebuild-blueprint.md](26-rebuild-blueprint.md)
+- [x] [26-rebuild-blueprint.md](26-rebuild-blueprint.md)
