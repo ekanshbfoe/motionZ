@@ -16,11 +16,16 @@ Future<void> main() async {
   };
 }
 
+bool _engineReady = false;
+
 /// Starts the engine and the app. Tests call this directly so the test framework keeps its own
 /// error handlers.
 Future<AppServices> start() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await RustLib.init();
+  if (!_engineReady) {
+    await RustLib.init();
+    _engineReady = true;
+  }
   final services = await AppServices.local();
   runApp(ServicesScope(services: services, child: const MotionZApp()));
   return services;
