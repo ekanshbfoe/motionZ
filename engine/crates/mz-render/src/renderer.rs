@@ -1,9 +1,13 @@
 use std::collections::HashMap;
 
-use mz_gpu::{BlendState, Format, Gpu, GpuError, MsaaTarget, RenderTarget, Texture};
+use mz_gpu::{
+    BlendState, Format, Gpu, GpuError, GradientPaint, GradientShape, MeshPaint, MsaaTarget,
+    RenderTarget, Texture,
+};
 use mz_model::content::Content;
-use mz_model::paint::{Fill, Fit};
-use mz_model::{Affine2, Color, Document, Id, MediaKind, Scene, Vec2};
+use mz_model::paint::{Fill, Fit, Gradient, GradientKind};
+use mz_model::{Affine2, Color, Document, Element, EvalCtx, Id, MediaKind, Scene, Vec2};
+use mz_vector::Mesh;
 
 use crate::layout::world_matrices;
 
@@ -207,15 +211,17 @@ impl Renderer {
                             BlendState::Over,
                         );
                     }
-                    if let Some(rgba) = solid(&t.fill, ctx, w.opacity) {
+                    let bounds = [
+                        -layout.width / 2.0,
+                        -layout.height / 2.0,
+                        layout.width / 2.0,
+                        layout.height / 2.0,
+                    ];
+                    if let Some(paint) =
+                        self.resolve_fill(&t.fill, el, req, w.opacity, bounds, images, &mut stats)?
+                    {
                         let mesh = mz_vector::fill(&path, false, tolerance);
-                        self.gpu.draw_mesh(
-                            &mesh.positions,
-                            &mesh.indices,
-                            affine6(m),
-                            rgba,
-                            BlendState::Over,
-                        );
+                        self.draw_paint(&mesh, m, &paint);
                         stats.layers_drawn += 1;
                     }
                 }
@@ -224,16 +230,16 @@ impl Renderer {
                     // Flatten finely enough for a quarter-pixel error at the on-screen size.
                     let screen_scale = m.determinant().abs().sqrt().max(1e-3);
                     let tolerance = 0.25 / screen_scale;
-                    if let Some(rgba) = solid(&s.fill, ctx, w.opacity) {
+                    if !matches!(s.fill, Fill::None) {
                         let mesh = mz_vector::fill(&path, even_odd, tolerance);
-                        self.gpu.draw_mesh(
-                            &mesh.positions,
-                            &mesh.indices,
-                            affine6(m),
-                            rgba,
-                            BlendState::Over,
-                        );
-                        stats.layers_drawn += 1;
+                        if let Some(bounds) = mesh.bounds() {
+                            if let Some(paint) = self.resolve_fill(
+                                &s.fill, el, req, w.opacity, bounds, images, &mut stats,
+                            )? {
+                                self.draw_paint(&mesh, m, &paint);
+                                stats.layers_drawn += 1;
+                            }
+                        }
                     }
                     if let Some(st) = &el.decorations.stroke {
                         let c = st.color.sample(ctx);
@@ -254,54 +260,18 @@ impl Renderer {
                         );
                     }
                 }
-                Content::Media(media)
-                    if req
-                        .document
-                        .media
-                        .get(&media.media)
-                        .is_some_and(|m| m.kind == MediaKind::Video) =>
-                {
-                    let item = &req.document.media[&media.media];
-                    let mt = media.timing.media_time(el.span, item.duration_ms, req.time);
-                    if let Some(tex) = images.video_frame(&mut self.gpu, media.media, mt) {
-                        let quad = fitted(
-                            m,
-                            media.size,
-                            Vec2::new(tex.width as f32, tex.height as f32),
-                            media.fit,
-                        );
-                        let a = w.opacity;
-                        self.gpu.draw_quad(mz_gpu::QuadDraw {
-                            texture: &tex,
-                            transform: affine6(quad),
-                            tint: [a, a, a, a],
-                            blend: BlendState::Over,
-                        });
-                        stats.layers_drawn += 1;
-                    }
-                }
                 Content::Media(media) => {
-                    if !self.images.contains_key(&media.media) {
-                        if let Some((iw, ih, px)) = images.image(media.media) {
-                            let tex = self.gpu.upload_rgba8(iw, ih, &px, false)?;
-                            self.images.insert(media.media, tex);
-                            stats.textures_uploaded += 1;
-                        }
-                    }
-                    if let Some(tex) = self.images.get(&media.media) {
-                        let quad = fitted(
-                            m,
-                            media.size,
-                            Vec2::new(tex.width as f32, tex.height as f32),
-                            media.fit,
-                        );
-                        let a = w.opacity;
-                        self.gpu.draw_quad(mz_gpu::QuadDraw {
-                            texture: tex,
-                            transform: affine6(quad),
-                            tint: [a, a, a, a],
-                            blend: BlendState::Over,
-                        });
+                    let fill = Fill::Media {
+                        media: media.media,
+                        fit: media.fit,
+                        timing: media.timing.clone(),
+                    };
+                    let (fw, fh) = (media.size.x, media.size.y);
+                    let bounds = [-fw / 2.0, -fh / 2.0, fw / 2.0, fh / 2.0];
+                    if let Some(paint) =
+                        self.resolve_fill(&fill, el, req, w.opacity, bounds, images, &mut stats)?
+                    {
+                        self.draw_paint(&Mesh::rect(fw, fh), m, &paint);
                         stats.layers_drawn += 1;
                     }
                 }
@@ -315,6 +285,83 @@ impl Renderer {
             self.gpu.bind_target(target, req.output);
         }
         Ok(stats)
+    }
+
+    /// Turns a fill into GPU paint for a mesh whose local bounds are `bounds`
+    /// (`[min_x, min_y, max_x, max_y]`). `None` when nothing should be drawn.
+    #[allow(clippy::too_many_arguments)]
+    fn resolve_fill(
+        &mut self,
+        fill: &Fill,
+        el: &Element,
+        req: &RenderRequest<'_>,
+        opacity: f32,
+        bounds: [f32; 4],
+        images: &mut dyn ImageProvider,
+        stats: &mut FrameStats,
+    ) -> Result<Option<Paint>, RenderError> {
+        let ctx = el.ctx_at(req.time);
+        Ok(match fill {
+            Fill::None => None,
+            Fill::Solid { color } => {
+                let c: Color = color.sample(ctx);
+                let a = (c.a * opacity).clamp(0.0, 1.0);
+                (a > 0.0).then_some(Paint::Solid([c.r * a, c.g * a, c.b * a, a]))
+            }
+            Fill::Gradient(g) => Some(Paint::Gradient(gradient_paint(g, ctx, opacity, bounds))),
+            Fill::Media { media, fit, timing } => {
+                // Media missing from the document table is treated as a still image.
+                let video = req
+                    .document
+                    .media
+                    .get(media)
+                    .filter(|m| m.kind == MediaKind::Video);
+                let tex = if let Some(item) = video {
+                    let mt = timing.media_time(el.span, item.duration_ms, req.time);
+                    images.video_frame(&mut self.gpu, *media, mt)
+                } else {
+                    if !self.images.contains_key(media) {
+                        if let Some((iw, ih, px)) = images.image(*media) {
+                            let tex = self.gpu.upload_rgba8(iw, ih, &px, false)?;
+                            self.images.insert(*media, tex);
+                            stats.textures_uploaded += 1;
+                        }
+                    }
+                    self.images.get(media).cloned()
+                };
+                tex.map(|texture| {
+                    let uv = fit_uv(
+                        bounds,
+                        Vec2::new(texture.width as f32, texture.height as f32),
+                        *fit,
+                    );
+                    Paint::Texture {
+                        texture,
+                        uv,
+                        tint: [opacity; 4],
+                    }
+                })
+            }
+        })
+    }
+
+    fn draw_paint(&mut self, mesh: &Mesh, m: Affine2, paint: &Paint) {
+        let p = match paint {
+            Paint::Solid(c) => MeshPaint::Solid(*c),
+            Paint::Gradient(g) => MeshPaint::Gradient(g),
+            Paint::Texture { texture, uv, tint } => MeshPaint::Texture {
+                texture,
+                uv: *uv,
+                tint: *tint,
+            },
+        };
+        self.gpu.draw_mesh_paint(
+            &mesh.positions,
+            &mesh.indices,
+            affine6(m),
+            p,
+            BlendState::Over,
+        );
     }
 
     /// Renders into a new RGBA8 target of `req.output` size and reads it back (thumbnails, tests).
@@ -348,36 +395,98 @@ fn affine6(m: Affine2) -> [f32; 6] {
     [m.a, m.b, m.c, m.d, m.e, m.f]
 }
 
-/// The unit square mapped to a `size` rectangle centred on the element origin.
-fn centred(m: Affine2, size: Vec2) -> Affine2 {
-    m.then_after(Affine2::translate(-size.x / 2.0, -size.y / 2.0))
-        .then_after(Affine2::scale(size.x, size.y))
+/// A fill resolved for one frame.
+enum Paint {
+    Solid([f32; 4]),
+    Gradient(GradientPaint),
+    Texture {
+        texture: Texture,
+        uv: [f32; 6],
+        tint: [f32; 4],
+    },
 }
 
-/// Places a texture of `tex` size inside a `frame` rectangle centred on the origin.
-/// `Fill` crops by drawing a larger quad; until clipping lands (P9) it is drawn uncropped.
-fn fitted(m: Affine2, frame: Vec2, tex: Vec2, fit: Fit) -> Affine2 {
-    let size = match fit {
-        Fit::Stretch => frame,
+/// Maps local coordinates to texture coordinates so a `tex`-sized image sits in the `bounds`
+/// rectangle according to `fit` (centred; `Fill` overflows and is clipped by the mesh).
+fn fit_uv(bounds: [f32; 4], tex: Vec2, fit: Fit) -> [f32; 6] {
+    let (bw, bh) = (bounds[2] - bounds[0], bounds[3] - bounds[1]);
+    let (cx, cy) = ((bounds[0] + bounds[2]) / 2.0, (bounds[1] + bounds[3]) / 2.0);
+    let (sw, sh) = match fit {
+        Fit::Stretch => (bw, bh),
         Fit::Fit | Fit::Fill => {
-            let s = if fit == Fit::Fit {
-                (frame.x / tex.x).min(frame.y / tex.y)
+            let (kx, ky) = (bw / tex.x.max(1.0), bh / tex.y.max(1.0));
+            let k = if fit == Fit::Fit {
+                kx.min(ky)
             } else {
-                (frame.x / tex.x).max(frame.y / tex.y)
+                kx.max(ky)
             };
-            Vec2::new(tex.x * s, tex.y * s)
+            (tex.x * k, tex.y * k)
         }
     };
-    centred(m, size)
+    let (sw, sh) = (sw.max(1e-6), sh.max(1e-6));
+    [
+        1.0 / sw,
+        0.0,
+        0.0,
+        1.0 / sh,
+        -(cx - sw / 2.0) / sw,
+        -(cy - sh / 2.0) / sh,
+    ]
 }
 
-fn solid(fill: &Fill, ctx: mz_model::EvalCtx, opacity: f32) -> Option<[f32; 4]> {
-    match fill {
-        Fill::Solid { color } => {
-            let c: Color = color.sample(ctx);
+/// Evaluates a gradient at `ctx`; its points are normalised to `bounds`.
+fn gradient_paint(g: &Gradient, ctx: EvalCtx, opacity: f32, bounds: [f32; 4]) -> GradientPaint {
+    let at = |n: Vec2| {
+        [
+            bounds[0] + n.x * (bounds[2] - bounds[0]),
+            bounds[1] + n.y * (bounds[3] - bounds[1]),
+        ]
+    };
+    let mut stops: Vec<(f32, [f32; 4])> = g
+        .stops
+        .iter()
+        .map(|s| {
+            let c: Color = s.color.sample(ctx);
             let a = (c.a * opacity).clamp(0.0, 1.0);
-            Some([c.r * a, c.g * a, c.b * a, a])
-        }
-        _ => None,
+            (s.at.clamp(0.0, 1.0), [c.r * a, c.g * a, c.b * a, a])
+        })
+        .collect();
+    stops.sort_by(|a, b| a.0.total_cmp(&b.0));
+    stops.truncate(mz_gpu::MAX_GRADIENT_STOPS);
+    GradientPaint {
+        shape: match g.kind {
+            GradientKind::Linear => GradientShape::Linear,
+            GradientKind::Radial => GradientShape::Radial,
+            GradientKind::Sweep => GradientShape::Sweep,
+        },
+        start: at(g.start.sample(ctx)),
+        end: at(g.end.sample(ctx)),
+        stops,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn apply(uv: [f32; 6], x: f32, y: f32) -> (f32, f32) {
+        (uv[0] * x + uv[2] * y + uv[4], uv[1] * x + uv[3] * y + uv[5])
+    }
+
+    #[test]
+    fn fit_uv_places_texture() {
+        let b = [-50.0, -25.0, 50.0, 25.0];
+        // Stretch: corners map to texture corners.
+        let s = fit_uv(b, Vec2::new(10.0, 10.0), Fit::Stretch);
+        assert_eq!(apply(s, -50.0, -25.0), (0.0, 0.0));
+        assert_eq!(apply(s, 50.0, 25.0), (1.0, 1.0));
+        // Fill a square texture into a 2:1 frame: full width, the middle half of the height.
+        let f = fit_uv(b, Vec2::new(10.0, 10.0), Fit::Fill);
+        assert_eq!(apply(f, -50.0, -25.0), (0.0, 0.25));
+        assert_eq!(apply(f, 50.0, 25.0), (1.0, 0.75));
+        // Fit: full height, with the sides outside the texture (transparent).
+        let t = fit_uv(b, Vec2::new(10.0, 10.0), Fit::Fit);
+        assert_eq!(apply(t, 0.0, -25.0), (0.5, 0.0));
+        assert!(apply(t, -50.0, 0.0).0 < 0.0);
     }
 }

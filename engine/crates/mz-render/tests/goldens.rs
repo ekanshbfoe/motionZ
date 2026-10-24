@@ -349,3 +349,188 @@ fn text_layout_and_rendering() {
         Tolerance::EXACT_ISH,
     );
 }
+
+fn grad(
+    kind: mz_model::paint::GradientKind,
+    stops: &[(f32, Color)],
+    start: Vec2,
+    end: Vec2,
+) -> Fill {
+    use mz_model::paint::{Gradient, GradientStop};
+    Fill::Gradient(Gradient {
+        kind,
+        stops: stops
+            .iter()
+            .map(|(at, c)| GradientStop {
+                at: *at,
+                color: Track::fixed(*c),
+            })
+            .collect(),
+        start: Track::fixed(start),
+        end: Track::fixed(end),
+    })
+}
+
+#[test]
+fn gradient_and_media_fills() {
+    use mz_model::content::{TextAlign, TextContent, TextStyle};
+    use mz_model::paint::GradientKind;
+    let ctx = EglContext::new(Target::Headless).unwrap();
+    let gpu = unsafe { Gpu::new(|n| ctx.get_proc_address(n)) }.unwrap();
+    let mut r = Renderer::new(gpu);
+    let mut doc = Document::new("fills", 480, 270, FrameRate::FPS_30, 2000, 0, "test");
+    doc.root.background = Color::rgba(0.08, 0.08, 0.1, 1.0);
+    let violet = Color::rgba(0.48, 0.42, 0.95, 1.0);
+    let orange = Color::rgba(1.0, 0.55, 0.2, 1.0);
+    let with_fill = |mut e: Element, fill: Fill| {
+        match &mut e.content {
+            Content::Shape(s) => s.fill = fill,
+            Content::Text(t) => t.fill = fill,
+            _ => {}
+        }
+        e
+    };
+    let linear = with_fill(
+        shape(
+            "linear",
+            Geometry::Rect {
+                size: Track::fixed(Vec2::new(120.0, 70.0)),
+                radius: Track::fixed(10.0),
+            },
+            (80.0, 55.0),
+            Color::WHITE,
+        ),
+        grad(
+            GradientKind::Linear,
+            &[(0.0, violet), (0.5, Color::WHITE), (1.0, orange)],
+            Vec2::new(0.0, 0.0),
+            Vec2::new(1.0, 1.0),
+        ),
+    );
+    let radial = with_fill(
+        shape(
+            "radial",
+            Geometry::Ellipse {
+                size: Track::fixed(Vec2::new(100.0, 100.0)),
+            },
+            (220.0, 55.0),
+            Color::WHITE,
+        ),
+        grad(
+            GradientKind::Radial,
+            &[(0.0, Color::WHITE), (1.0, Color::rgba(0.2, 0.6, 1.0, 0.0))],
+            Vec2::new(0.5, 0.5),
+            Vec2::new(1.0, 0.5),
+        ),
+    );
+    let sweep = with_fill(
+        shape(
+            "sweep",
+            parametric("star", 110.0, &[("points", 6.0), ("inner", 0.5)]),
+            (360.0, 60.0),
+            Color::WHITE,
+        ),
+        grad(
+            GradientKind::Sweep,
+            &[
+                (0.0, Color::rgba(1.0, 0.2, 0.3, 1.0)),
+                (0.33, Color::rgba(1.0, 0.9, 0.2, 1.0)),
+                (0.66, Color::rgba(0.2, 0.8, 1.0, 1.0)),
+                (1.0, Color::rgba(1.0, 0.2, 0.3, 1.0)),
+            ],
+            Vec2::new(0.5, 0.5),
+            Vec2::new(1.0, 0.5),
+        ),
+    );
+    let media_id = Id::from_u128(5);
+    let media_fill = Fill::Media {
+        media: media_id,
+        fit: Fit::Fill,
+        timing: ClipTiming::default(),
+    };
+    let heart = with_fill(
+        shape(
+            "heart",
+            parametric("heart", 100.0, &[]),
+            (80.0, 190.0),
+            Color::WHITE,
+        ),
+        media_fill,
+    );
+    // A 2:1 image in a square frame with Fill: cropped to the frame, not spilling out.
+    let mut cropped = Element::new(
+        "cropped",
+        Lifespan::new(0, 2000),
+        Content::Media(MediaContent {
+            media: media_id,
+            size: Vec2::new(70.0, 70.0),
+            fit: Fit::Fill,
+            timing: ClipTiming::default(),
+            volume: Track::fixed(1.0),
+            muted: true,
+        }),
+    );
+    cropped.transform.position = Track::fixed(Vec3::new(200.0, 190.0, 0.0));
+    let mut style = TextStyle {
+        size: Track::fixed(56.0),
+        align: TextAlign::Center,
+        ..Default::default()
+    };
+    style.font.weight = 800;
+    let mut text = Element::new(
+        "text",
+        Lifespan::new(0, 2000),
+        Content::Text(TextContent {
+            text: "Fill".into(),
+            style,
+            fill: grad(
+                GradientKind::Linear,
+                &[
+                    (0.0, Color::rgba(1.0, 0.85, 0.3, 1.0)),
+                    (1.0, Color::rgba(1.0, 0.3, 0.5, 1.0)),
+                ],
+                Vec2::new(0.5, 0.0),
+                Vec2::new(0.5, 1.0),
+            ),
+        }),
+    );
+    text.transform.position = Track::fixed(Vec3::new(355.0, 190.0, 0.0));
+    doc.root.elements = vec![
+        Arc::new(linear),
+        Arc::new(radial),
+        Arc::new(sweep),
+        Arc::new(heart),
+        Arc::new(cropped),
+        Arc::new(text),
+    ];
+    let req = RenderRequest {
+        document: &doc,
+        scene: &doc.root,
+        time: 0.0,
+        output: (480, 270),
+    };
+    let px = r.render_to_rgba8(&req, &mut Checker).unwrap();
+    let img = Rgba8Image {
+        width: 480,
+        height: 270,
+        pixels: px,
+    };
+    // Linear: violet at the top-left corner region, orange at the bottom-right.
+    let tl = img.get(30, 30);
+    let br = img.get(130, 80);
+    assert!(tl[2] > tl[1] && tl[0] < 200, "{tl:?}");
+    assert!(br[0] > 200 && br[2] < 120, "{br:?}");
+    // Radial: bright centre, fading to the background at the rim.
+    assert!(img.get(220, 55)[0] > 240);
+    // Cropped media stays inside its 70×70 frame.
+    let bg = img.get(150, 190);
+    assert!(bg[0] < 40 && bg[1] < 40, "{bg:?}");
+    assert!(img.get(200, 190)[3] == 255);
+    assert_golden(
+        Path::new(env!("CARGO_MANIFEST_DIR")),
+        "host",
+        "fills",
+        &img,
+        Tolerance::EXACT_ISH,
+    );
+}
