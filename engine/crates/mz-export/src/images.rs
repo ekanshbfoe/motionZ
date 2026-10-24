@@ -52,6 +52,7 @@ pub fn unpremultiply(px: &mut [u8]) {
 struct Grabber {
     target: RenderTarget,
     size: (u32, u32),
+    scripts: std::cell::RefCell<Option<mz_script::resolve::FrameResolver>>,
 }
 
 impl Grabber {
@@ -62,8 +63,9 @@ impl Grabber {
         time: f64,
         images: &mut dyn ImageProvider,
     ) -> Result<Vec<u8>, ExportError> {
+        let doc = crate::scripts::frame(&mut self.scripts.borrow_mut(), doc, time);
         let req = RenderRequest {
-            document: doc,
+            document: &doc,
             scene: &doc.root,
             time,
             output: self.size,
@@ -98,6 +100,7 @@ pub fn export_images(
     let g = Grabber {
         target,
         size: (w, h),
+        scripts: std::cell::RefCell::new(crate::scripts::resolver()),
     };
     let result = run(doc, s, out, r, images, &g, &mut progress);
     r.gpu.delete_target(g.target);

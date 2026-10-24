@@ -378,10 +378,12 @@ pub fn export_video(
         a.fed = (next as i128 * RATE as i128 / 1_000_000) as i64;
     }
     let mut frames = first_frame as u32;
+    let mut scripts = crate::scripts::resolver();
     for job in settings.frames().skip(first_frame) {
+        let frame_doc = crate::scripts::frame(&mut scripts, doc, job.time);
         let req = RenderRequest {
-            document: doc,
-            scene: &doc.root,
+            document: &frame_doc,
+            scene: &frame_doc.root,
             time: job.time,
             output: (w, h),
         };

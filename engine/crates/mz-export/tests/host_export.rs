@@ -198,3 +198,30 @@ fn wav_and_flac_cover_the_range() {
         }
     }
 }
+
+#[test]
+fn exports_evaluate_expressions() {
+    let ctx = EglContext::new(Target::Headless).unwrap();
+    let gpu = unsafe { Gpu::new(|n| ctx.get_proc_address(n)) }.unwrap();
+    let mut r = Renderer::new(gpu);
+    let mut d = doc();
+    // The dot's keyframes are overridden by an expression: it sits at x = time × 100.
+    let dot = std::sync::Arc::make_mut(&mut d.root.elements[0]);
+    dot.transform.position.expression = Some("[time * 100, 10]".into());
+    let s = ExportSettings {
+        format: ExportFormat::Still {
+            format: StillFormat::Png,
+            at_ms: 300,
+        },
+        ..ExportSettings::new(64, 48, FrameRate::FPS_30, 0, 1000)
+    };
+    let p = out("expr.png");
+    export_images(&d, &s, &p, &mut r, &mut NoImages, |_, _| true).unwrap();
+    let img = png::Decoder::new(std::io::BufReader::new(std::fs::File::open(&p).unwrap()));
+    let mut rd = img.read_info().unwrap();
+    let mut px = vec![0; rd.output_buffer_size().unwrap()];
+    rd.next_frame(&mut px).unwrap();
+    let at = |x: usize, y: usize| px[(y * 64 + x) * 4];
+    assert!(at(30, 10) > 240, "the dot follows the expression");
+    assert!(at(30, 24) < 100, "not its keyframed place");
+}

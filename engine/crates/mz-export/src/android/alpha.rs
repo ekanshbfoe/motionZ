@@ -207,10 +207,12 @@ pub fn export_alpha_webm(
     let (mut yuv, mut a_yuv) = (Vec::new(), Vec::new());
     let total = settings.frame_count() as u32;
     let mut frames = 0u32;
+    let mut scripts = crate::scripts::resolver();
     for job in settings.frames() {
+        let frame_doc = crate::scripts::frame(&mut scripts, doc, job.time);
         let req = RenderRequest {
-            document: doc,
-            scene: &doc.root,
+            document: &frame_doc,
+            scene: &frame_doc.root,
             time: job.time,
             output: (w, h),
         };
