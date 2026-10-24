@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -117,7 +118,9 @@ void main() {
       final demo = '${dir.path}/demo.mp4';
       final copy = '${dir.path}/copy.mp4';
       final proxy = '${dir.path}/proxy.mp4';
-      final timesMs = [0.0, 1000.0, 2000.0, 2966.0];
+      // Frame start times (frames start on the first whole ms at or after their exact time), so the
+      // direct render and the decoded frame show the same frame. Frame 89 starts at 2967 ms.
+      final timesMs = [0.0, 1000.0, 2000.0, 2967.0];
       final report = <String, Object?>{};
       try {
         final e1 = await media.exportDemoMp4(
@@ -238,7 +241,7 @@ void main() {
         final e = await media.exportAvSync(outPath: path, fps: 30, seconds: 5);
         report['export'] = {
           'frames': e.frames,
-          'audioFrames': e.audioFrames,
+          'audioFrames': e.audioFrames.toInt(),
           'ms': e.elapsedMs,
           'bytes': e.bytes,
         };
@@ -251,7 +254,7 @@ void main() {
             .map((v) => double.parse(v.toStringAsFixed(2)))
             .toList();
         report['maxAbsOffsetMs'] = a.maxAbsOffsetMs;
-        expect(e.audioFrames, greaterThanOrEqualTo(5 * 48000));
+        expect(e.audioFrames.toInt(), greaterThanOrEqualTo(5 * 48000));
         expect(a.flashesMs.length, 4);
         expect(a.onsetsMs.length, greaterThanOrEqualTo(4));
         expect(
@@ -356,6 +359,28 @@ void main() {
         preview.previewSeek(ms: 0);
         await settle(1000);
         final s = preview.previewStats();
+        report['previewDebug'] = jsonDecode(preview.previewDebug());
+        report['previewStats'] = {
+          'attached': s.attached,
+          'width': s.width,
+          'height': s.height,
+          'frames': s.framesRendered,
+          'timeMs': s.timeMs,
+          'lastError': s.lastError,
+        };
+        final probes = <String, Object?>{};
+        for (final (fx, fy) in [
+          (0.25, 0.25),
+          (0.5, 0.25),
+          (0.75, 0.5),
+          (0.5, 0.75),
+        ]) {
+          probes['${fx}x$fy'] = await preview.previewProbe(
+            x: (s.width * fx).toInt(),
+            y: (s.height * fy).toInt(),
+          );
+        }
+        report['previewProbes'] = probes;
         final centre = await preview.previewProbe(
           x: s.width ~/ 2,
           y: s.height ~/ 2,
