@@ -1,0 +1,49 @@
+id = "color.hsl"
+name = "Hue / Saturation"
+category = "Colour"
+
+[[param]]
+name = "hue"
+label = "Hue"
+type = "float"
+default = 30
+min = -180
+max = 180
+unit = "deg"
+
+[[param]]
+name = "saturation"
+label = "Saturation"
+type = "float"
+default = 0.2
+min = -1
+max = 1
+
+[[param]]
+name = "lightness"
+label = "Lightness"
+type = "float"
+default = 0
+min = -1
+max = 1
+
+[[pass]]
+glsl = """
+vec3 hue_rotate(vec3 c, float a) {
+    // Rotation about the grey axis in YIQ space.
+    mat3 to_yiq = mat3(0.299, 0.596, 0.211, 0.587, -0.274, -0.523, 0.114, -0.322, 0.312);
+    mat3 to_rgb = mat3(1.0, 1.0, 1.0, 0.956, -0.272, -1.106, 0.621, -0.647, 1.703);
+    vec3 yiq = to_yiq * c;
+    float h = atan(yiq.z, yiq.y) + a;
+    float chroma = length(yiq.yz);
+    return to_rgb * vec3(yiq.x, chroma * cos(h), chroma * sin(h));
+}
+vec4 effect(vec2 uv) {
+    vec4 c = mz_sample(uv);
+    vec3 rgb = hue_rotate(mz_unpremul(c), p_hue);
+    float l = mz_luma(rgb);
+    rgb = mix(vec3(l), rgb, 1.0 + p_saturation);
+    rgb = p_lightness >= 0.0 ? mix(rgb, vec3(1.0), p_lightness) : rgb * (1.0 + p_lightness);
+    return vec4(clamp(rgb, 0.0, 1.0) * c.a, c.a);
+}
+"""

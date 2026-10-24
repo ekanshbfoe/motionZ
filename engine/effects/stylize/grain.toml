@@ -1,0 +1,38 @@
+id = "stylize.grain"
+name = "Film Grain"
+category = "Stylize"
+
+[[param]]
+name = "amount"
+label = "Amount"
+type = "float"
+default = 0.15
+min = 0
+max = 1
+
+[[param]]
+name = "size"
+label = "Size"
+type = "float"
+default = 1.5
+min = 0.5
+max = 8
+unit = "px"
+
+[[param]]
+name = "animated"
+label = "Animated"
+type = "bool"
+default = true
+
+[[pass]]
+glsl = """
+vec4 effect(vec2 uv) {
+    vec4 c = mz_sample(uv);
+    vec2 cell = floor(uv * u_size / max(p_size, 0.5));
+    float frame = p_animated ? floor(u_time * 24.0) : 0.0;
+    float n = mz_hash(cell + frame * 17.0) - 0.5;
+    vec3 rgb = mz_unpremul(c) + n * p_amount;
+    return vec4(clamp(rgb, 0.0, 1.0) * c.a, c.a);
+}
+"""

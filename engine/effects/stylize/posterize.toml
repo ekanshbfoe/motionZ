@@ -1,0 +1,21 @@
+id = "stylize.posterize"
+name = "Posterize"
+category = "Stylize"
+
+[[param]]
+name = "levels"
+label = "Levels"
+type = "int"
+default = 5
+min = 2
+max = 32
+
+[[pass]]
+glsl = """
+vec4 effect(vec2 uv) {
+    vec4 c = mz_sample(uv);
+    float n = float(p_levels - 1);
+    vec3 rgb = floor(mz_unpremul(c) * n + 0.5) / n;
+    return vec4(rgb * c.a, c.a);
+}
+"""

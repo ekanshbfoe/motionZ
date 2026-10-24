@@ -1,0 +1,30 @@
+id = "color.tint"
+name = "Tint"
+category = "Colour"
+
+[[param]]
+name = "color"
+label = "Colour"
+type = "color"
+default = [1.0, 0.55, 0.2, 1.0]
+
+[[param]]
+name = "amount"
+label = "Amount"
+type = "float"
+default = 0.6
+min = 0
+max = 1
+
+[[pass]]
+glsl = """
+vec4 effect(vec2 uv) {
+    vec4 c = mz_sample(uv);
+    vec3 rgb = mz_unpremul(c);
+    // Map luminance onto the tint colour, keeping shadows dark and highlights light.
+    float l = mz_luma(rgb);
+    vec3 tinted = l < 0.5 ? mix(vec3(0.0), p_color.rgb, l * 2.0) : mix(p_color.rgb, vec3(1.0), l * 2.0 - 1.0);
+    rgb = mix(rgb, tinted, p_amount * p_color.a);
+    return vec4(rgb * c.a, c.a);
+}
+"""

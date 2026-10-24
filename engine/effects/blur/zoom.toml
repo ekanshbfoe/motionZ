@@ -1,0 +1,33 @@
+id = "blur.zoom"
+name = "Zoom Blur"
+category = "Blur"
+
+[[param]]
+name = "center"
+label = "Centre"
+type = "point"
+default = [0.5, 0.5]
+
+[[param]]
+name = "amount"
+label = "Amount"
+type = "float"
+default = 0.25
+min = 0
+max = 1
+
+[margin]
+relative = 0.25
+
+[[pass]]
+glsl = """
+vec4 effect(vec2 uv) {
+    int n = int(mix(8.0, 40.0, u_lod));
+    vec4 acc = vec4(0.0);
+    for (int i = 0; i < n; i++) {
+        float s = 1.0 - p_amount * float(i) / float(n);
+        acc += mz_sample(p_center + (uv - p_center) * s);
+    }
+    return acc / float(n);
+}
+"""

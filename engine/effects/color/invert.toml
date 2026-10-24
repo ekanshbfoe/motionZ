@@ -1,0 +1,20 @@
+id = "color.invert"
+name = "Invert"
+category = "Colour"
+
+[[param]]
+name = "amount"
+label = "Amount"
+type = "float"
+default = 1
+min = 0
+max = 1
+
+[[pass]]
+glsl = """
+vec4 effect(vec2 uv) {
+    vec4 c = mz_sample(uv);
+    vec3 rgb = mz_unpremul(c);
+    return vec4(mix(rgb, 1.0 - rgb, p_amount) * c.a, c.a);
+}
+"""

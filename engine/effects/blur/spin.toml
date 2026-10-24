@@ -1,0 +1,37 @@
+id = "blur.spin"
+name = "Spin Blur"
+category = "Blur"
+
+[[param]]
+name = "center"
+label = "Centre"
+type = "point"
+default = [0.5, 0.5]
+
+[[param]]
+name = "angle"
+label = "Angle"
+type = "float"
+default = 15
+min = 0
+max = 180
+unit = "deg"
+
+[margin]
+relative = 0.2
+
+[[pass]]
+glsl = """
+vec4 effect(vec2 uv) {
+    int n = int(mix(8.0, 40.0, u_lod));
+    vec2 aspect = vec2(u_size.x / u_size.y, 1.0);
+    vec2 d = (uv - p_center) * aspect;
+    vec4 acc = vec4(0.0);
+    for (int i = 0; i < n; i++) {
+        float a = p_angle * (float(i) / float(n - 1) - 0.5);
+        mat2 r = mat2(cos(a), sin(a), -sin(a), cos(a));
+        acc += mz_sample(p_center + (r * d) / aspect);
+    }
+    return acc / float(n);
+}
+"""

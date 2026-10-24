@@ -1,0 +1,36 @@
+id = "stylize.rgb_split"
+name = "RGB Split"
+category = "Stylize"
+
+[[param]]
+name = "offset"
+label = "Offset"
+type = "float"
+default = 6
+min = 0
+max = 100
+unit = "px"
+
+[[param]]
+name = "angle"
+label = "Angle"
+type = "float"
+default = 0
+min = -180
+max = 180
+unit = "deg"
+
+[margin]
+param = "offset"
+
+[[pass]]
+glsl = """
+vec4 effect(vec2 uv) {
+    vec2 d = vec2(cos(p_angle), sin(p_angle)) * p_offset * u_texel;
+    vec4 r = mz_sample(uv - d);
+    vec4 g = mz_sample(uv);
+    vec4 b = mz_sample(uv + d);
+    float a = max(max(r.a, g.a), b.a);
+    return vec4(r.r, g.g, b.b, a);
+}
+"""

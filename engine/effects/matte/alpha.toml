@@ -1,0 +1,32 @@
+id = "matte.alpha"
+name = "Alpha Matte"
+category = "Matte"
+
+[[param]]
+name = "source"
+label = "Matte layer"
+type = "layer"
+
+[[param]]
+name = "invert"
+label = "Invert"
+type = "bool"
+default = false
+
+[[param]]
+name = "luma"
+label = "Use brightness"
+type = "bool"
+default = false
+
+[[pass]]
+glsl = """
+vec4 effect(vec2 uv) {
+    vec4 c = mz_sample(uv);
+    if (!p_source_set) return c;
+    vec4 m = texture(p_source, mz_gl(uv));
+    float k = p_luma ? mz_luma(mz_unpremul(m)) * m.a : m.a;
+    if (p_invert) k = 1.0 - k;
+    return c * k;
+}
+"""

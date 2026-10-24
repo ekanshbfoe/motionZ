@@ -1,0 +1,52 @@
+id = "distort.wave"
+name = "Wave"
+category = "Distort"
+
+[[param]]
+name = "amplitude"
+label = "Amplitude"
+type = "float"
+default = 10
+min = 0
+max = 200
+unit = "px"
+
+[[param]]
+name = "wavelength"
+label = "Wavelength"
+type = "float"
+default = 80
+min = 4
+max = 1000
+unit = "px"
+
+[[param]]
+name = "speed"
+label = "Speed"
+type = "float"
+default = 1
+min = -10
+max = 10
+
+[[param]]
+name = "direction"
+label = "Direction"
+type = "choice"
+options = ["horizontal", "vertical"]
+
+[margin]
+param = "amplitude"
+
+[[pass]]
+glsl = """
+vec4 effect(vec2 uv) {
+    vec2 px = uv * u_size;
+    float phase = u_time * p_speed * TAU;
+    if (p_direction == 0) {
+        px.x += sin(px.y / p_wavelength * TAU + phase) * p_amplitude;
+    } else {
+        px.y += sin(px.x / p_wavelength * TAU + phase) * p_amplitude;
+    }
+    return mz_sample(px / u_size);
+}
+"""

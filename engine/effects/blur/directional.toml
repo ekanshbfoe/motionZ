@@ -1,0 +1,39 @@
+id = "blur.directional"
+name = "Motion Blur"
+category = "Blur"
+
+[[param]]
+name = "length"
+label = "Length"
+type = "float"
+default = 40
+min = 0
+max = 400
+unit = "px"
+
+[[param]]
+name = "angle"
+label = "Angle"
+type = "float"
+default = 0
+min = -180
+max = 180
+unit = "deg"
+
+[margin]
+param = "length"
+scale = 0.5
+
+[[pass]]
+glsl = """
+vec4 effect(vec2 uv) {
+    vec2 dir = vec2(cos(p_angle), sin(p_angle)) * p_length * u_texel;
+    int n = int(mix(8.0, 48.0, u_lod));
+    vec4 acc = vec4(0.0);
+    for (int i = 0; i < n; i++) {
+        float t = float(i) / float(n - 1) - 0.5;
+        acc += mz_sample(uv + dir * t);
+    }
+    return acc / float(n);
+}
+"""

@@ -1,0 +1,19 @@
+id = "blur.gaussian"
+name = "Gaussian Blur"
+category = "Blur"
+
+[[param]]
+name = "radius"
+label = "Radius"
+type = "float"
+default = 12
+min = 0
+max = 200
+unit = "px"
+
+[margin]
+param = "radius"
+scale = 1.5
+
+[[pass]]
+blur = "radius"
