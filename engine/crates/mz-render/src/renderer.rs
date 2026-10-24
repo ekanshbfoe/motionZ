@@ -4,8 +4,8 @@ use mz_gpu::{
     BlendState, Format, Gpu, GpuError, GradientPaint, GradientShape, MeshPaint, MsaaTarget,
     RenderTarget, Texture,
 };
-use mz_model::content::Content;
-use mz_model::paint::{Fill, Fit, Gradient, GradientKind, Stroke};
+use mz_model::content::{Content, TextContent};
+use mz_model::paint::{Border, Fill, Fit, Gradient, GradientKind, Stroke, StrokeAlign};
 use mz_model::{Affine2, Color, Document, Element, EvalCtx, Id, MediaKind, Scene, Vec2};
 use mz_vector::{strokeops, Mesh};
 
@@ -140,9 +140,12 @@ impl Renderer {
         let scene = req.scene;
         let (ow, oh) = req.output;
         let multisampled = self.bind_msaa(req.output);
-        if !multisampled {
-            self.gpu.bind_target(target, req.output);
-        }
+        let main = MainTarget {
+            target,
+            size: req.output,
+            multisampled,
+        };
+        self.bind_main(&main);
         // Letterbox: scale scene px to output px uniformly, centred; outside is transparent.
         let k = (ow as f32 / scene.width as f32).min(oh as f32 / scene.height as f32);
         let ox = (ow as f32 - scene.width as f32 * k) / 2.0;
@@ -164,88 +167,10 @@ impl Renderer {
             }
             let w = world[&el.id];
             let m = viewport.then_after(w.matrix);
-            let ctx = el.ctx_at(req.time);
-            match &el.content {
-                Content::Text(t) => {
-                    let Some(font) = self.fonts.resolve(&t.style.font) else {
-                        continue;
-                    };
-                    let params = mz_text::TextParams {
-                        size: t.style.size.sample(ctx).max(0.5),
-                        weight: t.style.font.weight,
-                        align: t.style.align,
-                        wrap_width: t.style.wrap_width,
-                        letter_spacing: t.style.letter_spacing.sample(ctx),
-                        line_spacing: t.style.line_spacing.sample(ctx),
-                    };
-                    let Some(layout) = mz_text::layout(&font, &t.text, params) else {
-                        continue;
-                    };
-                    // The text block is centred on the element origin.
-                    let path = mz_text::text_path(
-                        &font,
-                        t.style.font.weight,
-                        &layout,
-                        -layout.width / 2.0,
-                        -layout.height / 2.0,
-                    );
-                    let screen_scale = m.determinant().abs().sqrt().max(1e-3);
-                    let tolerance = 0.2 / screen_scale;
-                    // Outline under the fill: glyphs from variable fonts overlap, and drawing the stroke
-                    // first hides their inner edges (the usual outlined-text look).
-                    if let Some(st) = &el.decorations.stroke {
-                        self.draw_stroke(&path, st, ctx, w.opacity, m, tolerance);
-                    }
-                    let bounds = [
-                        -layout.width / 2.0,
-                        -layout.height / 2.0,
-                        layout.width / 2.0,
-                        layout.height / 2.0,
-                    ];
-                    if let Some(paint) =
-                        self.resolve_fill(&t.fill, el, req, w.opacity, bounds, images, &mut stats)?
-                    {
-                        let mesh = mz_vector::fill(&path, false, tolerance);
-                        self.draw_paint(&mesh, m, &paint);
-                        stats.layers_drawn += 1;
-                    }
-                }
-                Content::Shape(s) => {
-                    let (path, even_odd) = mz_vector::geometry_path(&s.geometry, ctx);
-                    // Flatten finely enough for a quarter-pixel error at the on-screen size.
-                    let screen_scale = m.determinant().abs().sqrt().max(1e-3);
-                    let tolerance = 0.25 / screen_scale;
-                    if !matches!(s.fill, Fill::None) {
-                        let mesh = mz_vector::fill(&path, even_odd, tolerance);
-                        if let Some(bounds) = mesh.bounds() {
-                            if let Some(paint) = self.resolve_fill(
-                                &s.fill, el, req, w.opacity, bounds, images, &mut stats,
-                            )? {
-                                self.draw_paint(&mesh, m, &paint);
-                                stats.layers_drawn += 1;
-                            }
-                        }
-                    }
-                    if let Some(st) = &el.decorations.stroke {
-                        self.draw_stroke(&path, st, ctx, w.opacity, m, tolerance);
-                    }
-                }
-                Content::Media(media) => {
-                    let fill = Fill::Media {
-                        media: media.media,
-                        fit: media.fit,
-                        timing: media.timing.clone(),
-                    };
-                    let (fw, fh) = (media.size.x, media.size.y);
-                    let bounds = [-fw / 2.0, -fh / 2.0, fw / 2.0, fh / 2.0];
-                    if let Some(paint) =
-                        self.resolve_fill(&fill, el, req, w.opacity, bounds, images, &mut stats)?
-                    {
-                        self.draw_paint(&Mesh::rect(fw, fh), m, &paint);
-                        stats.layers_drawn += 1;
-                    }
-                }
-                _ => {}
+            if needs_layer(el) {
+                self.draw_layered(el, req, m, w.opacity, k, &main, images, &mut stats)?;
+            } else {
+                self.draw_element(el, req, m, w.opacity, Pass::All, images, &mut stats)?;
             }
         }
         if multisampled {
@@ -254,7 +179,339 @@ impl Renderer {
             }
             self.gpu.bind_target(target, req.output);
         }
+        self.gpu.end_frame();
         Ok(stats)
+    }
+
+    fn bind_main(&mut self, main: &MainTarget<'_>) {
+        match (main.multisampled, self.msaa.as_ref()) {
+            (true, Some(m)) => self.gpu.bind_msaa(m),
+            _ => self.gpu.bind_target(main.target, main.size),
+        }
+    }
+
+    /// Draws one element's content with transform `m`. `Pass` picks fill, stroke or both.
+    #[allow(clippy::too_many_arguments)]
+    fn draw_element(
+        &mut self,
+        el: &Element,
+        req: &RenderRequest<'_>,
+        m: Affine2,
+        opacity: f32,
+        pass: Pass,
+        images: &mut dyn ImageProvider,
+        stats: &mut FrameStats,
+    ) -> Result<(), RenderError> {
+        let ctx = el.ctx_at(req.time);
+        let screen_scale = m.determinant().abs().sqrt().max(1e-3);
+        let stroke = el.decorations.stroke.as_ref().filter(|_| pass.strokes());
+        // Inside and outside strokes are drawn twice as wide, then masked to the fill's shape.
+        let stroke_scale = if pass == Pass::StrokeAligned {
+            2.0
+        } else {
+            1.0
+        };
+        match &el.content {
+            Content::Text(t) => {
+                let Some(font) = self.fonts.resolve(&t.style.font) else {
+                    return Ok(());
+                };
+                let Some(layout) = mz_text::layout(&font, &t.text, text_params(t, ctx)) else {
+                    return Ok(());
+                };
+                // The text block is centred on the element origin.
+                let path = mz_text::text_path(
+                    &font,
+                    t.style.font.weight,
+                    &layout,
+                    -layout.width / 2.0,
+                    -layout.height / 2.0,
+                );
+                let tolerance = 0.2 / screen_scale;
+                // Outline under the fill: glyphs from variable fonts overlap, and drawing the stroke
+                // first hides their inner edges (the usual outlined-text look).
+                if let Some(st) = stroke {
+                    self.draw_stroke(&path, st, stroke_scale, ctx, opacity, m, tolerance);
+                }
+                if pass.fills() {
+                    let bounds = [
+                        -layout.width / 2.0,
+                        -layout.height / 2.0,
+                        layout.width / 2.0,
+                        layout.height / 2.0,
+                    ];
+                    let fill = pass.fill_override(&t.fill);
+                    if let Some(paint) =
+                        self.resolve_fill(fill, el, req, opacity, bounds, images, stats)?
+                    {
+                        let mesh = mz_vector::fill(&path, false, tolerance);
+                        self.draw_paint(&mesh, m, &paint);
+                        stats.layers_drawn += 1;
+                    }
+                }
+            }
+            Content::Shape(s) => {
+                let (path, even_odd) = mz_vector::geometry_path(&s.geometry, ctx);
+                // Flatten finely enough for a quarter-pixel error at the on-screen size.
+                let tolerance = 0.25 / screen_scale;
+                let fill = pass.fill_override(&s.fill);
+                if pass.fills() && !matches!(fill, Fill::None) {
+                    let mesh = mz_vector::fill(&path, even_odd, tolerance);
+                    if let Some(bounds) = mesh.bounds() {
+                        if let Some(paint) =
+                            self.resolve_fill(fill, el, req, opacity, bounds, images, stats)?
+                        {
+                            self.draw_paint(&mesh, m, &paint);
+                            stats.layers_drawn += 1;
+                        }
+                    }
+                }
+                if let Some(st) = stroke {
+                    self.draw_stroke(&path, st, stroke_scale, ctx, opacity, m, tolerance);
+                }
+            }
+            Content::Media(media) if pass.fills() => {
+                let fill = Fill::Media {
+                    media: media.media,
+                    fit: media.fit,
+                    timing: media.timing.clone(),
+                };
+                let fill = pass.fill_override(&fill);
+                let (fw, fh) = (media.size.x, media.size.y);
+                let bounds = [-fw / 2.0, -fh / 2.0, fw / 2.0, fh / 2.0];
+                if let Some(paint) =
+                    self.resolve_fill(fill, el, req, opacity, bounds, images, stats)?
+                {
+                    self.draw_paint(&Mesh::rect(fw, fh), m, &paint);
+                    stats.layers_drawn += 1;
+                }
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    /// Element-local bounds of everything the element draws (fill, stroke and line ends), or
+    /// `None` when it draws nothing.
+    fn local_bounds(&self, el: &Element, ctx: EvalCtx) -> Option<[f32; 4]> {
+        let base = match &el.content {
+            Content::Text(t) => {
+                let font = self.fonts.resolve(&t.style.font)?;
+                let l = mz_text::layout(&font, &t.text, text_params(t, ctx))?;
+                [
+                    -l.width / 2.0,
+                    -l.height / 2.0,
+                    l.width / 2.0,
+                    l.height / 2.0,
+                ]
+            }
+            Content::Shape(s) => {
+                mz_vector::path_bounds(&mz_vector::geometry_path(&s.geometry, ctx).0)?
+            }
+            Content::Media(m) => [
+                -m.size.x / 2.0,
+                -m.size.y / 2.0,
+                m.size.x / 2.0,
+                m.size.y / 2.0,
+            ],
+            _ => return None,
+        };
+        let pad = el.decorations.stroke.as_ref().map_or(0.0, |st| {
+            // Miter joins reach up to half the miter limit times the width; line ends scale too.
+            st.width.sample(ctx).abs() * (2.0 + st.end_scale)
+        });
+        Some([base[0] - pad, base[1] - pad, base[2] + pad, base[3] + pad])
+    }
+
+    /// Draws an element through an offscreen layer: its shadow, glow, the element itself and
+    /// its borders, in that order, all computed from the layer's alpha.
+    #[allow(clippy::too_many_arguments)]
+    fn draw_layered(
+        &mut self,
+        el: &Element,
+        req: &RenderRequest<'_>,
+        m: Affine2,
+        opacity: f32,
+        k: f32,
+        main: &MainTarget<'_>,
+        images: &mut dyn ImageProvider,
+        stats: &mut FrameStats,
+    ) -> Result<(), RenderError> {
+        let ctx = el.ctx_at(req.time);
+        let d = &el.decorations;
+        let Some(local) = self.local_bounds(el, ctx) else {
+            return Ok(());
+        };
+        // Effect sizes are scene pixels, so preview and export look the same at any resolution.
+        let shadow = d.shadow.as_ref().map(|s| {
+            let off = s.offset.sample(ctx);
+            ShadowFx {
+                color: s.color.sample(ctx),
+                offset: (off.x * k, off.y * k),
+                sigma: s.blur.sample(ctx).max(0.0) * k / 2.0,
+                spread: s.spread.sample(ctx) * k,
+            }
+        });
+        let glow = d.glow.as_ref().map(|g| GlowFx {
+            color: g.color.sample(ctx),
+            sigma: g.radius.sample(ctx).max(0.0) * k / 2.0,
+            intensity: g.intensity.sample(ctx).max(0.0),
+        });
+        let bands = border_bands(&d.borders, ctx, k);
+        let mut margin: f32 = 2.0;
+        if let Some(s) = &shadow {
+            margin = margin.max(
+                s.offset.0.abs().max(s.offset.1.abs()) + 3.0 * s.sigma + s.spread.max(0.0) + 2.0,
+            );
+        }
+        if let Some(g) = &glow {
+            margin = margin.max(3.0 * g.sigma + 2.0);
+        }
+        for (_, band) in &bands {
+            margin = margin.max(band.band.1 + band.feather.1 + 2.0);
+        }
+        let rect = layer_rect(local, m, margin, main.size);
+        let Some((x0, y0, lw, lh)) = rect else {
+            return Ok(());
+        };
+        let to_layer = Affine2::translate(-(x0 as f32), -(y0 as f32)).then_after(m);
+        let aligned = d
+            .stroke
+            .as_ref()
+            .is_some_and(|s| s.align != StrokeAlign::Center);
+
+        // The element at full opacity (opacity applies when compositing).
+        let layer = self.render_layer(lw, lh, |r| {
+            let pass = if aligned { Pass::FillOnly } else { Pass::All };
+            r.draw_element(el, req, to_layer, 1.0, pass, images, stats)
+        })?;
+        if aligned {
+            let st = d.stroke.as_ref().unwrap();
+            let stroke = self.render_layer(lw, lh, |r| {
+                r.draw_element(el, req, to_layer, 1.0, Pass::StrokeAligned, images, stats)
+            })?;
+            let mask = self.render_layer(lw, lh, |r| {
+                r.draw_element(el, req, to_layer, 1.0, Pass::Mask, images, stats)
+            })?;
+            let full = [lw as f32, 0.0, 0.0, lh as f32, 0.0, 0.0];
+            self.gpu.bind_target(Some(&stroke), (lw, lh));
+            self.gpu.draw_quad(mz_gpu::QuadDraw {
+                texture: &mask.texture,
+                transform: full,
+                tint: [1.0; 4],
+                blend: if st.align == StrokeAlign::Inside {
+                    BlendState::DestinationIn
+                } else {
+                    BlendState::DestinationOut
+                },
+            });
+            self.gpu.bind_target(Some(&layer), (lw, lh));
+            self.gpu.draw_quad(mz_gpu::QuadDraw {
+                texture: &stroke.texture,
+                transform: full,
+                tint: [1.0; 4],
+                blend: BlendState::Over,
+            });
+            self.gpu.release_target(stroke);
+            self.gpu.release_target(mask);
+        }
+
+        // Image passes, then composite onto the main target.
+        let need_sdf = !bands.is_empty() || shadow.as_ref().is_some_and(|s| s.spread != 0.0);
+        let seeds = if need_sdf {
+            Some(self.gpu.seed_maps(&layer.texture)?)
+        } else {
+            None
+        };
+        let shadow_tex = match (&shadow, &seeds) {
+            (Some(s), Some(seeds)) if s.spread != 0.0 => {
+                let grown = self.gpu.spread(&layer.texture, seeds, s.spread)?;
+                let b = self.gpu.blur(&grown.texture, s.sigma)?;
+                self.gpu.release_target(grown);
+                Some(b)
+            }
+            (Some(s), _) => Some(self.gpu.blur(&layer.texture, s.sigma)?),
+            _ => None,
+        };
+        let glow_tex = match &glow {
+            Some(g) => Some(self.gpu.blur(&layer.texture, g.sigma)?),
+            None => None,
+        };
+        self.bind_main(main);
+        let place = |dx: f32, dy: f32| {
+            [
+                lw as f32,
+                0.0,
+                0.0,
+                lh as f32,
+                x0 as f32 + dx,
+                y0 as f32 + dy,
+            ]
+        };
+        if let (Some(s), Some(t)) = (&shadow, &shadow_tex) {
+            let c = premul(s.color, opacity);
+            self.gpu
+                .draw_alpha_tint(&t.texture, place(s.offset.0, s.offset.1), c, 1.0)?;
+        }
+        if let (Some(g), Some(t)) = (&glow, &glow_tex) {
+            let c = premul(g.color, opacity);
+            self.gpu
+                .draw_alpha_tint(&t.texture, place(0.0, 0.0), c, g.intensity)?;
+        }
+        self.gpu.draw_quad(mz_gpu::QuadDraw {
+            texture: &layer.texture,
+            transform: place(0.0, 0.0),
+            tint: [opacity; 4],
+            blend: BlendState::Over,
+        });
+        if let Some(seeds) = &seeds {
+            for (color, band) in &bands {
+                let c = premul(*color, opacity);
+                self.gpu
+                    .draw_border(&layer.texture, seeds, place(0.0, 0.0), *band, c)?;
+            }
+        }
+        for t in [shadow_tex, glow_tex].into_iter().flatten() {
+            self.gpu.release_target(t);
+        }
+        if let Some(seeds) = seeds {
+            self.gpu.release_seed_maps(seeds);
+        }
+        self.gpu.release_target(layer);
+        Ok(())
+    }
+
+    /// Renders `draw` into a fresh `w`×`h` layer (multisampled when the main pass is) and
+    /// returns the resolved texture's target.
+    fn render_layer(
+        &mut self,
+        w: u32,
+        h: u32,
+        draw: impl FnOnce(&mut Self) -> Result<(), RenderError>,
+    ) -> Result<RenderTarget, RenderError> {
+        let out = self.gpu.acquire_target(w, h, Format::Rgba8)?;
+        let msaa = if self.msaa_samples >= 2 && self.gpu.caps().max_samples >= 2 {
+            self.gpu.acquire_msaa_target(w, h, self.msaa_samples).ok()
+        } else {
+            None
+        };
+        match &msaa {
+            Some(m) => self.gpu.bind_msaa(m),
+            None => self.gpu.bind_target(Some(&out), (w, h)),
+        }
+        self.gpu.clear([0.0; 4]);
+        let result = draw(self);
+        if let Some(m) = msaa {
+            self.gpu.resolve(&m, Some(&out));
+            self.gpu.release_msaa_target(m);
+        }
+        match result {
+            Ok(()) => Ok(out),
+            Err(e) => {
+                self.gpu.release_target(out);
+                Err(e)
+            }
+        }
     }
 
     /// Turns a fill into GPU paint for a mesh whose local bounds are `bounds`
@@ -317,10 +574,12 @@ impl Renderer {
 
     /// Strokes `path` with trim, dashes and line-end decorations applied (in that order: ends sit
     /// on the trimmed line, and dashes do not cut them).
+    #[allow(clippy::too_many_arguments)]
     fn draw_stroke(
         &mut self,
         path: &mz_vector::Path,
         st: &Stroke,
+        width_scale: f32,
         ctx: EvalCtx,
         opacity: f32,
         m: Affine2,
@@ -328,7 +587,7 @@ impl Renderer {
     ) {
         let c = st.color.sample(ctx);
         let a = (c.a * opacity).clamp(0.0, 1.0);
-        let width = st.width.sample(ctx);
+        let width = st.width.sample(ctx) * width_scale;
         if a <= 0.0 || width <= 0.0 {
             return;
         }
@@ -350,7 +609,7 @@ impl Renderer {
             );
             line = &trimmed;
         }
-        let ends = strokeops::line_ends(line, st.start, st.end, width * st.end_scale);
+        let ends = strokeops::line_ends(line, st.start, st.end, width / width_scale * st.end_scale);
         let dashed;
         if !st.dashes.is_empty() {
             dashed = strokeops::dash(line, &st.dashes, st.dash_offset.sample(ctx));
@@ -490,6 +749,163 @@ fn gradient_paint(g: &Gradient, ctx: EvalCtx, opacity: f32, bounds: [f32; 4]) ->
         start: at(g.start.sample(ctx)),
         end: at(g.end.sample(ctx)),
         stops,
+    }
+}
+
+/// The target the frame composites into, so layered elements can rebind it.
+struct MainTarget<'a> {
+    target: Option<&'a RenderTarget>,
+    size: (u32, u32),
+    multisampled: bool,
+}
+
+/// Which parts of an element a draw call covers.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Pass {
+    /// Fill and stroke (centre-aligned strokes).
+    All,
+    FillOnly,
+    /// An inside or outside stroke, drawn at twice its width before masking.
+    StrokeAligned,
+    /// The fill's shape in opaque white (the mask for aligned strokes).
+    Mask,
+}
+
+impl Pass {
+    fn fills(self) -> bool {
+        self != Pass::StrokeAligned
+    }
+
+    fn strokes(self) -> bool {
+        matches!(self, Pass::All | Pass::StrokeAligned)
+    }
+
+    fn fill_override(self, fill: &Fill) -> &Fill {
+        static WHITE: std::sync::OnceLock<Fill> = std::sync::OnceLock::new();
+        if self == Pass::Mask {
+            WHITE.get_or_init(|| Fill::solid(Color::WHITE))
+        } else {
+            fill
+        }
+    }
+}
+
+/// Whether an element needs an offscreen layer (decorations computed from its alpha).
+fn needs_layer(el: &Element) -> bool {
+    let d = &el.decorations;
+    d.shadow.is_some()
+        || d.glow.is_some()
+        || !d.borders.is_empty()
+        || d.stroke
+            .as_ref()
+            .is_some_and(|s| s.align != StrokeAlign::Center)
+}
+
+struct ShadowFx {
+    color: Color,
+    offset: (f32, f32),
+    sigma: f32,
+    spread: f32,
+}
+
+struct GlowFx {
+    color: Color,
+    sigma: f32,
+    intensity: f32,
+}
+
+/// Border bands in output pixels. Outside borders stack outwards from the edge and inside
+/// borders inwards; centred ones straddle the edge. Softness feathers the edge away from the
+/// shape (both edges for centred borders).
+fn border_bands(borders: &[Border], ctx: EvalCtx, k: f32) -> Vec<(Color, mz_gpu::fx::BorderBand)> {
+    let (mut outside, mut inside) = (0.0f32, 0.0f32);
+    let mut out = Vec::new();
+    for b in borders {
+        let w = b.width.sample(ctx).max(0.0) * k;
+        if w <= 0.0 {
+            continue;
+        }
+        let soft = b.softness.sample(ctx).clamp(0.0, 1.0) * w;
+        let band = match b.align {
+            StrokeAlign::Outside => {
+                let band = mz_gpu::fx::BorderBand {
+                    band: (outside, outside + w),
+                    feather: (1.0, soft.max(1.0)),
+                };
+                outside += w;
+                band
+            }
+            StrokeAlign::Inside => {
+                let band = mz_gpu::fx::BorderBand {
+                    band: (-inside - w, -inside),
+                    feather: (soft.max(1.0), 1.0),
+                };
+                inside += w;
+                band
+            }
+            StrokeAlign::Center => mz_gpu::fx::BorderBand {
+                band: (-w / 2.0, w / 2.0),
+                feather: ((soft / 2.0).max(1.0), (soft / 2.0).max(1.0)),
+            },
+        };
+        out.push((b.color.sample(ctx), band));
+    }
+    out
+}
+
+/// Output-pixel rectangle `(x, y, w, h)` covering `local` bounds under `m` plus `margin`,
+/// limited to what can reach the output. Sizes round up to 32 px so pooled layers get reused
+/// while an element animates.
+fn layer_rect(
+    local: [f32; 4],
+    m: Affine2,
+    margin: f32,
+    output: (u32, u32),
+) -> Option<(i32, i32, u32, u32)> {
+    let corners = [
+        (local[0], local[1]),
+        (local[2], local[1]),
+        (local[2], local[3]),
+        (local[0], local[3]),
+    ]
+    .map(|(x, y)| m.apply(Vec2::new(x, y)));
+    let min_x = corners.iter().map(|p| p.x).fold(f32::INFINITY, f32::min) - margin;
+    let min_y = corners.iter().map(|p| p.y).fold(f32::INFINITY, f32::min) - margin;
+    let max_x = corners
+        .iter()
+        .map(|p| p.x)
+        .fold(f32::NEG_INFINITY, f32::max)
+        + margin;
+    let max_y = corners
+        .iter()
+        .map(|p| p.y)
+        .fold(f32::NEG_INFINITY, f32::max)
+        + margin;
+    // Content further outside the output than the margin cannot affect visible pixels.
+    let x0 = min_x.max(-margin).floor();
+    let y0 = min_y.max(-margin).floor();
+    let x1 = max_x.min(output.0 as f32 + margin).ceil();
+    let y1 = max_y.min(output.1 as f32 + margin).ceil();
+    if !(x1 > x0 && y1 > y0) {
+        return None;
+    }
+    let round = |v: f32| ((v as u32).div_ceil(32) * 32).max(32);
+    Some((x0 as i32, y0 as i32, round(x1 - x0), round(y1 - y0)))
+}
+
+fn premul(c: Color, opacity: f32) -> [f32; 4] {
+    let a = (c.a * opacity).clamp(0.0, 1.0);
+    [c.r * a, c.g * a, c.b * a, a]
+}
+
+fn text_params(t: &TextContent, ctx: EvalCtx) -> mz_text::TextParams {
+    mz_text::TextParams {
+        size: t.style.size.sample(ctx).max(0.5),
+        weight: t.style.font.weight,
+        align: t.style.align,
+        wrap_width: t.style.wrap_width,
+        letter_spacing: t.style.letter_spacing.sample(ctx),
+        line_spacing: t.style.line_spacing.sample(ctx),
     }
 }
 

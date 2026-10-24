@@ -662,3 +662,175 @@ fn stroke_dashes_trim_and_line_ends() {
         Tolerance::EXACT_ISH,
     );
 }
+
+fn decorated_scene() -> Document {
+    use mz_model::content::{TextAlign, TextContent, TextStyle};
+    use mz_model::paint::{Border, Glow, Shadow, Stroke, StrokeAlign};
+    let mut doc = Document::new("decor", 480, 270, FrameRate::FPS_30, 2000, 0, "test");
+    doc.root.background = Color::rgba(0.86, 0.87, 0.9, 1.0);
+    let shadow = |off: (f32, f32), blur: f32, spread: f32| Shadow {
+        color: Track::fixed(Color::rgba(0.0, 0.0, 0.0, 0.55)),
+        offset: Track::fixed(Vec2::new(off.0, off.1)),
+        blur: Track::fixed(blur),
+        spread: Track::fixed(spread),
+    };
+    let border = |c: Color, w: f32, align: StrokeAlign, soft: f32| Border {
+        color: Track::fixed(c),
+        width: Track::fixed(w),
+        align,
+        softness: Track::fixed(soft),
+    };
+    let violet = Color::rgba(0.48, 0.42, 0.95, 1.0);
+    // Card with a soft drop shadow.
+    let mut card = shape(
+        "card",
+        Geometry::Rect {
+            size: Track::fixed(Vec2::new(110.0, 70.0)),
+            radius: Track::fixed(12.0),
+        },
+        (80.0, 70.0),
+        Color::WHITE,
+    );
+    card.decorations.shadow = Some(shadow((6.0, 8.0), 14.0, 0.0));
+    // Star with stacked outside borders and a hard spread shadow.
+    let mut star = shape(
+        "star",
+        parametric("star", 90.0, &[("points", 5.0), ("inner", 0.45)]),
+        (240.0, 75.0),
+        Color::rgba(1.0, 0.8, 0.25, 1.0),
+    );
+    star.decorations.borders = vec![
+        border(Color::WHITE, 4.0, StrokeAlign::Outside, 0.0),
+        border(violet, 5.0, StrokeAlign::Outside, 0.0),
+    ];
+    star.decorations.shadow = Some(shadow((0.0, 0.0), 0.0, 3.0));
+    // Glowing ring on a dark disc.
+    let mut disc = shape(
+        "disc",
+        Geometry::Ellipse {
+            size: Track::fixed(Vec2::new(90.0, 90.0)),
+        },
+        (395.0, 75.0),
+        Color::rgba(0.1, 0.1, 0.14, 1.0),
+    );
+    disc.decorations.glow = Some(Glow {
+        color: Track::fixed(Color::rgba(0.2, 0.9, 1.0, 1.0)),
+        radius: Track::fixed(16.0),
+        intensity: Track::fixed(1.6),
+    });
+    // Inside and outside strokes on the same rounded square shape.
+    let mut inside = shape(
+        "inside",
+        Geometry::Rect {
+            size: Track::fixed(Vec2::new(80.0, 80.0)),
+            radius: Track::fixed(18.0),
+        },
+        (70.0, 200.0),
+        Color::rgba(0.3, 0.75, 0.6, 1.0),
+    );
+    let mut st = Stroke::solid(Color::rgba(0.1, 0.25, 0.2, 1.0), 8.0);
+    st.align = StrokeAlign::Inside;
+    inside.decorations.stroke = Some(st);
+    let mut outside = inside.clone();
+    outside.id = Id::from_u128(77);
+    outside.transform.position = Track::fixed(Vec3::new(180.0, 200.0, 0.0));
+    if let Some(st) = &mut outside.decorations.stroke {
+        st.align = StrokeAlign::Outside;
+    }
+    // Text with a soft inside border and a shadow.
+    let mut style = TextStyle {
+        size: Track::fixed(58.0),
+        align: TextAlign::Center,
+        ..Default::default()
+    };
+    style.font.weight = 900;
+    let mut text = Element::new(
+        "text",
+        Lifespan::new(0, 2000),
+        Content::Text(TextContent {
+            text: "Glow".into(),
+            style,
+            fill: Fill::solid(Color::rgba(1.0, 0.35, 0.45, 1.0)),
+        }),
+    );
+    text.transform.position = Track::fixed(Vec3::new(350.0, 200.0, 0.0));
+    text.decorations.borders = vec![border(Color::WHITE, 3.0, StrokeAlign::Inside, 1.0)];
+    text.decorations.shadow = Some(shadow((3.0, 4.0), 6.0, 0.0));
+    doc.root.elements = vec![
+        Arc::new(card),
+        Arc::new(star),
+        Arc::new(disc),
+        Arc::new(inside),
+        Arc::new(outside),
+        Arc::new(text),
+    ];
+    doc
+}
+
+fn render_doc(r: &mut Renderer, doc: &Document, size: (u32, u32)) -> Rgba8Image {
+    let req = RenderRequest {
+        document: doc,
+        scene: &doc.root,
+        time: 0.0,
+        output: size,
+    };
+    let px = r.render_to_rgba8(&req, &mut Checker).unwrap();
+    Rgba8Image {
+        width: size.0,
+        height: size.1,
+        pixels: px,
+    }
+}
+
+#[test]
+fn shadows_glows_borders_and_aligned_strokes() {
+    let ctx = EglContext::new(Target::Headless).unwrap();
+    let gpu = unsafe { Gpu::new(|n| ctx.get_proc_address(n)) }.unwrap();
+    let mut r = Renderer::new(gpu);
+    let doc = decorated_scene();
+    let img = render_doc(&mut r, &doc, (480, 270));
+    // The card's shadow darkens below-right of it, not above-left.
+    let bg = img.get(5, 5);
+    let below = img.get(80 + 30, 70 + 42);
+    let above = img.get(80 - 30, 70 - 42);
+    assert!(below[0] + 25 < bg[0], "{below:?} vs {bg:?}");
+    assert!(above[0] + 5 >= bg[0], "{above:?} vs {bg:?}");
+    // The glow lights up the background around the disc.
+    let near = img.get(395 + 52, 75);
+    assert!(near[2] > bg[2] && near[0] < bg[0], "{near:?}");
+    // Inside stroke: dark at the inner edge; outside stroke: the fill reaches its own edge.
+    assert!(img.get(70 - 37, 200)[1] < 100, "{:?}", img.get(33, 200));
+    assert!(img.get(180 - 37, 200)[1] > 150, "{:?}", img.get(143, 200));
+    assert!(img.get(180 - 43, 200)[1] < 100, "{:?}", img.get(137, 200));
+    assert_golden(
+        Path::new(env!("CARGO_MANIFEST_DIR")),
+        "host",
+        "decorations",
+        &img,
+        Tolerance::EXACT_ISH,
+    );
+}
+
+#[test]
+fn decorations_match_across_output_resolutions() {
+    // Preview renders smaller than export; effect sizes are in scene pixels, so a half-size
+    // render must match the full-size one scaled down.
+    let ctx = EglContext::new(Target::Headless).unwrap();
+    let gpu = unsafe { Gpu::new(|n| ctx.get_proc_address(n)) }.unwrap();
+    let mut r = Renderer::new(gpu);
+    let doc = decorated_scene();
+    let small = render_doc(&mut r, &doc, (480, 270));
+    let big = render_doc(&mut r, &doc, (960, 540));
+    let down = Rgba8Image::from_fn(480, 270, |x, y| {
+        let mut acc = [0u32; 4];
+        for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+            let p = big.get(x * 2 + dx, y * 2 + dy);
+            for c in 0..4 {
+                acc[c] += p[c] as u32;
+            }
+        }
+        acc.map(|v| ((v + 2) / 4) as u8)
+    });
+    let ssim = mz_testkit::ssim::mean_ssim(&small, &down);
+    assert!(ssim > 0.97, "ssim {ssim}");
+}

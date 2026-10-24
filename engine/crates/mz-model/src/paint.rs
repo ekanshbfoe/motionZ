@@ -214,7 +214,9 @@ pub struct Glow {
     pub intensity: Track<f32>,
 }
 
-/// Edge effects drawn around an element's alpha shape, in this order: shadow, glow, element, borders, stroke.
+/// Edge effects drawn around an element's alpha shape, in this order: shadow, glow, the element
+/// (its fill and stroke), borders. Shadow, glow and borders follow the alpha of fill and stroke
+/// together.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Default)]
 #[serde(default)]
 pub struct Decorations {
