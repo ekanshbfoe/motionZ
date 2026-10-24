@@ -192,10 +192,9 @@ impl Renderer {
         }
         self.msaa = msaa;
         result?;
-        // Forget tessellated drawings of elements no longer in the scene.
+        // Forget tessellated drawings of elements no longer in the scene (or its groups).
         if !self.drawings.is_empty() {
-            self.drawings
-                .retain(|id, _| scene.elements.iter().any(|e| e.id == *id));
+            self.drawings.retain(|id, _| scene.find_deep(*id).is_some());
         }
         self.gpu.end_frame();
         Ok(stats)
