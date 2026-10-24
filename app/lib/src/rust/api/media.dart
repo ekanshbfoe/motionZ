@@ -94,6 +94,19 @@ Future<AvSyncReport> analyzeAvSync({
   seconds: seconds,
 );
 
+/// Decodes a video at `times_ms` into top-down RGBA8 frames of `width`×`height` (test reports).
+Future<List<Uint8List>> decodeFramesRgba({
+  required String path,
+  required List<double> timesMs,
+  required int width,
+  required int height,
+}) => RustLib.instance.api.crateApiMediaDecodeFramesRgba(
+  path: path,
+  timesMs: timesMs,
+  width: width,
+  height: height,
+);
+
 class AvSyncReport {
   final Float64List flashesMs;
   final Float64List onsetsMs;

@@ -247,6 +247,27 @@ mod imp {
     }
 }
 
+#[cfg(target_os = "android")]
+mod frames {
+    use std::path::Path;
+
+    use anyhow::{anyhow, Result};
+    use mz_export::android::decode_frames_rgba;
+
+    pub fn decode(path: &str, times_ms: Vec<f64>, width: u32, height: u32) -> Result<Vec<Vec<u8>>> {
+        decode_frames_rgba(Path::new(path), &times_ms, (width, height)).map_err(|e| anyhow!("{e}"))
+    }
+}
+
+#[cfg(not(target_os = "android"))]
+mod frames {
+    use anyhow::{bail, Result};
+
+    pub fn decode(_: &str, _: Vec<f64>, _: u32, _: u32) -> Result<Vec<Vec<u8>>> {
+        bail!("decoding needs Android's codecs")
+    }
+}
+
 #[cfg(not(target_os = "android"))]
 mod imp {
     use anyhow::{bail, Result};
@@ -335,4 +356,14 @@ pub fn export_av_sync(out_path: String, fps: u32, seconds: i64) -> Result<Export
 /// Finds flash frames and beep onsets in an exported fixture and measures their offsets.
 pub fn analyze_av_sync(path: String, fps: u32, seconds: i64) -> Result<AvSyncReport> {
     imp::analyze_av_sync(&path, fps, seconds)
+}
+
+/// Decodes a video at `times_ms` into top-down RGBA8 frames of `width`×`height` (test reports).
+pub fn decode_frames_rgba(
+    path: String,
+    times_ms: Vec<f64>,
+    width: u32,
+    height: u32,
+) -> Result<Vec<Vec<u8>>> {
+    frames::decode(&path, times_ms, width, height)
 }
