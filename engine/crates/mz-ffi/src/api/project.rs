@@ -268,6 +268,13 @@ pub fn project_open(project_id: String, undo_budget_mb: u32) -> Result<ProjectVi
             (undo_budget_mb.max(4) as usize) << 20,
             now_ms,
         )?;
+        // A newly opened project starts paused at its beginning, whatever played before.
+        preview_state::with(|p| {
+            p.playing = false;
+            if let Some(player) = &p.player {
+                let _ = player.seek(0.0);
+            }
+        });
         push_preview(&s, &st.cache_dir);
         let v = view(&s);
         st.session = Some(s);
@@ -695,7 +702,10 @@ mod tests {
         )
         .unwrap();
         let pid = projects_create("E2E".into(), 1920, 1080, 30.0, 10_000, 0x000000ff).unwrap();
+        // Something was playing before (another project or the demo).
+        preview_state::with(|p| p.playing = true);
         let v = project_open(pid, 32).unwrap();
+        assert!(!preview_state::with(|p| p.playing), "opens paused");
         let v = edit_add_shape("rectangle".into(), 0).unwrap_or(v);
         let id = v.elements[0].id.clone();
         let (w, h) = (v.width as f32, v.height as f32);
