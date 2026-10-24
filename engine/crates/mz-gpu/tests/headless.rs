@@ -162,3 +162,75 @@ fn msaa_mesh_edges_are_antialiased() {
         .count();
     assert!(partial > 10, "only {partial} partially covered edge pixels");
 }
+
+/// A 64×64 target with an opaque white `side`×`side` square in the middle.
+fn square_target(gpu: &mut Gpu, side: f32) -> mz_gpu::RenderTarget {
+    let t = gpu.create_target(64, 64, Format::Rgba8).unwrap();
+    gpu.bind_target(Some(&t), (0, 0));
+    gpu.clear([0.0; 4]);
+    let o = (64.0 - side) / 2.0;
+    gpu.fill_quad(rect(o, o, side, side), [1.0; 4], BlendState::Over);
+    t
+}
+
+fn alpha_sum(px: &[u8]) -> f64 {
+    px.chunks_exact(4).map(|p| p[3] as f64 / 255.0).sum()
+}
+
+#[test]
+fn blur_spreads_but_keeps_coverage() {
+    let (_ctx, mut gpu) = setup();
+    let src = square_target(&mut gpu, 16.0);
+    for sigma in [2.0, 9.0] {
+        let out = gpu.blur(&src.texture, sigma).unwrap();
+        let (w, h) = (out.width(), out.height());
+        let px = gpu.read_rgba8(&out).unwrap();
+        // Downsampled for the large sigma; coverage scales with the area.
+        let scale = (64.0 * 64.0) / (w * h) as f64;
+        let total = alpha_sum(&px) * scale;
+        assert!(
+            (total - 256.0).abs() < 256.0 * 0.03,
+            "sigma {sigma}: {total}"
+        );
+        // The centre is no longer fully opaque for the big blur, and the edge region is non-zero.
+        let at = |x: u32, y: u32| px[((y * w + x) * 4 + 3) as usize];
+        assert!(at(w / 2, h / 2) > 0);
+        assert!(at(w / 2, h / 2 - (12 * h / 64)) > 0, "sigma {sigma}");
+        gpu.release_target(out);
+    }
+}
+
+#[test]
+fn distance_field_spreads_and_draws_borders() {
+    let (_ctx, mut gpu) = setup();
+    let src = square_target(&mut gpu, 20.0);
+    let seeds = gpu.seed_maps(&src.texture).unwrap();
+    // Spread by 4: a 28×28 square.
+    let grown = gpu.spread(&src.texture, &seeds, 4.0).unwrap();
+    let px = gpu.read_rgba8(&grown).unwrap();
+    let total = alpha_sum(&px);
+    assert!((total - 784.0).abs() < 30.0, "{total}");
+    // A 3 px outside border: 26² - 20² = 276 px of coverage.
+    let out = gpu.create_target(64, 64, Format::Rgba8).unwrap();
+    gpu.bind_target(Some(&out), (0, 0));
+    gpu.clear([0.0; 4]);
+    gpu.draw_border(
+        &src.texture,
+        &seeds,
+        rect(0.0, 0.0, 64.0, 64.0),
+        mz_gpu::fx::BorderBand {
+            band: (0.0, 3.0),
+            feather: (1.0, 1.0),
+        },
+        [1.0, 0.0, 0.0, 1.0],
+    )
+    .unwrap();
+    let px = gpu.read_rgba8(&out).unwrap();
+    let total = alpha_sum(&px);
+    assert!((total - 276.0).abs() < 25.0, "{total}");
+    // The inside of the square stays empty; just outside its edge is red.
+    let at = |x: usize, y: usize| &px[(y * 64 + x) * 4..(y * 64 + x) * 4 + 4];
+    assert_eq!(at(32, 32)[3], 0);
+    assert!(at(32, 21 - 2)[0] > 200, "{:?}", at(32, 19));
+    gpu.release_seed_maps(seeds);
+}

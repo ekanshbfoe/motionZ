@@ -1,0 +1,456 @@
+//! Image passes on render targets: Gaussian blur, jump-flood distance fields, and the composite
+//! passes built on them (tinted alpha for shadows and glows, borders, shadow spread).
+//!
+//! Every pass works in GL texture orientation (render targets are stored bottom-up) and binds its
+//! own target, so callers rebind theirs afterwards. Results are deterministic for a given input
+//! and size: the same passes run in preview and export, only at different resolutions.
+
+use glow::HasContext;
+
+use crate::gpu::{Gpu, GpuError};
+use crate::program::ProgramId;
+use crate::texture::{Format, RenderTarget, Texture};
+
+/// Largest Gaussian sigma (in texels) a single pass handles; bigger blurs downsample first.
+const MAX_PASS_SIGMA: f32 = 4.0;
+
+/// Full-target pass: the unit square covers the target, `v_uv` follows GL orientation.
+const FX_VS: &str = r#"#version 300 es
+layout(location = 0) in vec2 a_pos;
+out vec2 v_uv;
+void main() {
+    gl_Position = vec4(a_pos * 2.0 - 1.0, 0.0, 1.0);
+    v_uv = a_pos;
+}
+"#;
+
+const COPY_FS: &str = r#"#version 300 es
+precision highp float;
+uniform sampler2D u_tex;
+in vec2 v_uv;
+out vec4 o_color;
+void main() {
+    o_color = texture(u_tex, v_uv);
+}
+"#;
+
+const BLUR_FS: &str = r#"#version 300 es
+precision highp float;
+uniform sampler2D u_tex;
+uniform vec2 u_step;
+uniform float u_sigma;
+uniform int u_radius;
+in vec2 v_uv;
+out vec4 o_color;
+void main() {
+    vec4 acc = vec4(0.0);
+    float wsum = 0.0;
+    float k = -0.5 / (u_sigma * u_sigma);
+    for (int i = -u_radius; i <= u_radius; i++) {
+        float w = exp(k * float(i * i));
+        acc += texture(u_tex, v_uv + u_step * float(i)) * w;
+        wsum += w;
+    }
+    o_color = acc / wsum;
+}
+"#;
+
+/// Shared GLSL for nearest-seed maps: texel coordinates packed 16 bits per axis into RGBA8, so
+/// the result is exact and identical on every GPU (no float render targets needed).
+const SEED_LIB: &str = r#"
+vec4 encode_seed(ivec2 c) {
+    return vec4(float(c.x >> 8), float(c.x & 255), float(c.y >> 8), float(c.y & 255)) / 255.0;
+}
+const vec4 NO_SEED = vec4(1.0);
+bool decode_seed(vec4 t, out ivec2 c) {
+    ivec4 v = ivec4(round(t * 255.0));
+    c = ivec2(v.r * 256 + v.g, v.b * 256 + v.a);
+    return v != ivec4(255);
+}
+"#;
+
+const SEED_INIT_FS: &str = r#"
+uniform sampler2D u_src;
+uniform bool u_inside;
+out vec4 o_color;
+void main() {
+    ivec2 p = ivec2(gl_FragCoord.xy);
+    bool inside = texelFetch(u_src, p, 0).a >= 0.5;
+    o_color = inside == u_inside ? encode_seed(p) : NO_SEED;
+}
+"#;
+
+const SEED_STEP_FS: &str = r#"
+uniform sampler2D u_seeds;
+uniform int u_step;
+out vec4 o_color;
+void main() {
+    ivec2 p = ivec2(gl_FragCoord.xy);
+    ivec2 size = textureSize(u_seeds, 0);
+    vec4 best = NO_SEED;
+    float best_d = 1e20;
+    for (int dy = -1; dy <= 1; dy++) {
+        for (int dx = -1; dx <= 1; dx++) {
+            ivec2 q = p + ivec2(dx, dy) * u_step;
+            if (q.x < 0 || q.y < 0 || q.x >= size.x || q.y >= size.y) continue;
+            vec4 t = texelFetch(u_seeds, q, 0);
+            ivec2 s;
+            if (!decode_seed(t, s)) continue;
+            vec2 d = vec2(s - p);
+            float dd = dot(d, d);
+            if (dd < best_d) {
+                best_d = dd;
+                best = t;
+            }
+        }
+    }
+    o_color = best;
+}
+"#;
+
+/// Signed distance (texels, positive outside the shape) from the source alpha and its seed maps.
+/// Edge texels use their partial alpha for a smooth, antialiased boundary.
+const SDF_LIB: &str = r#"
+uniform sampler2D u_src;
+uniform sampler2D u_in_seeds;
+uniform sampler2D u_out_seeds;
+float signed_distance(ivec2 p) {
+    float a = texelFetch(u_src, p, 0).a;
+    bool inside = a >= 0.5;
+    ivec2 s;
+    vec4 t = inside ? texelFetch(u_out_seeds, p, 0) : texelFetch(u_in_seeds, p, 0);
+    if (!decode_seed(t, s)) {
+        return inside ? -1e4 : 1e4;
+    }
+    float d = distance(vec2(p), vec2(s)) - 0.5;
+    float sd = inside ? -d : d;
+    if (abs(sd) <= 0.5 && a > 0.0 && a < 1.0) sd = 0.5 - a;
+    return sd;
+}
+"#;
+
+const SPREAD_FS: &str = r#"
+uniform float u_spread;
+out vec4 o_color;
+void main() {
+    float sd = signed_distance(ivec2(gl_FragCoord.xy));
+    o_color = vec4(clamp(u_spread - sd + 0.5, 0.0, 1.0));
+}
+"#;
+
+/// Draws a band of the distance field (a border) through the regular quad transform.
+const BORDER_VS: &str = r#"#version 300 es
+layout(location = 0) in vec2 a_pos;
+uniform mat3 u_xf;
+uniform vec2 u_target;
+out vec2 v_uv;
+void main() {
+    vec3 p = u_xf * vec3(a_pos, 1.0);
+    vec2 ndc = p.xy / u_target * 2.0 - 1.0;
+    gl_Position = vec4(ndc.x, -ndc.y, 0.0, 1.0);
+    v_uv = vec2(a_pos.x, 1.0 - a_pos.y);
+}
+"#;
+
+const BORDER_FS: &str = r#"
+uniform vec2 u_band;
+uniform vec2 u_feather;
+uniform vec4 u_color;
+in vec2 v_uv;
+out vec4 o_color;
+void main() {
+    ivec2 size = textureSize(u_src, 0);
+    ivec2 p = clamp(ivec2(v_uv * vec2(size)), ivec2(0), size - 1);
+    float sd = signed_distance(p);
+    float lo = clamp((sd - u_band.x + 0.5) / max(u_feather.x, 1.0), 0.0, 1.0);
+    float hi = clamp((u_band.y - sd + 0.5) / max(u_feather.y, 1.0), 0.0, 1.0);
+    o_color = u_color * (lo * hi);
+}
+"#;
+
+/// Alpha of a texture as coverage for a solid colour (shadows, glows), with a gain.
+const ALPHA_TINT_FS: &str = r#"#version 300 es
+precision highp float;
+uniform sampler2D u_tex;
+uniform vec4 u_color;
+uniform float u_gain;
+in vec2 v_uv;
+out vec4 o_color;
+void main() {
+    float a = min(texture(u_tex, v_uv).a * u_gain, 1.0);
+    o_color = u_color * a;
+}
+"#;
+
+fn fs(body: &str, libs: &[&str]) -> String {
+    let mut s = String::from("#version 300 es\nprecision highp float;\nprecision highp int;\n");
+    for l in libs {
+        s.push_str(l);
+    }
+    s.push_str(body);
+    s
+}
+
+/// Nearest inside and outside texel for every texel of a shape's alpha (jump flooding).
+pub struct SeedMaps {
+    pub inside: RenderTarget,
+    pub outside: RenderTarget,
+}
+
+/// A border band in distance-field texels: `band` is `(from, to)` measured outward from the
+/// shape edge (negative is inside), `feather` the soft-edge width at each end.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct BorderBand {
+    pub band: (f32, f32),
+    pub feather: (f32, f32),
+}
+
+impl Gpu {
+    fn fx_program(&mut self, key: &str, vs: &str, fs_src: &str) -> Result<ProgramId, GpuError> {
+        self.program(key, vs, fs_src)
+    }
+
+    /// Binds `dst`, sets up `pid` and runs it over the whole target.
+    fn run_pass(
+        &mut self,
+        pid: ProgramId,
+        dst: &RenderTarget,
+        inputs: &[(&str, &Texture)],
+        uniforms: impl FnOnce(&glow::Context, &mut dyn FnMut(&str) -> Option<glow::UniformLocation>),
+    ) {
+        self.bind_target(Some(dst), (dst.width(), dst.height()));
+        let quad_vao = self.quad_vao_raw();
+        let (gl, prog) = self.gl_and_program(pid);
+        unsafe {
+            gl.disable(glow::BLEND);
+            gl.use_program(Some(prog.raw));
+            for (unit, (name, tex)) in inputs.iter().enumerate() {
+                gl.active_texture(glow::TEXTURE0 + unit as u32);
+                gl.bind_texture(glow::TEXTURE_2D, Some(tex.raw));
+                let loc = prog.uniform(gl, name);
+                gl.uniform_1_i32(loc.as_ref(), unit as i32);
+            }
+            let mut loc = |n: &str| prog.uniform(gl, n);
+            uniforms(gl, &mut loc);
+            gl.bind_vertex_array(Some(quad_vao));
+            gl.draw_arrays(glow::TRIANGLE_STRIP, 0, 4);
+            gl.active_texture(glow::TEXTURE0);
+        }
+    }
+
+    /// Copies `src` into a new target of `w`×`h` with bilinear filtering.
+    fn resample(&mut self, src: &Texture, w: u32, h: u32) -> Result<RenderTarget, GpuError> {
+        let pid = self.fx_program("mz.fx.copy", FX_VS, COPY_FS)?;
+        let dst = self.acquire_target(w, h, Format::Rgba8)?;
+        self.run_pass(pid, &dst, &[("u_tex", src)], |_, _| {});
+        Ok(dst)
+    }
+
+    /// Gaussian blur of a render-target texture with standard deviation `sigma` texels. Large
+    /// blurs run on a downsampled copy, so the result may be smaller than `src`; draw it stretched
+    /// over the same area. Release the result with [`Gpu::release_target`].
+    pub fn blur(&mut self, src: &Texture, sigma: f32) -> Result<RenderTarget, GpuError> {
+        let (mut w, mut h) = (src.width, src.height);
+        let mut current: Option<RenderTarget> = None;
+        let mut s = sigma.max(0.0);
+        while s > MAX_PASS_SIGMA && w > 8 && h > 8 {
+            w = w.div_ceil(2);
+            h = h.div_ceil(2);
+            s /= 2.0;
+            let input = current.as_ref().map_or(src, |t| &t.texture).clone();
+            let next = self.resample(&input, w, h)?;
+            if let Some(old) = current.replace(next) {
+                self.release_target(old);
+            }
+        }
+        let input = match &current {
+            Some(t) => t.texture.clone(),
+            None => src.clone(),
+        };
+        if s < 0.3 {
+            return match current {
+                Some(t) => Ok(t),
+                None => self.resample(src, w, h),
+            };
+        }
+        let pid = self.fx_program("mz.fx.blur", FX_VS, BLUR_FS)?;
+        let radius = (s * 3.0).ceil() as i32;
+        let tmp = self.acquire_target(w, h, Format::Rgba8)?;
+        let out = self.acquire_target(w, h, Format::Rgba8)?;
+        for (from, to, step) in [
+            (&input, &tmp, [1.0 / w as f32, 0.0]),
+            (&tmp.texture, &out, [0.0, 1.0 / h as f32]),
+        ] {
+            self.run_pass(pid, to, &[("u_tex", from)], |gl, loc| unsafe {
+                gl.uniform_2_f32_slice(loc("u_step").as_ref(), &step);
+                gl.uniform_1_f32(loc("u_sigma").as_ref(), s);
+                gl.uniform_1_i32(loc("u_radius").as_ref(), radius);
+            });
+        }
+        self.release_target(tmp);
+        if let Some(t) = current {
+            self.release_target(t);
+        }
+        Ok(out)
+    }
+
+    /// Nearest-seed maps of `src`'s alpha (threshold 0.5), for distance-based borders and spread.
+    pub fn seed_maps(&mut self, src: &Texture) -> Result<SeedMaps, GpuError> {
+        let init = self.fx_program("mz.fx.seed.init", FX_VS, &fs(SEED_INIT_FS, &[SEED_LIB]))?;
+        let step = self.fx_program("mz.fx.seed.step", FX_VS, &fs(SEED_STEP_FS, &[SEED_LIB]))?;
+        let (w, h) = (src.width, src.height);
+        let mut maps = Vec::new();
+        for inside in [true, false] {
+            let mut a = self.acquire_target(w, h, Format::Rgba8)?;
+            let mut b = self.acquire_target(w, h, Format::Rgba8)?;
+            self.run_pass(init, &a, &[("u_src", src)], |gl, loc| unsafe {
+                gl.uniform_1_i32(loc("u_inside").as_ref(), inside as i32);
+            });
+            // Halving steps from the largest power of two below the size, then one extra pass of
+            // step 1 (JFA+1), which fixes most of plain jump flooding's errors.
+            let mut k = w.max(h).next_power_of_two() / 2;
+            let mut steps = Vec::new();
+            while k >= 1 {
+                steps.push(k);
+                k /= 2;
+            }
+            steps.push(1);
+            for s in steps {
+                self.run_pass(step, &b, &[("u_seeds", &a.texture)], |gl, loc| unsafe {
+                    gl.uniform_1_i32(loc("u_step").as_ref(), s as i32);
+                });
+                std::mem::swap(&mut a, &mut b);
+            }
+            self.release_target(b);
+            maps.push(a);
+        }
+        let outside = maps.pop().unwrap();
+        let inside = maps.pop().unwrap();
+        Ok(SeedMaps { inside, outside })
+    }
+
+    pub fn release_seed_maps(&mut self, m: SeedMaps) {
+        self.release_target(m.inside);
+        self.release_target(m.outside);
+    }
+
+    /// `src`'s shape grown (or shrunk, when negative) by `spread` texels, as white coverage.
+    pub fn spread(
+        &mut self,
+        src: &Texture,
+        seeds: &SeedMaps,
+        spread: f32,
+    ) -> Result<RenderTarget, GpuError> {
+        let pid = self.fx_program("mz.fx.spread", FX_VS, &fs(SPREAD_FS, &[SEED_LIB, SDF_LIB]))?;
+        let dst = self.acquire_target(src.width, src.height, Format::Rgba8)?;
+        let inputs = [
+            ("u_src", src),
+            ("u_in_seeds", &seeds.inside.texture),
+            ("u_out_seeds", &seeds.outside.texture),
+        ];
+        self.run_pass(pid, &dst, &inputs, |gl, loc| unsafe {
+            gl.uniform_1_f32(loc("u_spread").as_ref(), spread);
+        });
+        Ok(dst)
+    }
+
+    /// Draws a border band of `src`'s shape into the bound target. `transform` places the unit
+    /// square like [`QuadDraw::transform`](crate::QuadDraw); `rgba` is premultiplied.
+    pub fn draw_border(
+        &mut self,
+        src: &Texture,
+        seeds: &SeedMaps,
+        transform: [f32; 6],
+        band: BorderBand,
+        rgba: [f32; 4],
+    ) -> Result<(), GpuError> {
+        let pid = self.fx_program(
+            "mz.fx.border",
+            BORDER_VS,
+            &fs(BORDER_FS, &[SEED_LIB, SDF_LIB]),
+        )?;
+        let target = self.target_size();
+        let quad_vao = self.quad_vao_raw();
+        let (gl, prog) = self.gl_and_program(pid);
+        unsafe {
+            gl.use_program(Some(prog.raw));
+            for (unit, (name, tex)) in [
+                ("u_src", src),
+                ("u_in_seeds", &seeds.inside.texture),
+                ("u_out_seeds", &seeds.outside.texture),
+            ]
+            .iter()
+            .enumerate()
+            {
+                gl.active_texture(glow::TEXTURE0 + unit as u32);
+                gl.bind_texture(glow::TEXTURE_2D, Some(tex.raw));
+                gl.uniform_1_i32(prog.uniform(gl, name).as_ref(), unit as i32);
+            }
+            let t = transform;
+            let m = [t[0], t[1], 0.0, t[2], t[3], 0.0, t[4], t[5], 1.0];
+            gl.uniform_matrix_3_f32_slice(prog.uniform(gl, "u_xf").as_ref(), false, &m);
+            gl.uniform_2_f32(
+                prog.uniform(gl, "u_target").as_ref(),
+                target.0 as f32,
+                target.1 as f32,
+            );
+            gl.uniform_2_f32(
+                prog.uniform(gl, "u_band").as_ref(),
+                band.band.0,
+                band.band.1,
+            );
+            gl.uniform_2_f32(
+                prog.uniform(gl, "u_feather").as_ref(),
+                band.feather.0,
+                band.feather.1,
+            );
+            gl.uniform_4_f32_slice(prog.uniform(gl, "u_color").as_ref(), &rgba);
+            gl.active_texture(glow::TEXTURE0);
+        }
+        self.apply_blend_pub(crate::BlendState::Over);
+        unsafe {
+            let gl = self.gl();
+            gl.bind_vertex_array(Some(quad_vao));
+            gl.draw_arrays(glow::TRIANGLE_STRIP, 0, 4);
+        }
+        Ok(())
+    }
+
+    /// Draws `tex`'s alpha (times `gain`, capped at 1) as coverage of the premultiplied `rgba`
+    /// into the bound target; `tex` must be a render target (bottom-up) texture.
+    pub fn draw_alpha_tint(
+        &mut self,
+        tex: &Texture,
+        transform: [f32; 6],
+        rgba: [f32; 4],
+        gain: f32,
+    ) -> Result<(), GpuError> {
+        let pid = self.fx_program("mz.fx.alpha_tint", BORDER_VS, ALPHA_TINT_FS)?;
+        let target = self.target_size();
+        let quad_vao = self.quad_vao_raw();
+        let (gl, prog) = self.gl_and_program(pid);
+        unsafe {
+            gl.use_program(Some(prog.raw));
+            gl.active_texture(glow::TEXTURE0);
+            gl.bind_texture(glow::TEXTURE_2D, Some(tex.raw));
+            gl.uniform_1_i32(prog.uniform(gl, "u_tex").as_ref(), 0);
+            let t = transform;
+            let m = [t[0], t[1], 0.0, t[2], t[3], 0.0, t[4], t[5], 1.0];
+            gl.uniform_matrix_3_f32_slice(prog.uniform(gl, "u_xf").as_ref(), false, &m);
+            gl.uniform_2_f32(
+                prog.uniform(gl, "u_target").as_ref(),
+                target.0 as f32,
+                target.1 as f32,
+            );
+            gl.uniform_4_f32_slice(prog.uniform(gl, "u_color").as_ref(), &rgba);
+            gl.uniform_1_f32(prog.uniform(gl, "u_gain").as_ref(), gain);
+        }
+        self.apply_blend_pub(crate::BlendState::Over);
+        unsafe {
+            let gl = self.gl();
+            gl.bind_vertex_array(Some(quad_vao));
+            gl.draw_arrays(glow::TRIANGLE_STRIP, 0, 4);
+        }
+        Ok(())
+    }
+}

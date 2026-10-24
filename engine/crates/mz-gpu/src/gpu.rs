@@ -287,6 +287,10 @@ pub struct Gpu {
     mesh_ibo: glow::Buffer,
     white: Texture,
     target_size: (u32, u32),
+    /// Released render targets kept for reuse, with the frame they were last released in.
+    pool: Vec<(RenderTarget, u64)>,
+    msaa_pool: Vec<(crate::MsaaTarget, u64)>,
+    frame: u64,
 }
 
 impl Gpu {
@@ -345,6 +349,9 @@ impl Gpu {
             mesh_ibo,
             white,
             target_size: (1, 1),
+            pool: Vec::new(),
+            msaa_pool: Vec::new(),
+            frame: 0,
         };
         gpu.quad_program = gpu.program("mz.quad", QUAD_VS, QUAD_FS)?;
         gpu.mesh_program = gpu.program("mz.mesh", MESH_VS, MESH_FS)?;
@@ -363,6 +370,87 @@ impl Gpu {
                 .ok();
         }
         Ok(gpu)
+    }
+
+    pub(crate) fn quad_vao_raw(&self) -> glow::VertexArray {
+        self.quad_vao
+    }
+
+    pub(crate) fn gl_and_program(&mut self, pid: ProgramId) -> (&glow::Context, &mut Program) {
+        (&self.gl, &mut self.programs[pid.0])
+    }
+
+    pub(crate) fn apply_blend_pub(&self, b: BlendState) {
+        self.apply_blend(b);
+    }
+
+    /// Size of the bound target.
+    pub fn target_size(&self) -> (u32, u32) {
+        self.target_size
+    }
+
+    /// A render target from the pool (contents undefined), or a new one.
+    pub fn acquire_target(
+        &mut self,
+        w: u32,
+        h: u32,
+        format: Format,
+    ) -> Result<RenderTarget, GpuError> {
+        if let Some(i) = self
+            .pool
+            .iter()
+            .position(|(t, _)| t.width() == w && t.height() == h && t.texture.format == format)
+        {
+            return Ok(self.pool.swap_remove(i).0);
+        }
+        self.create_target(w, h, format)
+    }
+
+    /// Returns a target to the pool for reuse.
+    pub fn release_target(&mut self, t: RenderTarget) {
+        self.pool.push((t, self.frame));
+    }
+
+    /// A multisampled target from the pool, or a new one.
+    pub fn acquire_msaa_target(
+        &mut self,
+        w: u32,
+        h: u32,
+        samples: u32,
+    ) -> Result<crate::MsaaTarget, GpuError> {
+        let want = samples.min(self.caps.max_samples);
+        if let Some(i) = self
+            .msaa_pool
+            .iter()
+            .position(|(t, _)| t.width == w && t.height == h && t.samples == want)
+        {
+            return Ok(self.msaa_pool.swap_remove(i).0);
+        }
+        self.create_msaa_target(w, h, samples, Format::Rgba8)
+    }
+
+    pub fn release_msaa_target(&mut self, t: crate::MsaaTarget) {
+        self.msaa_pool.push((t, self.frame));
+    }
+
+    /// Ends a frame: pooled targets unused for two frames are freed.
+    pub fn end_frame(&mut self) {
+        self.frame += 1;
+        let keep_after = self.frame.saturating_sub(2);
+        let (keep, drop): (Vec<_>, Vec<_>) =
+            self.pool.drain(..).partition(|(_, f)| *f >= keep_after);
+        self.pool = keep;
+        for (t, _) in drop {
+            self.delete_target(t);
+        }
+        let (keep, drop): (Vec<_>, Vec<_>) = self
+            .msaa_pool
+            .drain(..)
+            .partition(|(_, f)| *f >= keep_after);
+        self.msaa_pool = keep;
+        for (t, _) in drop {
+            self.delete_msaa_target(t);
+        }
     }
 
     pub fn caps(&self) -> &Caps {

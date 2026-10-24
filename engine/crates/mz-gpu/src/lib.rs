@@ -11,6 +11,7 @@
 #[cfg(target_os = "android")]
 pub mod android_image;
 pub mod egl;
+pub mod fx;
 mod gpu;
 mod msaa;
 mod program;
