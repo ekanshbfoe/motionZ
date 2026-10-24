@@ -100,6 +100,15 @@ pub struct VideoDecoder {
     pub full_range: bool,
 }
 
+impl Drop for VideoDecoder {
+    fn drop(&mut self) {
+        // Close the held image before its reader goes away: API 26's media library aborts the
+        // process when an `AImageReader` is deleted with an image still open (fields would
+        // otherwise drop in declaration order, reader first).
+        self.current = None;
+    }
+}
+
 impl VideoDecoder {
     pub fn open(path: &Path) -> Result<Self, MediaError> {
         let extractor = Extractor::open(path)?;
