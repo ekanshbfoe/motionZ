@@ -55,6 +55,162 @@ pub fn geometry_path(g: &Geometry, ctx: EvalCtx) -> (Path, bool) {
             contours_path(contours, ctx),
             contours.iter().any(|c| c.hole),
         ),
+        Geometry::Morph { from, to, amount } => {
+            let t = amount.sample(ctx).clamp(0.0, 1.0);
+            let (a, ea) = geometry_path(from, ctx);
+            let (b, eb) = geometry_path(to, ctx);
+            if t <= 0.0 {
+                return (a, ea);
+            }
+            if t >= 1.0 {
+                return (b, eb);
+            }
+            (morph(&a, &b, t), if t < 0.5 { ea } else { eb })
+        }
+    }
+}
+
+/// Points per contour when morphing.
+const MORPH_POINTS: usize = 160;
+
+/// Closed polylines of a path's contours, flattened.
+fn polylines(path: &Path) -> Vec<Vec<[f32; 2]>> {
+    use lyon::path::iterator::PathIterator;
+    use lyon::path::Event;
+    let mut out: Vec<Vec<[f32; 2]>> = Vec::new();
+    for e in path.iter().flattened(0.25) {
+        match e {
+            Event::Begin { at } => out.push(vec![[at.x, at.y]]),
+            Event::Line { to, .. } => {
+                if let Some(c) = out.last_mut() {
+                    c.push([to.x, to.y]);
+                }
+            }
+            _ => {}
+        }
+    }
+    out.retain(|c| c.len() >= 2);
+    out
+}
+
+/// `n` points evenly spaced along a closed polyline.
+fn resample(c: &[[f32; 2]], n: usize) -> Vec<[f32; 2]> {
+    let seg = |i: usize| {
+        let (a, b) = (c[i], c[(i + 1) % c.len()]);
+        ((b[0] - a[0]).hypot(b[1] - a[1]), a, b)
+    };
+    let total: f32 = (0..c.len()).map(|i| seg(i).0).sum();
+    if total <= 0.0 {
+        return vec![c[0]; n];
+    }
+    let mut out = Vec::with_capacity(n);
+    let (mut i, mut walked) = (0, 0.0);
+    for k in 0..n {
+        let want = total * k as f32 / n as f32;
+        while i < c.len() - 1 && walked + seg(i).0 < want {
+            walked += seg(i).0;
+            i += 1;
+        }
+        let (len, a, b) = seg(i);
+        let u = if len > 0.0 {
+            ((want - walked) / len).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        out.push([a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u]);
+    }
+    out
+}
+
+fn centroid(c: &[[f32; 2]]) -> [f32; 2] {
+    let n = c.len().max(1) as f32;
+    let s = c.iter().fold([0.0, 0.0], |s, p| [s[0] + p[0], s[1] + p[1]]);
+    [s[0] / n, s[1] / n]
+}
+
+/// Blends two paths: contours pair up in order (an unmatched one grows from or shrinks to its
+/// centre); each pair is resampled to the same number of points, and `b` is turned (and if
+/// needed reversed) so its points line up with `a`'s before blending.
+fn morph(a: &Path, b: &Path, t: f32) -> Path {
+    let (ca, cb) = (polylines(a), polylines(b));
+    let mut out = Path::builder();
+    for i in 0..ca.len().max(cb.len()) {
+        let (pa, pb) = match (ca.get(i), cb.get(i)) {
+            (Some(x), Some(y)) => (resample(x, MORPH_POINTS), resample(y, MORPH_POINTS)),
+            (Some(x), None) => {
+                let r = resample(x, MORPH_POINTS);
+                let c = centroid(&r);
+                (r, vec![c; MORPH_POINTS])
+            }
+            (None, Some(y)) => {
+                let r = resample(y, MORPH_POINTS);
+                let c = centroid(&r);
+                (vec![c; MORPH_POINTS], r)
+            }
+            (None, None) => continue,
+        };
+        let n = MORPH_POINTS;
+        let cost = |pb: &[[f32; 2]], off: usize| -> f32 {
+            (0..n)
+                .step_by(4)
+                .map(|k| {
+                    let (p, q) = (pa[k], pb[(k + off) % n]);
+                    (p[0] - q[0]).powi(2) + (p[1] - q[1]).powi(2)
+                })
+                .sum()
+        };
+        let reversed: Vec<[f32; 2]> = pb.iter().rev().copied().collect();
+        let mut best = (f32::MAX, 0, false);
+        for off in 0..n {
+            for (rev, cand) in [(false, &pb), (true, &reversed)] {
+                let c = cost(cand, off);
+                if c < best.0 {
+                    best = (c, off, rev);
+                }
+            }
+        }
+        let pb = if best.2 { reversed } else { pb };
+        for k in 0..n {
+            let (p, q) = (pa[k], pb[(k + best.1) % n]);
+            let at = point(p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t);
+            if k == 0 {
+                out.begin(at);
+            } else {
+                out.line_to(at);
+            }
+        }
+        out.close();
+    }
+    out.build()
+}
+
+#[cfg(test)]
+mod morph_tests {
+    use super::*;
+    use mz_model::{Keyframe, Track, Vec2};
+
+    #[test]
+    fn morph_runs_from_one_shape_to_the_other() {
+        let rect = Geometry::Rect {
+            size: Track::fixed(Vec2::new(100.0, 100.0)),
+            radius: Track::fixed(0.0),
+        };
+        let ellipse = Geometry::Ellipse {
+            size: Track::fixed(Vec2::new(40.0, 40.0)),
+        };
+        let m = Geometry::Morph {
+            from: Box::new(rect),
+            to: Box::new(ellipse),
+            amount: Track::keyed(vec![Keyframe::new(0.0, 0.0), Keyframe::new(1.0, 1.0)]),
+        };
+        let size = |p: f64| {
+            let b = crate::path_bounds(&geometry_path(&m, EvalCtx::new(p, 0.0)).0).unwrap();
+            b[2] - b[0]
+        };
+        assert!((size(0.0) - 100.0).abs() < 0.5);
+        assert!((size(1.0) - 40.0).abs() < 0.5);
+        let mid = size(0.5);
+        assert!(mid > 60.0 && mid < 80.0, "{mid}");
     }
 }
 

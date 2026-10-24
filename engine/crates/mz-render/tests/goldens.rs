@@ -1830,3 +1830,115 @@ fn fixed_groups_reuse_their_image_until_the_scene_or_time_changes() {
     assert_eq!(&px3[at..at + 3], &[255, 0, 0]);
     r.gpu.delete_target(target);
 }
+
+#[test]
+fn morph_follow_and_shake() {
+    use mz_model::content::ShapeContent;
+    use mz_model::{Modifier, PathFollow};
+    let ctx = EglContext::new(Target::Headless).unwrap();
+    let gpu = unsafe { Gpu::new(|n| ctx.get_proc_address(n)) }.unwrap();
+    let mut r = Renderer::new(gpu);
+    let mut doc = Document::new("builtins", 480, 270, FrameRate::FPS_30, 2000, 0, "test");
+    doc.root.background = Color::rgba(0.1, 0.1, 0.13, 1.0);
+    let star = || {
+        let mut params = std::collections::BTreeMap::new();
+        params.insert(
+            "size".to_owned(),
+            Param::Vec2(Track::fixed(Vec2::new(90.0, 90.0))),
+        );
+        Geometry::Parametric {
+            shape: "star".into(),
+            params,
+        }
+    };
+    let circle = || Geometry::Ellipse {
+        size: Track::fixed(Vec2::new(70.0, 70.0)),
+    };
+    // A star becoming a circle, in four steps.
+    let mut els: Vec<Arc<Element>> = (0..4)
+        .map(|i| {
+            Arc::new(shape(
+                "morph",
+                Geometry::Morph {
+                    from: Box::new(star()),
+                    to: Box::new(circle()),
+                    amount: Track::fixed(i as f32 / 3.0),
+                },
+                (70.0 + i as f32 * 110.0, 70.0),
+                Color::rgba(1.0, 0.8, 0.25, 1.0),
+            ))
+        })
+        .collect();
+    // Three arrows riding a circular outline, turned along it.
+    let mut ring = Element::new(
+        "ring",
+        Lifespan::new(0, 2000),
+        Content::Shape(ShapeContent {
+            geometry: Geometry::Ellipse {
+                size: Track::fixed(Vec2::new(150.0, 150.0)),
+            },
+            fill: Fill::None,
+        }),
+    );
+    ring.transform.position = Track::fixed(Vec3::new(140.0, 190.0, 0.0));
+    ring.decorations.stroke = Some(mz_model::paint::Stroke::solid(
+        Color::rgba(0.4, 0.4, 0.5, 1.0),
+        2.0,
+    ));
+    let ring_id = ring.id;
+    els.push(Arc::new(ring));
+    for i in 0..3 {
+        let mut arrow = shape(
+            "arrow",
+            Geometry::Rect {
+                size: Track::fixed(Vec2::new(26.0, 10.0)),
+                radius: Track::fixed(2.0),
+            },
+            (0.0, 0.0),
+            Color::rgba(0.3, 0.7, 1.0, 1.0),
+        );
+        arrow.follow = Some(PathFollow {
+            path: ring_id,
+            progress: Track::fixed(i as f32 / 3.0),
+            orient: true,
+        });
+        els.push(Arc::new(arrow));
+    }
+    // A square under a constant shake (one jolt of it, for the golden).
+    let mut shaken = shape(
+        "shake",
+        Geometry::Rect {
+            size: Track::fixed(Vec2::new(60.0, 60.0)),
+            radius: Track::fixed(0.0),
+        },
+        (360.0, 190.0),
+        Color::rgba(0.9, 0.3, 0.4, 1.0),
+    );
+    shaken.transform.rotation = Track::fixed(0.0).with_modifier(Modifier::Shake {
+        amplitude: Vec4::new(25.0, 0.0, 0.0, 0.0),
+        frequency: 9.0,
+        settle: 0.0,
+        seed: 4,
+    });
+    els.push(Arc::new(shaken));
+    doc.root.elements = els;
+    // 0.3 s in, so the shake has moved.
+    let req = RenderRequest {
+        document: &doc,
+        scene: &doc.root,
+        time: 300.0,
+        output: (480, 270),
+    };
+    let img = Rgba8Image {
+        width: 480,
+        height: 270,
+        pixels: r.render_to_rgba8(&req, &mut Checker).unwrap(),
+    };
+    assert_golden(
+        Path::new(env!("CARGO_MANIFEST_DIR")),
+        "host",
+        "builtins",
+        &img,
+        Tolerance::EXACT_ISH,
+    );
+}

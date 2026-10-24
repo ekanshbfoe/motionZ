@@ -163,6 +163,41 @@ pub struct Ends {
     pub stroke: Path,
 }
 
+/// The point `fraction` (0..1) of the way along a path, measured over all its contours in
+/// order, and the unit tangent there. Closed paths wrap around; open ones stop at their ends.
+pub fn point_along(path: &Path, fraction: f32) -> Option<([f32; 2], [f32; 2])> {
+    let parts: Vec<(Contour, PathMeasurements)> = contours(path)
+        .into_iter()
+        .map(|c| {
+            let m = PathMeasurements::from_path(&c.path, MEASURE_TOLERANCE);
+            (c, m)
+        })
+        .filter(|(_, m)| m.length() > 0.0)
+        .collect();
+    let total: f32 = parts.iter().map(|(_, m)| m.length()).sum();
+    if total <= 0.0 {
+        return None;
+    }
+    let closed = parts.iter().all(|(c, _)| c.closed);
+    let f = if closed {
+        fraction.rem_euclid(1.0)
+    } else {
+        fraction.clamp(0.0, 1.0)
+    };
+    let mut d = f * total;
+    for (i, (c, m)) in parts.iter().enumerate() {
+        let len = m.length();
+        if d <= len || i == parts.len() - 1 {
+            let mut sampler = m.create_sampler(&c.path, SampleType::Distance);
+            let s = sampler.sample(d.min(len));
+            let (p, t) = (s.position(), s.tangent());
+            return Some(([p.x, p.y], [t.x, t.y]));
+        }
+        d -= len;
+    }
+    None
+}
+
 /// Builds `start` and `end` decorations of `size` (path units) at the ends of open contours.
 pub fn line_ends(path: &Path, start: LineEnd, end: LineEnd, size: f32) -> Ends {
     if (start == LineEnd::None && end == LineEnd::None) || size <= 0.0 {
@@ -279,6 +314,26 @@ pub fn length(path: &Path) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn points_along_a_square() {
+        let mut b = Path::builder();
+        b.begin(lyon::math::point(0.0, 0.0));
+        b.line_to(lyon::math::point(100.0, 0.0));
+        b.line_to(lyon::math::point(100.0, 100.0));
+        b.line_to(lyon::math::point(0.0, 100.0));
+        b.close();
+        let sq = b.build();
+        let (p, t) = point_along(&sq, 0.125).unwrap();
+        assert!((p[0] - 50.0).abs() < 1e-3 && p[1].abs() < 1e-3, "{p:?}");
+        assert!((t[0] - 1.0).abs() < 1e-3, "{t:?}");
+        let (p, t) = point_along(&sq, 0.375).unwrap();
+        assert!((p[0] - 100.0).abs() < 1e-3 && (p[1] - 50.0).abs() < 1e-3);
+        assert!((t[1] - 1.0).abs() < 1e-3);
+        // Closed paths wrap.
+        let (p, _) = point_along(&sq, 1.125).unwrap();
+        assert!((p[0] - 50.0).abs() < 1e-3);
+    }
     use lyon::math::{point, Box2D};
 
     fn line(len: f32) -> Path {

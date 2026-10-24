@@ -34,7 +34,35 @@ fn resolve(
     if let Some(w) = out.get(&e.id) {
         return *w;
     }
-    let local = e.transform.sample(e.ctx_at(t));
+    let mut local = e.transform.sample(e.ctx_at(t));
+    // Path-follow: the position is a point on another element's outline, in scene space.
+    if let Some(f) = &e.follow {
+        if let Some(target) = by_id.get(&f.path).filter(|_| !stack.contains(&f.path)) {
+            stack.push(e.id);
+            let tw = resolve(target, by_id, t, out, stack);
+            stack.pop();
+            if let mz_model::content::Content::Shape(sh) = &target.content {
+                let (path, _) = mz_vector::geometry_path(&sh.geometry, target.ctx_at(t));
+                let progress = f.progress.sample(e.ctx_at(t));
+                if let Some((p, d)) = mz_vector::strokeops::point_along(&path, progress) {
+                    let at = tw.matrix.apply(mz_model::Vec2::new(p[0], p[1]));
+                    local.position.x = at.x;
+                    local.position.y = at.y;
+                    if f.orient {
+                        let m = tw.matrix;
+                        let (dx, dy) = (m.a * d[0] + m.c * d[1], m.b * d[0] + m.d * d[1]);
+                        local.rotation += dy.atan2(dx).to_degrees();
+                    }
+                    let w = WorldTransform {
+                        matrix: local.matrix(),
+                        opacity: local.opacity,
+                    };
+                    out.insert(e.id, w);
+                    return w;
+                }
+            }
+        }
+    }
     let mut matrix = local.matrix();
     if let Some(pid) = e.parent {
         if !stack.contains(&pid) {
@@ -67,6 +95,51 @@ mod tests {
         e.transform.position = Track::fixed(Vec3::new(x, y, 0.0));
         e.transform.rotation = Track::fixed(rot);
         e
+    }
+
+    #[test]
+    fn elements_follow_another_elements_outline() {
+        use mz_model::content::{Geometry, ShapeContent};
+        use mz_model::paint::Fill;
+        use mz_model::{Keyframe, PathFollow};
+        // A 100×100 square path centred on (200, 100).
+        let mut path = Element::new(
+            "path",
+            Lifespan::new(0, 1000),
+            Content::Shape(ShapeContent {
+                geometry: Geometry::Rect {
+                    size: Track::fixed(Vec2::new(100.0, 100.0)),
+                    radius: Track::fixed(0.0),
+                },
+                fill: Fill::None,
+            }),
+        );
+        path.transform.position = Track::fixed(Vec3::new(200.0, 100.0, 0.0));
+        let mut rider = null_at(0.0, 0.0, 0.0);
+        rider.follow = Some(PathFollow {
+            path: path.id,
+            progress: Track::keyed(vec![Keyframe::new(0.0, 0.0), Keyframe::new(1.0, 1.0)]),
+            orient: true,
+        });
+        let mut s = Scene::new(400, 200, FrameRate::FPS_30, 1000);
+        let rid = rider.id;
+        s.elements = vec![Arc::new(path), Arc::new(rider)];
+        let at = |t: f64| {
+            let w = world_matrices(&s, t)[&rid].matrix;
+            (w.apply(Vec2::ZERO), w.apply(Vec2::new(1.0, 0.0)))
+        };
+        let (start, _) = at(0.0);
+        let (quarter, ahead) = at(250.0);
+        // A quarter of the way round: the start corner plus one side, heading on round.
+        assert!((start.x - quarter.x).abs() > 50.0 || (start.y - quarter.y).abs() > 50.0);
+        assert!(
+            (quarter.x - 250.0).abs() < 1.0 || (quarter.x - 150.0).abs() < 1.0,
+            "{quarter:?}"
+        );
+        assert!(
+            (ahead.x - quarter.x).abs() < 1e-3 || (ahead.y - quarter.y).abs() < 1e-3,
+            "turned with the path"
+        );
     }
 
     #[test]
