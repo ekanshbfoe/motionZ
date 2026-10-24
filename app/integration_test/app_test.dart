@@ -4,11 +4,13 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:motionz/data/export/export_platform.dart';
 import 'package:motionz/features/preview/preview_demo_page.dart';
 import 'package:motionz/main.dart' as app;
 import 'package:motionz/src/rust/api/compose.dart' as compose;
 import 'package:motionz/src/rust/api/effects.dart' as effects;
 import 'package:motionz/src/rust/api/engine.dart' as engine;
+import 'package:motionz/src/rust/api/export.dart' as exporter;
 import 'package:motionz/src/rust/api/media.dart' as media;
 import 'package:motionz/src/rust/api/perf.dart' as perf;
 import 'package:motionz/src/rust/api/preview.dart' as preview;
@@ -749,6 +751,221 @@ void main() {
         rethrow;
       } finally {
         await Report.write(binding, 'compose', report);
+      }
+    },
+  );
+
+  testWidgets(
+    'every export format, a 4K encode where offered, and resume after a kill',
+    (tester) async {
+      final report = <String, Object?>{};
+      Future<void> settle([int ms = 800]) async {
+        for (var i = 0; i < ms ~/ 100; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+      }
+
+      Future<exporter.ExportStatus> run(
+        Map<String, Object?> o,
+        String path,
+      ) async {
+        exporter.exportStart(optionsJson: jsonEncode(o), outPath: path);
+        final until = DateTime.now().add(const Duration(minutes: 4));
+        while (true) {
+          final s = exporter.exportStatus();
+          if (s.state != 'running' || DateTime.now().isAfter(until)) return s;
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+        }
+      }
+
+      try {
+        await app.start();
+        await settle();
+        await tester.tap(find.byKey(const Key('newProject')));
+        await settle();
+        await tester.tap(find.byKey(const Key('aspect-16:9')));
+        await settle(300);
+        await tester.tap(find.byKey(const Key('createProject')));
+        await settle(2000);
+        preview.previewPause();
+        var view = await projects.editAddShape(kind: 'ellipse', atMs: 0);
+        await projects.editSetProperty(
+          elementId: view.elements.last.id,
+          name: 'position',
+          values: [view.width * 0.8, view.height * 0.5],
+          atMs: 2000,
+          animate: true,
+          gesture: false,
+        );
+        view = await projects.editAddText(text: 'Export', atMs: 0);
+        final encoders = await MethodChannelExportPlatform().encoders();
+        report['encoders'] = [
+          for (final e in encoders)
+            '${e.mime} ${e.name} hw=${e.hardware} ${e.maxWidth}x${e.maxHeight} 10bit=${e.tenBit}',
+        ];
+        bool has(String mime) => encoders.any((e) => e.mime == mime);
+        final dir = await getTemporaryDirectory();
+        const range = {'endMs': 2000};
+        final formats = <String, Map<String, Object?>>{
+          'mp4-avc-720': {
+            'format': 'mp4',
+            'codec': 'avc',
+            'width': 1280,
+            'height': 720,
+          },
+          'mp4-avc-1080': {'format': 'mp4', 'codec': 'avc'},
+          if (has('video/hevc'))
+            'mp4-hevc-1080': {'format': 'mp4', 'codec': 'hevc'},
+          if (encoders.any((e) => e.mime == 'video/hevc' && e.tenBit))
+            'mp4-hevc-10bit': {
+              'format': 'mp4',
+              'codec': 'hevc',
+              'tenBit': true,
+            },
+          if (encoders.any(
+            (e) =>
+                e.mime == 'video/hevc' && e.maxHeight >= 2160 ||
+                e.maxWidth >= 3840 && e.mime == 'video/hevc',
+          ))
+            'mp4-hevc-2160': {
+              'format': 'mp4',
+              'codec': 'hevc',
+              'width': 3840,
+              'height': 2160,
+            },
+          'mov-avc': {'format': 'mov', 'codec': 'avc'},
+          'mkv-avc': {'format': 'mkv', 'codec': 'avc'},
+          if (has('video/x-vnd.on2.vp9'))
+            'webm-vp9': {
+              'format': 'webm',
+              'codec': 'vp9',
+              'width': 1280,
+              'height': 720,
+            },
+          if (has('video/x-vnd.on2.vp9'))
+            'webm-vp9-alpha': {
+              'format': 'webm',
+              'codec': 'vp9',
+              'transparent': true,
+              'width': 640,
+              'height': 360,
+            },
+          if (has('video/av01'))
+            'webm-av1': {
+              'format': 'webm',
+              'codec': 'av1',
+              'width': 1280,
+              'height': 720,
+            },
+          'gif': {'format': 'gif', 'width': 480, 'height': 270, 'fps': 15},
+          'webp': {'format': 'webp', 'width': 320, 'height': 180, 'fps': 10},
+          'png-frames': {
+            'format': 'pngSequence',
+            'width': 320,
+            'height': 180,
+            'fps': 10,
+            'transparent': true,
+          },
+          'png': {'format': 'png', 'atMs': 1000},
+          'jpeg': {'format': 'jpeg', 'atMs': 1000},
+          'aac': {'format': 'aac'},
+          'flac': {'format': 'flac'},
+          'wav': {'format': 'wav'},
+        };
+        final failures = <String>[];
+        final results = <String, Object?>{};
+        for (final MapEntry(key: name, value: o) in formats.entries) {
+          final est = exporter.exportEstimate(
+            optionsJson: jsonEncode({...o, ...range}),
+          );
+          final path = '${dir.path}/dev-$name.${est.extension_}';
+          final s = await run({...o, ...range}, path);
+          final f = File(path);
+          final bytes = f.existsSync() ? f.lengthSync() : 0;
+          results[name] = {
+            'state': s.state,
+            'error': s.error,
+            'bytes': bytes,
+            'ms': s.summary?.elapsedMs.toInt(),
+            'encoder': s.summary?.encoder,
+            'notes': s.summary?.mediaErrors,
+          };
+          if (s.state != 'done' || bytes == 0) {
+            failures.add('$name: ${s.state} ${s.error}');
+          }
+          // Video files must decode back on the device.
+          if (s.state == 'done' &&
+              ['mp4', 'mkv', 'webm'].contains(est.extension_)) {
+            try {
+              final frames = await media.decodeFramesRgba(
+                path: path,
+                timesMs: [100, 1500],
+                width: 64,
+                height: 36,
+              );
+              if (frames.length != 2) {
+                failures.add('$name: decoded ${frames.length} frames');
+              }
+            } catch (e) {
+              failures.add('$name: decode $e');
+            }
+          }
+          if (f.existsSync()) f.deleteSync();
+        }
+        report['formats'] = results;
+
+        // Kill an export part way, then start the same one again: it resumes from the journal.
+        final o = {'format': 'mp4', 'codec': 'avc', 'endMs': 3000};
+        final path = '${dir.path}/dev-resume.mp4';
+        exporter.exportDebugKillAfter(frames: 50);
+        final killed = await run(o, path);
+        final journal = File('$path.mzj');
+        report['killed'] = {
+          'state': killed.state,
+          'done': killed.done,
+          'journal': journal.existsSync() ? journal.lengthSync() : 0,
+        };
+        expect(
+          journal.existsSync(),
+          isTrue,
+          reason: 'a killed export keeps its journal',
+        );
+        exporter.exportStart(optionsJson: jsonEncode(o), outPath: path);
+        var resumedFrom = 0;
+        while (exporter.exportStatus().state == 'running') {
+          final d = exporter.exportStatus().done;
+          if (resumedFrom == 0 && d > 0) resumedFrom = d;
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+        }
+        final resumed = exporter.exportStatus();
+        report['resumed'] = {
+          'state': resumed.state,
+          'from': resumedFrom,
+          'total': resumed.total,
+          'error': resumed.error,
+        };
+        expect(resumed.state, 'done');
+        expect(
+          resumedFrom,
+          greaterThan(1),
+          reason: 'started from a key frame, not frame 0',
+        );
+        expect(journal.existsSync(), isFalse);
+        final frames = await media.decodeFramesRgba(
+          path: path,
+          timesMs: [0, 1500, 2900],
+          width: 64,
+          height: 36,
+        );
+        expect(frames, hasLength(3));
+        File(path).deleteSync();
+        report['failures'] = failures;
+        expect(failures, isEmpty);
+      } catch (err) {
+        report['error'] = err.toString();
+        rethrow;
+      } finally {
+        await Report.write(binding, 'export', report);
       }
     },
   );
