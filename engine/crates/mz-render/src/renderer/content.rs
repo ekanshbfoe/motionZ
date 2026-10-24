@@ -254,38 +254,7 @@ impl Renderer {
     /// Element-local bounds of everything the element draws (fill, stroke and line ends), or
     /// `None` when it draws nothing.
     pub(super) fn local_bounds(&self, el: &Element, ctx: EvalCtx) -> Option<[f32; 4]> {
-        let base = match &el.content {
-            Content::Text(t) => {
-                let face = self.fonts.resolve(&t.style.font)?;
-                let l = mz_text::layout(&self.fonts, face, &t.text, text_params(t, ctx));
-                [
-                    -l.width / 2.0,
-                    -l.height / 2.0,
-                    l.width / 2.0,
-                    l.height / 2.0,
-                ]
-            }
-            Content::Shape(s) => {
-                mz_vector::path_bounds(&mz_vector::geometry_path(&s.geometry, ctx).0)?
-            }
-            Content::Media(m) => [
-                -m.size.x / 2.0,
-                -m.size.y / 2.0,
-                m.size.x / 2.0,
-                m.size.y / 2.0,
-            ],
-            Content::Drawing(d) => mz_vector::brush::strokes_bounds(&d.strokes)?,
-            Content::Group(g) => {
-                let (w, h) = (g.scene.width as f32, g.scene.height as f32);
-                [-w / 2.0, -h / 2.0, w / 2.0, h / 2.0]
-            }
-            _ => return None,
-        };
-        let pad = el.decorations.stroke.as_ref().map_or(0.0, |st| {
-            // Miter joins reach up to half the miter limit times the width; line ends scale too.
-            st.width.sample(ctx).abs() * (2.0 + st.end_scale)
-        });
-        Some([base[0] - pad, base[1] - pad, base[2] + pad, base[3] + pad])
+        local_bounds(&self.fonts, el, ctx)
     }
 
     /// Turns a fill into GPU paint for a mesh whose local bounds are `bounds`
@@ -793,5 +762,95 @@ mod tests {
         let t = fit_uv(b, Vec2::new(10.0, 10.0), Fit::Fit);
         assert_eq!(apply(t, 0.0, -25.0), (0.5, 0.0));
         assert!(apply(t, -50.0, 0.0).0 < 0.0);
+    }
+}
+
+/// Element-local bounds of everything `el` draws (fill, stroke and line ends), or `None` when it
+/// draws nothing.
+pub fn local_bounds(fonts: &mz_text::FontStore, el: &Element, ctx: EvalCtx) -> Option<[f32; 4]> {
+    let base = match &el.content {
+        Content::Text(t) => {
+            let face = fonts.resolve(&t.style.font)?;
+            let l = mz_text::layout(fonts, face, &t.text, text_params(t, ctx));
+            [
+                -l.width / 2.0,
+                -l.height / 2.0,
+                l.width / 2.0,
+                l.height / 2.0,
+            ]
+        }
+        Content::Shape(s) => mz_vector::path_bounds(&mz_vector::geometry_path(&s.geometry, ctx).0)?,
+        Content::Media(m) => [
+            -m.size.x / 2.0,
+            -m.size.y / 2.0,
+            m.size.x / 2.0,
+            m.size.y / 2.0,
+        ],
+        Content::Drawing(d) => mz_vector::brush::strokes_bounds(&d.strokes)?,
+        Content::Group(g) => {
+            let (w, h) = (g.scene.width as f32, g.scene.height as f32);
+            [-w / 2.0, -h / 2.0, w / 2.0, h / 2.0]
+        }
+        _ => return None,
+    };
+    let pad = el.decorations.stroke.as_ref().map_or(0.0, |st| {
+        // Miter joins reach up to half the miter limit times the width; line ends scale too.
+        st.width.sample(ctx).abs() * (2.0 + st.end_scale)
+    });
+    Some([base[0] - pad, base[1] - pad, base[2] + pad, base[3] + pad])
+}
+
+/// The four corners (scene pixels, clockwise from top-left) of a top-level element's bounds at
+/// time `t`, for a selection frame on the canvas. `None` for elements that draw nothing.
+pub fn element_outline(
+    fonts: &mz_text::FontStore,
+    scene: &mz_model::Scene,
+    id: mz_model::Id,
+    t: f64,
+) -> Option<[mz_model::Vec2; 4]> {
+    let el = scene.get(id)?;
+    let b = local_bounds(fonts, el, el.ctx_at(t))?;
+    let m = crate::world_matrices(scene, t).get(&id)?.matrix;
+    Some(
+        [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]]
+            .map(|[x, y]| m.apply(mz_model::Vec2::new(x, y))),
+    )
+}
+
+#[cfg(test)]
+mod outline_tests {
+    use super::*;
+    use mz_model::content::{Geometry, ShapeContent};
+    use mz_model::{Track, Vec2, Vec3};
+    use mz_time::Lifespan;
+
+    #[test]
+    fn outlines_follow_the_transform() {
+        let mut scene = mz_model::Scene::new(1000, 1000, mz_time::FrameRate::FPS_30, 1000);
+        let mut el = Element::new(
+            "box",
+            Lifespan::new(0, 1000),
+            Content::Shape(ShapeContent {
+                geometry: Geometry::Rect {
+                    size: Track::fixed(Vec2::new(200.0, 100.0)),
+                    radius: Track::fixed(0.0),
+                },
+                fill: mz_model::paint::Fill::solid(mz_model::Color::WHITE),
+            }),
+        );
+        el.transform.position = Track::fixed(Vec3::new(500.0, 400.0, 0.0));
+        el.transform.rotation = Track::fixed(90.0);
+        let id = el.id;
+        scene.elements.push(std::sync::Arc::new(el));
+        let fonts = mz_text::FontStore::with_bundled();
+        let q = element_outline(&fonts, &scene, id, 0.0).unwrap();
+        // 200×100 turned a quarter: 100 wide, 200 tall around (500, 400).
+        let xs: Vec<f32> = q.iter().map(|p| p.x.round()).collect();
+        let ys: Vec<f32> = q.iter().map(|p| p.y.round()).collect();
+        assert_eq!(xs.iter().cloned().fold(f32::MAX, f32::min), 450.0);
+        assert_eq!(xs.iter().cloned().fold(f32::MIN, f32::max), 550.0);
+        assert_eq!(ys.iter().cloned().fold(f32::MAX, f32::min), 300.0);
+        assert_eq!(ys.iter().cloned().fold(f32::MIN, f32::max), 500.0);
+        assert!(element_outline(&fonts, &scene, mz_model::Id::new(), 0.0).is_none());
     }
 }

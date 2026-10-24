@@ -99,7 +99,7 @@ pub struct Renderer {
 }
 
 mod camera;
-mod content;
+pub(crate) mod content;
 mod effects;
 mod layers;
 

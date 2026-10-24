@@ -506,6 +506,20 @@ pub fn project_thumbnail(project_id: String, max_side: u32) -> Result<String> {
     Ok(out.to_string_lossy().into_owned())
 }
 
+/// The selected layer's frame on the canvas: four corners in scene pixels (x, y pairs,
+/// clockwise from top-left) at `at_ms`, or `None` for layers that draw nothing (cameras, nulls).
+#[flutter_rust_bridge::frb(sync)]
+pub fn project_element_outline(element_id: String, at_ms: f64) -> Result<Option<Vec<f32>>> {
+    let id = id(&element_id)?;
+    with_session(|s, _| {
+        let fonts = crate::fonts_state::current();
+        Ok(
+            mz_render::element_outline(&fonts, &s.document().root, id, at_ms)
+                .map(|q| q.iter().flat_map(|p| [p.x, p.y]).collect()),
+        )
+    })
+}
+
 /// Inserts a copy of an element project at `at_ms` as one nested layer (ADR-0020).
 pub fn edit_insert_element(element_id: String, at_ms: i64) -> Result<ProjectView> {
     let element = with(|st| Ok(st.store.open(&element_id)?.0))?;
@@ -937,6 +951,37 @@ pub(crate) mod tests {
 
     /// The project API is process-global: tests that open projects take turns.
     pub(crate) static SERIAL: Mutex<()> = Mutex::new(());
+
+    #[test]
+    fn outlines_of_selected_layers() {
+        let _serial = SERIAL.lock().unwrap_or_else(|p| p.into_inner());
+        let root = std::env::temp_dir().join(format!("mz-ffi-outline-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        projects_init(
+            root.join("users/local").to_string_lossy().into(),
+            root.join("cache").to_string_lossy().into(),
+            "dev".into(),
+        )
+        .unwrap();
+        let pid =
+            projects_create("O".into(), 1000, 1000, 30.0, 2000, 0xff, "project".into()).unwrap();
+        project_open(pid, 8).unwrap();
+        let v = edit_add_shape("rectangle".into(), 0).unwrap();
+        let q = project_element_outline(v.elements[0].id.clone(), 0.0)
+            .unwrap()
+            .unwrap();
+        assert_eq!(q.len(), 8);
+        // Centred on the canvas.
+        let cx = (q[0] + q[4]) / 2.0;
+        assert!((cx - 500.0).abs() < 1.0, "{q:?}");
+        let v = crate::api::compose::edit_add_null(0).unwrap();
+        let null = v.elements.iter().find(|e| e.kind == "null").unwrap();
+        assert!(project_element_outline(null.id.clone(), 0.0)
+            .unwrap()
+            .is_none());
+        project_close().unwrap();
+        let _ = std::fs::remove_dir_all(&root);
+    }
 
     #[test]
     fn library_groups_kinds_and_elements() {

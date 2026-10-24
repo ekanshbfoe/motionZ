@@ -107,6 +107,9 @@ abstract interface class EditorBackend {
   void endGesture();
   rust.ElementProps props(String id, int atMs);
 
+  /// The layer's frame on the canvas (scene px, x/y pairs clockwise from top-left), or null.
+  List<double>? outline(String id, double atMs);
+
   /// The layer's style in document JSON (fill, stroke, decorations, font, geometry).
   Map<String, Object?> style(String id);
   Future<rust.ProjectView> setStyle(
@@ -397,6 +400,10 @@ class EngineBackend implements EditorBackend {
   @override
   rust.ElementProps props(String id, int atMs) =>
       rust.projectElementProps(elementId: id, atMs: atMs);
+
+  @override
+  List<double>? outline(String id, double atMs) =>
+      rust.projectElementOutline(elementId: id, atMs: atMs)?.toList();
 
   @override
   Map<String, Object?> style(String id) =>

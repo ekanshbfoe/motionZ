@@ -408,6 +408,23 @@ class FakeBackend implements EditorBackend {
   @override
   void endGesture() => calls.add('endGesture');
 
+  /// A 200×200 box around the layer's position (nothing for cameras and nulls).
+  @override
+  List<double>? outline(String id, double atMs) {
+    final e = p.elements.firstWhere((x) => x.id == id);
+    if (e.kind == 'camera' || e.kind == 'null') return null;
+    return [
+      e.x - 100,
+      e.y - 100,
+      e.x + 100,
+      e.y - 100,
+      e.x + 100,
+      e.y + 100,
+      e.x - 100,
+      e.y + 100,
+    ];
+  }
+
   @override
   ElementProps props(String id, int atMs) {
     final e = p.elements.firstWhere((e) => e.id == id);

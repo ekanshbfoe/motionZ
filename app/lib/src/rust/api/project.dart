@@ -132,6 +132,16 @@ Future<String> projectThumbnail({
   maxSide: maxSide,
 );
 
+/// The selected layer's frame on the canvas: four corners in scene pixels (x, y pairs,
+/// clockwise from top-left) at `at_ms`, or `None` for layers that draw nothing (cameras, nulls).
+Float32List? projectElementOutline({
+  required String elementId,
+  required double atMs,
+}) => RustLib.instance.api.crateApiProjectProjectElementOutline(
+  elementId: elementId,
+  atMs: atMs,
+);
+
 /// Inserts a copy of an element project at `at_ms` as one nested layer (ADR-0020).
 Future<ProjectView> editInsertElement({
   required String elementId,
