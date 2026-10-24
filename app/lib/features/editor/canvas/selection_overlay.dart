@@ -235,7 +235,7 @@ class _Frame extends CustomPainter {
   final double? guideX;
   final double? guideY;
 
-  static const guide = Color(0xFF22D3EE);
+  static const guide = MzColors.guide;
 
   @override
   void paint(Canvas canvas, Size size) {

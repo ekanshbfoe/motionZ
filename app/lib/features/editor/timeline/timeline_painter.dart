@@ -46,7 +46,7 @@ class TimelinePainter extends CustomPainter {
     if (endX < size.width) {
       canvas.drawRect(
         Rect.fromLTRB(math.max(endX, 0), 0, size.width, size.height),
-        Paint()..color = const Color(0x55000000),
+        Paint()..color = MzColors.shade,
       );
     }
     _ruler(canvas, size);
@@ -159,7 +159,7 @@ class TimelinePainter extends CustomPainter {
       text: TextSpan(
         text: name,
         style: const TextStyle(
-          color: Colors.white,
+          color: MzColors.onImage,
           fontSize: 11,
           fontWeight: FontWeight.w600,
         ),

@@ -483,7 +483,7 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
                     Expanded(
                       flex: 5,
                       child: Container(
-                        color: Colors.black,
+                        color: MzColors.stage,
                         alignment: Alignment.center,
                         padding: const EdgeInsets.all(MzSpace.s),
                         child: AspectRatio(

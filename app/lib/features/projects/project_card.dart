@@ -34,14 +34,14 @@ class ProjectCover extends StatelessWidget {
     Widget chip(String t) => Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
       decoration: BoxDecoration(
-        color: const Color(0xBF0B0A09),
+        color: MzColors.scrim,
         borderRadius: const BorderRadius.all(Radius.circular(6)),
       ),
       child: Text(
         t,
         style: MzType.body(
           size: 10,
-          color: const Color(0xFFF4EFE9),
+          color: MzColors.onImage,
           weight: FontWeight.w800,
         ),
       ),

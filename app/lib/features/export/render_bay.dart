@@ -194,14 +194,14 @@ class _Badge extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
     decoration: const BoxDecoration(
-      color: Color(0xBF0B0A09),
+      color: MzColors.scrim,
       borderRadius: BorderRadius.all(Radius.circular(6)),
     ),
     child: Text(
       text,
       style: MzType.body(
         size: 10,
-        color: const Color(0xFFF4EFE9),
+        color: MzColors.onImage,
         weight: FontWeight.w800,
       ),
     ),

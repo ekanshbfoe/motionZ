@@ -183,7 +183,7 @@ class _NavBar extends StatelessWidget {
             borderRadius: const BorderRadius.all(Radius.circular(24)),
             boxShadow: const [
               BoxShadow(
-                color: Color(0x40000000),
+                color: MzColors.shadow,
                 blurRadius: 30,
                 offset: Offset(0, 10),
               ),

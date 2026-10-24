@@ -132,6 +132,22 @@ abstract final class MzColors {
   /// The timeline's playhead.
   static const playhead = Color(0xFFF4EFE9);
 
+  /// Dark veil over pictures, for labels drawn on top of them.
+  static const scrim = Color(0xBF0B0A09);
+  static const scrimClear = Color(0x000B0A09);
+  static const scrimDeep = Color(0xD90B0A09);
+
+  /// Text and icons on pictures and scrims, in either theme.
+  static const onImage = Color(0xFFF4EFE9);
+
+  /// Drop shadows and the area behind the canvas.
+  static const shadow = Color(0x40000000);
+  static const shade = Color(0x55000000);
+  static const stage = Color(0xFF000000);
+
+  /// Snap guides on the canvas.
+  static const guide = Color(0xFF22D3EE);
+
   /// Timeline clip colours by element kind. Text is gold, so orange on the timeline always
   /// means "selected".
   static Color clip(String kind) => switch (kind) {

@@ -221,7 +221,7 @@ class _EffectBrowserState extends State<EffectBrowser> {
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
-                    colors: [Color(0x000B0A09), Color(0xD90B0A09)],
+                    colors: [MzColors.scrimClear, MzColors.scrimDeep],
                   ),
                 ),
               ),
@@ -234,17 +234,14 @@ class _EffectBrowserState extends State<EffectBrowser> {
                     Expanded(
                       child: Text(
                         cat.toUpperCase(),
-                        style: MzType.display(
-                          16,
-                          color: const Color(0xFFF4EFE9),
-                        ),
+                        style: MzType.display(16, color: MzColors.onImage),
                       ),
                     ),
                     Text(
                       '${inCat.length}',
                       style: MzType.body(
                         size: 12,
-                        color: const Color(0xFFF4EFE9),
+                        color: MzColors.onImage,
                         weight: FontWeight.w800,
                       ),
                     ),
