@@ -264,13 +264,7 @@ impl Session {
 
     /// Where a media item's file lives on this device.
     pub fn media_path(&self, id: Id) -> Option<std::path::PathBuf> {
-        let m = self.document().media.get(&id)?;
-        let ext = Path::new(&m.name)
-            .extension()
-            .and_then(|e| e.to_str())
-            .unwrap_or("bin")
-            .to_ascii_lowercase();
-        Some(self.store.media_dir().join(format!("{}.{ext}", m.sha256)))
+        Some(self.store.media_path(self.document().media.get(&id)?))
     }
 
     // ------------------------------------------------------------- adding layers

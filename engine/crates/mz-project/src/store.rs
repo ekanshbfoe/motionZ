@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use mz_format::fsio::{atomic_write, clean_stale_temps, load_project, save_project};
-use mz_model::{Color, Document, Id};
+use mz_model::{Color, Document, Id, MediaItem};
 use mz_time::{FrameRate, Ms};
 
 /// Listing entry, stored next to each project so the home screen never parses whole documents.
@@ -200,6 +200,45 @@ impl ProjectStore {
         Ok(doc)
     }
 
+    /// Where a media item's file lives: `media/<sha256>.<ext>`.
+    pub fn media_path(&self, m: &MediaItem) -> PathBuf {
+        let ext = Path::new(&m.name)
+            .extension()
+            .and_then(|e| e.to_str())
+            .unwrap_or("bin")
+            .to_ascii_lowercase();
+        self.media_dir().join(format!("{}.{ext}", m.sha256))
+    }
+
+    /// Writes project `id` with the media it uses as an `.mzp` package at `out`.
+    pub fn export_package(&self, id: &str, out: &Path) -> Result<(), StoreError> {
+        let (doc, _) = self.open(id)?;
+        let file = std::io::BufWriter::new(fs::File::create(out)?);
+        mz_format::package::write_package(&doc, file, |m| {
+            let p = self.media_path(m);
+            p.exists().then_some(p)
+        })?;
+        Ok(())
+    }
+
+    /// Imports an `.mzp` package: its media joins this store's (deduplicated by hash) and the
+    /// project gets a new id, so importing the same package twice gives two projects.
+    pub fn import_package(&self, path: &Path, now_ms: i64) -> Result<Document, StoreError> {
+        fs::create_dir_all(self.media_dir())?;
+        let imported = mz_format::package::read_package(
+            std::io::BufReader::new(fs::File::open(path)?),
+            &self.media_dir(),
+        )?;
+        let mut doc = imported.document;
+        doc.header.id = Id::new();
+        doc.header.created_at = now_ms;
+        doc.header.modified_at = now_ms;
+        doc.header.revision = 0;
+        doc.header.device_id = self.device_id.clone();
+        self.save(&doc)?;
+        Ok(doc)
+    }
+
     pub fn rename(&self, id: &str, title: &str, now_ms: i64) -> Result<(), StoreError> {
         let (mut doc, _) = self.open(id)?;
         doc.header.title = title.to_owned();
@@ -262,5 +301,64 @@ mod tests {
             "dev-1"
         );
         fs::remove_dir_all(s.root()).unwrap();
+    }
+
+    #[test]
+    fn packages_carry_media_and_import_as_new_projects() {
+        let a = temp_store("pkg-a");
+        let mut doc = a.create(&new("Trip"), 100).unwrap();
+        fs::create_dir_all(a.media_dir()).unwrap();
+        let src = a.root().join("clip.png");
+        fs::write(&src, b"not really a png, but bytes all the same").unwrap();
+        let sha = mz_format::package::sha256_file(&src).unwrap();
+        let item = MediaItem {
+            id: Id::new(),
+            kind: mz_model::MediaKind::Image,
+            sha256: sha.clone(),
+            name: "clip.png".into(),
+            mime: "image/png".into(),
+            byte_len: 41,
+            width: Some(2),
+            height: Some(2),
+            rotation: 0,
+            duration_ms: None,
+            frame_rate: None,
+            has_audio: false,
+            hdr: false,
+        };
+        fs::copy(&src, a.media_path(&item)).unwrap();
+        doc.media.insert(item.id, item.clone());
+        // Packages carry the media elements use.
+        let clip = mz_model::Element::new(
+            "clip",
+            mz_time::Lifespan::new(0, 1000),
+            mz_model::content::Content::Media(mz_model::content::MediaContent {
+                media: item.id,
+                size: mz_model::Vec2::new(2.0, 2.0),
+                fit: mz_model::paint::Fit::Fill,
+                timing: Default::default(),
+                volume: mz_model::Track::fixed(1.0),
+                muted: false,
+            }),
+        );
+        doc.root.elements.push(std::sync::Arc::new(clip));
+        a.save(&doc).unwrap();
+        let pkg = a.root().join("trip.mzp");
+        a.export_package(&doc.header.id.to_string(), &pkg).unwrap();
+
+        let b = temp_store("pkg-b");
+        let imported = b.import_package(&pkg, 500).unwrap();
+        assert_ne!(imported.header.id, doc.header.id);
+        assert_eq!(imported.header.title, "Trip");
+        assert_eq!(imported.media[&item.id].sha256, sha);
+        assert_eq!(
+            fs::read(b.media_path(&item)).unwrap(),
+            b"not really a png, but bytes all the same"
+        );
+        assert_eq!(b.list().len(), 1);
+        let again = b.import_package(&pkg, 600).unwrap();
+        assert_ne!(again.header.id, imported.header.id);
+        fs::remove_dir_all(a.root()).unwrap();
+        fs::remove_dir_all(b.root()).unwrap();
     }
 }
