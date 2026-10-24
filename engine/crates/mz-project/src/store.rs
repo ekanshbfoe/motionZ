@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use mz_format::fsio::{atomic_write, clean_stale_temps, load_project, save_project};
-use mz_model::{Color, Document, Id, MediaItem};
+use mz_model::{Color, Document, Id, MediaItem, ProjectKind};
 use mz_time::{FrameRate, Ms};
 
 /// Listing entry, stored next to each project so the home screen never parses whole documents.
@@ -19,6 +19,17 @@ pub struct ProjectSummary {
     pub modified_at: i64,
     pub revision: u64,
     pub elements: usize,
+    #[serde(default)]
+    pub kind: ProjectKind,
+    /// When the project was last opened in the editor (epoch ms; 0 = never).
+    #[serde(default)]
+    pub opened_at: i64,
+    /// The document plus the media it uses, in bytes.
+    #[serde(default)]
+    pub bytes: u64,
+    /// The project's group in the library index; filled in by [`ProjectStore::list`].
+    #[serde(default, skip_serializing)]
+    pub group: Option<String>,
 }
 
 impl ProjectSummary {
@@ -33,6 +44,10 @@ impl ProjectSummary {
             modified_at: doc.header.modified_at,
             revision: doc.header.revision,
             elements: doc.root.elements.len(),
+            kind: doc.header.kind,
+            opened_at: 0,
+            bytes: 0,
+            group: None,
         }
     }
 }
@@ -141,11 +156,38 @@ impl ProjectStore {
     /// Saves the document and its listing summary atomically.
     pub fn save(&self, doc: &Document) -> Result<(), StoreError> {
         let id = doc.header.id.to_string();
-        save_project(&self.document_path(&id), doc)?;
-        let summary =
-            serde_json::to_vec_pretty(&ProjectSummary::of(doc)).expect("summary serialises");
-        atomic_write(&self.summary_path(&id), &summary)?;
+        let path = self.document_path(&id);
+        save_project(&path, doc)?;
+        let mut summary = ProjectSummary::of(doc);
+        summary.opened_at = self.read_summary(&id).map_or(0, |s| s.opened_at);
+        let media: u64 = doc
+            .referenced_media()
+            .iter()
+            .filter_map(|m| doc.media.get(m))
+            .map(|m| m.byte_len)
+            .sum();
+        summary.bytes = fs::metadata(&path).map_or(0, |m| m.len()) + media;
+        self.write_summary(&id, &summary)
+    }
+
+    fn read_summary(&self, id: &str) -> Option<ProjectSummary> {
+        serde_json::from_slice(&fs::read(self.summary_path(id)).ok()?).ok()
+    }
+
+    fn write_summary(&self, id: &str, summary: &ProjectSummary) -> Result<(), StoreError> {
+        let bytes = serde_json::to_vec_pretty(summary).expect("summary serialises");
+        atomic_write(&self.summary_path(id), &bytes)?;
         Ok(())
+    }
+
+    /// Records that the project was opened in the editor. Only the summary changes: opening is
+    /// not an edit, so the revision stays (ADR-0020).
+    pub fn mark_opened(&self, id: &str, now_ms: i64) -> Result<(), StoreError> {
+        let mut summary = self
+            .read_summary(id)
+            .ok_or_else(|| StoreError::NotFound(id.to_owned()))?;
+        summary.opened_at = now_ms;
+        self.write_summary(id, &summary)
     }
 
     pub fn open(&self, id: &str) -> Result<(Document, bool), StoreError> {
@@ -164,12 +206,12 @@ impl ProjectStore {
         };
         let mut out: Vec<ProjectSummary> = dir
             .flatten()
-            .filter_map(|e| {
-                let id = e.file_name().to_string_lossy().into_owned();
-                let bytes = fs::read(self.summary_path(&id)).ok()?;
-                serde_json::from_slice(&bytes).ok()
-            })
+            .filter_map(|e| self.read_summary(&e.file_name().to_string_lossy()))
             .collect();
+        let lib = self.library();
+        for p in &mut out {
+            p.group = lib.group_of(&p.id).map(str::to_owned);
+        }
         out.sort_by(|a, b| {
             b.modified_at
                 .cmp(&a.modified_at)
@@ -304,6 +346,45 @@ pub(crate) mod tests {
             s.open(&c.header.id.to_string()).unwrap().0.header.device_id,
             "dev-1"
         );
+        fs::remove_dir_all(s.root()).unwrap();
+    }
+
+    #[test]
+    fn summaries_carry_kind_size_group_and_opened_time() {
+        let s = temp_store("summary");
+        let doc = s.create(&new("A"), 100).unwrap();
+        let id = doc.header.id.to_string();
+        let p = &s.list()[0];
+        assert_eq!(
+            (p.kind, p.opened_at, p.group.as_deref()),
+            (ProjectKind::Project, 0, None)
+        );
+        assert!(p.bytes > 0, "the document itself counts");
+
+        s.mark_opened(&id, 500).unwrap();
+        let (mut doc, _) = s.open(&id).unwrap();
+        assert_eq!(s.list()[0].opened_at, 500);
+        assert_eq!(doc.header.revision, 0, "opening is not an edit");
+
+        // Saving keeps the opened time; the kind follows the document.
+        doc.header.kind = ProjectKind::Element;
+        s.save(&doc).unwrap();
+        let g = s.create_group("G", 1).unwrap();
+        s.assign_group(&id, Some(&g.id)).unwrap();
+        let p = &s.list()[0];
+        assert_eq!((p.kind, p.opened_at), (ProjectKind::Element, 500));
+        assert_eq!(p.group.as_deref(), Some(g.id.as_str()));
+        // Summaries written before these fields existed still list.
+        fs::write(
+            s.project_dir(&id).join("summary.json"),
+            br#"{"id":"x","title":"Old","width":1,"height":1,"fps":30.0,"duration_ms":1,"modified_at":1,"revision":0,"elements":0}"#,
+        )
+        .unwrap();
+        assert_eq!(s.list()[0].title, "Old");
+        assert!(matches!(
+            s.mark_opened("ghost", 1),
+            Err(StoreError::NotFound(_))
+        ));
         fs::remove_dir_all(s.root()).unwrap();
     }
 
