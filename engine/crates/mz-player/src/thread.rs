@@ -699,14 +699,17 @@ mod tests {
         k.preview_scale = 0.5;
         p.set_policy(k).unwrap();
         p.play().unwrap();
-        std::thread::sleep(Duration::from_millis(300));
+        // Upscaled output still fills the frame. Probing also waits for the first frame, which a
+        // loaded host can take well over a fixed sleep to produce.
+        assert_eq!(p.probe(32, 18, Duration::from_secs(2)).unwrap()[3], 255);
         let s = p.stats();
         assert_eq!(s.preview_scale, 0.5, "{s:?}");
         assert!(s.scale_changes >= 1);
-        // Upscaled output still fills the frame.
-        assert_eq!(p.probe(32, 18, Duration::from_secs(2)).unwrap()[3], 255);
         p.pause().unwrap();
-        std::thread::sleep(Duration::from_millis(150));
+        let deadline = std::time::Instant::now() + Duration::from_secs(2);
+        while p.stats().preview_scale != 1.0 && std::time::Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(10));
+        }
         assert_eq!(p.stats().preview_scale, 1.0);
     }
 }
