@@ -1,1 +1,2 @@
-{"devices": [{"model": "a10", "version": "29"}, {"model": "SC-51E", "version": "36"}], "matrix": "physical-pair", "note": "P9 rendering on Adreno and Mali", "priority": 8, "queued": "2026-10-24"}
+{"devices": [{"model": "MediumPhone.arm", "version": "26"}, {"model": "MediumPhone.arm", "version": "35"}], "matrix": "smoke", "note": "P10 effects, blend modes, adjustment layers", "priority": 0, "queued": "2026-10-24"}
+{"devices": [{"model": "a10", "version": "29"}, {"model": "RMX3231", "version": "30"}, {"model": "SC-51E", "version": "36"}], "matrix": "gpu-spread", "note": "P10 gate: effects on Mali, Adreno, PowerVR", "priority": 7, "queued": "2026-10-24"}
