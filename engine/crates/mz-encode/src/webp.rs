@@ -1,20 +1,16 @@
 //! Animated WebP: lossless frames (VP8L from `image-webp`) in a hand-written extended RIFF
-//! container (VP8X + ANIM + ANMF), with millisecond durations that keep the exact running time.
+//! container (VP8X + ANIM + ANMF) streamed to the output, with millisecond durations that keep
+//! the exact running time.
 
-use std::io::Write;
+use std::io::{Seek, SeekFrom, Write};
 
 use crate::{err, frame_end, EncodeError, Frame};
 
-pub struct WebpWriter<W: Write> {
+pub struct WebpWriter<W: Write + Seek> {
     out: W,
     width: u32,
     height: u32,
     fps: f64,
-    /// `0` loops forever.
-    loops: u16,
-    frames: Vec<Vec<u8>>,
-    durations: Vec<u32>,
-    alpha: bool,
     pushed: u64,
     written_ms: u64,
 }
@@ -50,22 +46,34 @@ fn vp8l_chunk(file: &[u8]) -> Result<Vec<u8>, EncodeError> {
     Err(EncodeError("encoder produced no VP8L chunk".into()))
 }
 
-impl<W: Write> WebpWriter<W> {
-    /// Frames are buffered compressed and written on [`finish`](Self::finish) (the header needs
-    /// the alpha flag of every frame).
-    pub fn new(out: W, width: u32, height: u32, fps: f64, loops: u16) -> Result<Self, EncodeError> {
+impl<W: Write + Seek> WebpWriter<W> {
+    /// Frames stream straight to `out`; `alpha` sets the canvas's alpha flag (the frames carry
+    /// their own alpha either way). `loops` 0 = forever.
+    pub fn new(
+        mut out: W,
+        width: u32,
+        height: u32,
+        fps: f64,
+        loops: u16,
+        alpha: bool,
+    ) -> Result<Self, EncodeError> {
         if width == 0 || height == 0 || width > 1 << 14 || height > 1 << 14 {
             return Err(EncodeError("WebP frames are 1..16384 px".into()));
         }
+        out.write_all(b"RIFF\0\0\0\0WEBP")?;
+        let flags: u8 = 0x02 | if alpha { 0x10 } else { 0 };
+        let mut vp8x = vec![flags, 0, 0, 0];
+        vp8x.extend_from_slice(&u24(width - 1));
+        vp8x.extend_from_slice(&u24(height - 1));
+        out.write_all(&chunk(b"VP8X", &vp8x))?;
+        let mut anim = 0u32.to_le_bytes().to_vec();
+        anim.extend_from_slice(&loops.to_le_bytes());
+        out.write_all(&chunk(b"ANIM", &anim))?;
         Ok(WebpWriter {
             out,
             width,
             height,
             fps,
-            loops,
-            frames: Vec::new(),
-            durations: Vec::new(),
-            alpha: false,
             pushed: 0,
             written_ms: 0,
         })
@@ -78,39 +86,27 @@ impl<W: Write> WebpWriter<W> {
         image_webp::WebPEncoder::new(&mut file)
             .encode(f.rgba, f.width, f.height, image_webp::ColorType::Rgba8)
             .map_err(err("webp frame"))?;
-        self.alpha |= f.rgba.chunks_exact(4).any(|p| p[3] != 255);
-        self.frames.push(vp8l_chunk(&file)?);
-        self.durations.push((end - self.written_ms) as u32);
+        let data = vp8l_chunk(&file)?;
+        let ms = (end - self.written_ms) as u32;
         self.written_ms = end;
+        let mut b = Vec::with_capacity(data.len() + 16);
+        b.extend_from_slice(&u24(0));
+        b.extend_from_slice(&u24(0));
+        b.extend_from_slice(&u24(self.width - 1));
+        b.extend_from_slice(&u24(self.height - 1));
+        b.extend_from_slice(&u24(ms.min(0xFF_FFFF)));
+        // Full frames: no blending (bit 1), no disposal.
+        b.push(0b10);
+        b.extend_from_slice(&data);
+        self.out.write_all(&chunk(b"ANMF", &b))?;
         Ok(())
     }
 
     pub fn finish(mut self) -> Result<W, EncodeError> {
-        let mut body = Vec::new();
-        let flags: u8 = 0x02 | if self.alpha { 0x10 } else { 0 };
-        let mut vp8x = vec![flags, 0, 0, 0];
-        vp8x.extend_from_slice(&u24(self.width - 1));
-        vp8x.extend_from_slice(&u24(self.height - 1));
-        body.extend(chunk(b"VP8X", &vp8x));
-        let mut anim = 0u32.to_le_bytes().to_vec();
-        anim.extend_from_slice(&self.loops.to_le_bytes());
-        body.extend(chunk(b"ANIM", &anim));
-        for (data, ms) in self.frames.iter().zip(&self.durations) {
-            let mut f = Vec::with_capacity(data.len() + 16);
-            f.extend_from_slice(&u24(0));
-            f.extend_from_slice(&u24(0));
-            f.extend_from_slice(&u24(self.width - 1));
-            f.extend_from_slice(&u24(self.height - 1));
-            f.extend_from_slice(&u24((*ms).min(0xFF_FFFF)));
-            // Full frames: no blending (bit 1), no disposal.
-            f.push(0b10);
-            f.extend_from_slice(data);
-            body.extend(chunk(b"ANMF", &f));
-        }
-        self.out.write_all(b"RIFF")?;
-        self.out.write_all(&(body.len() as u32 + 4).to_le_bytes())?;
-        self.out.write_all(b"WEBP")?;
-        self.out.write_all(&body)?;
+        let end = self.out.stream_position()?;
+        self.out.seek(SeekFrom::Start(4))?;
+        self.out.write_all(&((end - 8) as u32).to_le_bytes())?;
+        self.out.seek(SeekFrom::Start(end))?;
         Ok(self.out)
     }
 }
@@ -121,7 +117,8 @@ mod tests {
 
     #[test]
     fn decodes_as_an_animation_with_exact_timing() {
-        let mut w = WebpWriter::new(Vec::new(), 8, 4, 30.0, 0).unwrap();
+        let mut w =
+            WebpWriter::new(std::io::Cursor::new(Vec::new()), 8, 4, 30.0, 0, false).unwrap();
         for i in 0..30u8 {
             let px: Vec<u8> = (0..32).flat_map(|_| [i * 8, 100, 200, 255]).collect();
             w.push(Frame {
@@ -131,7 +128,7 @@ mod tests {
             })
             .unwrap();
         }
-        let bytes = w.finish().unwrap();
+        let bytes = w.finish().unwrap().into_inner();
         let mut d = image_webp::WebPDecoder::new(std::io::Cursor::new(bytes)).unwrap();
         assert!(d.is_animated());
         assert_eq!(d.num_frames(), 30);
