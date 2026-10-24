@@ -17,3 +17,4 @@
 | [0013](0013-licensing.md) | Dependency licence policy |
 | [0014](0014-android-targets.md) | Android targets |
 | [0015](0015-effects.md) | Effects, blend modes and masks |
+| [0016](0016-composition.md) | Groups, 3D camera, retime and text animators |
