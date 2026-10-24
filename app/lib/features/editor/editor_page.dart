@@ -17,6 +17,7 @@ import 'pen/pen_overlay.dart';
 import '../preview/engine_preview.dart';
 import 'editor_chrome.dart';
 import 'canvas/selection_overlay.dart';
+import 'pickers/shape_sheet.dart';
 import 'dock.dart';
 import 'editor_controller.dart';
 import 'tool_panels.dart';
@@ -176,62 +177,7 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
     );
   }
 
-  void _shapePicker() {
-    final shapes = c.shapeLibrary;
-    showModalBottomSheet<void>(
-      context: context,
-      builder: (ctx) => SafeArea(
-        child: GridView.count(
-          key: const Key('shapePicker'),
-          crossAxisCount: 4,
-          shrinkWrap: true,
-          padding: const EdgeInsets.all(MzSpace.m),
-          children: [
-            for (final (key, icon, label, kind) in const [
-              ('add-rectangle', Icons.crop_square, 'Rectangle', 'rectangle'),
-              ('add-rounded', Icons.rounded_corner, 'Rounded', 'rounded'),
-              ('add-ellipse', Icons.circle_outlined, 'Ellipse', 'ellipse'),
-            ])
-              InkWell(
-                key: Key(key),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  c.addShape(kind);
-                },
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(icon),
-                    const SizedBox(height: MzSpace.xs),
-                    Text(label, style: const TextStyle(fontSize: 11)),
-                  ],
-                ),
-              ),
-            for (final sh in shapes)
-              InkWell(
-                key: Key('shape-${sh.id}'),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  c.addLibraryShape(sh.id);
-                },
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Icon(Icons.category_outlined),
-                    const SizedBox(height: MzSpace.xs),
-                    Text(
-                      sh.label,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(fontSize: 11),
-                    ),
-                  ],
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
+  void _shapePicker() => ShapeSheet.show(context, c);
 
   bool _isPath(ElementInfo? e) {
     if (e == null || e.kind != 'shape') return false;

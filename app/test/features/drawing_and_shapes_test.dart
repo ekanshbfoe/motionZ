@@ -109,4 +109,18 @@ void main() {
     expect(((points['v'] as Map)['value'] as num).toDouble(), greaterThan(5));
     expect(backend.calls, contains('endGesture'));
   });
+
+  testWidgets('outline shapes come without a fill and with an outline', (
+    tester,
+  ) async {
+    final backend = await _editor(tester);
+    await addFromDock(tester, 'add-shapes');
+    await tester.tap(find.byKey(const Key('shapesOutline')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('add-ellipse')));
+    await tester.pumpAndSettle();
+    expect(backend.calls, contains('addShape ellipse 0'));
+    expect(backend.patches.last['fill'], {'type': 'none'});
+    expect(backend.patches.last['stroke'], isA<Map>());
+  });
 }
