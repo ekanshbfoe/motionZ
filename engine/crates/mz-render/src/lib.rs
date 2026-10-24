@@ -10,4 +10,5 @@ mod layout;
 mod renderer;
 
 pub use layout::{world_matrices, WorldTransform};
+pub use mz_text::FontStore;
 pub use renderer::{FrameStats, ImageProvider, NoImages, RenderError, RenderRequest, Renderer};

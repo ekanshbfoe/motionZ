@@ -53,6 +53,7 @@ enum Cmd {
     Policy(Knobs),
     AudioSources(HashMap<Id, PathBuf>),
     MediaPaths(HashMap<Id, PathBuf>),
+    Fonts(mz_render::FontStore),
     /// Reads one pixel (top-down coordinates) of the next rendered frame.
     Probe(u32, u32, Sender<[u8; 4]>),
     Quit,
@@ -128,6 +129,11 @@ impl Player {
     /// Where the document's image and video files are (enables media layers in the preview).
     pub fn set_media_paths(&self, paths: HashMap<Id, PathBuf>) -> Result<(), PlayerError> {
         self.send(Cmd::MediaPaths(paths))
+    }
+
+    /// The fonts text layers may use (bundled, downloaded and imported).
+    pub fn set_fonts(&self, fonts: mz_render::FontStore) -> Result<(), PlayerError> {
+        self.send(Cmd::Fonts(fonts))
     }
 
     /// Applies new preview knobs (device profile, heat or memory pressure changed).
@@ -380,6 +386,10 @@ impl Loop {
                 {
                     self.scale_changes += 1;
                 }
+                self.dirty = true;
+            }
+            Cmd::Fonts(f) => {
+                self.renderer.fonts = f;
                 self.dirty = true;
             }
             Cmd::Probe(x, y, tx) => self.probes.push((x, y, tx)),

@@ -64,6 +64,8 @@ pub struct ExportReport {
 pub struct MediaFiles {
     pub video: HashMap<Id, PathBuf>,
     pub audio_pcm: HashMap<Id, PathBuf>,
+    /// Fonts for text layers; `None` uses the bundled ones.
+    pub fonts: Option<mz_render::FontStore>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -288,6 +290,9 @@ pub fn export_mp4(
     let importer = HardwareBufferImporter::new(&ctx).map_err(err("hardware buffer import"))?;
     let mut provider = AndroidMediaProvider::new(importer, media.video);
     let mut renderer = Renderer::new(gpu);
+    if let Some(f) = media.fonts {
+        renderer.fonts = f;
+    }
     let total = settings.frame_count() as u32;
     let mut frames = 0u32;
     for job in settings.frames() {
@@ -363,6 +368,7 @@ pub fn make_proxy(
     let media = MediaFiles {
         video: HashMap::from([(id, src.to_path_buf())]),
         audio_pcm: HashMap::new(),
+        fonts: None,
     };
     export_mp4(&doc, &s, dst, media, progress)
 }

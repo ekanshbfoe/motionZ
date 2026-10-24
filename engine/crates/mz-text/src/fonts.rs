@@ -78,7 +78,7 @@ pub type FaceId = usize;
 
 /// Every font the renderer can use, plus the fallback chain for characters a chosen font lacks:
 /// Inter, then the colour emoji font, then fallbacks the platform adds (CJK, other scripts).
-#[derive(Clone, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct FontStore {
     faces: Vec<Face>,
     fallbacks: Vec<FaceId>,
