@@ -184,7 +184,7 @@ impl ProjectStore {
             return Err(StoreError::NotFound(id.to_owned()));
         }
         fs::remove_dir_all(dir)?;
-        Ok(())
+        self.forget_member(id)
     }
 
     /// Copies a project under a new id and title.
@@ -252,13 +252,17 @@ impl ProjectStore {
 pub(crate) use tests::temp_store;
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     pub(crate) fn temp_store(tag: &str) -> ProjectStore {
         let dir = std::env::temp_dir().join(format!("mz-store-{tag}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         ProjectStore::new(dir, "dev-1")
+    }
+
+    pub(crate) fn new_project(title: &str) -> NewProject {
+        new(title)
     }
 
     fn new(title: &str) -> NewProject {
