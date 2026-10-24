@@ -224,5 +224,36 @@
   "open": "Open",
   "renameTitle": "Rename project",
   "name": "Name",
-  "save": "Save"
+  "save": "Save",
+  "today": "Today",
+  "thisWeek": "This week",
+  "earlier": "Earlier",
+  "groups": "Groups",
+  "elements": "Elements",
+  "sortRecent": "Recent",
+  "sortName": "Name",
+  "sortLength": "Length",
+  "sortBy": "Sort: {order}",
+  "@sortBy": {
+    "placeholders": {
+      "order": {
+        "type": "String"
+      }
+    }
+  },
+  "importShort": "Import",
+  "searchProjects": "Search projects and groups",
+  "noGroups": "No groups yet",
+  "noGroupsHint": "Group projects to keep clients, series or school work together.",
+  "noElements": "No elements yet",
+  "noElementsHint": "Elements are reusable pieces — a logo sting, a lower third — you insert into projects.",
+  "newGroup": "New group",
+  "projectsInGroup": "{n} projects",
+  "@projectsInGroup": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  }
 }

@@ -1,0 +1,98 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:motionz/data/settings/app_settings.dart';
+import 'package:motionz/features/projects/projects_tab.dart';
+import 'package:motionz/features/shell/app_shell.dart';
+
+import '../support/fake_backend.dart';
+import '../support/shell_host.dart';
+
+Future<FakeBackend> seeded() async {
+  final b = FakeBackend();
+  Future<String> make(String t, int ms, {String kind = 'project'}) => b.create(
+    title: t,
+    width: 1080,
+    height: 1920,
+    fps: 30,
+    durationMs: ms,
+    backgroundRgba: 0,
+    kind: kind,
+  );
+  final a = await make('Summer promo', 10000);
+  await make('Logo reveal', 6000);
+  await make('Brand intro', 15000);
+  await make('Sting', 3000, kind: 'element');
+  final g = await b.createGroup('Client work');
+  await b.assignGroup(a, g.id);
+  return b;
+}
+
+void main() {
+  testWidgets('filter, search and sort the projects', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    final settings = AppSettings();
+    final backend = await seeded();
+    await tester.pumpWidget(
+      shellApp(
+        {ShellTab.projects: (_) => const ProjectsTab()},
+        backend: backend,
+        settings: settings,
+        initial: ShellTab.projects,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Summer promo'), findsOneWidget);
+    expect(
+      find.text('Sting'),
+      findsNothing,
+      reason: 'elements have their own filter',
+    );
+    expect(find.text('EARLIER'), findsOneWidget);
+    expect(
+      find.textContaining('Client work'),
+      findsOneWidget,
+      reason: 'folder label',
+    );
+
+    await tester.enterText(find.byKey(const Key('projectsSearch')), 'logo');
+    await tester.pump();
+    expect(find.text('Logo reveal'), findsOneWidget);
+    expect(find.text('Summer promo'), findsNothing);
+    await tester.enterText(find.byKey(const Key('projectsSearch')), '');
+    await tester.pump();
+
+    // Sort by name, then by length: the first card changes.
+    await tester.tap(find.byKey(const Key('sort')));
+    await tester.pumpAndSettle();
+    expect(settings.projectsSort, 'name');
+    expect(find.text('EARLIER'), findsNothing, reason: 'no date sections');
+    await tester.tap(find.byKey(const Key('sort')));
+    await tester.pumpAndSettle();
+    expect(settings.projectsSort, 'length');
+
+    await tester.tap(find.byKey(const Key('filter-elements')));
+    await tester.pumpAndSettle();
+    expect(find.text('Sting'), findsOneWidget);
+    expect(settings.projectsFilter, 'elements');
+
+    await tester.tap(find.byKey(const Key('filter-groups')));
+    await tester.pumpAndSettle();
+    expect(find.text('Client work'), findsOneWidget);
+    expect(find.text('1'), findsOneWidget, reason: 'member count');
+  });
+
+  testWidgets('empty filters explain themselves', (tester) async {
+    await tester.pumpWidget(
+      shellApp({
+        ShellTab.projects: (_) => const ProjectsTab(),
+      }, initial: ShellTab.projects),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('No projects yet'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('filter-groups')));
+    await tester.pumpAndSettle();
+    expect(find.text('No groups yet'), findsOneWidget);
+  });
+}

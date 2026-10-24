@@ -755,6 +755,108 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Save'**
   String get save;
+
+  /// No description provided for @today.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get today;
+
+  /// No description provided for @thisWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'This week'**
+  String get thisWeek;
+
+  /// No description provided for @earlier.
+  ///
+  /// In en, this message translates to:
+  /// **'Earlier'**
+  String get earlier;
+
+  /// No description provided for @groups.
+  ///
+  /// In en, this message translates to:
+  /// **'Groups'**
+  String get groups;
+
+  /// No description provided for @elements.
+  ///
+  /// In en, this message translates to:
+  /// **'Elements'**
+  String get elements;
+
+  /// No description provided for @sortRecent.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent'**
+  String get sortRecent;
+
+  /// No description provided for @sortName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get sortName;
+
+  /// No description provided for @sortLength.
+  ///
+  /// In en, this message translates to:
+  /// **'Length'**
+  String get sortLength;
+
+  /// No description provided for @sortBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort: {order}'**
+  String sortBy(String order);
+
+  /// No description provided for @importShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Import'**
+  String get importShort;
+
+  /// No description provided for @searchProjects.
+  ///
+  /// In en, this message translates to:
+  /// **'Search projects and groups'**
+  String get searchProjects;
+
+  /// No description provided for @noGroups.
+  ///
+  /// In en, this message translates to:
+  /// **'No groups yet'**
+  String get noGroups;
+
+  /// No description provided for @noGroupsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Group projects to keep clients, series or school work together.'**
+  String get noGroupsHint;
+
+  /// No description provided for @noElements.
+  ///
+  /// In en, this message translates to:
+  /// **'No elements yet'**
+  String get noElements;
+
+  /// No description provided for @noElementsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Elements are reusable pieces — a logo sting, a lower third — you insert into projects.'**
+  String get noElementsHint;
+
+  /// No description provided for @newGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'New group'**
+  String get newGroup;
+
+  /// No description provided for @projectsInGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} projects'**
+  String projectsInGroup(int n);
 }
 
 class _AppLocalizationsDelegate

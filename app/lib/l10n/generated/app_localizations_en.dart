@@ -363,4 +363,61 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get save => 'Save';
+
+  @override
+  String get today => 'Today';
+
+  @override
+  String get thisWeek => 'This week';
+
+  @override
+  String get earlier => 'Earlier';
+
+  @override
+  String get groups => 'Groups';
+
+  @override
+  String get elements => 'Elements';
+
+  @override
+  String get sortRecent => 'Recent';
+
+  @override
+  String get sortName => 'Name';
+
+  @override
+  String get sortLength => 'Length';
+
+  @override
+  String sortBy(String order) {
+    return 'Sort: $order';
+  }
+
+  @override
+  String get importShort => 'Import';
+
+  @override
+  String get searchProjects => 'Search projects and groups';
+
+  @override
+  String get noGroups => 'No groups yet';
+
+  @override
+  String get noGroupsHint =>
+      'Group projects to keep clients, series or school work together.';
+
+  @override
+  String get noElements => 'No elements yet';
+
+  @override
+  String get noElementsHint =>
+      'Elements are reusable pieces — a logo sting, a lower third — you insert into projects.';
+
+  @override
+  String get newGroup => 'New group';
+
+  @override
+  String projectsInGroup(int n) {
+    return '$n projects';
+  }
 }
