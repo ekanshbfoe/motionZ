@@ -1,0 +1,1 @@
+{"devices": [{"model": "a10", "version": "29"}, {"model": "SC-51E", "version": "36"}], "matrix": "physical-pair", "note": "P9 rendering on Adreno and Mali", "priority": 8, "queued": "2026-10-24"}
