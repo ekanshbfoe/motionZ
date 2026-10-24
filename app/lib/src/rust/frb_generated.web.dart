@@ -46,6 +46,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   bool dco_decode_bool(dynamic raw);
 
   @protected
+  ExportPreview dco_decode_box_autoadd_export_preview(dynamic raw);
+
+  @protected
   ExportSummary dco_decode_box_autoadd_export_summary(dynamic raw);
 
   @protected
@@ -59,6 +62,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ExportEstimate dco_decode_export_estimate(dynamic raw);
+
+  @protected
+  ExportPreview dco_decode_export_preview(dynamic raw);
 
   @protected
   ExportStatus dco_decode_export_status(dynamic raw);
@@ -136,6 +142,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String? dco_decode_opt_String(dynamic raw);
 
   @protected
+  ExportPreview? dco_decode_opt_box_autoadd_export_preview(dynamic raw);
+
+  @protected
   ExportSummary? dco_decode_opt_box_autoadd_export_summary(dynamic raw);
 
   @protected
@@ -202,6 +211,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   bool sse_decode_bool(SseDeserializer deserializer);
 
   @protected
+  ExportPreview sse_decode_box_autoadd_export_preview(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   ExportSummary sse_decode_box_autoadd_export_summary(
     SseDeserializer deserializer,
   );
@@ -217,6 +231,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ExportEstimate sse_decode_export_estimate(SseDeserializer deserializer);
+
+  @protected
+  ExportPreview sse_decode_export_preview(SseDeserializer deserializer);
 
   @protected
   ExportStatus sse_decode_export_status(SseDeserializer deserializer);
@@ -298,6 +315,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String? sse_decode_opt_String(SseDeserializer deserializer);
 
   @protected
+  ExportPreview? sse_decode_opt_box_autoadd_export_preview(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   ExportSummary? sse_decode_opt_box_autoadd_export_summary(
     SseDeserializer deserializer,
   );
@@ -374,6 +396,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_bool(bool self, SseSerializer serializer);
 
   @protected
+  void sse_encode_box_autoadd_export_preview(
+    ExportPreview self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_export_summary(
     ExportSummary self,
     SseSerializer serializer,
@@ -393,6 +421,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     ExportEstimate self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_export_preview(ExportPreview self, SseSerializer serializer);
 
   @protected
   void sse_encode_export_status(ExportStatus self, SseSerializer serializer);
@@ -510,6 +541,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_opt_String(String? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_box_autoadd_export_preview(
+    ExportPreview? self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_opt_box_autoadd_export_summary(

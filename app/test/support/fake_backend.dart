@@ -812,6 +812,34 @@ class FakeBackend implements EditorBackend {
               mediaErrors: const [],
             )
           : null,
+      stage: _exportState == 'running' ? 'render' : 'verify',
+      bytes: _polls * 100000,
+      fps: 30,
+      failure: _exportState == 'failed' ? 'encoderStalled' : null,
+      fixes: _exportState == 'failed'
+          ? const ['softwareEncoder', 'lowerTo1080p', 'tryAgain']
+          : const [],
+    );
+  }
+
+  /// Height asked for by the screen (0 = Turbo).
+  int previewHeight = 270;
+
+  @override
+  void exportSetPreview(int maxHeight) {
+    calls.add('exportSetPreview $maxHeight');
+    previewHeight = maxHeight;
+  }
+
+  @override
+  rust_export.ExportPreview? exportPreview(int after) {
+    if (previewHeight == 0 || _polls <= after) return null;
+    return rust_export.ExportPreview(
+      seq: _polls,
+      frame: _polls,
+      width: 2,
+      height: 2,
+      rgba: Uint8List.fromList(List.filled(16, 255)),
     );
   }
 

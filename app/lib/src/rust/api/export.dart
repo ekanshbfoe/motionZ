@@ -9,13 +9,21 @@ import 'media.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `estimate`, `frame_rate`, `journal_key`, `run_codec`, `run_images`, `run`, `set_job`, `settings`, `summary`
-// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `Inputs`, `Job`, `Options`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `fmt`
+// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `Inputs`, `Job`, `Options`, `Telemetry`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `bytes`, `clone`, `fmt`, `preview_due`, `preview`, `stage`
 // These functions are ignored (category: IgnoreBecauseOwnerTyShouldIgnore): `default`
 
 /// Expected size and duration of an export with `options_json` of the open project.
 ExportEstimate exportEstimate({required String optionsJson}) =>
     RustLib.instance.api.crateApiExportExportEstimate(optionsJson: optionsJson);
+
+/// How tall the live previews of a running export should be; 0 turns them off (Turbo).
+void exportSetPreview({required int maxHeight}) =>
+    RustLib.instance.api.crateApiExportExportSetPreview(maxHeight: maxHeight);
+
+/// The newest preview of the running export, if newer than `after` (a previous `seq`).
+ExportPreview? exportPreview({required int after}) =>
+    RustLib.instance.api.crateApiExportExportPreview(after: after);
 
 /// Device tests: the next export stops after `frames` frames and keeps its journal, as a
 /// killed app would; starting the same export again resumes it.
@@ -69,6 +77,47 @@ class ExportEstimate {
           mime == other.mime;
 }
 
+/// A small copy of the frame an export has just written, for the export screen.
+class ExportPreview {
+  /// Increases with every new preview.
+  final int seq;
+
+  /// 1-based frame number.
+  final int frame;
+  final int width;
+  final int height;
+
+  /// Top-down RGBA8.
+  final Uint8List rgba;
+
+  const ExportPreview({
+    required this.seq,
+    required this.frame,
+    required this.width,
+    required this.height,
+    required this.rgba,
+  });
+
+  @override
+  int get hashCode =>
+      seq.hashCode ^
+      frame.hashCode ^
+      width.hashCode ^
+      height.hashCode ^
+      rgba.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ExportPreview &&
+          runtimeType == other.runtimeType &&
+          seq == other.seq &&
+          frame == other.frame &&
+          width == other.width &&
+          height == other.height &&
+          rgba == other.rgba;
+}
+
 class ExportStatus {
   /// `idle`, `running`, `done`, `failed` or `cancelled`.
   final String state;
@@ -78,6 +127,22 @@ class ExportStatus {
   final String? error;
   final ExportSummary? summary;
 
+  /// `render`, `encode`, `audio`, `package` or `verify` while running.
+  final String stage;
+
+  /// Bytes written so far.
+  final PlatformInt64 bytes;
+
+  /// Frames per second since the job started.
+  final double fps;
+
+  /// When failed: `storageFull`, `encoderStalled`, `encoderSetup`, `render` or `unknown`.
+  final String? failure;
+
+  /// When failed: fixes worth offering, best first (`softwareEncoder`, `lowerTo1080p`,
+  /// `switchToH264`, `freeSpace`, `tryAgain`).
+  final List<String> fixes;
+
   const ExportStatus({
     required this.state,
     required this.done,
@@ -85,6 +150,11 @@ class ExportStatus {
     required this.outPath,
     this.error,
     this.summary,
+    required this.stage,
+    required this.bytes,
+    required this.fps,
+    this.failure,
+    required this.fixes,
   });
 
   @override
@@ -94,7 +164,12 @@ class ExportStatus {
       total.hashCode ^
       outPath.hashCode ^
       error.hashCode ^
-      summary.hashCode;
+      summary.hashCode ^
+      stage.hashCode ^
+      bytes.hashCode ^
+      fps.hashCode ^
+      failure.hashCode ^
+      fixes.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -106,5 +181,10 @@ class ExportStatus {
           total == other.total &&
           outPath == other.outPath &&
           error == other.error &&
-          summary == other.summary;
+          summary == other.summary &&
+          stage == other.stage &&
+          bytes == other.bytes &&
+          fps == other.fps &&
+          failure == other.failure &&
+          fixes == other.fixes;
 }

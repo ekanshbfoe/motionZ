@@ -203,6 +203,29 @@ pub struct ExportStatus {
     pub out_path: String,
     pub error: Option<String>,
     pub summary: Option<ExportSummary>,
+    /// `render`, `encode`, `audio`, `package` or `verify` while running.
+    pub stage: String,
+    /// Bytes written so far.
+    pub bytes: i64,
+    /// Frames per second since the job started.
+    pub fps: f64,
+    /// When failed: `storageFull`, `encoderStalled`, `encoderSetup`, `render` or `unknown`.
+    pub failure: Option<String>,
+    /// When failed: fixes worth offering, best first (`softwareEncoder`, `lowerTo1080p`,
+    /// `switchToH264`, `freeSpace`, `tryAgain`).
+    pub fixes: Vec<String>,
+}
+
+/// A small copy of the frame an export has just written, for the export screen.
+pub struct ExportPreview {
+    /// Increases with every new preview.
+    pub seq: u32,
+    /// 1-based frame number.
+    pub frame: u32,
+    pub width: u32,
+    pub height: u32,
+    /// Top-down RGBA8.
+    pub rgba: Vec<u8>,
 }
 
 struct Job {
@@ -210,6 +233,72 @@ struct Job {
     out: String,
     error: Option<String>,
     summary: Option<ExportSummary>,
+    started: std::time::Instant,
+    failure: Option<(
+        mz_export::failure::FailureKind,
+        Vec<mz_export::failure::Fix>,
+    )>,
+}
+
+static STAGE: Mutex<&'static str> = Mutex::new("");
+static BYTES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+/// Tallest preview the screen wants (0 = none, as in Turbo mode).
+static PREVIEW_MAX: AtomicU32 = AtomicU32::new(270);
+static PREVIEW: Mutex<Option<ExportPreview>> = Mutex::new(None);
+
+/// Routes the running export's telemetry into the statics above.
+struct Telemetry {
+    last_preview: Option<std::time::Instant>,
+}
+
+impl mz_export::report::Sink for Telemetry {
+    fn stage(&mut self, stage: mz_export::report::Stage) {
+        *STAGE.lock().unwrap_or_else(|p| p.into_inner()) = stage.name();
+    }
+
+    fn bytes(&mut self, bytes: u64) {
+        BYTES.store(bytes, Ordering::Relaxed);
+    }
+
+    fn preview_due(&mut self) -> Option<u32> {
+        let max = PREVIEW_MAX.load(Ordering::Relaxed);
+        let due = self
+            .last_preview
+            .is_none_or(|t| t.elapsed() >= std::time::Duration::from_millis(250));
+        (max > 0 && due).then_some(max)
+    }
+
+    fn preview(&mut self, frame: u32, width: u32, height: u32, rgba: Vec<u8>) {
+        self.last_preview = Some(std::time::Instant::now());
+        let mut g = PREVIEW.lock().unwrap_or_else(|p| p.into_inner());
+        let seq = g.as_ref().map_or(1, |p| p.seq + 1);
+        *g = Some(ExportPreview {
+            seq,
+            frame,
+            width,
+            height,
+            rgba,
+        });
+    }
+}
+
+/// How tall the live previews of a running export should be; 0 turns them off (Turbo).
+#[flutter_rust_bridge::frb(sync)]
+pub fn export_set_preview(max_height: u32) {
+    PREVIEW_MAX.store(max_height.min(1080), Ordering::Relaxed);
+}
+
+/// The newest preview of the running export, if newer than `after` (a previous `seq`).
+#[flutter_rust_bridge::frb(sync)]
+pub fn export_preview(after: u32) -> Option<ExportPreview> {
+    let g = PREVIEW.lock().unwrap_or_else(|p| p.into_inner());
+    g.as_ref().filter(|p| p.seq > after).map(|p| ExportPreview {
+        seq: p.seq,
+        frame: p.frame,
+        width: p.width,
+        height: p.height,
+        rgba: p.rgba.clone(),
+    })
 }
 
 static JOB: Mutex<Option<Job>> = Mutex::new(None);
@@ -241,15 +330,33 @@ pub fn export_status() -> ExportStatus {
             out_path: String::new(),
             error: None,
             summary: None,
+            stage: String::new(),
+            bytes: 0,
+            fps: 0.0,
+            failure: None,
+            fixes: Vec::new(),
         },
-        Some(j) => ExportStatus {
-            state: j.state.clone(),
-            done: DONE.load(Ordering::Relaxed),
-            total: TOTAL.load(Ordering::Relaxed),
-            out_path: j.out.clone(),
-            error: j.error.clone(),
-            summary: j.summary.clone(),
-        },
+        Some(j) => {
+            let done = DONE.load(Ordering::Relaxed);
+            let secs = j.started.elapsed().as_secs_f64();
+            ExportStatus {
+                state: j.state.clone(),
+                done,
+                total: TOTAL.load(Ordering::Relaxed),
+                out_path: j.out.clone(),
+                error: j.error.clone(),
+                summary: j.summary.clone(),
+                stage: STAGE.lock().unwrap_or_else(|p| p.into_inner()).to_string(),
+                bytes: BYTES.load(Ordering::Relaxed) as i64,
+                fps: if secs > 0.0 { done as f64 / secs } else { 0.0 },
+                failure: j.failure.as_ref().map(|(k, _)| k.name().to_string()),
+                fixes: j
+                    .failure
+                    .as_ref()
+                    .map(|(_, f)| f.iter().map(|x| x.name().to_string()).collect())
+                    .unwrap_or_default(),
+            }
+        }
     }
 }
 
@@ -305,12 +412,17 @@ pub fn export_start(options_json: String, out_path: String) -> Result<()> {
     CANCEL.store(false, Ordering::Relaxed);
     DONE.store(0, Ordering::Relaxed);
     TOTAL.store(0, Ordering::Relaxed);
+    BYTES.store(0, Ordering::Relaxed);
+    *STAGE.lock().unwrap_or_else(|p| p.into_inner()) = "";
+    *PREVIEW.lock().unwrap_or_else(|p| p.into_inner()) = None;
     set_job(|j| {
         *j = Some(Job {
             state: "running".into(),
             out: out_path.clone(),
             error: None,
             summary: None,
+            started: std::time::Instant::now(),
+            failure: None,
         })
     });
     std::thread::Builder::new()
@@ -328,7 +440,10 @@ pub fn export_start(options_json: String, out_path: String) -> Result<()> {
                 }
                 !CANCEL.load(Ordering::Relaxed)
             };
-            let r = run(&settings, inputs, Path::new(&out_path), key, progress);
+            let sink = Box::new(Telemetry { last_preview: None });
+            let r = mz_export::report::with_sink(sink, || {
+                run(&settings, inputs, Path::new(&out_path), key, progress)
+            });
             let cancelled = CANCEL.load(Ordering::Relaxed);
             let killed = killed.load(Ordering::Relaxed);
             if r.is_ok() {
@@ -359,6 +474,8 @@ pub fn export_start(options_json: String, out_path: String) -> Result<()> {
                         }
                         Err(e) => {
                             j.state = "failed".into();
+                            j.failure =
+                                Some(mz_export::failure::classify(&e.to_string(), &settings));
                             j.error = Some(e.to_string());
                         }
                     }
@@ -611,6 +728,23 @@ mod tests {
         assert_eq!(s.state, "done", "{:?}", s.error);
         assert_eq!((s.done, s.total), (10, 10));
         assert_eq!(&std::fs::read(&gif).unwrap()[..6], b"GIF89a");
+        assert_eq!(s.stage, "verify");
+        assert_eq!(s.bytes as u64, std::fs::metadata(&gif).unwrap().len());
+        assert!(s.fps > 0.0);
+        let p = export_preview(0).expect("the first frame is previewed");
+        assert_eq!((p.width, p.height, p.rgba.len()), (54, 96, 54 * 96 * 4));
+        assert!(export_preview(p.seq).is_none(), "nothing newer");
+
+        // Turbo: no previews at all.
+        export_set_preview(0);
+        export_start(
+            r#"{"format":"gif","width":54,"height":96,"fps":10}"#.into(),
+            gif.to_string_lossy().into(),
+        )
+        .unwrap();
+        assert_eq!(wait().state, "done");
+        assert!(export_preview(0).is_none());
+        export_set_preview(270);
 
         // Video needs MediaCodec: on the host the job fails cleanly and leaves no file.
         let mp4 = root.join("a.mp4");
@@ -618,6 +752,8 @@ mod tests {
         let s = wait();
         assert_eq!(s.state, "failed");
         assert!(!mp4.exists());
+        assert_eq!(s.failure.as_deref(), Some("unknown"));
+        assert_eq!(s.fixes, ["tryAgain"]);
         project_close().unwrap();
         let _ = std::fs::remove_dir_all(&root);
     }

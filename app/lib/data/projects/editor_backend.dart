@@ -201,6 +201,12 @@ abstract interface class EditorBackend {
   rust_export.ExportStatus exportStatus();
   void exportCancel();
 
+  /// The newest small copy of the frame being exported, if newer than `after` (its `seq`).
+  rust_export.ExportPreview? exportPreview(int after);
+
+  /// How tall live previews should be; 0 stops them (Turbo).
+  void exportSetPreview(int maxHeight);
+
   /// Same project and options → same key (names the file, for reuse and resuming).
   String exportKey(Map<String, Object?> options);
 
@@ -597,6 +603,14 @@ class EngineBackend implements EditorBackend {
 
   @override
   void exportCancel() => rust_export.exportCancel();
+
+  @override
+  rust_export.ExportPreview? exportPreview(int after) =>
+      rust_export.exportPreview(after: after);
+
+  @override
+  void exportSetPreview(int maxHeight) =>
+      rust_export.exportSetPreview(maxHeight: maxHeight);
 
   @override
   String exportKey(Map<String, Object?> options) =>
