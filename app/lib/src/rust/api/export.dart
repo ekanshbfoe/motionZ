@@ -8,7 +8,7 @@ import 'media.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `estimate`, `frame_rate`, `run_codec`, `run_images`, `run`, `set_job`, `settings`, `summary`
+// These functions are ignored because they are not marked as `pub`: `estimate`, `frame_rate`, `journal_key`, `run_codec`, `run_images`, `run`, `set_job`, `settings`, `summary`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `Inputs`, `Job`, `Options`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `fmt`
 // These functions are ignored (category: IgnoreBecauseOwnerTyShouldIgnore): `default`
@@ -28,6 +28,11 @@ void exportStart({required String optionsJson, required String outPath}) =>
       optionsJson: optionsJson,
       outPath: outPath,
     );
+
+/// A name for this export of the open project: the same document with the same options gives
+/// the same key, so the screen can reuse a finished file or resume an interrupted one.
+String exportKey({required String optionsJson}) =>
+    RustLib.instance.api.crateApiExportExportKey(optionsJson: optionsJson);
 
 class ExportEstimate {
   final BigInt bytes;

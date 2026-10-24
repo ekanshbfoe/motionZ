@@ -366,6 +366,13 @@ fn summary(
     }
 }
 
+/// A name for this export of the open project: the same document with the same options gives
+/// the same key, so the screen can reuse a finished file or resume an interrupted one.
+#[flutter_rust_bridge::frb(sync)]
+pub fn export_key(options_json: String) -> Result<String> {
+    with_session(|s, _| Ok(format!("{:016x}", journal_key(s.document(), &options_json))))
+}
+
 /// Names an export's journal: the same document exported with the same options to the same
 /// file resumes; anything else starts over.
 fn journal_key(doc: &Document, options_json: &str) -> u64 {
@@ -532,6 +539,10 @@ mod tests {
         project_open(pid, 32).unwrap();
         edit_add_shape("ellipse".into(), 0).unwrap();
 
+        let k = export_key(r#"{"format":"mp4"}"#.into()).unwrap();
+        assert_eq!(k.len(), 16);
+        assert_eq!(k, export_key(r#"{"format":"mp4"}"#.into()).unwrap());
+        assert_ne!(k, export_key(r#"{"format":"mov"}"#.into()).unwrap());
         let e = export_estimate(r#"{"format":"mp4"}"#.into()).unwrap();
         assert_eq!(
             (e.extension.as_str(), e.mime.as_str()),
