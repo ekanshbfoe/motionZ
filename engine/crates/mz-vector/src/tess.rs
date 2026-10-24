@@ -69,6 +69,30 @@ impl Mesh {
     }
 }
 
+/// `[min_x, min_y, max_x, max_y]` of a path's control polygon (contains the curve), or `None`
+/// when the path is empty.
+pub fn path_bounds(path: &Path) -> Option<[f32; 4]> {
+    let mut b: Option<[f32; 4]> = None;
+    for p in path.iter().flat_map(|ev| {
+        use lyon::path::Event;
+        match ev {
+            Event::Begin { at } => vec![at],
+            Event::Line { to, .. } => vec![to],
+            Event::Quadratic { ctrl, to, .. } => vec![ctrl, to],
+            Event::Cubic {
+                ctrl1, ctrl2, to, ..
+            } => vec![ctrl1, ctrl2, to],
+            Event::End { .. } => vec![],
+        }
+    }) {
+        b = Some(match b {
+            None => [p.x, p.y, p.x, p.y],
+            Some(b) => [b[0].min(p.x), b[1].min(p.y), b[2].max(p.x), b[3].max(p.y)],
+        });
+    }
+    b
+}
+
 /// Fills `path` (non-zero winding, so overlapping contours merge; holes come from even-odd).
 pub fn fill(path: &Path, even_odd: bool, tolerance: f32) -> Mesh {
     let mut buffers: VertexBuffers<[f32; 2], u32> = VertexBuffers::new();
@@ -131,6 +155,16 @@ pub fn stroke(path: &Path, style: StrokeStyle, tolerance: f32) -> Mesh {
 mod tests {
     use super::*;
     use lyon::math::point;
+
+    #[test]
+    fn path_bounds_cover_curves() {
+        let mut b = Path::builder();
+        b.begin(point(0.0, 0.0));
+        b.cubic_bezier_to(point(10.0, -5.0), point(20.0, 5.0), point(30.0, 0.0));
+        b.end(false);
+        assert_eq!(path_bounds(&b.build()), Some([0.0, -5.0, 30.0, 5.0]));
+        assert_eq!(path_bounds(&Path::new()), None);
+    }
 
     #[test]
     fn rect_bounds_and_area() {
