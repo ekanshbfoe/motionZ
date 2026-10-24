@@ -214,6 +214,64 @@ class EditorController extends ChangeNotifier {
   Future<void> addBrushStroke(String id, Map<String, Object?> stroke) =>
       _run(() => backend.addBrushStroke(id, stroke));
 
+  // ------------------------------------------------------------ effects
+
+  List<Map<String, Object?>> effectsOf(String id) {
+    try {
+      return backend.effectsOf(id, playheadMs);
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<void> addEffect(String id, String effectId) =>
+      _run(() => backend.addEffect(id, effectId));
+
+  Future<void> removeEffect(String id, String fx) =>
+      _run(() => backend.removeEffect(id, fx));
+
+  Future<void> moveEffect(String id, String fx, int to) =>
+      _run(() => backend.moveEffect(id, fx, to));
+
+  Future<void> setEffectEnabled(String id, String fx, bool on) =>
+      _run(() => backend.setEffectEnabled(id, fx, on));
+
+  /// Sets an effect parameter at the playhead (keyframed when auto-key is on).
+  Future<void> setEffectParam(
+    String id,
+    String fx,
+    String name,
+    Map<String, Object?> value, {
+    bool gesture = false,
+  }) => _run(
+    () => backend.setEffectParam(
+      id,
+      fx,
+      name,
+      value,
+      playheadMs,
+      animate: autoKey,
+      gesture: gesture,
+    ),
+  );
+
+  Future<void> toggleEffectKeyframe(
+    String id,
+    String fx,
+    String name,
+    bool present,
+  ) => _run(
+    () => backend.effectKeyframe(id, fx, name, playheadMs, add: !present),
+  );
+
+  Future<void> setBlend(String id, String mode) =>
+      _run(() => backend.setBlend(id, mode));
+
+  Future<void> setClip(String id, bool clip) =>
+      _run(() => backend.setClip(id, clip));
+
+  Future<void> addAdjustment() => _run(() => backend.addAdjustment(playheadMs));
+
   void setAutoKey(bool on) {
     autoKey = on;
     notifyListeners();

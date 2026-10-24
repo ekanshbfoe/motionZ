@@ -1,5 +1,8 @@
 import 'dart:convert';
 
+import 'dart:typed_data';
+
+import '../../src/rust/api/effects.dart' as rust_fx;
 import '../../src/rust/api/fonts.dart' as rust_fonts;
 import '../../src/rust/api/project.dart' as rust;
 import '../../src/rust/api/style.dart' as rust_style;
@@ -90,6 +93,40 @@ abstract interface class EditorBackend {
   List<rust_fonts.FontFamily> fontFamilies();
   Future<List<String>> registerFontFile(String path, String source);
   List<rust_style.FontNeed> fontsNeeded();
+
+  /// The effect library: `[{id, name, category}]`.
+  List<Map<String, Object?>> effectsLibrary();
+
+  /// A layer's effect stack at `atMs` (parameters with values, ranges and keyframes).
+  List<Map<String, Object?>> effectsOf(String id, int atMs);
+  Future<rust.ProjectView> addEffect(String id, String effectId);
+  Future<rust.ProjectView> removeEffect(String id, String fx);
+  Future<rust.ProjectView> moveEffect(String id, String fx, int to);
+  Future<rust.ProjectView> setEffectEnabled(String id, String fx, bool enabled);
+
+  /// `value` is `{type, v}` as the engine reads parameter values.
+  Future<rust.ProjectView> setEffectParam(
+    String id,
+    String fx,
+    String name,
+    Map<String, Object?> value,
+    int atMs, {
+    bool animate = false,
+    bool gesture = false,
+  });
+  Future<rust.ProjectView> effectKeyframe(
+    String id,
+    String fx,
+    String name,
+    int atMs, {
+    required bool add,
+  });
+  Future<rust.ProjectView> setBlend(String id, String mode);
+  Future<rust.ProjectView> setClip(String id, bool clip);
+  Future<rust.ProjectView> addAdjustment(int atMs);
+
+  /// The effect on a sample image, top-down RGBA8.
+  Future<Uint8List> effectThumbnail(String effectId, int width, int height);
 }
 
 /// The engine-backed implementation.
@@ -275,4 +312,88 @@ class EngineBackend implements EditorBackend {
 
   @override
   List<rust_style.FontNeed> fontsNeeded() => rust_style.projectFontsNeeded();
+
+  static List<Map<String, Object?>> _list(String json) =>
+      (jsonDecode(json) as List).cast<Map<String, Object?>>();
+
+  @override
+  List<Map<String, Object?>> effectsLibrary() =>
+      _list(rust_fx.effectsLibrary());
+
+  @override
+  List<Map<String, Object?>> effectsOf(String id, int atMs) =>
+      _list(rust_fx.projectElementEffects(elementId: id, atMs: atMs));
+
+  @override
+  Future<rust.ProjectView> addEffect(String id, String effectId) =>
+      rust_fx.editAddEffect(elementId: id, effectId: effectId);
+
+  @override
+  Future<rust.ProjectView> removeEffect(String id, String fx) =>
+      rust_fx.editRemoveEffect(elementId: id, effectInstance: fx);
+
+  @override
+  Future<rust.ProjectView> moveEffect(String id, String fx, int to) =>
+      rust_fx.editMoveEffect(elementId: id, effectInstance: fx, to: to);
+
+  @override
+  Future<rust.ProjectView> setEffectEnabled(
+    String id,
+    String fx,
+    bool enabled,
+  ) => rust_fx.editSetEffectEnabled(
+    elementId: id,
+    effectInstance: fx,
+    enabled: enabled,
+  );
+
+  @override
+  Future<rust.ProjectView> setEffectParam(
+    String id,
+    String fx,
+    String name,
+    Map<String, Object?> value,
+    int atMs, {
+    bool animate = false,
+    bool gesture = false,
+  }) => rust_fx.editSetEffectParam(
+    elementId: id,
+    effectInstance: fx,
+    name: name,
+    valueJson: jsonEncode(value),
+    atMs: atMs,
+    animate: animate,
+    gesture: gesture,
+  );
+
+  @override
+  Future<rust.ProjectView> effectKeyframe(
+    String id,
+    String fx,
+    String name,
+    int atMs, {
+    required bool add,
+  }) => rust_fx.editEffectKeyframe(
+    elementId: id,
+    effectInstance: fx,
+    name: name,
+    atMs: atMs,
+    add: add,
+  );
+
+  @override
+  Future<rust.ProjectView> setBlend(String id, String mode) =>
+      rust_fx.editSetBlend(elementId: id, mode: mode);
+
+  @override
+  Future<rust.ProjectView> setClip(String id, bool clip) =>
+      rust_fx.editSetClip(elementId: id, clip: clip);
+
+  @override
+  Future<rust.ProjectView> addAdjustment(int atMs) =>
+      rust_fx.editAddAdjustment(atMs: atMs);
+
+  @override
+  Future<Uint8List> effectThumbnail(String effectId, int width, int height) =>
+      rust_fx.effectThumbnail(effectId: effectId, width: width, height: height);
 }

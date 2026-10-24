@@ -9,6 +9,7 @@ import '../../data/projects/editor_backend.dart';
 import '../../design/tokens.dart';
 import '../fonts/font_browser_page.dart';
 import 'drawing/drawing_overlay.dart';
+import 'effects/effect_browser_page.dart';
 import 'pen/pen_overlay.dart';
 import '../preview/engine_preview.dart';
 import 'editor_controller.dart';
@@ -200,6 +201,17 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
     return g is Map && g['type'] == 'path';
   }
 
+  Future<void> _addEffect() async {
+    final e = c.single;
+    if (e == null) return;
+    final effect = await Navigator.of(context).push<String>(
+      MaterialPageRoute(
+        builder: (_) => EffectBrowserPage(backend: widget.backend),
+      ),
+    );
+    if (effect != null) await c.addEffect(e.id, effect);
+  }
+
   Future<void> _pickFont() async {
     final fonts = widget.fonts;
     final e = c.single;
@@ -313,6 +325,15 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
               onTap: () {
                 Navigator.pop(ctx);
                 _shapePicker();
+              },
+            ),
+            ListTile(
+              key: const Key('add-adjustment'),
+              leading: const Icon(Icons.tune),
+              title: const Text('Adjustment layer'),
+              onTap: () {
+                Navigator.pop(ctx);
+                c.addAdjustment();
               },
             ),
             ListTile(
@@ -451,6 +472,7 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
                               onPickFont: widget.fonts == null
                                   ? null
                                   : _pickFont,
+                              onAddEffect: _addEffect,
                             ),
                     ),
                     _ToolRail(

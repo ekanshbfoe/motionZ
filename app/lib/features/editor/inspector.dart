@@ -2,13 +2,22 @@ import 'package:flutter/material.dart';
 
 import '../../design/tokens.dart';
 import 'editor_controller.dart';
+import 'effects/effects_section.dart';
 import 'inspector_widgets.dart';
 import 'style/style_sections.dart';
 
 /// Properties of the selected layer at the playhead, with keyframe toggles.
 class Inspector extends StatelessWidget {
-  const Inspector({super.key, required this.controller, this.onPickFont});
+  const Inspector({
+    super.key,
+    required this.controller,
+    this.onPickFont,
+    this.onAddEffect,
+  });
   final EditorController controller;
+
+  /// Opens the effect browser for the selected layer.
+  final VoidCallback? onAddEffect;
 
   /// Opens the font browser for the selected text layer.
   final VoidCallback? onPickFont;
@@ -143,6 +152,8 @@ class Inspector extends StatelessWidget {
                 props: p,
                 pack: (s) => [s],
               ),
+            if (style != null && e.kind != 'audio')
+              LayerSection(c: controller, id: e.id, style: style),
             if (style != null)
               StyleSections(
                 c: controller,
@@ -151,6 +162,8 @@ class Inspector extends StatelessWidget {
                 style: style,
                 onPickFont: onPickFont,
               ),
+            if (e.kind != 'audio')
+              EffectsSection(c: controller, id: e.id, onAddEffect: onAddEffect),
           ],
         );
       },

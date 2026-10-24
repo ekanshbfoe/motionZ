@@ -1,0 +1,449 @@
+import 'package:flutter/material.dart';
+
+import '../../../data/projects/editor_backend.dart';
+import '../../../design/tokens.dart';
+import '../editor_controller.dart';
+
+typedef Json = Map<String, Object?>;
+
+/// Every blend mode, in the document's names, grouped like most editors list them.
+const blendModes = [
+  'normal',
+  'darken',
+  'multiply',
+  'colorBurn',
+  'linearBurn',
+  'darkerColor',
+  'lighten',
+  'screen',
+  'colorDodge',
+  'linearDodge',
+  'lighterColor',
+  'overlay',
+  'softLight',
+  'hardLight',
+  'vividLight',
+  'linearLight',
+  'pinLight',
+  'hardMix',
+  'difference',
+  'exclusion',
+  'subtract',
+  'divide',
+  'hue',
+  'saturation',
+  'color',
+  'luminosity',
+  'mask',
+  'cutout',
+  'intersect',
+];
+
+/// "softLight" → "Soft light".
+String modeLabel(String m) {
+  final spaced = m.replaceAllMapped(
+    RegExp('[A-Z]'),
+    (x) => ' ${x[0]!.toLowerCase()}',
+  );
+  return spaced[0].toUpperCase() + spaced.substring(1);
+}
+
+/// Blend mode and clipping for the selected layer.
+class LayerSection extends StatelessWidget {
+  const LayerSection({
+    super.key,
+    required this.c,
+    required this.id,
+    required this.style,
+  });
+  final EditorController c;
+  final String id;
+  final Json style;
+
+  @override
+  Widget build(BuildContext context) {
+    final blend = style['blend'] as String? ?? 'normal';
+    final clip = style['clipToBelow'] == true;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            const SizedBox(
+              width: 64,
+              child: Text('Blend', style: TextStyle(fontSize: 12)),
+            ),
+            Expanded(
+              child: DropdownButton<String>(
+                key: const Key('blendMode'),
+                isExpanded: true,
+                value: blendModes.contains(blend) ? blend : 'normal',
+                items: [
+                  for (final m in blendModes)
+                    DropdownMenuItem(value: m, child: Text(modeLabel(m))),
+                ],
+                onChanged: (m) => m == null ? null : c.setBlend(id, m),
+              ),
+            ),
+          ],
+        ),
+        Row(
+          children: [
+            const Expanded(
+              child: Text(
+                'Clip to layer below',
+                style: TextStyle(fontSize: 12),
+              ),
+            ),
+            Switch(
+              key: const Key('clipToBelow'),
+              value: clip,
+              onChanged: (v) => c.setClip(id, v),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// The layer's effect stack with editors for every parameter, generated from the effect's
+/// definition.
+class EffectsSection extends StatelessWidget {
+  const EffectsSection({
+    super.key,
+    required this.c,
+    required this.id,
+    this.onAddEffect,
+  });
+  final EditorController c;
+  final String id;
+  final VoidCallback? onAddEffect;
+
+  @override
+  Widget build(BuildContext context) {
+    final stack = c.effectsOf(id);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: MzSpace.m),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Effects',
+                  style: Theme.of(context).textTheme.labelLarge,
+                ),
+              ),
+              TextButton.icon(
+                key: const Key('addEffect'),
+                onPressed: onAddEffect,
+                icon: const Icon(Icons.add, size: 18),
+                label: const Text('Add'),
+              ),
+            ],
+          ),
+        ),
+        for (final (i, fx) in stack.indexed)
+          _EffectCard(c: c, id: id, fx: fx, index: i, count: stack.length),
+      ],
+    );
+  }
+}
+
+class _EffectCard extends StatelessWidget {
+  const _EffectCard({
+    required this.c,
+    required this.id,
+    required this.fx,
+    required this.index,
+    required this.count,
+  });
+  final EditorController c;
+  final String id;
+  final Json fx;
+  final int index;
+  final int count;
+
+  String get fxId => fx['id']! as String;
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = fx['enabled'] == true;
+    final params = (fx['params'] as List? ?? const []).cast<Json>();
+    return Container(
+      key: Key('effect-$index'),
+      margin: const EdgeInsets.symmetric(vertical: MzSpace.xs),
+      padding: const EdgeInsets.symmetric(horizontal: MzSpace.s),
+      decoration: BoxDecoration(
+        color: MzColors.surfaceRaised,
+        borderRadius: const BorderRadius.all(MzRadius.m),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Switch(
+                key: Key('effectOn-$index'),
+                value: enabled,
+                onChanged: (v) => c.setEffectEnabled(id, fxId, v),
+              ),
+              Expanded(
+                child: Text(
+                  fx['name'] as String? ?? '',
+                  style: TextStyle(
+                    color: enabled ? MzColors.text : MzColors.textMuted,
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Move up',
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.arrow_upward, size: 18),
+                onPressed: index == 0
+                    ? null
+                    : () => c.moveEffect(id, fxId, index - 1),
+              ),
+              IconButton(
+                tooltip: 'Move down',
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.arrow_downward, size: 18),
+                onPressed: index == count - 1
+                    ? null
+                    : () => c.moveEffect(id, fxId, index + 1),
+              ),
+              IconButton(
+                key: Key('effectRemove-$index'),
+                tooltip: 'Remove',
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.close, size: 18),
+                onPressed: () => c.removeEffect(id, fxId),
+              ),
+            ],
+          ),
+          for (final p in params) _ParamEditor(c: c, id: id, fxId: fxId, p: p),
+        ],
+      ),
+    );
+  }
+}
+
+const _swatches = [
+  Color(0xFFFFFFFF),
+  Color(0xFF000000),
+  Color(0xFF7C6CF2),
+  Color(0xFFFF4D6D),
+  Color(0xFFFFC857),
+  Color(0xFF27AE8F),
+  Color(0xFF3A7BD5),
+];
+
+class _ParamEditor extends StatelessWidget {
+  const _ParamEditor({
+    required this.c,
+    required this.id,
+    required this.fxId,
+    required this.p,
+  });
+  final EditorController c;
+  final String id;
+  final String fxId;
+  final Json p;
+
+  String get name => p['name']! as String;
+  String get label => p['label'] as String? ?? name;
+  Object? get v => (p['value'] as Json?)?['v'];
+
+  void _set(String type, Object? value, {bool gesture = false}) =>
+      c.setEffectParam(id, fxId, name, {
+        'type': type,
+        'v': value,
+      }, gesture: gesture);
+
+  Widget _labelled(Widget child, {bool keyframeable = false}) {
+    final keyed = p['keyedHere'] == true;
+    final animated = p['animated'] == true;
+    return Row(
+      children: [
+        SizedBox(
+          width: 72,
+          child: Text(label, style: const TextStyle(fontSize: 12)),
+        ),
+        Expanded(child: child),
+        if (keyframeable)
+          IconButton(
+            key: Key('fxKey-$fxId-$name'),
+            tooltip: keyed ? 'Remove keyframe' : 'Add keyframe',
+            icon: Icon(
+              keyed ? Icons.diamond : Icons.diamond_outlined,
+              size: 18,
+              color: keyed || animated ? MzColors.keyframe : MzColors.textMuted,
+            ),
+            onPressed: () => c.toggleEffectKeyframe(id, fxId, name, keyed),
+          ),
+      ],
+    );
+  }
+
+  Widget _slider(
+    double value,
+    double min,
+    double max,
+    ValueChanged<double> onChanged, {
+    int? divisions,
+    String? suffix,
+  }) {
+    return Row(
+      children: [
+        Expanded(
+          child: Slider(
+            key: Key('fxSlider-$fxId-$name'),
+            value: value.clamp(min, max).toDouble(),
+            min: min,
+            max: max,
+            divisions: divisions,
+            onChanged: onChanged,
+            onChangeEnd: (_) => c.endGesture(),
+          ),
+        ),
+        SizedBox(
+          width: 52,
+          child: Text(
+            '${value.toStringAsFixed(max - min <= 4 ? 2 : 0)}${suffix ?? ''}',
+            textAlign: TextAlign.end,
+            style: const TextStyle(fontSize: 12),
+          ),
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final min = (p['min'] as num?)?.toDouble() ?? 0;
+    final max = (p['max'] as num?)?.toDouble() ?? 1;
+    switch (p['kind']) {
+      case 'float':
+        final unit = switch (p['unit']) {
+          'deg' => '°',
+          'px' => '',
+          _ => '',
+        };
+        return _labelled(
+          _slider(
+            (v as num?)?.toDouble() ?? min,
+            min,
+            max,
+            (x) => _set('float', x, gesture: true),
+            suffix: unit,
+          ),
+          keyframeable: true,
+        );
+      case 'int':
+        return _labelled(
+          _slider(
+            (v as num?)?.toDouble() ?? min,
+            min,
+            max,
+            (x) => _set('int', x.round(), gesture: true),
+            divisions: (max - min).round().clamp(1, 1000),
+          ),
+        );
+      case 'bool':
+        return _labelled(
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Switch(
+              key: Key('fxBool-$fxId-$name'),
+              value: v == true,
+              onChanged: (x) => _set('bool', x),
+            ),
+          ),
+        );
+      case 'color':
+        return _labelled(
+          Wrap(
+            spacing: MzSpace.s,
+            children: [
+              for (final (i, s) in _swatches.indexed)
+                GestureDetector(
+                  key: Key('fxColour-$fxId-$name-$i'),
+                  onTap: () => _set('color', [s.r, s.g, s.b, s.a]),
+                  child: Container(
+                    width: 24,
+                    height: 24,
+                    decoration: BoxDecoration(
+                      color: s,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: MzColors.outline),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          keyframeable: true,
+        );
+      case 'point':
+        final xy =
+            (v as List?)?.map((e) => (e as num).toDouble()).toList() ??
+            [0.5, 0.5];
+        return _labelled(
+          Column(
+            children: [
+              _slider(
+                xy[0],
+                0,
+                1,
+                (x) => _set('point', [x, xy[1]], gesture: true),
+              ),
+              _slider(
+                xy[1],
+                0,
+                1,
+                (y) => _set('point', [xy[0], y], gesture: true),
+              ),
+            ],
+          ),
+          keyframeable: true,
+        );
+      case 'choice':
+        final options = (p['options'] as List? ?? const []).cast<String>();
+        return _labelled(
+          DropdownButton<String>(
+            key: Key('fxChoice-$fxId-$name'),
+            isExpanded: true,
+            value: options.contains(v) ? v as String : options.firstOrNull,
+            items: [
+              for (final o in options)
+                DropdownMenuItem(
+                  value: o,
+                  child: Text(modeLabel(o.replaceAll('_', ' '))),
+                ),
+            ],
+            onChanged: (o) => o == null ? null : _set('choice', o),
+          ),
+        );
+      case 'layer':
+        final layers = c.elements.where((e) => e.id != id).toList();
+        final current = layers.any((e) => e.id == v) ? v as String : null;
+        return _labelled(
+          DropdownButton<String?>(
+            key: Key('fxLayer-$fxId-$name'),
+            isExpanded: true,
+            value: current,
+            hint: const Text('None'),
+            items: [
+              const DropdownMenuItem<String?>(value: null, child: Text('None')),
+              for (final ElementInfo e in layers)
+                DropdownMenuItem(value: e.id, child: Text(e.name)),
+            ],
+            onChanged: (l) => _set('layer', l),
+          ),
+        );
+      default:
+        return const SizedBox.shrink();
+    }
+  }
+}

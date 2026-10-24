@@ -58,7 +58,7 @@ class StyleSections extends StatelessWidget {
           ),
         if (kind == 'shape') _ShapeParams(this),
         if (fillable) _StrokeSection(this),
-        if (kind != 'audio') _EffectsSection(this),
+        if (kind != 'audio' && kind != 'adjustment') _EffectsSection(this),
       ],
     );
   }

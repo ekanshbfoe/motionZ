@@ -444,6 +444,156 @@ class FakeBackend implements EditorBackend {
 
   @override
   List<FontNeed> fontsNeeded() => needs;
+
+  /// Effect stacks per element: `{id, effect, name, enabled, params}` maps.
+  final effects = <String, List<Map<String, Object?>>>{};
+  var _fx = 0;
+
+  @override
+  List<Map<String, Object?>> effectsLibrary() => const [
+    {'id': 'blur.gaussian', 'name': 'Gaussian Blur', 'category': 'Blur'},
+    {'id': 'color.invert', 'name': 'Invert', 'category': 'Colour'},
+    {'id': 'distort.wave', 'name': 'Wave', 'category': 'Distort'},
+  ];
+
+  static List<Map<String, Object?>> _params(String effectId) =>
+      switch (effectId) {
+        'blur.gaussian' => [
+          {
+            'name': 'radius',
+            'label': 'Radius',
+            'kind': 'float',
+            'value': {'type': 'float', 'v': 12.0},
+            'min': 0.0,
+            'max': 200.0,
+            'unit': 'px',
+            'keyframeable': true,
+            'keyedHere': false,
+            'animated': false,
+          },
+        ],
+        'distort.wave' => [
+          {
+            'name': 'direction',
+            'label': 'Direction',
+            'kind': 'choice',
+            'value': {'type': 'choice', 'v': 'horizontal'},
+            'options': ['horizontal', 'vertical'],
+            'keyframeable': false,
+            'keyedHere': false,
+            'animated': false,
+          },
+        ],
+        _ => [],
+      };
+
+  @override
+  List<Map<String, Object?>> effectsOf(String id, int atMs) =>
+      effects[id] ?? [];
+
+  @override
+  Future<ProjectView> addEffect(String id, String effectId) async {
+    calls.add('addEffect $effectId');
+    final name = effectsLibrary().firstWhere(
+      (e) => e['id'] == effectId,
+    )['name'];
+    (effects[id] ??= []).add({
+      'id': 'fx-${_fx++}',
+      'effect': effectId,
+      'name': name,
+      'category': '',
+      'enabled': true,
+      'unknown': false,
+      'params': _params(effectId),
+    });
+    return _view();
+  }
+
+  @override
+  Future<ProjectView> removeEffect(String id, String fx) async {
+    calls.add('removeEffect');
+    effects[id]?.removeWhere((e) => e['id'] == fx);
+    return _view();
+  }
+
+  @override
+  Future<ProjectView> moveEffect(String id, String fx, int to) async {
+    calls.add('moveEffect $to');
+    final list = effects[id]!;
+    final e = list.firstWhere((e) => e['id'] == fx);
+    list.remove(e);
+    list.insert(to.clamp(0, list.length), e);
+    return _view();
+  }
+
+  @override
+  Future<ProjectView> setEffectEnabled(
+    String id,
+    String fx,
+    bool enabled,
+  ) async {
+    calls.add('setEffectEnabled $enabled');
+    effects[id]!.firstWhere((e) => e['id'] == fx)['enabled'] = enabled;
+    return _view();
+  }
+
+  @override
+  Future<ProjectView> setEffectParam(
+    String id,
+    String fx,
+    String name,
+    Map<String, Object?> value,
+    int atMs, {
+    bool animate = false,
+    bool gesture = false,
+  }) async {
+    calls.add('setEffectParam $name ${value['type']} ${value['v']}');
+    final params =
+        (effects[id]!.firstWhere((e) => e['id'] == fx)['params'] as List)
+            .cast<Map<String, Object?>>();
+    params.firstWhere((p) => p['name'] == name)['value'] = value;
+    return _view();
+  }
+
+  @override
+  Future<ProjectView> effectKeyframe(
+    String id,
+    String fx,
+    String name,
+    int atMs, {
+    required bool add,
+  }) async {
+    calls.add('effectKeyframe $name $add');
+    return _view();
+  }
+
+  @override
+  Future<ProjectView> setBlend(String id, String mode) async {
+    calls.add('setBlend $mode');
+    p.elements.firstWhere((e) => e.id == id).style['blend'] = mode;
+    return _view();
+  }
+
+  @override
+  Future<ProjectView> setClip(String id, bool clip) async {
+    calls.add('setClip $clip');
+    p.elements.firstWhere((e) => e.id == id).style['clipToBelow'] = clip;
+    return _view();
+  }
+
+  @override
+  Future<ProjectView> addAdjustment(int atMs) async {
+    calls.add('addAdjustment');
+    _add('Adjustment', 'adjustment', atMs);
+    return _view();
+  }
+
+  @override
+  Future<Uint8List> effectThumbnail(
+    String effectId,
+    int width,
+    int height,
+  ) async => Uint8List(width * height * 4);
 }
 
 extension FakeStyle on FakeBackend {
