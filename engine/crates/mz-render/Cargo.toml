@@ -8,6 +8,7 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+mz-effects = { path = "../mz-effects" }
 mz-gpu = { path = "../mz-gpu" }
 mz-model = { path = "../mz-model" }
 mz-time = { path = "../mz-time" }

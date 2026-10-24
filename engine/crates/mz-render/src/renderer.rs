@@ -84,6 +84,9 @@ pub struct Renderer {
     msaa: Option<MsaaTarget>,
     /// Fonts available to text layers (the bundled font plus any the app registers).
     pub fonts: mz_text::FontStore,
+    /// Effect detail, 0..1: 1 in export; the preview follows the device policy. Effects may only
+    /// spend fewer samples with it, never change their look.
+    pub effect_lod: f32,
 }
 
 impl Renderer {
@@ -95,6 +98,7 @@ impl Renderer {
             msaa_samples: 4,
             msaa: None,
             fonts: mz_text::FontStore::with_bundled(),
+            effect_lod: 1.0,
         }
     }
 
@@ -176,7 +180,12 @@ impl Renderer {
             let w = world[&el.id];
             let m = viewport.then_after(w.matrix);
             if needs_layer(el) {
-                self.draw_layered(el, req, m, w.opacity, k, &main, images, &mut stats)?;
+                let frame = Frame {
+                    k,
+                    viewport,
+                    world: &world,
+                };
+                self.draw_layered(el, req, m, w.opacity, &frame, &main, images, &mut stats)?;
             } else {
                 self.draw_element(el, req, m, w.opacity, Pass::All, images, &mut stats)?;
             }
@@ -402,11 +411,12 @@ impl Renderer {
         req: &RenderRequest<'_>,
         m: Affine2,
         opacity: f32,
-        k: f32,
+        frame: &Frame<'_>,
         main: &MainTarget<'_>,
         images: &mut dyn ImageProvider,
         stats: &mut FrameStats,
     ) -> Result<(), RenderError> {
+        let k = frame.k;
         let ctx = el.ctx_at(req.time);
         let d = &el.decorations;
         let Some(local) = self.local_bounds(el, ctx) else {
@@ -440,6 +450,27 @@ impl Renderer {
         for (_, band) in &bands {
             margin = margin.max(band.band.1 + band.feather.1 + 2.0);
         }
+        // Effects in order; their margins add up (a blur after a blur spreads further).
+        let fx: Vec<ActiveEffect<'_>> = el
+            .effects
+            .iter()
+            .filter(|e| e.enabled)
+            .filter_map(|e| {
+                let def = mz_effects::registry().get(&e.effect)?;
+                Some(ActiveEffect {
+                    def,
+                    values: def.values(e, ctx, k),
+                })
+            })
+            .collect();
+        let extent = {
+            let s = m.determinant().abs().sqrt();
+            (local[2] - local[0]).max(local[3] - local[1]) * s
+        };
+        margin += fx
+            .iter()
+            .map(|f| f.def.margin_px(&f.values, k, extent))
+            .sum::<f32>();
         let rect = layer_rect(local, m, margin, main.size);
         let Some((x0, y0, lw, lh)) = rect else {
             return Ok(());
@@ -485,6 +516,26 @@ impl Renderer {
             self.gpu.release_target(stroke);
             self.gpu.release_target(mask);
         }
+        let layer = if fx.is_empty() {
+            layer
+        } else {
+            let area = LayerArea {
+                x0,
+                y0,
+                w: lw,
+                h: lh,
+            };
+            self.apply_effects(
+                layer,
+                &fx,
+                ctx.seconds as f32,
+                frame,
+                req,
+                area,
+                images,
+                stats,
+            )?
+        };
 
         // Image passes, then composite onto the main target.
         let need_sdf = !bands.is_empty() || shadow.as_ref().is_some_and(|s| s.spread != 0.0);
@@ -549,6 +600,158 @@ impl Renderer {
         }
         self.gpu.release_target(layer);
         Ok(())
+    }
+
+    /// Runs `fx` over `layer` in order; returns the result (same size as the layer).
+    #[allow(clippy::too_many_arguments)]
+    fn apply_effects(
+        &mut self,
+        layer: RenderTarget,
+        fx: &[ActiveEffect<'_>],
+        seconds: f32,
+        frame: &Frame<'_>,
+        req: &RenderRequest<'_>,
+        area: LayerArea,
+        images: &mut dyn ImageProvider,
+        stats: &mut FrameStats,
+    ) -> Result<RenderTarget, RenderError> {
+        use mz_effects::{Input, PassKind, Value};
+        use mz_gpu::fx::Uniform;
+        let (w, h) = (area.w, area.h);
+        let mut current = layer;
+        for f in fx {
+            // Targets this effect makes: index 0 is its input; passes refer to others by index.
+            let mut targets: Vec<Option<RenderTarget>> = vec![Some(current)];
+            let mut prev = 0usize;
+            let mut saved: Vec<(String, usize)> = Vec::new();
+            // Layer parameters: the referenced elements rendered alone into this layer's area.
+            let mut layer_params: Vec<(String, Option<RenderTarget>)> = Vec::new();
+            for p in &f.def.params {
+                if let Some(Value::Layer(id)) = f.values.get(&p.name) {
+                    let t = match id {
+                        Some(id) => self.render_alone(*id, req, frame, area, images, stats)?,
+                        None => None,
+                    };
+                    layer_params.push((p.name.clone(), t));
+                }
+            }
+            for (i, pass) in f.def.passes.iter().enumerate() {
+                let input = match pass.input {
+                    Input::Src => 0,
+                    Input::Prev => prev,
+                };
+                let input_tex = targets[input].as_ref().unwrap().texture.clone();
+                let out = match &pass.kind {
+                    PassKind::Blur { blur } => {
+                        let radius = match f.values.get(blur) {
+                            Some(Value::Float(v)) => *v,
+                            _ => blur.parse::<f32>().unwrap_or(0.0) * frame.k,
+                        };
+                        let b = self.gpu.blur(&input_tex, radius.max(0.0) / 2.0)?;
+                        if (b.width(), b.height()) == (w, h) {
+                            b
+                        } else {
+                            let full = self.gpu.resample(&b.texture, w, h)?;
+                            self.gpu.release_target(b);
+                            full
+                        }
+                    }
+                    PassKind::Glsl { .. } => {
+                        let fs = f.def.fragment_source(pass).expect("glsl pass");
+                        let dst = self.gpu.acquire_target(w, h, Format::Rgba8)?;
+                        let src_tex = targets[0].as_ref().unwrap().texture.clone();
+                        let mut textures: Vec<(String, Texture)> = vec![
+                            ("u_in".into(), input_tex.clone()),
+                            ("u_src".into(), src_tex.clone()),
+                        ];
+                        for b in &pass.buffers {
+                            if let Some((_, idx)) = saved.iter().find(|(n, _)| n == b) {
+                                let t = targets[*idx].as_ref().unwrap().texture.clone();
+                                textures.push((format!("u_buf_{b}"), t));
+                            }
+                        }
+                        let mut uniforms: Vec<(String, Uniform)> = vec![
+                            ("u_size".into(), Uniform::V2([w as f32, h as f32])),
+                            (
+                                "u_texel".into(),
+                                Uniform::V2([1.0 / w as f32, 1.0 / h as f32]),
+                            ),
+                            ("u_time".into(), Uniform::F(seconds)),
+                            ("u_lod".into(), Uniform::F(self.effect_lod.clamp(0.1, 1.0))),
+                        ];
+                        for (name, v) in &f.values {
+                            let u = match *v {
+                                Value::Float(x) => Uniform::F(x),
+                                Value::Int(x) => Uniform::I(x),
+                                Value::Bool(x) => Uniform::B(x),
+                                Value::Vec2(x) => Uniform::V2(x),
+                                Value::Vec4(x) => Uniform::V4(x),
+                                Value::Layer(_) => continue,
+                            };
+                            uniforms.push((format!("p_{name}"), u));
+                        }
+                        for (name, t) in &layer_params {
+                            let tex = t.as_ref().map_or(src_tex.clone(), |t| t.texture.clone());
+                            textures.push((format!("p_{name}"), tex));
+                            uniforms.push((format!("p_{name}_set"), Uniform::B(t.is_some())));
+                        }
+                        let tex_refs: Vec<(&str, &Texture)> =
+                            textures.iter().map(|(n, t)| (n.as_str(), t)).collect();
+                        let uni_refs: Vec<(&str, Uniform)> =
+                            uniforms.iter().map(|(n, u)| (n.as_str(), *u)).collect();
+                        self.gpu.effect_pass(
+                            &format!("fx:{}:{i}", f.def.id),
+                            &fs,
+                            &dst,
+                            &tex_refs,
+                            &uni_refs,
+                        )?;
+                        dst
+                    }
+                };
+                targets.push(Some(out));
+                prev = targets.len() - 1;
+                if let Some(name) = &pass.save {
+                    saved.push((name.clone(), prev));
+                }
+            }
+            for (_, t) in layer_params {
+                if let Some(t) = t {
+                    self.gpu.release_target(t);
+                }
+            }
+            // The last output carries on; everything else returns to the pool.
+            current = targets[prev].take().unwrap();
+            for t in targets.into_iter().flatten() {
+                self.gpu.release_target(t);
+            }
+        }
+        Ok(current)
+    }
+
+    /// Renders one top-level element alone into a layer covering `area` (layer parameters).
+    fn render_alone(
+        &mut self,
+        id: Id,
+        req: &RenderRequest<'_>,
+        frame: &Frame<'_>,
+        area: LayerArea,
+        images: &mut dyn ImageProvider,
+        stats: &mut FrameStats,
+    ) -> Result<Option<RenderTarget>, RenderError> {
+        let Some(el) = req.scene.elements.iter().find(|e| e.id == id) else {
+            return Ok(None);
+        };
+        let Some(w) = frame.world.get(&id) else {
+            return Ok(None);
+        };
+        let m = Affine2::translate(-(area.x0 as f32), -(area.y0 as f32))
+            .then_after(frame.viewport.then_after(w.matrix));
+        let el = el.clone();
+        let t = self.render_layer(area.w, area.h, |r| {
+            r.draw_element(&el, req, m, 1.0, Pass::All, images, stats)
+        })?;
+        Ok(Some(t))
     }
 
     /// Renders `draw` into a fresh `w`×`h` layer (multisampled when the main pass is) and
@@ -822,6 +1025,29 @@ fn gradient_paint(g: &Gradient, ctx: EvalCtx, opacity: f32, bounds: [f32; 4]) ->
     }
 }
 
+/// Per-frame values layered elements need.
+struct Frame<'a> {
+    /// Scene px → output px.
+    k: f32,
+    viewport: Affine2,
+    world: &'a HashMap<Id, crate::layout::WorldTransform>,
+}
+
+/// An effect instance resolved for this frame.
+struct ActiveEffect<'a> {
+    def: &'a mz_effects::EffectDef,
+    values: std::collections::BTreeMap<String, mz_effects::Value>,
+}
+
+/// Where a layer sits in the output, and its size.
+#[derive(Clone, Copy)]
+struct LayerArea {
+    x0: i32,
+    y0: i32,
+    w: u32,
+    h: u32,
+}
+
 /// The target the frame composites into, so layered elements can rebind it.
 struct MainTarget<'a> {
     target: Option<&'a RenderTarget>,
@@ -867,6 +1093,7 @@ fn needs_layer(el: &Element) -> bool {
     let erases = matches!(&el.content, Content::Drawing(dr)
         if dr.strokes.iter().any(|s| s.tool == BrushTool::Eraser));
     erases
+        || el.effects.iter().any(|e| e.enabled)
         || d.shadow.is_some()
         || d.glow.is_some()
         || !d.borders.is_empty()
@@ -964,7 +1191,17 @@ fn layer_rect(
         return None;
     }
     let round = |v: f32| ((v as u32).div_ceil(32) * 32).max(32);
-    Some((x0 as i32, y0 as i32, round(x1 - x0), round(y1 - y0)))
+    let (w, h) = (round(x1 - x0), round(y1 - y0));
+    // Spread the rounding evenly so the layer stays centred on the element (effects with a
+    // centre point rely on it).
+    let pad_x = (w as f32 - (x1 - x0)) / 2.0;
+    let pad_y = (h as f32 - (y1 - y0)) / 2.0;
+    Some((
+        (x0 - pad_x).floor() as i32,
+        (y0 - pad_y).floor() as i32,
+        w,
+        h,
+    ))
 }
 
 /// How opaque a marker stroke is relative to its colour.
