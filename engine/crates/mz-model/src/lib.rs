@@ -28,7 +28,7 @@ pub use content::Content;
 pub use document::{Document, Header, MediaItem, MediaKind, FORMAT_VERSION};
 pub use easing::Easing;
 pub use effect::{EffectInstance, Param};
-pub use element::{Element, Label};
+pub use element::{Element, Label, PathFollow};
 pub use ids::Id;
 pub use interp::Interpolate;
 pub use math::{Affine2, Color, Quat, Vec2, Vec3, Vec4};

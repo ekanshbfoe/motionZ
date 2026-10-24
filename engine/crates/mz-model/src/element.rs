@@ -55,7 +55,21 @@ pub struct Element {
     pub effects: Vec<EffectInstance>,
     #[serde(default, skip_serializing_if = "Decorations::is_empty")]
     pub decorations: Decorations,
+    /// Rides along another element's outline (P14 path-follow).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub follow: Option<PathFollow>,
     pub content: Content,
+}
+
+/// Places an element on another element's outline: its position becomes the point `progress`
+/// (0..1 of the length) along the path, in the scene; with `orient` it also turns with the path.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PathFollow {
+    /// A shape element in the same scene.
+    pub path: Id,
+    pub progress: crate::Track<f32>,
+    #[serde(default)]
+    pub orient: bool,
 }
 
 fn is_false(b: &bool) -> bool {
@@ -85,6 +99,7 @@ impl Element {
             clip_to_below: false,
             effects: Vec::new(),
             decorations: Decorations::default(),
+            follow: None,
             content,
         }
     }

@@ -134,6 +134,14 @@ pub enum Modifier {
         #[serde(default = "one")]
         octaves: u8,
     },
+    /// A jolt (a camera shake, an impact): fast jitter that dies away over `settle` seconds
+    /// (0 = keeps shaking).
+    Shake {
+        amplitude: Vec4,
+        frequency: f32,
+        settle: f32,
+        seed: u32,
+    },
 }
 
 fn one() -> u8 {
@@ -187,6 +195,30 @@ impl Modifier {
                         amp *= 0.5;
                     }
                     (sum / norm) as f32
+                };
+                v.add([
+                    amplitude.x * comp(0),
+                    amplitude.y * comp(1),
+                    amplitude.z * comp(2),
+                    amplitude.w * comp(3),
+                ])
+            }
+            Modifier::Shake {
+                amplitude,
+                frequency,
+                settle,
+                seed,
+            } => {
+                let k = if settle > 0.0 {
+                    (-seconds / settle as f64).exp()
+                } else {
+                    1.0
+                };
+                // Two octaves of noise: a jolt rather than a drift.
+                let comp = |c: usize| -> f32 {
+                    let y = seed as f64 * 7.13 + c as f64 * 43.1;
+                    let f = frequency as f64 * seconds;
+                    (k * (simplex2(f, y) * 0.7 + simplex2(f * 2.3, y + 9.0) * 0.3)) as f32
                 };
                 v.add([
                     amplitude.x * comp(0),
@@ -610,6 +642,18 @@ mod tests {
 
     #[test]
     fn wiggle_is_deterministic_and_bounded() {
+        let shake = Track::fixed(0.0f32).with_modifier(Modifier::Shake {
+            amplitude: Vec4::new(40.0, 0.0, 0.0, 0.0),
+            frequency: 15.0,
+            settle: 0.25,
+            seed: 3,
+        });
+        let early: f32 = (0..20)
+            .map(|i| shake.sample(EvalCtx::new(0.0, i as f64 * 0.01)).abs())
+            .fold(0.0, f32::max);
+        let late = shake.sample(EvalCtx::new(0.0, 3.0)).abs();
+        assert!(early > 5.0 && early <= 40.0, "{early}");
+        assert!(late < 0.01, "settles: {late}");
         let t = Track::fixed(Vec2::ZERO).with_modifier(Modifier::Wiggle {
             frequency: 2.0,
             amplitude: Vec4::new(50.0, 50.0, 0.0, 0.0),

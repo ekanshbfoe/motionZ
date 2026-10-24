@@ -120,6 +120,9 @@ pub fn visit_tracks(el: &mut Element, v: &mut dyn FnMut(&mut dyn AnyTrack)) {
         v(&mut g.radius);
         v(&mut g.intensity);
     }
+    if let Some(f) = &mut el.follow {
+        v(&mut f.progress);
+    }
     for fx in &mut el.effects {
         for p in fx.params.values_mut() {
             param_tracks(p, v);
@@ -127,31 +130,7 @@ pub fn visit_tracks(el: &mut Element, v: &mut dyn FnMut(&mut dyn AnyTrack)) {
     }
     match &mut el.content {
         Content::Shape(s) => {
-            match &mut s.geometry {
-                Geometry::Rect { size, radius } => {
-                    v(size);
-                    v(radius);
-                }
-                Geometry::Ellipse { size } => v(size),
-                Geometry::Parametric { params, .. } => {
-                    for p in params.values_mut() {
-                        param_tracks(p, v);
-                    }
-                }
-                Geometry::Path { contours } => {
-                    for c in contours {
-                        for pt in &mut c.points {
-                            v(&mut pt.pos);
-                            if let Some(h) = &mut pt.handle_in {
-                                v(h);
-                            }
-                            if let Some(h) = &mut pt.handle_out {
-                                v(h);
-                            }
-                        }
-                    }
-                }
-            }
+            geometry_tracks(&mut s.geometry, v);
             fill_tracks(&mut s.fill, v);
         }
         Content::Text(t) => {
@@ -231,4 +210,38 @@ pub fn clip_timings(el: &mut Element) -> Vec<&mut ClipTiming> {
         _ => {}
     }
     out
+}
+
+/// The tracks of a geometry (a morph's two shapes included).
+pub fn geometry_tracks(g: &mut Geometry, v: &mut dyn FnMut(&mut dyn AnyTrack)) {
+    match g {
+        Geometry::Rect { size, radius } => {
+            v(size);
+            v(radius);
+        }
+        Geometry::Ellipse { size } => v(size),
+        Geometry::Parametric { params, .. } => {
+            for p in params.values_mut() {
+                param_tracks(p, v);
+            }
+        }
+        Geometry::Path { contours } => {
+            for c in contours {
+                for pt in &mut c.points {
+                    v(&mut pt.pos);
+                    if let Some(h) = &mut pt.handle_in {
+                        v(h);
+                    }
+                    if let Some(h) = &mut pt.handle_out {
+                        v(h);
+                    }
+                }
+            }
+        }
+        Geometry::Morph { from, to, amount } => {
+            v(amount);
+            geometry_tracks(from, v);
+            geometry_tracks(to, v);
+        }
+    }
 }

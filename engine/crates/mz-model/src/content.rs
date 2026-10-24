@@ -103,6 +103,12 @@ pub enum Geometry {
     },
     /// A free path of one or more contours.
     Path { contours: Vec<Contour> },
+    /// Between two shapes (P14 morph): `amount` 0 shows `from`, 1 shows `to`.
+    Morph {
+        from: Box<Geometry>,
+        to: Box<Geometry>,
+        amount: Track<f32>,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
