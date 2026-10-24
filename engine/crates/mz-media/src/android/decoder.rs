@@ -1,6 +1,6 @@
 //! Frame-accurate video decoding into an `AImageReader` (zero copy to the GPU).
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use ndk::hardware_buffer::{HardwareBuffer, HardwareBufferUsage};
@@ -17,6 +17,9 @@ const SEEK_AHEAD_US: i64 = 2_000_000;
 const IO_TIMEOUT: Duration = Duration::from_millis(10);
 const IMAGE_TIMEOUT: Duration = Duration::from_millis(500);
 const MAX_STALL: Duration = Duration::from_secs(5);
+/// How long zero-copy mode may take to produce its first frame before the decoder falls back to
+/// CPU-readable buffers (some software decoders never output into `PRIVATE` readers).
+const FIRST_FRAME_BUDGET: Duration = Duration::from_secs(2);
 
 /// How decoded pictures reach the GPU.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -98,6 +101,9 @@ pub struct VideoDecoder {
     mode: ReaderMode,
     pub matrix: Matrix,
     pub full_range: bool,
+    path: PathBuf,
+    /// A frame has reached the reader at least once (zero-copy mode works on this device).
+    produced: bool,
 }
 
 impl Drop for VideoDecoder {
@@ -110,7 +116,14 @@ impl Drop for VideoDecoder {
 }
 
 impl VideoDecoder {
+    /// Opens `path`, preferring zero-copy output.
     pub fn open(path: &Path) -> Result<Self, MediaError> {
+        Self::open_mode(path, ReaderMode::Hardware)
+    }
+
+    /// Opens `path` with `prefer`red output; `Hardware` falls back to `CpuYuv` when the platform
+    /// rejects `PRIVATE` readers.
+    pub fn open_mode(path: &Path, prefer: ReaderMode) -> Result<Self, MediaError> {
         let extractor = Extractor::open(path)?;
         let (track, mut format) = (0..extractor.track_count())
             .find_map(|i| {
@@ -129,15 +142,20 @@ impl VideoDecoder {
         extractor.select(track)?;
         // Zero copy where the platform allows it; some (e.g. API 26 emulators) reject PRIVATE
         // readers, so fall back to CPU-readable YUV.
-        let (reader, mode) = match ImageReader::new_with_usage(
-            width as i32,
-            height as i32,
-            ImageFormat::PRIVATE,
-            HardwareBufferUsage::GPU_SAMPLED_IMAGE,
-            4,
-        ) {
-            Ok(r) => (r, ReaderMode::Hardware),
-            Err(_) => (
+        let hardware = match prefer {
+            ReaderMode::Hardware => ImageReader::new_with_usage(
+                width as i32,
+                height as i32,
+                ImageFormat::PRIVATE,
+                HardwareBufferUsage::GPU_SAMPLED_IMAGE,
+                4,
+            )
+            .ok(),
+            ReaderMode::CpuYuv => None,
+        };
+        let (reader, mode) = match hardware {
+            Some(r) => (r, ReaderMode::Hardware),
+            None => (
                 ImageReader::new(width as i32, height as i32, ImageFormat::YUV_420_888, 4)
                     .map_err(|e| MediaError(format!("ImageReader: {e:?}")))?,
                 ReaderMode::CpuYuv,
@@ -164,6 +182,8 @@ impl VideoDecoder {
             mode,
             matrix,
             full_range,
+            path: path.to_owned(),
+            produced: false,
         })
     }
 
@@ -181,6 +201,21 @@ impl VideoDecoder {
 
     /// The frame shown at media time `t_us`: the last frame at or before it.
     pub fn frame_at(&mut self, t_us: i64) -> Result<&DecodedFrame, MediaError> {
+        if self.mode == ReaderMode::Hardware && !self.produced {
+            match self.decode_to(t_us, FIRST_FRAME_BUDGET) {
+                Ok(_) => return Ok(self.current.as_ref().unwrap()),
+                Err(e) => {
+                    // Zero copy never produced a frame here: reopen with CPU-readable buffers.
+                    let path = self.path.clone();
+                    *self = Self::open_mode(&path, ReaderMode::CpuYuv)
+                        .map_err(|e2| MediaError(format!("{}; CPU fallback: {}", e.0, e2.0)))?;
+                }
+            }
+        }
+        self.decode_to(t_us, MAX_STALL)
+    }
+
+    fn decode_to(&mut self, t_us: i64, max_stall: Duration) -> Result<&DecodedFrame, MediaError> {
         if let (Some(cur), Some(last)) = (&self.current, self.last_pts) {
             let next_after = self.pending.map(|p| p.0);
             if t_us >= last
@@ -199,7 +234,7 @@ impl VideoDecoder {
         let mut sel = FrameSelector::with_pending(t_us, pending);
         let started = Instant::now();
         let show = loop {
-            if started.elapsed() > MAX_STALL {
+            if started.elapsed() > max_stall {
                 return Err(MediaError("decoder stalled".into()));
             }
             self.feed()?;
@@ -263,6 +298,7 @@ impl VideoDecoder {
         };
         let pts_us = image.timestamp().map(|ns| ns / 1000).unwrap_or(t_us);
         self.last_pts = Some(pts_us);
+        self.produced = true;
         self.current = Some(DecodedFrame {
             image,
             pts_us,
