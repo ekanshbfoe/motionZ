@@ -14,10 +14,10 @@ import 'drawing/drawing_overlay.dart';
 import 'effects/effect_browser_page.dart';
 import 'pen/pen_overlay.dart';
 import '../preview/engine_preview.dart';
+import 'editor_chrome.dart';
 import 'editor_controller.dart';
 import 'inspector.dart';
 import 'playback.dart';
-import 'timeline/timeline_layout.dart';
 import 'timeline/timeline_view.dart';
 
 class EditorPage extends StatefulWidget {
@@ -431,28 +431,10 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
       builder: (context, _) {
         final v = c.view;
         return Scaffold(
-          appBar: AppBar(
-            title: Text(v?.title ?? ''),
-            actions: [
-              IconButton(
-                key: const Key('undo'),
-                tooltip: v?.undoLabel == null ? 'Undo' : 'Undo ${v!.undoLabel}',
-                onPressed: v?.undoLabel == null ? null : c.undo,
-                icon: const Icon(Icons.undo),
-              ),
-              IconButton(
-                key: const Key('redo'),
-                tooltip: 'Redo',
-                onPressed: v?.redoLabel == null ? null : c.redo,
-                icon: const Icon(Icons.redo),
-              ),
-              IconButton(
-                key: const Key('export'),
-                tooltip: 'Export',
-                onPressed: v == null ? null : _export,
-                icon: const Icon(Icons.file_upload_outlined),
-              ),
-            ],
+          appBar: EditorTopBar(
+            title: v?.title ?? '',
+            onClose: () => Navigator.of(context).maybePop(),
+            onExport: v == null ? null : _export,
           ),
           body: v == null
               ? Center(
@@ -510,7 +492,7 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
                         ),
                       ),
                     ),
-                    _Transport(c: c),
+                    EditorTransport(c: c),
                     Expanded(flex: 4, child: TimelineView(controller: c)),
                     SizedBox(
                       height: 210,
@@ -559,54 +541,6 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
                 ),
         );
       },
-    );
-  }
-}
-
-class _Transport extends StatelessWidget {
-  const _Transport({required this.c});
-  final EditorController c;
-
-  @override
-  Widget build(BuildContext context) {
-    Widget btn(IconData icon, VoidCallback onTap, {Key? key}) => IconButton(
-      key: key,
-      visualDensity: VisualDensity.compact,
-      constraints: const BoxConstraints(minWidth: 36, minHeight: 40),
-      padding: EdgeInsets.zero,
-      icon: Icon(icon),
-      onPressed: onTap,
-    );
-    return Container(
-      color: MzColors.surfaceRaised,
-      padding: const EdgeInsets.symmetric(horizontal: MzSpace.xs),
-      child: Row(
-        children: [
-          btn(Icons.skip_previous, () => c.seek(0)),
-          btn(Icons.chevron_left, () => c.stepFrames(-1)),
-          btn(
-            c.playing ? Icons.pause : Icons.play_arrow,
-            c.togglePlay,
-            key: const Key('play'),
-          ),
-          btn(Icons.chevron_right, () => c.stepFrames(1)),
-          Expanded(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                '${formatTime(c.playheadMs)} / ${formatTime(c.durationMs)}',
-                key: const Key('timecode'),
-                style: const TextStyle(
-                  fontFeatures: [FontFeature.tabularFigures()],
-                  color: MzColors.textMuted,
-                ),
-              ),
-            ),
-          ),
-          btn(Icons.zoom_out, () => c.zoom(1 / 1.4)),
-          btn(Icons.zoom_in, () => c.zoom(1.4)),
-        ],
-      ),
     );
   }
 }

@@ -41,7 +41,7 @@ void main() {
     expect(find.text('Trailer'), findsOneWidget);
 
     // Back on Home: the slab remembers the format, and Recent lists the project.
-    await tester.pageBack();
+    await tester.tap(find.byKey(const Key('closeEditor')));
     await tester.pumpAndSettle();
     expect(find.text('16:9 · 1080p · 30 fps'), findsOneWidget);
     expect(find.text('Trailer'), findsOneWidget);

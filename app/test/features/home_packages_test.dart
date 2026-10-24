@@ -77,13 +77,13 @@ void main() {
         contains('importPackage /cache/incoming/1-trip.mzp'),
       );
       expect(find.byKey(const Key('tool-add')), findsOneWidget);
-      await tester.pageBack();
+      await tester.tap(find.byKey(const Key('closeEditor')));
       await tester.pumpAndSettle();
 
       await tester.tap(find.byKey(const Key('importPackage')));
       await tester.pumpAndSettle();
       expect(backend.calls, contains('importPackage /sdcard/Download/b.mzp'));
-      await tester.pageBack();
+      await tester.tap(find.byKey(const Key('closeEditor')));
       await tester.pumpAndSettle();
 
       // Not a package: a message, no project.
