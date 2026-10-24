@@ -1,3 +1,0 @@
-{"devices": [{"model": "MediumPhone.arm", "version": "35"}], "matrix": "smoke", "note": "P5 gate retry: api-26 symbol fix, nested report encoding", "priority": 5, "queued": "2026-10-23"}
-{"devices": [{"model": "MediumPhone.arm", "version": "26"}], "matrix": "smoke-min", "note": "P5 retry: YUV reader fallback for API 26", "priority": 5, "queued": "2026-10-23"}
-{"devices": [{"model": "a10", "version": "29"}, {"model": "SC-51E", "version": "36"}], "matrix": "physical-pair", "note": "P4-P8 after attach-deadlock fix", "priority": 8, "queued": "2026-10-23"}

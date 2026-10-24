@@ -13,3 +13,7 @@
 {"day": "2026-10-23", "exit": 10, "form": "PHYSICAL", "matrix": "physical-pair", "model": "SC-51E", "results_dir": "motionz/20261023-075230-physical-pair", "version": "36"}
 {"day": "2026-10-23", "exit": 10, "form": "PHYSICAL", "matrix": "physical-pair", "model": "a10", "results_dir": "motionz/20261023-075958-physical-pair", "version": "29"}
 {"day": "2026-10-23", "exit": 10, "form": "PHYSICAL", "matrix": "physical-pair", "model": "SC-51E", "results_dir": "motionz/20261023-075958-physical-pair", "version": "36"}
+{"day": "2026-10-24", "exit": 10, "form": "PHYSICAL", "matrix": "physical-pair", "model": "a10", "results_dir": "motionz/20261024-072242-physical-pair", "version": "29"}
+{"day": "2026-10-24", "exit": 10, "form": "PHYSICAL", "matrix": "physical-pair", "model": "SC-51E", "results_dir": "motionz/20261024-072242-physical-pair", "version": "36"}
+{"day": "2026-10-24", "exit": 10, "form": "VIRTUAL", "matrix": "smoke", "model": "MediumPhone.arm", "results_dir": "motionz/20261024-072812-smoke", "version": "35"}
+{"day": "2026-10-24", "exit": 10, "form": "VIRTUAL", "matrix": "smoke-min", "model": "MediumPhone.arm", "results_dir": "motionz/20261024-073124-smoke-min", "version": "26"}
