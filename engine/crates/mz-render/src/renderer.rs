@@ -9,6 +9,11 @@ use mz_model::paint::{Border, Fill, Fit, Gradient, GradientKind, Stroke, StrokeA
 use mz_model::{Affine2, Color, Document, Element, EvalCtx, Id, MediaKind, Scene, Vec2};
 use mz_vector::{strokeops, Mesh};
 
+/// Points as used by text geometry.
+mod lyon_point {
+    pub use mz_vector::lyon_math::{point, Point};
+}
+
 use crate::layout::world_matrices;
 
 #[derive(Debug)]
@@ -221,20 +226,28 @@ impl Renderer {
         };
         match &el.content {
             Content::Text(t) => {
-                let Some(font) = self.fonts.resolve(&t.style.font) else {
+                let Some(face) = self.fonts.resolve(&t.style.font) else {
                     return Ok(());
                 };
-                let Some(layout) = mz_text::layout(&font, &t.text, text_params(t, ctx)) else {
-                    return Ok(());
+                let layout = mz_text::layout(&self.fonts, face, &t.text, text_params(t, ctx));
+                // COLR "current colour" layers follow a solid fill; otherwise white.
+                let foreground = match &t.fill {
+                    Fill::Solid { color } => {
+                        let c: Color = color.sample(ctx);
+                        [c.r, c.g, c.b, c.a]
+                    }
+                    _ => [1.0; 4],
                 };
                 // The text block is centred on the element origin.
-                let path = mz_text::text_path(
-                    &font,
-                    t.style.font.weight,
+                let geometry = mz_text::text_geometry(
+                    &self.fonts,
                     &layout,
+                    t.style.font.weight,
+                    foreground,
                     -layout.width / 2.0,
                     -layout.height / 2.0,
                 );
+                let path = geometry.mono;
                 let tolerance = 0.2 / screen_scale;
                 // Outline under the fill: glyphs from variable fonts overlap, and drawing the stroke
                 // first hides their inner edges (the usual outlined-text look).
@@ -255,6 +268,16 @@ impl Renderer {
                         let mesh = mz_vector::fill(&path, false, tolerance);
                         self.draw_paint(&mesh, m, &paint);
                         stats.layers_drawn += 1;
+                    }
+                    // Colour glyphs (emoji) keep their own paint.
+                    for layer in &geometry.color {
+                        let mesh = mz_vector::fill(&layer.path, false, tolerance);
+                        let paint = if pass == Pass::Mask {
+                            Paint::Solid([1.0; 4])
+                        } else {
+                            glyph_paint(&layer.paint, opacity)
+                        };
+                        self.draw_paint(&mesh, m, &paint);
                     }
                 }
             }
@@ -342,8 +365,8 @@ impl Renderer {
     fn local_bounds(&self, el: &Element, ctx: EvalCtx) -> Option<[f32; 4]> {
         let base = match &el.content {
             Content::Text(t) => {
-                let font = self.fonts.resolve(&t.style.font)?;
-                let l = mz_text::layout(&font, &t.text, text_params(t, ctx))?;
+                let face = self.fonts.resolve(&t.style.font)?;
+                let l = mz_text::layout(&self.fonts, face, &t.text, text_params(t, ctx));
                 [
                     -l.width / 2.0,
                     -l.height / 2.0,
@@ -960,6 +983,50 @@ fn drawing_key(d: &DrawingContent, tolerance: f32) -> u64 {
         }
     }
     h.finish()
+}
+
+/// GPU paint for a colour-glyph layer.
+fn glyph_paint(p: &mz_text::GlyphPaint, opacity: f32) -> Paint {
+    let pm = |c: &mz_text::Rgba| {
+        let a = (c[3] * opacity).clamp(0.0, 1.0);
+        [c[0] * a, c[1] * a, c[2] * a, a]
+    };
+    let stops = |s: &[(f32, mz_text::Rgba)]| -> Vec<(f32, [f32; 4])> {
+        s.iter()
+            .take(mz_gpu::MAX_GRADIENT_STOPS)
+            .map(|(t, c)| (*t, pm(c)))
+            .collect()
+    };
+    let grad =
+        |shape, start: lyon_point::Point, end: lyon_point::Point, s: &[(f32, mz_text::Rgba)]| {
+            Paint::Gradient(GradientPaint {
+                shape,
+                start: [start.x, start.y],
+                end: [end.x, end.y],
+                stops: stops(s),
+            })
+        };
+    match p {
+        mz_text::GlyphPaint::Solid(c) => Paint::Solid(pm(c)),
+        mz_text::GlyphPaint::Linear { start, end, stops } => {
+            grad(GradientShape::Linear, *start, *end, stops)
+        }
+        mz_text::GlyphPaint::Radial {
+            center,
+            radius,
+            stops,
+        } => grad(
+            GradientShape::Radial,
+            *center,
+            lyon_point::point(center.x + radius, center.y),
+            stops,
+        ),
+        mz_text::GlyphPaint::Sweep {
+            center,
+            toward,
+            stops,
+        } => grad(GradientShape::Sweep, *center, *toward, stops),
+    }
 }
 
 fn premul(c: Color, opacity: f32) -> [f32; 4] {

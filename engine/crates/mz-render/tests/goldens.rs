@@ -921,3 +921,51 @@ fn drawing_strokes_markers_and_eraser() {
         Tolerance::EXACT_ISH,
     );
 }
+
+#[test]
+fn colour_emoji_and_fallback() {
+    use mz_model::content::{TextAlign, TextContent, TextStyle};
+    let ctx = EglContext::new(Target::Headless).unwrap();
+    let gpu = unsafe { Gpu::new(|n| ctx.get_proc_address(n)) }.unwrap();
+    let mut r = Renderer::new(gpu);
+    let mut doc = Document::new("emoji", 480, 270, FrameRate::FPS_30, 2000, 0, "test");
+    doc.root.background = Color::rgba(0.95, 0.95, 0.97, 1.0);
+    let text = |s: &str, size: f32, at: (f32, f32)| {
+        let mut style = TextStyle {
+            size: Track::fixed(size),
+            align: TextAlign::Center,
+            ..Default::default()
+        };
+        style.font.weight = 700;
+        let mut e = Element::new(
+            "t",
+            Lifespan::new(0, 2000),
+            Content::Text(TextContent {
+                text: s.into(),
+                style,
+                fill: Fill::solid(Color::rgba(0.1, 0.1, 0.15, 1.0)),
+            }),
+        );
+        e.transform.position = Track::fixed(Vec3::new(at.0, at.1, 0.0));
+        e
+    };
+    doc.root.elements = vec![
+        Arc::new(text("Hi 👋🏽 party 🎉 ❤️", 36.0, (240.0, 60.0))),
+        Arc::new(text("🦊🌈🍕🚀", 80.0, (240.0, 175.0))),
+    ];
+    let img = render_doc(&mut r, &doc, (480, 270));
+    // Emoji are coloured: the fox row has strongly saturated pixels.
+    let saturated = (100..380)
+        .flat_map(|x| (140..215).map(move |y| (x, y)))
+        .map(|(x, y)| img.get(x, y))
+        .filter(|p| p[0].max(p[1]).max(p[2]) - p[0].min(p[1]).min(p[2]) > 120)
+        .count();
+    assert!(saturated > 2000, "{saturated}");
+    assert_golden(
+        Path::new(env!("CARGO_MANIFEST_DIR")),
+        "host",
+        "emoji",
+        &img,
+        Tolerance::EXACT_ISH,
+    );
+}

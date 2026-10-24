@@ -11,5 +11,6 @@ pub mod strokeops;
 pub mod tess;
 
 pub use geometry::geometry_path;
+pub use lyon::math as lyon_math;
 pub use lyon::path::Path;
 pub use tess::{fill, path_bounds, stroke, Mesh, StrokeStyle};
