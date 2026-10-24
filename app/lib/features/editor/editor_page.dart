@@ -30,6 +30,7 @@ class EditorPage extends StatefulWidget {
     this.fonts,
     this.exportPlatform,
     this.exportsDir,
+    this.pendingExports,
   });
   final EditorBackend backend;
   final String projectId;
@@ -46,6 +47,9 @@ class EditorPage extends StatefulWidget {
 
   /// Where exports are written (`exports/` in the cache by default).
   final Future<Directory> Function()? exportsDir;
+
+  /// The interrupted export to offer for resuming (a file next to the exports by default).
+  final PendingExports? pendingExports;
 
   @override
   State<EditorPage> createState() => _EditorPageState();
@@ -412,6 +416,9 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
           fps: v.fps,
           playheadMs: c.playheadMs,
           exportsDir: widget.exportsDir ?? _defaultExportsDir,
+          pending:
+              widget.pendingExports ??
+              FilePendingExports(widget.exportsDir ?? _defaultExportsDir),
         ),
       ),
     );

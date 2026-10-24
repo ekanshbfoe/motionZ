@@ -211,3 +211,20 @@ String formatSeconds(double s) {
   final m = (s / 60).floor(), r = (s % 60).round();
   return r == 0 ? '$m min' : '$m min $r s';
 }
+
+/// The MIME type of an exported file, from its extension.
+String mimeOf(String path) => switch (path.split('.').last) {
+  'mp4' => 'video/mp4',
+  'mov' => 'video/quicktime',
+  'mkv' => 'video/x-matroska',
+  'webm' => 'video/webm',
+  'gif' => 'image/gif',
+  'webp' => 'image/webp',
+  'png' => 'image/png',
+  'jpg' => 'image/jpeg',
+  'zip' => 'application/zip',
+  'm4a' => 'audio/mp4',
+  'flac' => 'audio/flac',
+  'wav' => 'audio/wav',
+  _ => 'application/octet-stream',
+};

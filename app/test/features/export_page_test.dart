@@ -6,6 +6,8 @@ import 'package:motionz/design/theme.dart';
 import 'package:motionz/features/editor/editor_page.dart';
 import 'package:motionz/features/export/export_options.dart';
 
+import 'package:motionz/data/export/export_platform.dart';
+
 import '../support/fake_backend.dart';
 
 void main() {
@@ -40,7 +42,10 @@ void main() {
     expect(formatSeconds(75), '1 min 15 s');
   });
 
-  Future<(FakeBackend, FakeExportPlatform)> open(WidgetTester tester) async {
+  Future<(FakeBackend, FakeExportPlatform)> open(
+    WidgetTester tester, {
+    MemoryPendingExports? pending,
+  }) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.5;
     addTearDown(tester.view.reset);
@@ -64,6 +69,7 @@ void main() {
           showPreview: false,
           exportPlatform: platform,
           exportsDir: () async => Directory.systemTemp,
+          pendingExports: pending ?? MemoryPendingExports(),
         ),
       ),
     );
@@ -152,5 +158,35 @@ void main() {
     }
     await tester.pumpAndSettle();
     expect(find.text('encoder exploded'), findsOneWidget);
+  });
+
+  testWidgets('an interrupted export resumes with its file and options', (
+    tester,
+  ) async {
+    final pending = MemoryPendingExports()
+      ..value = const PendingExport(
+        outPath: '/cache/exports/export-1.mov',
+        options: {'format': 'mov', 'codec': 'hevc', 'quality': 1.6},
+        title: 'Promo',
+      );
+    final (backend, platform) = await open(tester, pending: pending);
+    expect(find.byKey(const Key('interruptedExport')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('resumeExport')));
+    await tester.pump();
+    await tester.pump();
+    expect(backend.exports.single, {
+      'format': 'mov',
+      'codec': 'hevc',
+      'quality': 1.6,
+    });
+    expect(pending.value?.outPath, '/cache/exports/export-1.mov');
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    await tester.pumpAndSettle();
+    expect(pending.value, isNull, reason: 'finished exports are forgotten');
+    await tester.tap(find.byKey(const Key('shareExport')));
+    await tester.pumpAndSettle();
+    expect(platform.calls, contains('share video/quicktime'));
   });
 }

@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 
 /// A device encoder the export screen may offer (from Android's codec list).
@@ -87,4 +90,68 @@ class MethodChannelExportPlatform implements ExportPlatform {
   @override
   Future<void> share(String path, String mime) =>
       _channel.invokeMethod('share', {'path': path, 'mime': mime});
+}
+
+/// An export that was running when the app last stopped.
+class PendingExport {
+  const PendingExport({
+    required this.outPath,
+    required this.options,
+    required this.title,
+  });
+
+  final String outPath;
+  final Map<String, Object?> options;
+  final String title;
+
+  Map<String, Object?> toJson() => {
+    'outPath': outPath,
+    'options': options,
+    'title': title,
+  };
+
+  factory PendingExport.fromJson(Map<String, Object?> j) => PendingExport(
+    outPath: j['outPath'] as String,
+    options: (j['options'] as Map).cast<String, Object?>(),
+    title: j['title'] as String? ?? '',
+  );
+}
+
+/// Remembers the running export so an interrupted one can resume from its journal.
+abstract class PendingExports {
+  Future<PendingExport?> load();
+  Future<void> save(PendingExport p);
+  Future<void> clear();
+}
+
+/// `pending.json` next to the exports; only valid while the export's journal still exists.
+class FilePendingExports implements PendingExports {
+  FilePendingExports(this.dir);
+  final Future<Directory> Function() dir;
+
+  Future<File> get _file async => File('${(await dir()).path}/pending.json');
+
+  @override
+  Future<PendingExport?> load() async {
+    try {
+      final f = await _file;
+      if (!await f.exists()) return null;
+      final p = PendingExport.fromJson(
+        (jsonDecode(await f.readAsString()) as Map).cast<String, Object?>(),
+      );
+      return await File('${p.outPath}.mzj').exists() ? p : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<void> save(PendingExport p) async =>
+      (await _file).writeAsString(jsonEncode(p.toJson()));
+
+  @override
+  Future<void> clear() async {
+    final f = await _file;
+    if (await f.exists()) await f.delete();
+  }
 }

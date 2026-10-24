@@ -23,6 +23,7 @@ class ExportPage extends StatefulWidget {
     required this.fps,
     required this.playheadMs,
     required this.exportsDir,
+    required this.pending,
     this.poll = const Duration(milliseconds: 200),
   });
 
@@ -36,6 +37,9 @@ class ExportPage extends StatefulWidget {
 
   /// Where finished exports are kept (the share sheet reads from here); it must exist.
   final Future<Directory> Function() exportsDir;
+
+  /// The interrupted export, if any, offered for resuming.
+  final PendingExports pending;
   final Duration poll;
 
   @override
@@ -52,11 +56,15 @@ class _ExportPageState extends State<ExportPage> {
   String? savedTo;
   Timer? _timer;
   DateTime _lastNotified = DateTime(0);
+  PendingExport? interrupted;
 
   @override
   void initState() {
     super.initState();
     widget.platform.onCancel = _cancel;
+    widget.pending.load().then((p) {
+      if (mounted && p != null) setState(() => interrupted = p);
+    });
     widget.platform.encoders().then((e) {
       if (!mounted) return;
       setState(() {
@@ -103,8 +111,22 @@ class _ExportPageState extends State<ExportPage> {
         .toIso8601String()
         .replaceAll(RegExp(r'[:.]'), '-')
         .substring(0, 19);
-    final path = '${dir.path}/export-$stamp.${est.extension_}';
+    await _run(options, '${dir.path}/export-$stamp.${est.extension_}');
+  }
+
+  /// Resumes an interrupted export: same options and file, so the engine continues its journal
+  /// (or starts over when the project changed since).
+  Future<void> _resume() async {
+    final p = interrupted!;
+    setState(() => interrupted = null);
+    await _run(p.options, p.outPath);
+  }
+
+  Future<void> _run(Map<String, Object?> options, String path) async {
     try {
+      await widget.pending.save(
+        PendingExport(outPath: path, options: options, title: widget.title),
+      );
       widget.backend.exportStart(options, path);
     } catch (e) {
       setState(() {
@@ -136,6 +158,7 @@ class _ExportPageState extends State<ExportPage> {
     }
     _timer?.cancel();
     _timer = null;
+    widget.pending.clear();
     final ok = s.state == 'done';
     widget.platform.stopService(
       text: ok
@@ -169,7 +192,7 @@ class _ExportPageState extends State<ExportPage> {
     return '${safe.isEmpty ? 'motionZ' : safe}.$ext';
   }
 
-  String get _mime => estimate?.mime ?? 'application/octet-stream';
+  String get _mime => mimeOf(outPath ?? '');
 
   Future<void> _save() async {
     try {
@@ -266,6 +289,20 @@ class _ExportPageState extends State<ExportPage> {
       key: const Key('exportOptions'),
       padding: const EdgeInsets.all(MzSpace.l),
       children: [
+        if (interrupted != null)
+          Card(
+            key: const Key('interruptedExport'),
+            child: ListTile(
+              leading: const Icon(Icons.history),
+              title: const Text('An export was interrupted'),
+              subtitle: const Text('Pick up where it stopped'),
+              trailing: FilledButton(
+                key: const Key('resumeExport'),
+                onPressed: _resume,
+                child: const Text('Resume'),
+              ),
+            ),
+          ),
         _chips('kind', kindLabels, c.kind, (k) {
           choice = c.copyWith(
             kind: k,

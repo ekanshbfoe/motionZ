@@ -802,3 +802,16 @@ class FakeExportPlatform implements ExportPlatform {
   Future<void> share(String path, String mime) async =>
       calls.add('share $mime');
 }
+
+class MemoryPendingExports implements PendingExports {
+  PendingExport? value;
+
+  @override
+  Future<PendingExport?> load() async => value;
+
+  @override
+  Future<void> save(PendingExport p) async => value = p;
+
+  @override
+  Future<void> clear() async => value = null;
+}
