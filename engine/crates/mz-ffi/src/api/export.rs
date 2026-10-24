@@ -213,6 +213,15 @@ static JOB: Mutex<Option<Job>> = Mutex::new(None);
 static DONE: AtomicU32 = AtomicU32::new(0);
 static TOTAL: AtomicU32 = AtomicU32::new(0);
 static CANCEL: AtomicBool = AtomicBool::new(false);
+/// Test hook: stop the next job after this many frames as if the process died (0 = off).
+static KILL_AFTER: AtomicU32 = AtomicU32::new(0);
+
+/// Device tests: the next export stops after `frames` frames and keeps its journal, as a
+/// killed app would; starting the same export again resumes it.
+#[flutter_rust_bridge::frb(sync)]
+pub fn export_debug_kill_after(frames: u32) {
+    KILL_AFTER.store(frames, Ordering::Relaxed);
+}
 
 fn set_job(f: impl FnOnce(&mut Option<Job>)) {
     f(&mut JOB.lock().unwrap_or_else(|p| p.into_inner()));
@@ -305,13 +314,20 @@ pub fn export_start(options_json: String, out_path: String) -> Result<()> {
         .name("mz-export".into())
         .spawn(move || {
             let started = std::time::Instant::now();
+            let kill_after = KILL_AFTER.swap(0, Ordering::Relaxed);
+            let killed = AtomicBool::new(false);
             let progress = |done: u32, total: u32| {
                 DONE.store(done, Ordering::Relaxed);
                 TOTAL.store(total, Ordering::Relaxed);
+                if kill_after > 0 && done >= kill_after {
+                    killed.store(true, Ordering::Relaxed);
+                    return false;
+                }
                 !CANCEL.load(Ordering::Relaxed)
             };
             let r = run(&settings, inputs, Path::new(&out_path), key, progress);
             let cancelled = CANCEL.load(Ordering::Relaxed);
+            let killed = killed.load(Ordering::Relaxed);
             if r.is_ok() {
                 let (w, h) = settings.encoded_size();
                 let mpx = w as f64 * h as f64 / 1e6 * settings.frame_count().max(1) as f64;
@@ -319,7 +335,7 @@ pub fn export_start(options_json: String, out_path: String) -> Result<()> {
                     *MS_PER_MPX.lock().unwrap_or_else(|p| p.into_inner()) =
                         started.elapsed().as_millis() as f64 / mpx;
                 }
-            } else {
+            } else if !killed {
                 // Failed and cancelled exports start over; only a killed process leaves its
                 // journal behind for resuming.
                 let _ = std::fs::remove_file(&out_path);
@@ -334,6 +350,10 @@ pub fn export_start(options_json: String, out_path: String) -> Result<()> {
                             j.summary = Some(s);
                         }
                         Err(_) if cancelled => j.state = "cancelled".into(),
+                        Err(_) if killed => {
+                            j.state = "failed".into();
+                            j.error = Some("killed (test hook)".into());
+                        }
                         Err(e) => {
                             j.state = "failed".into();
                             j.error = Some(e.to_string());

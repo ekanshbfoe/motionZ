@@ -17,6 +17,11 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 ExportEstimate exportEstimate({required String optionsJson}) =>
     RustLib.instance.api.crateApiExportExportEstimate(optionsJson: optionsJson);
 
+/// Device tests: the next export stops after `frames` frames and keeps its journal, as a
+/// killed app would; starting the same export again resumes it.
+void exportDebugKillAfter({required int frames}) =>
+    RustLib.instance.api.crateApiExportExportDebugKillAfter(frames: frames);
+
 ExportStatus exportStatus() =>
     RustLib.instance.api.crateApiExportExportStatus();
 
