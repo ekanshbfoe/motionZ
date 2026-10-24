@@ -54,6 +54,16 @@ impl ImageProvider for AndroidMediaProvider {
         out
     }
 
+    fn lut(&mut self, media: Id) -> Option<mz_effects::cube::Lut> {
+        let mut f = crate::images::FileImages::new(
+            HashMap::from([(media, self.paths.get(&media)?.clone())]),
+            64,
+        );
+        let out = f.load_lut(media);
+        self.errors.append(&mut f.errors);
+        out
+    }
+
     fn video_frame(&mut self, gpu: &mut Gpu, media: Id, media_time_ms: f64) -> Option<Texture> {
         if !self.decoders.contains_key(&media) {
             let path = self.paths.get(&media)?;

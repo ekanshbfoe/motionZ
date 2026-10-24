@@ -46,9 +46,30 @@ impl FileImages {
     }
 }
 
+impl FileImages {
+    /// Parses a `.cube` file registered under `media`.
+    pub fn load_lut(&mut self, media: Id) -> Option<mz_effects::cube::Lut> {
+        let path = self.paths.get(&media)?;
+        let parsed = std::fs::read_to_string(path)
+            .map_err(|e| e.to_string())
+            .and_then(|t| mz_effects::cube::parse(&t));
+        match parsed {
+            Ok(l) => Some(l),
+            Err(e) => {
+                self.errors.push(format!("{}: {e}", path.display()));
+                None
+            }
+        }
+    }
+}
+
 impl ImageProvider for FileImages {
     fn image(&mut self, media: Id) -> Option<(u32, u32, Vec<u8>)> {
         self.decode(media)
+    }
+
+    fn lut(&mut self, media: Id) -> Option<mz_effects::cube::Lut> {
+        self.load_lut(media)
     }
 }
 

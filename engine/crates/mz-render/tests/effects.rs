@@ -36,10 +36,22 @@ impl ImageProvider for Photo {
         });
         Some((96, 64, img.pixels))
     }
+
+    /// A warm grade: reds lifted, blues pulled down.
+    fn lut(&mut self, media: Id) -> Option<mz_effects::cube::Lut> {
+        (media == LUT).then(|| {
+            let mut l = mz_effects::cube::Lut::identity(9);
+            for c in &mut l.data {
+                *c = [(c[0] * 0.8 + 0.2).min(1.0), c[1], c[2] * 0.7];
+            }
+            l
+        })
+    }
 }
 
 const MEDIA: Id = Id::from_u128(9);
 const MATTE: Id = Id::from_u128(10);
+const LUT: Id = Id::from_u128(11);
 
 /// A photo with a shape and text on top; the effect goes on a group-like stand-in: the photo.
 fn scene(effect: EffectInstance) -> Document {
@@ -95,9 +107,15 @@ fn scene(effect: EffectInstance) -> Document {
 
 fn with_layer_params(def: &EffectDef, mut inst: EffectInstance) -> EffectInstance {
     for p in &def.params {
-        if matches!(p.kind, ParamKind::Layer) {
-            inst.params
-                .insert(p.name.clone(), Param::Layer(Some(MATTE)));
+        match p.kind {
+            ParamKind::Layer => {
+                inst.params
+                    .insert(p.name.clone(), Param::Layer(Some(MATTE)));
+            }
+            ParamKind::Lut => {
+                inst.params.insert(p.name.clone(), Param::Media(Some(LUT)));
+            }
+            _ => {}
         }
     }
     inst
@@ -200,6 +218,7 @@ fn every_parameter_extreme_renders() {
                     Param::Color(Track::fixed(Color::WHITE)),
                 ],
                 ParamKind::Layer => vec![Param::Layer(None), Param::Layer(Some(MATTE))],
+                ParamKind::Lut => vec![Param::Media(None), Param::Media(Some(LUT))],
             };
             for v in extremes {
                 let mut inst = with_layer_params(def, default_instance(def));

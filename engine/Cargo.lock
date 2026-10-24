@@ -1026,6 +1026,7 @@ dependencies = [
  "image",
  "libloading",
  "mz-audio",
+ "mz-effects",
  "mz-gpu",
  "mz-model",
  "mz-render",

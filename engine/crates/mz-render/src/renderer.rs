@@ -47,6 +47,11 @@ pub trait ImageProvider {
     fn video_frame(&mut self, _gpu: &mut Gpu, _media: Id, _media_time_ms: f64) -> Option<Texture> {
         None
     }
+
+    /// A colour lookup table for the LUT effect, or `None` when unavailable.
+    fn lut(&mut self, _media: Id) -> Option<mz_effects::cube::Lut> {
+        None
+    }
 }
 
 /// Provides nothing (missing media renders as nothing).
@@ -77,6 +82,8 @@ pub struct FrameStats {
 pub struct Renderer {
     pub gpu: Gpu,
     images: HashMap<Id, Texture>,
+    /// Uploaded LUT strips and their sizes, by media id.
+    luts: HashMap<Id, (Texture, u32)>,
     /// Tessellated drawing strokes per element, keyed by a hash of the strokes and tolerance.
     drawings: HashMap<Id, (u64, Vec<Mesh>)>,
     /// Multisampling for the composite (0 = off). Export keeps the default; preview follows the device policy.
@@ -95,6 +102,7 @@ impl Renderer {
             gpu,
             images: HashMap::new(),
             drawings: HashMap::new(),
+            luts: HashMap::new(),
             msaa_samples: 4,
             msaa: None,
             fonts: mz_text::FontStore::with_bundled(),
@@ -987,9 +995,22 @@ impl Renderer {
                                 Value::Bool(x) => Uniform::B(x),
                                 Value::Vec2(x) => Uniform::V2(x),
                                 Value::Vec4(x) => Uniform::V4(x),
-                                Value::Layer(_) => continue,
+                                Value::Layer(_) | Value::Lut(_) => continue,
                             };
                             uniforms.push((format!("p_{name}"), u));
+                        }
+                        for (name, v) in &f.values {
+                            let Value::Lut(media) = v else {
+                                continue;
+                            };
+                            let lut = match media {
+                                Some(m) => self.lut_texture(*m, images)?,
+                                None => None,
+                            };
+                            uniforms.push((format!("p_{name}_set"), Uniform::B(lut.is_some())));
+                            let (tex, size) = lut.unwrap_or((src_tex.clone(), 2));
+                            textures.push((format!("p_{name}"), tex));
+                            uniforms.push((format!("p_{name}_size"), Uniform::F(size as f32)));
                         }
                         for (name, t) in &layer_params {
                             let tex = t.as_ref().map_or(src_tex.clone(), |t| t.texture.clone());
@@ -1028,6 +1049,24 @@ impl Renderer {
             }
         }
         Ok(current)
+    }
+
+    /// The uploaded strip for a LUT media item (loaded once).
+    fn lut_texture(
+        &mut self,
+        media: Id,
+        images: &mut dyn ImageProvider,
+    ) -> Result<Option<(Texture, u32)>, RenderError> {
+        if let Some((t, n)) = self.luts.get(&media) {
+            return Ok(Some((t.clone(), *n)));
+        }
+        let Some(lut) = images.lut(media) else {
+            return Ok(None);
+        };
+        let (w, h, px) = lut.strip_rgba8();
+        let tex = self.gpu.upload_rgba8(w, h, &px, true)?;
+        self.luts.insert(media, (tex.clone(), lut.size));
+        Ok(Some((tex, lut.size)))
     }
 
     /// Renders one top-level element alone into a layer covering `area` (layer parameters).

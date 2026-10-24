@@ -1,0 +1,26 @@
+id = "color.lut"
+name = "Colour LUT"
+category = "Colour"
+
+[[param]]
+name = "table"
+label = "LUT (.cube)"
+type = "lut"
+
+[[param]]
+name = "amount"
+label = "Amount"
+type = "float"
+default = 1
+min = 0
+max = 1
+
+[[pass]]
+glsl = """
+vec4 effect(vec2 uv) {
+    vec4 c = mz_sample(uv);
+    if (!p_table_set) return c;
+    vec3 rgb = mz_unpremul(c);
+    return vec4(mix(rgb, lut_table(rgb), p_amount) * c.a, c.a);
+}
+"""
