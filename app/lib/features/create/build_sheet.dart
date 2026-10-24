@@ -103,6 +103,7 @@ class BuildSheet extends StatefulWidget {
     this.groups = const [],
     this.groupId,
     this.elementCount = 0,
+    this.defaults = false,
     this.scroll,
   });
 
@@ -115,6 +116,9 @@ class BuildSheet extends StatefulWidget {
 
   /// Existing elements, to name the next one.
   final int elementCount;
+
+  /// Edits the default format for new projects (Settings): no name, mode or group.
+  final bool defaults;
   final ScrollController? scroll;
 
   static Future<BuildResult?> show(
@@ -124,6 +128,7 @@ class BuildSheet extends StatefulWidget {
     List<GroupInfo> groups = const [],
     String? groupId,
     int elementCount = 0,
+    bool defaults = false,
   }) => showMzSheet<BuildResult>(
     context: context,
     initial: 0.9,
@@ -135,6 +140,7 @@ class BuildSheet extends StatefulWidget {
       groups: groups,
       groupId: groupId,
       elementCount: elementCount,
+      defaults: defaults,
       scroll: scroll,
     ),
   );
@@ -333,8 +339,13 @@ class _BuildSheetState extends State<BuildSheet> {
       '$w × $h',
       l.fps(_fps.round()),
       _bgName(_bg).toLowerCase(),
-      if (_kind == 'project') groupLabel else '5 s',
-    ].join(' · ');
+      if (widget.defaults)
+        null
+      else if (_kind == 'project')
+        groupLabel
+      else
+        '5 s',
+    ].nonNulls.join(' · ');
     return Material(
       color: p.surface,
       shape: RoundedRectangleBorder(
@@ -357,25 +368,33 @@ class _BuildSheetState extends State<BuildSheet> {
             padding: const EdgeInsets.fromLTRB(16, 0, 8, 4),
             child: Row(
               children: [
-                Expanded(
-                  child: MzSegmented<String>(
-                    height: 54,
-                    segments: [
-                      MzSegment(
-                        'project',
-                        l.modeProject.toUpperCase(),
-                        key: const Key('mode-project'),
-                      ),
-                      MzSegment(
-                        'element',
-                        l.modeElement.toUpperCase(),
-                        key: const Key('mode-element'),
-                      ),
-                    ],
-                    selected: _kind,
-                    onChanged: _setKind,
+                if (widget.defaults)
+                  Expanded(
+                    child: Text(
+                      l.defaultFormat.toUpperCase(),
+                      style: MzType.display(22, color: p.text),
+                    ),
+                  )
+                else
+                  Expanded(
+                    child: MzSegmented<String>(
+                      height: 54,
+                      segments: [
+                        MzSegment(
+                          'project',
+                          l.modeProject.toUpperCase(),
+                          key: const Key('mode-project'),
+                        ),
+                        MzSegment(
+                          'element',
+                          l.modeElement.toUpperCase(),
+                          key: const Key('mode-element'),
+                        ),
+                      ],
+                      selected: _kind,
+                      onChanged: _setKind,
+                    ),
                   ),
-                ),
                 const SizedBox(width: 6),
                 MzIconButton(
                   icon: Icons.close,
@@ -391,37 +410,42 @@ class _BuildSheetState extends State<BuildSheet> {
               controller: widget.scroll,
               padding: const EdgeInsets.only(bottom: 16),
               children: [
-                MzSectionLabel(l.name),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: TextField(
-                    key: const Key('newProjectTitle'),
-                    controller: _title,
-                    onChanged: (_) => _titleEdited = true,
-                    style: MzType.body(
-                      size: 17,
-                      color: p.text,
-                      weight: FontWeight.w700,
-                    ),
-                    decoration: InputDecoration(
-                      filled: true,
-                      fillColor: p.card,
-                      border: const OutlineInputBorder(
-                        borderRadius: BorderRadius.all(MzRadius.l),
-                        borderSide: BorderSide.none,
+                if (!widget.defaults) MzSectionLabel(l.name),
+                if (!widget.defaults)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: TextField(
+                      key: const Key('newProjectTitle'),
+                      controller: _title,
+                      onChanged: (_) => _titleEdited = true,
+                      style: MzType.body(
+                        size: 17,
+                        color: p.text,
+                        weight: FontWeight.w700,
                       ),
-                      suffixIcon: IconButton(
-                        tooltip: MaterialLocalizations.of(context)
-                            .deleteButtonTooltip,
-                        icon: Icon(Icons.cancel, color: p.textMuted, size: 20),
-                        onPressed: () {
-                          _title.clear();
-                          _titleEdited = true;
-                        },
+                      decoration: InputDecoration(
+                        filled: true,
+                        fillColor: p.card,
+                        border: const OutlineInputBorder(
+                          borderRadius: BorderRadius.all(MzRadius.l),
+                          borderSide: BorderSide.none,
+                        ),
+                        suffixIcon: IconButton(
+                          tooltip: MaterialLocalizations.of(context)
+                              .deleteButtonTooltip,
+                          icon: Icon(
+                            Icons.cancel,
+                            color: p.textMuted,
+                            size: 20,
+                          ),
+                          onPressed: () {
+                            _title.clear();
+                            _titleEdited = true;
+                          },
+                        ),
                       ),
                     ),
                   ),
-                ),
                 MzSectionLabel(l.frame),
                 SizedBox(
                   height: 112,
@@ -515,7 +539,9 @@ class _BuildSheetState extends State<BuildSheet> {
                     onCustom: _pickColour,
                   ),
                 ),
-                if (_kind == 'project') ...[
+                if (widget.defaults)
+                  const SizedBox.shrink()
+                else if (_kind == 'project') ...[
                   MzSectionLabel(l.saveToGroup),
                   _groupChips(p, l),
                 ] else
@@ -564,10 +590,12 @@ class _BuildSheetState extends State<BuildSheet> {
                   const SizedBox(height: 10),
                   MzSlabButton(
                     key: const Key('createProject'),
-                    label: _kind == 'element'
+                    label: widget.defaults
+                        ? l.saveDefault
+                        : _kind == 'element'
                         ? l.createElementButton
                         : l.createProjectButton,
-                    icon: Icons.add,
+                    icon: widget.defaults ? Icons.check : Icons.add,
                     height: 66,
                     onTap: _submit,
                   ),

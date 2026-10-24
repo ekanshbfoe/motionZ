@@ -918,4 +918,133 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tryThese => 'Try one of these';
+
+  @override
+  String get defaultFormat => 'Default format';
+
+  @override
+  String get saveDefault => 'Save as default';
+
+  @override
+  String get yourStudio => 'Your studio';
+
+  @override
+  String studioCounts(int projects, int elements) {
+    return '$projects projects · $elements elements';
+  }
+
+  @override
+  String get appearance => 'Appearance';
+
+  @override
+  String get themeSystem => 'System';
+
+  @override
+  String get themeDark => 'Dark';
+
+  @override
+  String get themeLight => 'Light';
+
+  @override
+  String get keepEditorDark => 'Keep the editor dark';
+
+  @override
+  String get keepEditorDarkHint => 'Colours on the canvas read truest on dark';
+
+  @override
+  String get reduceMotion => 'Reduce motion';
+
+  @override
+  String get reduceMotionHint => 'Fewer springs, no parallax';
+
+  @override
+  String get editorSection => 'Editor';
+
+  @override
+  String get newProjects => 'New projects';
+
+  @override
+  String get rememberLastUsed => 'Start from the last format used';
+
+  @override
+  String get rememberLastUsedHint => 'Otherwise the default format below';
+
+  @override
+  String get clearAll => 'Clear all';
+
+  @override
+  String storageUsed(String size) {
+    return '$size of caches';
+  }
+
+  @override
+  String get help => 'Help';
+
+  @override
+  String get sendFeedback => 'Send feedback';
+
+  @override
+  String get sendFeedbackHint => 'Ideas, bugs, anything';
+
+  @override
+  String get privacyTerms => 'Privacy & terms';
+
+  @override
+  String get privacyTermsHint =>
+      'Short version: your projects never leave your phone';
+
+  @override
+  String get privacy => 'Privacy';
+
+  @override
+  String get terms => 'Terms';
+
+  @override
+  String get draft => 'DRAFT';
+
+  @override
+  String get followUs => 'Follow us';
+
+  @override
+  String version(String version) {
+    return 'Version $version';
+  }
+
+  @override
+  String get replayIntro => 'Replay the intro';
+
+  @override
+  String get feedbackTitle => 'Feedback';
+
+  @override
+  String get feedbackKind => 'What is it about?';
+
+  @override
+  String get feedbackIdea => 'Idea';
+
+  @override
+  String get feedbackBug => 'Bug';
+
+  @override
+  String get feedbackOther => 'Other';
+
+  @override
+  String get feedbackHint => 'Tell us what happened or what you would like…';
+
+  @override
+  String get includeDiagnostics => 'Include device details';
+
+  @override
+  String get includeDiagnosticsHint =>
+      'Android version, GPU and memory — no projects or media';
+
+  @override
+  String get send => 'Send';
+
+  @override
+  String get noEmailApp => 'No email app found';
+
+  @override
+  String get privacySummary =>
+      'motionZ works offline. No account, no ads, no tracking. Your projects, media and exports stay on this device unless you share them.';
 }

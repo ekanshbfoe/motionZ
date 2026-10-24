@@ -142,6 +142,10 @@ class MotionZApp extends StatelessWidget {
         );
         await MethodChannelExportPlatform().share(out.path, 'text/plain');
       },
+      deviceInfo: () {
+        final s = perf.perfSnapshot();
+        return 'Android SDK ${s.sdk} · ${s.ramMb} MB RAM · ${s.gpuRenderer}';
+      },
     );
   }
 

@@ -533,5 +533,69 @@
   "fixTryAgain": "Try again",
   "fixTryAgainHint": "Same settings",
   "whyFailed": "Why it stopped",
-  "tryThese": "Try one of these"
+  "tryThese": "Try one of these",
+  "defaultFormat": "Default format",
+  "saveDefault": "Save as default",
+  "yourStudio": "Your studio",
+  "studioCounts": "{projects} projects · {elements} elements",
+  "@studioCounts": {
+    "placeholders": {
+      "projects": {
+        "type": "int"
+      },
+      "elements": {
+        "type": "int"
+      }
+    }
+  },
+  "appearance": "Appearance",
+  "themeSystem": "System",
+  "themeDark": "Dark",
+  "themeLight": "Light",
+  "keepEditorDark": "Keep the editor dark",
+  "keepEditorDarkHint": "Colours on the canvas read truest on dark",
+  "reduceMotion": "Reduce motion",
+  "reduceMotionHint": "Fewer springs, no parallax",
+  "editorSection": "Editor",
+  "newProjects": "New projects",
+  "rememberLastUsed": "Start from the last format used",
+  "rememberLastUsedHint": "Otherwise the default format below",
+  "clearAll": "Clear all",
+  "storageUsed": "{size} of caches",
+  "@storageUsed": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "help": "Help",
+  "sendFeedback": "Send feedback",
+  "sendFeedbackHint": "Ideas, bugs, anything",
+  "privacyTerms": "Privacy & terms",
+  "privacyTermsHint": "Short version: your projects never leave your phone",
+  "privacy": "Privacy",
+  "terms": "Terms",
+  "draft": "DRAFT",
+  "followUs": "Follow us",
+  "version": "Version {version}",
+  "@version": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "replayIntro": "Replay the intro",
+  "feedbackTitle": "Feedback",
+  "feedbackKind": "What is it about?",
+  "feedbackIdea": "Idea",
+  "feedbackBug": "Bug",
+  "feedbackOther": "Other",
+  "feedbackHint": "Tell us what happened or what you would like…",
+  "includeDiagnostics": "Include device details",
+  "includeDiagnosticsHint": "Android version, GPU and memory — no projects or media",
+  "send": "Send",
+  "noEmailApp": "No email app found",
+  "privacySummary": "motionZ works offline. No account, no ads, no tracking. Your projects, media and exports stay on this device unless you share them."
 }

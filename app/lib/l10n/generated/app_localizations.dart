@@ -1775,6 +1775,246 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Try one of these'**
   String get tryThese;
+
+  /// No description provided for @defaultFormat.
+  ///
+  /// In en, this message translates to:
+  /// **'Default format'**
+  String get defaultFormat;
+
+  /// No description provided for @saveDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Save as default'**
+  String get saveDefault;
+
+  /// No description provided for @yourStudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Your studio'**
+  String get yourStudio;
+
+  /// No description provided for @studioCounts.
+  ///
+  /// In en, this message translates to:
+  /// **'{projects} projects · {elements} elements'**
+  String studioCounts(int projects, int elements);
+
+  /// No description provided for @appearance.
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance'**
+  String get appearance;
+
+  /// No description provided for @themeSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System'**
+  String get themeSystem;
+
+  /// No description provided for @themeDark.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark'**
+  String get themeDark;
+
+  /// No description provided for @themeLight.
+  ///
+  /// In en, this message translates to:
+  /// **'Light'**
+  String get themeLight;
+
+  /// No description provided for @keepEditorDark.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep the editor dark'**
+  String get keepEditorDark;
+
+  /// No description provided for @keepEditorDarkHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Colours on the canvas read truest on dark'**
+  String get keepEditorDarkHint;
+
+  /// No description provided for @reduceMotion.
+  ///
+  /// In en, this message translates to:
+  /// **'Reduce motion'**
+  String get reduceMotion;
+
+  /// No description provided for @reduceMotionHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Fewer springs, no parallax'**
+  String get reduceMotionHint;
+
+  /// No description provided for @editorSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Editor'**
+  String get editorSection;
+
+  /// No description provided for @newProjects.
+  ///
+  /// In en, this message translates to:
+  /// **'New projects'**
+  String get newProjects;
+
+  /// No description provided for @rememberLastUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'Start from the last format used'**
+  String get rememberLastUsed;
+
+  /// No description provided for @rememberLastUsedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Otherwise the default format below'**
+  String get rememberLastUsedHint;
+
+  /// No description provided for @clearAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear all'**
+  String get clearAll;
+
+  /// No description provided for @storageUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'{size} of caches'**
+  String storageUsed(String size);
+
+  /// No description provided for @help.
+  ///
+  /// In en, this message translates to:
+  /// **'Help'**
+  String get help;
+
+  /// No description provided for @sendFeedback.
+  ///
+  /// In en, this message translates to:
+  /// **'Send feedback'**
+  String get sendFeedback;
+
+  /// No description provided for @sendFeedbackHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Ideas, bugs, anything'**
+  String get sendFeedbackHint;
+
+  /// No description provided for @privacyTerms.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy & terms'**
+  String get privacyTerms;
+
+  /// No description provided for @privacyTermsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Short version: your projects never leave your phone'**
+  String get privacyTermsHint;
+
+  /// No description provided for @privacy.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy'**
+  String get privacy;
+
+  /// No description provided for @terms.
+  ///
+  /// In en, this message translates to:
+  /// **'Terms'**
+  String get terms;
+
+  /// No description provided for @draft.
+  ///
+  /// In en, this message translates to:
+  /// **'DRAFT'**
+  String get draft;
+
+  /// No description provided for @followUs.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow us'**
+  String get followUs;
+
+  /// No description provided for @version.
+  ///
+  /// In en, this message translates to:
+  /// **'Version {version}'**
+  String version(String version);
+
+  /// No description provided for @replayIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Replay the intro'**
+  String get replayIntro;
+
+  /// No description provided for @feedbackTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Feedback'**
+  String get feedbackTitle;
+
+  /// No description provided for @feedbackKind.
+  ///
+  /// In en, this message translates to:
+  /// **'What is it about?'**
+  String get feedbackKind;
+
+  /// No description provided for @feedbackIdea.
+  ///
+  /// In en, this message translates to:
+  /// **'Idea'**
+  String get feedbackIdea;
+
+  /// No description provided for @feedbackBug.
+  ///
+  /// In en, this message translates to:
+  /// **'Bug'**
+  String get feedbackBug;
+
+  /// No description provided for @feedbackOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get feedbackOther;
+
+  /// No description provided for @feedbackHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tell us what happened or what you would like…'**
+  String get feedbackHint;
+
+  /// No description provided for @includeDiagnostics.
+  ///
+  /// In en, this message translates to:
+  /// **'Include device details'**
+  String get includeDiagnostics;
+
+  /// No description provided for @includeDiagnosticsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Android version, GPU and memory — no projects or media'**
+  String get includeDiagnosticsHint;
+
+  /// No description provided for @send.
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get send;
+
+  /// No description provided for @noEmailApp.
+  ///
+  /// In en, this message translates to:
+  /// **'No email app found'**
+  String get noEmailApp;
+
+  /// No description provided for @privacySummary.
+  ///
+  /// In en, this message translates to:
+  /// **'motionZ works offline. No account, no ads, no tracking. Your projects, media and exports stay on this device unless you share them.'**
+  String get privacySummary;
 }
 
 class _AppLocalizationsDelegate
