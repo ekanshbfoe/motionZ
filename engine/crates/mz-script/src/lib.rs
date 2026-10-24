@@ -7,6 +7,7 @@
 //! and the built-ins of [`PRELUDE`]. [`resolve::resolve_document`] runs every expression of a
 //! frame and hands the renderer a document with plain values in their place.
 
+pub mod bench;
 pub mod resolve;
 
 use std::cell::Cell;
@@ -226,7 +227,8 @@ impl ScriptHost {
         self.rt.memory_usage().memory_used_size as usize
     }
 
-    fn wrap(source: &str) -> String {
+    /// The function an expression is compiled into (shared with the engine benchmark).
+    pub fn wrap(source: &str) -> String {
         let body = if source.contains("return") {
             source.to_owned()
         } else {

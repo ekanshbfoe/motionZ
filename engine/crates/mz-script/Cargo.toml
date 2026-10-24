@@ -11,6 +11,7 @@ publish.workspace = true
 mz-model = { path = "../mz-model" }
 mz-time = { path = "../mz-time" }
 rquickjs = "0.9"
+serde = { version = "1", features = ["derive"] }
 
 # rquickjs ships no prebuilt bindings for Android targets: generate them (needs libclang, see
 # scripts/build-env.sh).
