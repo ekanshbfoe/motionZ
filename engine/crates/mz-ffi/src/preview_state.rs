@@ -61,6 +61,7 @@ pub fn sync_player(s: &PreviewState) {
         }
         let _ = p.set_media_paths(s.media_paths.clone());
         let _ = p.set_audio_sources(s.audio_sources.clone());
+        let _ = p.set_fonts(crate::fonts_state::current());
         let _ = if s.playing { p.play() } else { p.pause() };
     }
 }

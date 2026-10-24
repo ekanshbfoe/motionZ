@@ -1,4 +1,5 @@
 pub mod engine;
+pub mod fonts;
 pub mod media;
 pub mod perf;
 pub mod preview;

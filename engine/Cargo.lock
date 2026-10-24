@@ -978,6 +978,7 @@ dependencies = [
  "mz-player",
  "mz-project",
  "mz-render",
+ "mz-text",
  "mz-time",
  "ndk-sys",
  "serde_json",

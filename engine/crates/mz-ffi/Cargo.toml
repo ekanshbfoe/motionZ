@@ -25,6 +25,7 @@ mz-project = { path = "../mz-project" }
 mz-edit = { path = "../mz-edit" }
 mz-media = { path = "../mz-media" }
 mz-player = { path = "../mz-player" }
+mz-text = { path = "../mz-text" }
 mz-time = { path = "../mz-time" }
 
 [target.'cfg(target_os = "android")'.dependencies]

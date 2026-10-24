@@ -129,6 +129,7 @@ mod imp {
         let mut media = MediaFiles {
             video: HashMap::from([(id, src.into())]),
             audio_pcm: HashMap::new(),
+            fonts: None,
         };
         if doc.media[&id].has_audio {
             let pcm = format!("{out}.audio.pcm");
@@ -152,6 +153,7 @@ mod imp {
         let media = MediaFiles {
             video: HashMap::new(),
             audio_pcm: HashMap::from([(id, pcm.clone().into())]),
+            fonts: None,
         };
         let r =
             export_mp4(&doc, &s, Path::new(out), media, |_, _| true).map_err(|e| anyhow!("{e}"));

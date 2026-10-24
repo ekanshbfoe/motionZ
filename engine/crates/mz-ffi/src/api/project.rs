@@ -597,7 +597,10 @@ fn export_session(
 ) -> Result<crate::api::media::ExportSummary> {
     use mz_export::android::{export_mp4, MediaFiles};
     let doc = s.document().clone();
-    let mut files = MediaFiles::default();
+    let mut files = MediaFiles {
+        fonts: Some(crate::fonts_state::current()),
+        ..Default::default()
+    };
     for (id, m) in &doc.media {
         if let Some(p) = s.media_path(*id) {
             files.video.insert(*id, p);
