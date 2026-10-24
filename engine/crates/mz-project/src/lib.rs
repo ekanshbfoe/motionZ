@@ -9,6 +9,7 @@
 
 pub mod effects;
 pub mod session;
+pub mod starters;
 pub mod store;
 pub mod style;
 pub mod view;
