@@ -44,6 +44,7 @@ Every direct dependency, with its licence and why it was chosen (ADR-0013). Tran
 | integration_test (SDK) | — | BSD-3-Clause | On-device tests driven by Test Lab |
 | flutter_lints (dev) | ^6.0.0 | BSD-3-Clause | Static analysis rules |
 | Archivo font | variable (wdth, wght) | SIL OFL 1.1 | Display and UI type of the redesign (ADR-0021); bundled in `app/assets/fonts` with its licence |
+| url_launcher | ^6.3 | BSD-3-Clause | Opens the feedback email and Follow-us links (P15 Settings); no network access of its own |
 
 ## Build tools (not shipped)
 
