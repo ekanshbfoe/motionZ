@@ -16,6 +16,7 @@ import 'effects/effect_browser_page.dart';
 import 'pen/pen_overlay.dart';
 import '../preview/engine_preview.dart';
 import 'editor_chrome.dart';
+import 'canvas/selection_overlay.dart';
 import 'dock.dart';
 import 'editor_controller.dart';
 import 'inspector.dart';
@@ -505,6 +506,22 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
                                 )
                               else
                                 const ColoredBox(color: MzColors.surfaceRaised),
+                              if (_pen == null && _drawingId == null)
+                                CanvasSelection(
+                                  c: c,
+                                  sceneSize: Size(
+                                    v.width.toDouble(),
+                                    v.height.toDouble(),
+                                  ),
+                                  onEdit: () {
+                                    final e = c.single;
+                                    if (e == null) return;
+                                    setState(
+                                      () =>
+                                          _page = pagesFor(context, e).first.$1,
+                                    );
+                                  },
+                                ),
                               if (_pen != null)
                                 PenOverlay(
                                   key: ValueKey(_penEditing ?? 'new'),
