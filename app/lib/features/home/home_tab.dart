@@ -9,11 +9,11 @@ import '../../data/settings/app_settings.dart';
 import '../../design/components/components.dart';
 import '../../design/tokens.dart';
 import '../../l10n/l10n.dart';
+import '../projects/create_flow.dart';
 import '../projects/formats.dart';
 import '../projects/project_actions.dart';
 import '../projects/project_card.dart';
 import '../shell/app_shell.dart';
-import 'create_project_sheet.dart';
 
 /// Home (P15): quick-start squares, the big New Project slab and the Recent strip whose
 /// "View all" switches to the Projects tab.
@@ -70,30 +70,7 @@ class _HomeTabState extends State<HomeTab> {
     }
   }
 
-  Future<void> _create() async {
-    final shell = _shell;
-    final settings = SettingsScope.maybeOf(context);
-    final spec = await CreateProjectSheet.show(context);
-    if (spec == null || !mounted) return;
-    final id = await shell.library.backend.create(
-      title: spec.title,
-      width: spec.width,
-      height: spec.height,
-      fps: spec.fps,
-      durationMs: spec.durationMs,
-      backgroundRgba: spec.backgroundRgba,
-    );
-    await settings?.usedFormat(
-      ProjectFormat(
-        width: spec.width,
-        height: spec.height,
-        fps: spec.fps,
-        backgroundRgba: spec.backgroundRgba,
-      ),
-    );
-    await shell.library.refresh();
-    await shell.openEditor(id);
-  }
+  Future<void> _create() => createProjectFlow(context);
 
   Future<void> _fromStarter(StarterInfo s) async {
     final shell = _shell;

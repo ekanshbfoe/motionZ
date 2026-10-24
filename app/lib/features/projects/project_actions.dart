@@ -50,6 +50,8 @@ Future<void> showProjectActions(
             ),
             if (shell != null) row('open', Icons.edit_outlined, l.open),
             row('rename', Icons.drive_file_rename_outline, l.rename),
+            if (project.kind == 'project')
+              row('group', Icons.drive_file_move_outline, l.moveToGroup),
             row('duplicate', Icons.copy_all_outlined, l.duplicate),
             row('package', Icons.ios_share, l.sharePackage),
             row('delete', Icons.delete_outline, l.delete, danger: true),
@@ -70,6 +72,8 @@ Future<void> showProjectActions(
           initial: project.title,
         );
         if (name != null) await library.rename(project, name);
+      case 'group':
+        await _moveToGroup(context, library, project);
       case 'duplicate':
         await library.duplicate(project, '${project.title} copy');
       case 'package':
@@ -109,34 +113,54 @@ Future<String?> askName(
   required String title,
   String initial = '',
 }) async {
-  final ctrl = TextEditingController(text: initial);
   final name = await showDialog<String>(
     context: context,
-    builder: (c) => AlertDialog(
-      title: Text(title),
-      content: TextField(
-        key: const Key('nameField'),
-        controller: ctrl,
-        autofocus: true,
-        decoration: InputDecoration(hintText: c.l10n.name),
-        onSubmitted: (v) => Navigator.pop(c, v),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(c),
-          child: Text(c.l10n.cancel),
-        ),
-        FilledButton(
-          key: const Key('saveName'),
-          onPressed: () => Navigator.pop(c, ctrl.text),
-          child: Text(c.l10n.save),
-        ),
-      ],
-    ),
+    builder: (_) => _NameDialog(title: title, initial: initial),
   );
-  ctrl.dispose();
   final t = name?.trim();
   return t == null || t.isEmpty ? null : t;
+}
+
+class _NameDialog extends StatefulWidget {
+  const _NameDialog({required this.title, required this.initial});
+  final String title;
+  final String initial;
+
+  @override
+  State<_NameDialog> createState() => _NameDialogState();
+}
+
+class _NameDialogState extends State<_NameDialog> {
+  late final _ctrl = TextEditingController(text: widget.initial);
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(widget.title),
+    content: TextField(
+      key: const Key('nameField'),
+      controller: _ctrl,
+      autofocus: true,
+      decoration: InputDecoration(hintText: context.l10n.name),
+      onSubmitted: (v) => Navigator.pop(context, v),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: Text(context.l10n.cancel),
+      ),
+      FilledButton(
+        key: const Key('saveName'),
+        onPressed: () => Navigator.pop(context, _ctrl.text),
+        child: Text(context.l10n.save),
+      ),
+    ],
+  );
 }
 
 /// Reused by Home and Projects: a row "TITLE ····· View all →".
@@ -214,4 +238,56 @@ class PageTitle extends StatelessWidget {
       ],
     ),
   );
+}
+
+/// Picks a group for the project (or none, or a new one).
+Future<void> _moveToGroup(
+  BuildContext context,
+  ProjectLibrary library,
+  ProjectInfo project,
+) async {
+  final l = context.l10n;
+  const none = '';
+  const fresh = '+';
+  final pick = await showModalBottomSheet<String>(
+    context: context,
+    showDragHandle: true,
+    builder: (c) => SafeArea(
+      child: ListView(
+        shrinkWrap: true,
+        children: [
+          ListTile(
+            key: const Key('group-none'),
+            leading: const Icon(Icons.block),
+            title: Text(l.noGroup),
+            selected: project.group == null,
+            onTap: () => Navigator.pop(c, none),
+          ),
+          for (final g in library.groups)
+            ListTile(
+              key: Key('pick-group-${g.id}'),
+              leading: const Icon(Icons.folder),
+              title: Text(g.name),
+              selected: project.group == g.id,
+              onTap: () => Navigator.pop(c, g.id),
+            ),
+          ListTile(
+            key: const Key('group-new'),
+            leading: const Icon(Icons.create_new_folder_outlined),
+            title: Text(l.newGroup),
+            onTap: () => Navigator.pop(c, fresh),
+          ),
+        ],
+      ),
+    ),
+  );
+  if (pick == null || !context.mounted) return;
+  if (pick == fresh) {
+    final name = await askName(context, title: l.newGroup);
+    if (name == null) return;
+    final g = await library.createGroup(name);
+    await library.assignGroup(project, g.id);
+  } else {
+    await library.assignGroup(project, pick == none ? null : pick);
+  }
 }

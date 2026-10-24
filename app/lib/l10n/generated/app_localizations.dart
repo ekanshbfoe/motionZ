@@ -857,6 +857,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{n} projects'**
   String projectsInGroup(int n);
+
+  /// No description provided for @newInGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'New in group'**
+  String get newInGroup;
+
+  /// No description provided for @moveToGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to group'**
+  String get moveToGroup;
+
+  /// No description provided for @noGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'No group'**
+  String get noGroup;
+
+  /// No description provided for @renameGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename group'**
+  String get renameGroup;
+
+  /// No description provided for @deleteGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete group'**
+  String get deleteGroup;
+
+  /// No description provided for @deleteGroupTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the group “{name}”?'**
+  String deleteGroupTitle(String name);
+
+  /// No description provided for @deleteGroupBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Its projects stay; they just leave the group.'**
+  String get deleteGroupBody;
+
+  /// No description provided for @groupName.
+  ///
+  /// In en, this message translates to:
+  /// **'Group name'**
+  String get groupName;
 }
 
 class _AppLocalizationsDelegate

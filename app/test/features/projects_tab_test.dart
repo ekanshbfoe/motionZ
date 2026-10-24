@@ -95,4 +95,73 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('No groups yet'), findsOneWidget);
   });
+
+  testWidgets('groups open in place, and projects move between groups', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    final backend = await seeded();
+    await tester.pumpWidget(
+      shellApp(
+        {ShellTab.projects: (_) => const ProjectsTab()},
+        backend: backend,
+        initial: ShellTab.projects,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Move "Logo reveal" into a new group from its card menu.
+    final logo = backend.projects.values.firstWhere(
+      (p) => p.title == 'Logo reveal',
+    );
+    await tester.tap(find.byKey(Key('menu-${logo.id}')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('action-group')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('group-new')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('nameField')), 'Reels');
+    await tester.tap(find.byKey(const Key('saveName')));
+    await tester.pumpAndSettle();
+    expect(backend.groupList.map((g) => g.name), ['Client work', 'Reels']);
+    expect(logo.group, backend.groupList.last.id);
+
+    await tester.tap(find.byKey(const Key('filter-groups')));
+    await tester.pumpAndSettle();
+    final client = backend.groupList.first;
+    await tester.tap(find.byKey(Key('group-${client.id}')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(Key('panel-${client.id}')), findsOneWidget);
+    expect(find.byKey(const Key('newInGroup')), findsOneWidget);
+    // Tapping the folder again closes it.
+    await tester.tap(find.byKey(Key('group-${client.id}')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(Key('panel-${client.id}')), findsNothing);
+
+    // Rename and delete a group from its menu.
+    await tester.longPress(find.byKey(Key('group-${client.id}')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('group-rename')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('nameField')), 'Clients');
+    await tester.tap(find.byKey(const Key('saveName')));
+    await tester.pumpAndSettle();
+    expect(find.text('Clients'), findsOneWidget);
+    await tester.longPress(find.byKey(Key('group-${client.id}')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('group-delete')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('confirmDeleteGroup')));
+    await tester.pumpAndSettle();
+    expect(backend.groupList.map((g) => g.name), ['Reels']);
+
+    await tester.tap(find.byKey(const Key('newGroup')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('nameField')), 'School');
+    await tester.tap(find.byKey(const Key('saveName')));
+    await tester.pumpAndSettle();
+    expect(find.text('School'), findsOneWidget);
+  });
 }

@@ -6,6 +6,7 @@ import '../../design/components/components.dart';
 import '../../design/tokens.dart';
 import '../../l10n/l10n.dart';
 import '../shell/app_shell.dart';
+import 'create_flow.dart';
 import 'library.dart';
 import 'project_actions.dart';
 import 'project_card.dart';
@@ -277,35 +278,341 @@ class ProjectsTabState extends State<ProjectsTab> {
     ];
   }
 
+  String? _openGroup;
+
+  Future<void> _newGroup(ProjectLibrary library) async {
+    final name = await askName(context, title: context.l10n.newGroup);
+    if (name != null) await library.createGroup(name);
+  }
+
+  Future<void> _groupMenu(ProjectLibrary library, GroupInfo g) async {
+    final l = context.l10n;
+    final pick = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (c) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              key: const Key('group-rename'),
+              leading: const Icon(Icons.drive_file_rename_outline),
+              title: Text(l.renameGroup),
+              onTap: () => Navigator.pop(c, 'rename'),
+            ),
+            ListTile(
+              key: const Key('group-delete'),
+              leading: const Icon(Icons.delete_outline, color: MzColors.danger),
+              title: Text(
+                l.deleteGroup,
+                style: const TextStyle(color: MzColors.danger),
+              ),
+              onTap: () => Navigator.pop(c, 'delete'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted) return;
+    if (pick == 'rename') {
+      final name = await askName(
+        context,
+        title: l.renameGroup,
+        initial: g.name,
+      );
+      if (name != null) await library.renameGroup(g, name);
+    } else if (pick == 'delete') {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: Text(l.deleteGroupTitle(g.name)),
+          content: Text(l.deleteGroupBody),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: Text(l.cancel),
+            ),
+            FilledButton(
+              key: const Key('confirmDeleteGroup'),
+              onPressed: () => Navigator.pop(c, true),
+              child: Text(l.delete),
+            ),
+          ],
+        ),
+      );
+      if (ok == true) {
+        if (_openGroup == g.id) setState(() => _openGroup = null);
+        await library.deleteGroup(g);
+      }
+    }
+  }
+
+  /// Folders two by two; the open one's projects slide out in a panel under its row and push
+  /// the rest down.
   List<Widget> _groupSlivers(
     BuildContext context,
     ProjectLibrary library,
     List<GroupInfo> groups,
   ) {
     final l = context.l10n;
-    if (groups.isEmpty) {
-      return [
-        SliverToBoxAdapter(
-          child: _EmptyNote(title: l.noGroups, hint: l.noGroupsHint),
+    final cells = <Widget>[
+      for (final g in groups)
+        FolderCard(
+          group: g,
+          library: library,
+          open: g.id == _openGroup,
+          onTap: () =>
+              setState(() => _openGroup = _openGroup == g.id ? null : g.id),
+          onMenu: () => _groupMenu(library, g),
         ),
-      ];
-    }
-    return [
-      SliverPadding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        sliver: SliverGrid.builder(
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
-            crossAxisSpacing: 12,
-            mainAxisSpacing: 20,
-            mainAxisExtent: 186,
-          ),
-          itemCount: groups.length,
-          itemBuilder: (context, i) =>
-              FolderCard(group: groups[i], library: library, onTap: () {}),
-        ),
+      _DashedTile(
+        key: const Key('newGroup'),
+        icon: Icons.create_new_folder_outlined,
+        label: l.newGroup,
+        height: 128,
+        onTap: () => _newGroup(library),
       ),
     ];
+    final rows = <Widget>[];
+    for (var i = 0; i < cells.length; i += 2) {
+      final pair = cells.sublist(
+        i,
+        i + 2 > cells.length ? cells.length : i + 2,
+      );
+      rows.add(
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: pair[0]),
+              const SizedBox(width: 12),
+              Expanded(child: pair.length > 1 ? pair[1] : const SizedBox()),
+            ],
+          ),
+        ),
+      );
+      final openIndex = groups.indexWhere((g) => g.id == _openGroup);
+      final panel = openIndex >= i && openIndex < i + 2
+          ? _GroupPanel(
+              group: groups[openIndex],
+              library: library,
+              left: openIndex == i,
+              onMenu: () => _groupMenu(library, groups[openIndex]),
+            )
+          : null;
+      rows.add(
+        AnimatedSize(
+          duration: MzMotion.of(context, MzMotion.slow),
+          curve: MzMotion.standard,
+          alignment: Alignment.topCenter,
+          child: panel ?? const SizedBox(width: double.infinity),
+        ),
+      );
+    }
+    return [
+      if (groups.isEmpty)
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 24),
+            child: _EmptyNote(title: l.noGroups, hint: l.noGroupsHint),
+          ),
+        ),
+      SliverList.list(children: rows),
+    ];
+  }
+}
+
+/// A dashed "add" tile (New group, New in group).
+class _DashedTile extends StatelessWidget {
+  const _DashedTile({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.height = 112,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = MzPalette.of(context);
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          height: height,
+          decoration: BoxDecoration(
+            border: Border.all(color: p.line, width: 2),
+            borderRadius: const BorderRadius.all(Radius.circular(14)),
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, color: p.accent),
+              const SizedBox(height: 6),
+              Text(
+                label,
+                textAlign: TextAlign.center,
+                style: MzType.body(
+                  size: 11,
+                  color: p.textMuted,
+                  weight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// An open group: its projects in a three-column grid with a "New in group" tile, in an
+/// orange-edged panel whose notch points at the folder.
+class _GroupPanel extends StatelessWidget {
+  const _GroupPanel({
+    required this.group,
+    required this.library,
+    required this.left,
+    required this.onMenu,
+  });
+
+  final GroupInfo group;
+  final ProjectLibrary library;
+
+  /// The folder is in the left column (the notch follows it).
+  final bool left;
+  final VoidCallback onMenu;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = MzPalette.of(context);
+    final shell = ShellScope.of(context);
+    final members = library.inGroup(group.id);
+    return Padding(
+      key: Key('panel-${group.id}'),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Container(
+            padding: const EdgeInsets.fromLTRB(14, 10, 8, 16),
+            decoration: BoxDecoration(
+              color: p.card,
+              border: Border.all(color: p.accent, width: 2),
+              borderRadius: const BorderRadius.all(Radius.circular(24)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        group.name.toUpperCase(),
+                        style: MzType.display(17, color: p.text),
+                      ),
+                    ),
+                    IconButton(
+                      key: const Key('groupMenu'),
+                      tooltip: MaterialLocalizations.of(context)
+                          .showMenuTooltip,
+                      icon: Icon(Icons.more_horiz, color: p.textMuted),
+                      onPressed: onMenu,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                LayoutBuilder(
+                  builder: (context, box) {
+                    final w = (box.maxWidth - 6 - 20) / 3;
+                    return Wrap(
+                      spacing: 10,
+                      runSpacing: 14,
+                      children: [
+                        for (final pr in members)
+                          SizedBox(
+                            width: w,
+                            child: GestureDetector(
+                              key: Key('member-${pr.id}'),
+                              onTap: () => shell.openEditor(pr.id),
+                              onLongPress: () =>
+                                  showProjectActions(context, library, pr),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  SizedBox(
+                                    height: 112,
+                                    child: ProjectCover(
+                                      project: pr,
+                                      library: library,
+                                      radius: 12,
+                                      chips: false,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    pr.title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: MzType.body(
+                                      size: 12,
+                                      color: p.text,
+                                      weight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        SizedBox(
+                          width: w,
+                          child: _DashedTile(
+                            key: const Key('newInGroup'),
+                            icon: Icons.add,
+                            label: context.l10n.newInGroup,
+                            onTap: () =>
+                                createProjectFlow(context, groupId: group.id),
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ],
+            ),
+          ),
+          // The notch pointing up at the open folder.
+          Positioned(
+            top: -9,
+            left: left ? 70 : null,
+            right: left ? null : 70,
+            child: Transform.rotate(
+              angle: 0.785398,
+              child: Container(
+                width: 18,
+                height: 18,
+                decoration: BoxDecoration(
+                  color: p.card,
+                  border: Border(
+                    left: BorderSide(color: p.accent, width: 2),
+                    top: BorderSide(color: p.accent, width: 2),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 

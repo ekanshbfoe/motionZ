@@ -420,4 +420,30 @@ class AppLocalizationsHi extends AppLocalizations {
   String projectsInGroup(int n) {
     return '$n projects';
   }
+
+  @override
+  String get newInGroup => 'New in group';
+
+  @override
+  String get moveToGroup => 'Move to group';
+
+  @override
+  String get noGroup => 'No group';
+
+  @override
+  String get renameGroup => 'Rename group';
+
+  @override
+  String get deleteGroup => 'Delete group';
+
+  @override
+  String deleteGroupTitle(String name) {
+    return 'Delete the group “$name”?';
+  }
+
+  @override
+  String get deleteGroupBody => 'Its projects stay; they just leave the group.';
+
+  @override
+  String get groupName => 'Group name';
 }

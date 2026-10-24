@@ -255,5 +255,20 @@
         "type": "int"
       }
     }
-  }
+  },
+  "newInGroup": "New in group",
+  "moveToGroup": "Move to group",
+  "noGroup": "No group",
+  "renameGroup": "Rename group",
+  "deleteGroup": "Delete group",
+  "deleteGroupTitle": "Delete the group “{name}”?",
+  "@deleteGroupTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteGroupBody": "Its projects stay; they just leave the group.",
+  "groupName": "Group name"
 }
