@@ -26,6 +26,7 @@ class StyleSections extends StatelessWidget {
     required this.props,
     required this.style,
     this.onPickFont,
+    this.page,
   });
 
   final EditorController c;
@@ -34,7 +35,12 @@ class StyleSections extends StatelessWidget {
   final Json style;
   final VoidCallback? onPickFont;
 
+  /// Only this inspector page's sections (`text`, `fill`, `outline`); all when null.
+  final String? page;
+
   String get kind => style['kind'] as String? ?? '';
+
+  bool _on(String p) => page == null || page == p;
 
   @override
   Widget build(BuildContext context) {
@@ -42,9 +48,9 @@ class StyleSections extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (kind == 'text') _TextSection(this),
-        if (fillable) _FillSection(this),
-        if (props.cornerRadius != null)
+        if (kind == 'text' && _on('text')) _TextSection(this),
+        if (fillable && _on('fill')) _FillSection(this),
+        if (props.cornerRadius != null && _on('fill'))
           PropSlider(
             c: c,
             id: id,
@@ -56,9 +62,10 @@ class StyleSections extends StatelessWidget {
             props: props,
             pack: (r) => [r],
           ),
-        if (kind == 'shape') _ShapeParams(this),
-        if (fillable) _StrokeSection(this),
-        if (kind != 'audio' && kind != 'adjustment') _EffectsSection(this),
+        if (kind == 'shape' && _on('fill')) _ShapeParams(this),
+        if (fillable && _on('outline')) _StrokeSection(this),
+        if (kind != 'audio' && kind != 'adjustment' && _on('outline'))
+          _EffectsSection(this),
       ],
     );
   }

@@ -59,7 +59,8 @@ Future<void> addFromDock(
   if (inspect && !modes.contains(key)) await openPage(tester);
 }
 
-/// Opens an inspector page from the Edit dock (the first tile when `page` is null).
+/// Opens an inspector page from the Edit dock. Without `page`, opens the first one dragged up
+/// to show every section.
 Future<void> openPage(WidgetTester tester, [String? page]) async {
   await backToDock(tester);
   final f = page == null
@@ -72,6 +73,10 @@ Future<void> openPage(WidgetTester tester, [String? page]) async {
   if (f.evaluate().isEmpty) return;
   await tester.tap(f.first);
   await tester.pumpAndSettle();
+  if (page == null) {
+    await tester.tap(find.byKey(const Key('pageExpand')));
+    await tester.pumpAndSettle();
+  }
 }
 
 /// Closes an open inspector page, back to the dock's tiles.

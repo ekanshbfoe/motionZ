@@ -56,6 +56,7 @@ void main() {
     await add('add-ellipse');
     expect(find.byKey(const Key('tool-group')), findsNothing);
     // The playhead (0 s) sits in the middle, so the clips start there.
+    await backToDock(tester);
     final timeline = tester.getRect(find.byKey(const Key('timeline')));
     await tester.longPressAt(
       timeline.topLeft +
@@ -70,6 +71,7 @@ void main() {
     expect(backend.calls, contains('group 2'));
 
     // The group's settings.
+    await openPage(tester);
     await reveal(find.byKey(const Key('groupPrecompose')));
     await tester.tap(find.text('Fixed size'));
     await tester.pumpAndSettle();

@@ -373,6 +373,8 @@ class InspectorPanel extends StatelessWidget {
     required this.title,
     required this.onBack,
     required this.child,
+    this.full = false,
+    this.onFull,
   });
 
   final EditorController c;
@@ -380,11 +382,41 @@ class InspectorPanel extends StatelessWidget {
   final VoidCallback onBack;
   final Widget child;
 
+  /// Showing every section (dragged up) rather than this page's.
+  final bool full;
+  final ValueChanged<bool>? onFull;
+
   @override
   Widget build(BuildContext context) {
     final p = MzPalette.of(context);
     return Column(
       children: [
+        // Drag the handle up for every section, down for this page's again.
+        GestureDetector(
+          key: const Key('pageHandle'),
+          behavior: HitTestBehavior.opaque,
+          onVerticalDragEnd: onFull == null
+              ? null
+              : (d) {
+                  final v = d.primaryVelocity ?? 0;
+                  if (v < -200) onFull!(true);
+                  if (v > 200) onFull!(false);
+                },
+          child: SizedBox(
+            height: 18,
+            width: double.infinity,
+            child: Center(
+              child: Container(
+                width: 36,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: p.line,
+                  borderRadius: const BorderRadius.all(MzRadius.pill),
+                ),
+              ),
+            ),
+          ),
+        ),
         Padding(
           padding: const EdgeInsets.fromLTRB(4, 0, 12, 4),
           child: Row(
@@ -403,6 +435,16 @@ class InspectorPanel extends StatelessWidget {
                   style: MzType.display(16, color: p.text),
                 ),
               ),
+              if (onFull != null)
+                IconButton(
+                  key: const Key('pageExpand'),
+                  tooltip: full ? 'Show this page' : 'Show every section',
+                  onPressed: () => onFull!(!full),
+                  icon: Icon(
+                    full ? Icons.unfold_less : Icons.unfold_more,
+                    color: p.textMuted,
+                  ),
+                ),
               MzChip(
                 key: const Key('autoKey'),
                 label: context.l10n.autoKey,

@@ -15,7 +15,11 @@ class Inspector extends StatelessWidget {
     this.onPickFont,
     this.onAddEffect,
     this.showHeader = true,
+    this.page,
   });
+
+  /// Only this page's controls (see `pagesFor`); every section when null.
+  final String? page;
   final EditorController controller;
 
   /// The layer name and Auto-key row (the dock's page header shows them instead).
@@ -26,6 +30,8 @@ class Inspector extends StatelessWidget {
 
   /// Opens the font browser for the selected text layer.
   final VoidCallback? onPickFont;
+
+  bool _on(String p) => page == null || page == p;
 
   @override
   Widget build(BuildContext context) {
@@ -72,69 +78,71 @@ class Inspector extends StatelessWidget {
                   ),
                 ],
               ),
-            if (e.kind == 'text')
+            if (e.kind == 'text' && _on('text'))
               _TextField(
                 key: ValueKey('text-${e.id}'),
                 initial: e.text ?? '',
                 onChanged: (t) => controller.setText(e.id, t),
               ),
-            PropSlider(
-              c: controller,
-              id: e.id,
-              prop: 'position',
-              label: 'X',
-              value: p.x,
-              min: -v.width.toDouble(),
-              max: v.width * 2.0,
-              props: p,
-              pack: (x) => [x, p.y],
-            ),
-            PropSlider(
-              c: controller,
-              id: e.id,
-              prop: 'position',
-              label: 'Y',
-              value: p.y,
-              min: -v.height.toDouble(),
-              max: v.height * 2.0,
-              props: p,
-              pack: (y) => [p.x, y],
-              showKey: false,
-            ),
-            PropSlider(
-              c: controller,
-              id: e.id,
-              prop: 'scale',
-              label: 'Scale',
-              value: p.scaleX,
-              min: 0,
-              max: 4,
-              props: p,
-              pack: (s) => [s, s * (p.scaleX == 0 ? 1 : p.scaleY / p.scaleX)],
-            ),
-            PropSlider(
-              c: controller,
-              id: e.id,
-              prop: 'rotation',
-              label: 'Rotation',
-              value: p.rotation,
-              min: -360,
-              max: 360,
-              props: p,
-              pack: (r) => [r],
-            ),
-            PropSlider(
-              c: controller,
-              id: e.id,
-              prop: 'opacity',
-              label: 'Opacity',
-              value: p.opacity,
-              min: 0,
-              max: 1,
-              props: p,
-              pack: (o) => [o],
-            ),
-            if (p.textSize != null)
+            if (_on('transform')) ...[
+              PropSlider(
+                c: controller,
+                id: e.id,
+                prop: 'position',
+                label: 'X',
+                value: p.x,
+                min: -v.width.toDouble(),
+                max: v.width * 2.0,
+                props: p,
+                pack: (x) => [x, p.y],
+              ),
+              PropSlider(
+                c: controller,
+                id: e.id,
+                prop: 'position',
+                label: 'Y',
+                value: p.y,
+                min: -v.height.toDouble(),
+                max: v.height * 2.0,
+                props: p,
+                pack: (y) => [p.x, y],
+                showKey: false,
+              ),
+              PropSlider(
+                c: controller,
+                id: e.id,
+                prop: 'scale',
+                label: 'Scale',
+                value: p.scaleX,
+                min: 0,
+                max: 4,
+                props: p,
+                pack: (s) => [s, s * (p.scaleX == 0 ? 1 : p.scaleY / p.scaleX)],
+              ),
+              PropSlider(
+                c: controller,
+                id: e.id,
+                prop: 'rotation',
+                label: 'Rotation',
+                value: p.rotation,
+                min: -360,
+                max: 360,
+                props: p,
+                pack: (r) => [r],
+              ),
+              PropSlider(
+                c: controller,
+                id: e.id,
+                prop: 'opacity',
+                label: 'Opacity',
+                value: p.opacity,
+                min: 0,
+                max: 1,
+                props: p,
+                pack: (o) => [o],
+              ),
+            ],
+            if (p.textSize != null && _on('text'))
               PropSlider(
                 c: controller,
                 id: e.id,
@@ -146,7 +154,7 @@ class Inspector extends StatelessWidget {
                 props: p,
                 pack: (s) => [s],
               ),
-            if (p.volume != null)
+            if (p.volume != null && _on('speed'))
               PropSlider(
                 c: controller,
                 id: e.id,
@@ -158,7 +166,7 @@ class Inspector extends StatelessWidget {
                 props: p,
                 pack: (s) => [s],
               ),
-            if (style != null && e.kind != 'audio')
+            if (style != null && e.kind != 'audio' && _on('blend'))
               LayerSection(c: controller, id: e.id, style: style),
             if (style != null)
               StyleSections(
@@ -167,10 +175,17 @@ class Inspector extends StatelessWidget {
                 props: p,
                 style: style,
                 onPickFont: onPickFont,
+                page: page,
               ),
             if (style != null)
-              ComposeSections(c: controller, id: e.id, props: p, style: style),
-            if (e.kind != 'audio')
+              ComposeSections(
+                c: controller,
+                id: e.id,
+                props: p,
+                style: style,
+                page: page,
+              ),
+            if (e.kind != 'audio' && _on('effects'))
               EffectsSection(c: controller, id: e.id, onAddEffect: onAddEffect),
           ],
         );

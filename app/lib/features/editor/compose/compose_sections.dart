@@ -18,6 +18,7 @@ class ComposeSections extends StatelessWidget {
     required this.id,
     required this.props,
     required this.style,
+    this.page,
   });
 
   final EditorController c;
@@ -25,7 +26,13 @@ class ComposeSections extends StatelessWidget {
   final ElementProps props;
   final Json style;
 
+  /// Only this inspector page's sections (`transform`, `camera`, `speed`, `text`, `motion`);
+  /// all when null.
+  final String? page;
+
   String get kind => style['kind'] as String? ?? '';
+
+  bool _on(String p) => page == null || page == p;
 
   @override
   Widget build(BuildContext context) {
@@ -38,13 +45,15 @@ class ComposeSections extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (visual || kind == 'null') _ThreeD(this),
-        if (style['camera'] is Map) _Camera(this),
-        if (kind == 'group') _Group(this),
-        if (style['timing'] is Map) _Timing(this),
-        if (kind == 'text') _Animators(this),
-        if (visual) _Motion(this),
-        if (kind != 'camera') _Parent(this),
+        if ((visual || kind == 'null') && _on('transform')) _ThreeD(this),
+        if (style['camera'] is Map && _on('camera')) _Camera(this),
+        if (kind == 'group' && _on('transform')) _Group(this),
+        if (style['timing'] is Map &&
+            (_on('speed') || kind == 'group' && _on('transform')))
+          _Timing(this),
+        if (kind == 'text' && _on('text')) _Animators(this),
+        if (visual && _on('motion')) _Motion(this),
+        if (kind != 'camera' && _on('motion')) _Parent(this),
       ],
     );
   }

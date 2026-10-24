@@ -355,6 +355,9 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
   /// The open inspector page (by tile id), or null for the dock's tiles.
   String? _page;
 
+  /// The page is dragged up to show every section.
+  bool _full = false;
+
   /// The text layer being typed into, or null outside text mode.
   String? _textId;
 
@@ -407,13 +410,19 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
           )
           .$3;
       return SizedBox(
-        height: pageHeight,
+        height: _full ? pageHeight * 1.7 : pageHeight,
         child: InspectorPanel(
           c: c,
-          title: title,
-          onBack: () => setState(() => _page = null),
+          title: _full ? e.name : title,
+          full: _full,
+          onFull: (v) => setState(() => _full = v),
+          onBack: () => setState(() {
+            _page = null;
+            _full = false;
+          }),
           child: Inspector(
             controller: c,
+            page: _full ? null : page,
             showHeader: false,
             onPickFont: widget.fonts == null ? null : _pickFont,
             onAddEffect: _addEffect,
