@@ -22,6 +22,7 @@ use crate::format::{AudioFormat, Container, ExportFormat};
 use crate::plan::ExportSettings;
 
 const COLOR_FORMAT_SURFACE: i32 = 0x7F00_0789;
+const HEVC_MAIN10: i32 = 2;
 const AAC_LC: i32 = 2;
 /// AAC consumes 1024 frames per access unit; feed exactly that much per input buffer.
 const AUDIO_CHUNK: usize = 1024;
@@ -286,6 +287,14 @@ pub fn export_video(
     format.set_f32("frame-rate", settings.frame_rate.as_f64() as f32);
     format.set_f32("i-frame-interval", settings.key_frame_interval);
     format.set_i32("color-format", COLOR_FORMAT_SURFACE);
+    let ten_bit = matches!(settings.format, ExportFormat::Video { ten_bit: true, .. });
+    if ten_bit {
+        // HEVC Main10, BT.709 SDR: the 8-bit composite without encoder banding (ADR-0017).
+        format.set_i32("profile", HEVC_MAIN10);
+        format.set_i32("color-standard", 1);
+        format.set_i32("color-range", 2);
+        format.set_i32("color-transfer", 3);
+    }
     // MOV and Matroska are written without composition offsets.
     format.set_i32("max-bframes", 0);
 
@@ -333,6 +342,7 @@ pub fn export_video(
     let ctx = EglContext::new(Target::Window {
         window: surface.ptr().as_ptr().cast(),
         recordable: true,
+        ten_bit,
     })
     .map_err(err("EGL"))?;
     let gpu = unsafe { Gpu::new(|n| ctx.get_proc_address(n)) }.map_err(err("GPU"))?;

@@ -220,6 +220,7 @@ impl Loop {
                 Target::Window {
                     window: w,
                     recordable: false,
+                    ten_bit: false,
                 },
                 None,
             ),

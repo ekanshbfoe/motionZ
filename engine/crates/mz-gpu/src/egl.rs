@@ -21,6 +21,8 @@ pub enum Target {
     Window {
         window: *mut c_void,
         recordable: bool,
+        /// RGBA 10:10:10:2 (an HEVC Main10 encoder's input surface).
+        ten_bit: bool,
     },
 }
 
@@ -43,19 +45,24 @@ impl EglContext {
         egl.bind_api(egl::OPENGL_ES_API)
             .map_err(|e| GpuError::Egl(format!("bind api: {e}")))?;
 
-        let (surface_bit, recordable) = match &target {
-            Target::Headless => (egl::PBUFFER_BIT, false),
-            Target::Window { recordable, .. } => (egl::WINDOW_BIT, *recordable),
+        let (surface_bit, recordable, ten_bit) = match &target {
+            Target::Headless => (egl::PBUFFER_BIT, false, false),
+            Target::Window {
+                recordable,
+                ten_bit,
+                ..
+            } => (egl::WINDOW_BIT, *recordable, *ten_bit),
         };
+        let (rgb, alpha) = if ten_bit { (10, 2) } else { (8, 8) };
         let mut attrs = vec![
             egl::RED_SIZE,
-            8,
+            rgb,
             egl::GREEN_SIZE,
-            8,
+            rgb,
             egl::BLUE_SIZE,
-            8,
+            rgb,
             egl::ALPHA_SIZE,
-            8,
+            alpha,
             egl::RENDERABLE_TYPE,
             EGL_OPENGL_ES3_BIT,
             egl::SURFACE_TYPE,
@@ -68,7 +75,13 @@ impl EglContext {
         let config = egl
             .choose_first_config(display, &attrs)
             .map_err(|e| GpuError::Egl(format!("choose config: {e}")))?
-            .ok_or_else(|| GpuError::Egl("no GLES 3 config".into()))?;
+            .ok_or_else(|| {
+                GpuError::Egl(if ten_bit {
+                    "no 10-bit GLES 3 config".into()
+                } else {
+                    "no GLES 3 config".into()
+                })
+            })?;
         let ctx_attrs = [
             EGL_CONTEXT_MAJOR_VERSION,
             3,
