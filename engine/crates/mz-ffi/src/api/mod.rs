@@ -1,6 +1,7 @@
 pub mod compose;
 pub mod effects;
 pub mod engine;
+pub mod export;
 pub mod fonts;
 pub mod media;
 pub mod perf;

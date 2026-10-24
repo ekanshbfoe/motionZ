@@ -3,6 +3,7 @@
 
 use anyhow::{bail, Result};
 
+#[derive(Clone, Debug)]
 pub struct ExportSummary {
     pub frames: u32,
     /// Audio frames (48 kHz) written; 0 when the export has no audio track.

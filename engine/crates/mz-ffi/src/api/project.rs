@@ -154,7 +154,7 @@ fn view(s: &Session) -> ProjectView {
     }
 }
 
-fn pcm_cache(cache: &Path, sha: &str) -> PathBuf {
+pub(crate) fn pcm_cache(cache: &Path, sha: &str) -> PathBuf {
     cache.join("pcm").join(format!("{sha}.pcm"))
 }
 
@@ -666,11 +666,11 @@ fn export_session(_: &Session, _: &Path, _: &str) -> Result<crate::api::media::E
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     /// The project API is process-global: tests that open projects take turns.
-    static SERIAL: Mutex<()> = Mutex::new(());
+    pub(crate) static SERIAL: Mutex<()> = Mutex::new(());
 
     #[test]
     fn create_open_edit_undo_close() {

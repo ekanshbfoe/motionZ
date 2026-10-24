@@ -1017,6 +1017,7 @@ dependencies = [
  "mz-time",
  "mz-vector",
  "ndk-sys",
+ "serde",
  "serde_json",
 ]
 

@@ -1,0 +1,543 @@
+//! Exports from Dart (ADR-0017): one background job at a time in any format, with progress,
+//! cancel and an up-front size and time estimate. Options arrive as JSON (see [`Options`]).
+
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::Mutex;
+
+use anyhow::{anyhow, bail, Result};
+use mz_export::{AudioFormat, Container, ExportFormat, ExportSettings, StillFormat, VideoCodec};
+use mz_model::Document;
+use mz_time::FrameRate;
+use serde::Deserialize;
+
+use super::media::ExportSummary;
+use super::project::with_session;
+
+/// Export choices from the export screen. Absent sizes, rate and range follow the project.
+#[flutter_rust_bridge::frb(ignore)]
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Options {
+    /// `mp4`, `mov`, `mkv`, `webm`, `gif`, `webp`, `pngSequence`, `png`, `jpeg`, `aac`, `flac`
+    /// or `wav`.
+    pub format: String,
+    /// `avc`, `hevc`, `vp9` or `av1` for video.
+    pub codec: Option<String>,
+    pub ten_bit: bool,
+    /// Leave the background out (formats with alpha; WebM VP9 becomes transparent video).
+    pub transparent: bool,
+    pub width: Option<u32>,
+    pub height: Option<u32>,
+    pub fps: Option<f64>,
+    pub bitrate: Option<u32>,
+    pub start_ms: Option<i64>,
+    pub end_ms: Option<i64>,
+    pub gif_global_palette: Option<bool>,
+    pub gif_dither: Option<bool>,
+    /// Plays this many extra times; absent loops forever.
+    pub repeat: Option<u16>,
+    pub jpeg_quality: Option<u8>,
+    /// The frame a still shows.
+    pub at_ms: Option<i64>,
+}
+
+fn frame_rate(fps: f64) -> Result<FrameRate> {
+    let known = [
+        (23.976, FrameRate::FPS_23_976),
+        (24.0, FrameRate::FPS_24),
+        (25.0, FrameRate::FPS_25),
+        (29.97, FrameRate::FPS_29_97),
+        (30.0, FrameRate::FPS_30),
+        (50.0, FrameRate::FPS_50),
+        (59.94, FrameRate::FPS_59_94),
+        (60.0, FrameRate::FPS_60),
+        (120.0, FrameRate::FPS_120),
+    ];
+    if let Some((_, r)) = known.iter().find(|(f, _)| (f - fps).abs() < 0.01) {
+        return Ok(*r);
+    }
+    FrameRate::new(fps.round().max(1.0) as u32, 1).map_err(|e| anyhow!("{e}"))
+}
+
+impl Options {
+    pub(crate) fn settings(&self, doc: &Document) -> Result<ExportSettings> {
+        let root = &doc.root;
+        let codec = match &self.codec {
+            Some(c) => VideoCodec::from_name(c).ok_or_else(|| anyhow!("unknown codec {c}"))?,
+            None if self.format == "webm" => VideoCodec::Vp9,
+            None => VideoCodec::Avc,
+        };
+        let video = |container| ExportFormat::Video {
+            container,
+            codec,
+            ten_bit: self.ten_bit,
+            alpha: self.transparent && container == Container::Webm,
+        };
+        let format = match self.format.as_str() {
+            "mp4" => video(Container::Mp4),
+            "mov" => video(Container::Mov),
+            "mkv" => video(Container::Mkv),
+            "webm" => video(Container::Webm),
+            "gif" => ExportFormat::Gif {
+                global_palette: self.gif_global_palette.unwrap_or(true),
+                dither: self.gif_dither.unwrap_or(true),
+                repeat: self.repeat,
+            },
+            "webp" => ExportFormat::Webp {
+                loops: self.repeat.map_or(0, |r| r.saturating_add(1)),
+            },
+            "pngSequence" => ExportFormat::PngSequence,
+            "png" | "jpeg" => ExportFormat::Still {
+                format: if self.format == "png" {
+                    StillFormat::Png
+                } else {
+                    StillFormat::Jpeg {
+                        quality: self.jpeg_quality.unwrap_or(92),
+                    }
+                },
+                at_ms: self.at_ms.unwrap_or(0),
+            },
+            "aac" => ExportFormat::Audio(AudioFormat::Aac),
+            "flac" => ExportFormat::Audio(AudioFormat::Flac),
+            "wav" => ExportFormat::Audio(AudioFormat::Wav),
+            f => bail!("unknown format {f}"),
+        };
+        format.validate().map_err(|e| anyhow!(e))?;
+        let start = self.start_ms.unwrap_or(0).clamp(0, root.duration - 1);
+        let end = self
+            .end_ms
+            .unwrap_or(root.duration)
+            .clamp(start + 1, root.duration);
+        let mut s = ExportSettings::new(
+            self.width.unwrap_or(root.width).max(2),
+            self.height.unwrap_or(root.height).max(2),
+            match self.fps {
+                Some(f) => frame_rate(f)?,
+                None => root.frame_rate,
+            },
+            start,
+            end,
+        );
+        s.format = format;
+        s.transparent = self.transparent;
+        s.bitrate = self.bitrate;
+        Ok(s)
+    }
+}
+
+pub struct ExportEstimate {
+    pub bytes: u64,
+    pub seconds: f64,
+    /// The output's file extension and MIME type.
+    pub extension: String,
+    pub mime: String,
+}
+
+/// Milliseconds per output megapixel-frame measured by the last export (0 = none yet).
+static MS_PER_MPX: Mutex<f64> = Mutex::new(0.0);
+
+/// Expected size and duration of an export with `options_json` of the open project.
+#[flutter_rust_bridge::frb(sync)]
+pub fn export_estimate(options_json: String) -> Result<ExportEstimate> {
+    let o: Options = serde_json::from_str(&options_json)?;
+    with_session(|s, _| {
+        let st = o.settings(s.document())?;
+        Ok(estimate(&st))
+    })
+}
+
+pub(crate) fn estimate(s: &ExportSettings) -> ExportEstimate {
+    let secs = (s.end - s.start) as f64 / 1000.0;
+    let (w, h) = s.encoded_size();
+    let px = w as f64 * h as f64;
+    let frames = s.frame_count() as f64;
+    let bytes = match s.format {
+        ExportFormat::Video { .. } => (s.bitrate() as f64 + s.audio_bitrate as f64) * secs / 8.0,
+        ExportFormat::Gif { .. } => px * frames * 0.25,
+        ExportFormat::Webp { .. } => px * frames * 0.6,
+        ExportFormat::PngSequence => px * frames * 1.2,
+        ExportFormat::Still {
+            format: StillFormat::Png,
+            ..
+        } => px * 1.5,
+        ExportFormat::Still { .. } => px * 0.25,
+        ExportFormat::Audio(AudioFormat::Aac) => s.audio_bitrate as f64 * secs / 8.0,
+        ExportFormat::Audio(AudioFormat::Flac) => 90_000.0 * secs,
+        ExportFormat::Audio(AudioFormat::Wav) => 192_000.0 * secs,
+    };
+    let rendered = match s.format {
+        ExportFormat::Still { .. } => 1.0,
+        ExportFormat::Audio(_) => 0.0,
+        _ => frames,
+    };
+    let measured = *MS_PER_MPX.lock().unwrap_or_else(|p| p.into_inner());
+    // Before a first export, assume about 12 ms per megapixel-frame (a mid-range phone).
+    let per = if measured > 0.0 { measured } else { 12.0 };
+    let image_cost = match s.format {
+        ExportFormat::Gif { .. } | ExportFormat::Webp { .. } | ExportFormat::PngSequence => 3.0,
+        _ => 1.0,
+    };
+    let seconds = rendered * px / 1e6 * per * image_cost / 1000.0 + secs * 0.02;
+    ExportEstimate {
+        bytes: bytes as u64,
+        seconds,
+        extension: s.format.extension().into(),
+        mime: s.format.mime().into(),
+    }
+}
+
+pub struct ExportStatus {
+    /// `idle`, `running`, `done`, `failed` or `cancelled`.
+    pub state: String,
+    pub done: u32,
+    pub total: u32,
+    pub out_path: String,
+    pub error: Option<String>,
+    pub summary: Option<ExportSummary>,
+}
+
+struct Job {
+    state: String,
+    out: String,
+    error: Option<String>,
+    summary: Option<ExportSummary>,
+}
+
+static JOB: Mutex<Option<Job>> = Mutex::new(None);
+static DONE: AtomicU32 = AtomicU32::new(0);
+static TOTAL: AtomicU32 = AtomicU32::new(0);
+static CANCEL: AtomicBool = AtomicBool::new(false);
+
+fn set_job(f: impl FnOnce(&mut Option<Job>)) {
+    f(&mut JOB.lock().unwrap_or_else(|p| p.into_inner()));
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn export_status() -> ExportStatus {
+    let g = JOB.lock().unwrap_or_else(|p| p.into_inner());
+    match &*g {
+        None => ExportStatus {
+            state: "idle".into(),
+            done: 0,
+            total: 0,
+            out_path: String::new(),
+            error: None,
+            summary: None,
+        },
+        Some(j) => ExportStatus {
+            state: j.state.clone(),
+            done: DONE.load(Ordering::Relaxed),
+            total: TOTAL.load(Ordering::Relaxed),
+            out_path: j.out.clone(),
+            error: j.error.clone(),
+            summary: j.summary.clone(),
+        },
+    }
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn export_cancel() {
+    CANCEL.store(true, Ordering::Relaxed);
+}
+
+/// What an export needs, captured from the session on the calling thread.
+#[flutter_rust_bridge::frb(ignore)]
+pub(crate) struct Inputs {
+    pub doc: std::sync::Arc<Document>,
+    #[cfg_attr(not(target_os = "android"), allow(dead_code))]
+    pub video: std::collections::HashMap<mz_model::Id, PathBuf>,
+    pub audio_pcm: std::collections::HashMap<mz_model::Id, PathBuf>,
+}
+
+/// Starts exporting the open project to `out_path` in the background; poll [`export_status`].
+#[flutter_rust_bridge::frb(sync)]
+pub fn export_start(options_json: String, out_path: String) -> Result<()> {
+    let o: Options = serde_json::from_str(&options_json)?;
+    {
+        let g = JOB.lock().unwrap_or_else(|p| p.into_inner());
+        if g.as_ref().is_some_and(|j| j.state == "running") {
+            bail!("an export is already running");
+        }
+    }
+    let (settings, inputs) = with_session(|s, cache| {
+        let doc = s.document().clone();
+        let settings = o.settings(&doc)?;
+        let mut video = std::collections::HashMap::new();
+        let mut audio_pcm = std::collections::HashMap::new();
+        for (id, m) in &doc.media {
+            if let Some(p) = s.media_path(*id) {
+                video.insert(*id, p);
+            }
+            let pcm = super::project::pcm_cache(cache, &m.sha256);
+            if pcm.exists() {
+                audio_pcm.insert(*id, pcm);
+            }
+        }
+        Ok((
+            settings,
+            Inputs {
+                doc,
+                video,
+                audio_pcm,
+            },
+        ))
+    })?;
+    CANCEL.store(false, Ordering::Relaxed);
+    DONE.store(0, Ordering::Relaxed);
+    TOTAL.store(0, Ordering::Relaxed);
+    set_job(|j| {
+        *j = Some(Job {
+            state: "running".into(),
+            out: out_path.clone(),
+            error: None,
+            summary: None,
+        })
+    });
+    std::thread::Builder::new()
+        .name("mz-export".into())
+        .spawn(move || {
+            let started = std::time::Instant::now();
+            let progress = |done: u32, total: u32| {
+                DONE.store(done, Ordering::Relaxed);
+                TOTAL.store(total, Ordering::Relaxed);
+                !CANCEL.load(Ordering::Relaxed)
+            };
+            let r = run(&settings, inputs, Path::new(&out_path), progress);
+            let cancelled = CANCEL.load(Ordering::Relaxed);
+            if r.is_ok() {
+                let (w, h) = settings.encoded_size();
+                let mpx = w as f64 * h as f64 / 1e6 * settings.frame_count().max(1) as f64;
+                if settings.format.has_video() && mpx > 0.0 {
+                    *MS_PER_MPX.lock().unwrap_or_else(|p| p.into_inner()) =
+                        started.elapsed().as_millis() as f64 / mpx;
+                }
+            } else {
+                let _ = std::fs::remove_file(&out_path);
+            }
+            set_job(|j| {
+                if let Some(j) = j {
+                    match r {
+                        Ok(s) => {
+                            j.state = "done".into();
+                            j.summary = Some(s);
+                        }
+                        Err(_) if cancelled => j.state = "cancelled".into(),
+                        Err(e) => {
+                            j.state = "failed".into();
+                            j.error = Some(e.to_string());
+                        }
+                    }
+                }
+            });
+        })?;
+    Ok(())
+}
+
+fn summary(
+    frames: u32,
+    audio_frames: u64,
+    elapsed_ms: u64,
+    bytes: u64,
+    s: &ExportSettings,
+) -> ExportSummary {
+    let (width, height) = s.encoded_size();
+    ExportSummary {
+        frames,
+        audio_frames,
+        encoder: "motionZ".into(),
+        elapsed_ms,
+        bytes,
+        width,
+        height,
+        bitrate: 0,
+        media_errors: Vec::new(),
+    }
+}
+
+fn run(
+    s: &ExportSettings,
+    inputs: Inputs,
+    out: &Path,
+    progress: impl FnMut(u32, u32) -> bool,
+) -> Result<ExportSummary> {
+    match s.format {
+        ExportFormat::Audio(AudioFormat::Wav | AudioFormat::Flac) => {
+            let mut sources = mz_audio::source::PcmFileProvider::default();
+            for (id, path) in &inputs.audio_pcm {
+                sources
+                    .files
+                    .insert(*id, mz_audio::pcmfile::PcmFile::open(path)?);
+            }
+            let r = mz_export::audio::export_audio(&inputs.doc, s, out, &mut sources, progress)
+                .map_err(|e| anyhow!("{e}"))?;
+            Ok(summary(0, r.frames, r.elapsed_ms, r.bytes, s))
+        }
+        ExportFormat::Gif { .. }
+        | ExportFormat::Webp { .. }
+        | ExportFormat::PngSequence
+        | ExportFormat::Still { .. } => run_images(s, inputs, out, progress),
+        _ => run_codec(s, inputs, out, progress),
+    }
+}
+
+#[cfg(target_os = "android")]
+fn run_images(
+    s: &ExportSettings,
+    inputs: Inputs,
+    out: &Path,
+    progress: impl FnMut(u32, u32) -> bool,
+) -> Result<ExportSummary> {
+    use mz_gpu::android_image::HardwareBufferImporter;
+    use mz_gpu::egl::{EglContext, Target};
+    let ctx = EglContext::new(Target::Headless).map_err(|e| anyhow!("EGL: {e}"))?;
+    let gpu =
+        unsafe { mz_gpu::Gpu::new(|n| ctx.get_proc_address(n)) }.map_err(|e| anyhow!("{e}"))?;
+    let importer = HardwareBufferImporter::new(&ctx).map_err(|e| anyhow!("{e}"))?;
+    let mut provider = mz_media::android::AndroidMediaProvider::new(importer, inputs.video);
+    let mut r = mz_render::Renderer::new(gpu);
+    r.fonts = crate::fonts_state::current();
+    let res =
+        mz_export::images::export_images(&inputs.doc, s, out, &mut r, &mut provider, progress);
+    provider.release(&r.gpu);
+    let rep = res.map_err(|e| anyhow!("{e}"))?;
+    Ok(summary(rep.frames, 0, rep.elapsed_ms, rep.bytes, s))
+}
+
+#[cfg(not(target_os = "android"))]
+fn run_images(
+    s: &ExportSettings,
+    inputs: Inputs,
+    out: &Path,
+    progress: impl FnMut(u32, u32) -> bool,
+) -> Result<ExportSummary> {
+    use mz_gpu::egl::{EglContext, Target};
+    struct NoImages;
+    impl mz_render::ImageProvider for NoImages {
+        fn image(&mut self, _: mz_model::Id) -> Option<(u32, u32, Vec<u8>)> {
+            None
+        }
+    }
+    let ctx = EglContext::new(Target::Headless).map_err(|e| anyhow!("EGL: {e}"))?;
+    let gpu =
+        unsafe { mz_gpu::Gpu::new(|n| ctx.get_proc_address(n)) }.map_err(|e| anyhow!("{e}"))?;
+    let mut r = mz_render::Renderer::new(gpu);
+    let rep =
+        mz_export::images::export_images(&inputs.doc, s, out, &mut r, &mut NoImages, progress)
+            .map_err(|e| anyhow!("{e}"))?;
+    Ok(summary(rep.frames, 0, rep.elapsed_ms, rep.bytes, s))
+}
+
+#[cfg(target_os = "android")]
+fn run_codec(
+    s: &ExportSettings,
+    inputs: Inputs,
+    out: &Path,
+    progress: impl FnMut(u32, u32) -> bool,
+) -> Result<ExportSummary> {
+    use mz_export::android::{export_aac, export_alpha_webm, export_video, MediaFiles};
+    let files = MediaFiles {
+        video: inputs.video,
+        audio_pcm: inputs.audio_pcm,
+        fonts: Some(crate::fonts_state::current()),
+    };
+    let r = match s.format {
+        ExportFormat::Audio(AudioFormat::Aac) => export_aac(&inputs.doc, s, out, files, progress),
+        ExportFormat::Video { alpha: true, .. } => {
+            export_alpha_webm(&inputs.doc, s, out, files, progress)
+        }
+        _ => export_video(&inputs.doc, s, out, files, progress),
+    }
+    .map_err(|e| anyhow!("{e}"))?;
+    Ok(ExportSummary {
+        frames: r.frames,
+        audio_frames: r.audio_frames,
+        encoder: r.encoder,
+        elapsed_ms: r.elapsed_ms,
+        bytes: r.bytes,
+        width: r.width,
+        height: r.height,
+        bitrate: r.bitrate,
+        media_errors: r.media_errors,
+    })
+}
+
+#[cfg(not(target_os = "android"))]
+fn run_codec(
+    _: &ExportSettings,
+    _: Inputs,
+    _: &Path,
+    _: impl FnMut(u32, u32) -> bool,
+) -> Result<ExportSummary> {
+    bail!("video and AAC export need Android's codecs")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::api::project::*;
+
+    fn wait() -> ExportStatus {
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(60);
+        loop {
+            let s = export_status();
+            if s.state != "running" || std::time::Instant::now() > until {
+                return s;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+    }
+
+    #[test]
+    fn jobs_run_in_the_background_with_estimates() {
+        let _serial = crate::api::project::tests::SERIAL
+            .lock()
+            .unwrap_or_else(|p| p.into_inner());
+        let root = std::env::temp_dir().join(format!("mz-ffi-export-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        projects_init(
+            root.join("users/local").to_string_lossy().into(),
+            root.join("cache").to_string_lossy().into(),
+            "dev".into(),
+        )
+        .unwrap();
+        let pid = projects_create("E".into(), 108, 192, 30.0, 1000, 0x203040ff).unwrap();
+        project_open(pid, 32).unwrap();
+        edit_add_shape("ellipse".into(), 0).unwrap();
+
+        let e = export_estimate(r#"{"format":"mp4"}"#.into()).unwrap();
+        assert_eq!(
+            (e.extension.as_str(), e.mime.as_str()),
+            ("mp4", "video/mp4")
+        );
+        assert!(e.bytes > 0 && e.seconds > 0.0);
+        assert!(export_estimate(r#"{"format":"webm","codec":"avc"}"#.into()).is_err());
+
+        let wav = root.join("a.wav");
+        export_start(r#"{"format":"wav"}"#.into(), wav.to_string_lossy().into()).unwrap();
+        let s = wait();
+        assert_eq!(s.state, "done", "{:?}", s.error);
+        assert_eq!(s.summary.unwrap().audio_frames, 48_000);
+        assert_eq!(std::fs::metadata(&wav).unwrap().len(), 44 + 48_000 * 4);
+
+        let gif = root.join("a.gif");
+        export_start(
+            r#"{"format":"gif","width":54,"height":96,"fps":10}"#.into(),
+            gif.to_string_lossy().into(),
+        )
+        .unwrap();
+        let s = wait();
+        assert_eq!(s.state, "done", "{:?}", s.error);
+        assert_eq!((s.done, s.total), (10, 10));
+        assert_eq!(&std::fs::read(&gif).unwrap()[..6], b"GIF89a");
+
+        // Video needs MediaCodec: on the host the job fails cleanly and leaves no file.
+        let mp4 = root.join("a.mp4");
+        export_start(r#"{"format":"mp4"}"#.into(), mp4.to_string_lossy().into()).unwrap();
+        let s = wait();
+        assert_eq!(s.state, "failed");
+        assert!(!mp4.exists());
+        project_close().unwrap();
+        let _ = std::fs::remove_dir_all(&root);
+    }
+}
