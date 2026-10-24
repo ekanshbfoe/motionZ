@@ -189,4 +189,28 @@ void main() {
     await tester.pumpAndSettle();
     expect(platform.calls, contains('share video/quicktime'));
   });
+
+  testWidgets('an identical export is reused', (tester) async {
+    final (backend, _) = await open(tester);
+    await tester.tap(find.byKey(const Key('kind-gif')));
+    await tester.pumpAndSettle();
+    final opts = <String, Object?>{
+      'width': 480,
+      'height': 854,
+      'fps': 15.0,
+      'transparent': false,
+      'format': 'gif',
+      'gifGlobalPalette': true,
+      'gifDither': true,
+    };
+    final file = File(
+      '${Directory.systemTemp.path}/export-${backend.exportKey(opts)}.gif',
+    )..writeAsBytesSync(List.filled(2048, 7));
+    addTearDown(() => file.existsSync() ? file.deleteSync() : null);
+    await tester.ensureVisible(find.byKey(const Key('startExport')));
+    await tester.tap(find.byKey(const Key('startExport')));
+    await tester.pumpAndSettle();
+    expect(backend.exports, isEmpty, reason: 'nothing re-rendered');
+    expect(find.text('Already exported · 2 KB'), findsOneWidget);
+  });
 }

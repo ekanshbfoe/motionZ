@@ -58,6 +58,9 @@ class _ExportPageState extends State<ExportPage> {
   DateTime _lastNotified = DateTime(0);
   PendingExport? interrupted;
 
+  /// Set when an earlier identical export was reused.
+  int? cachedBytes;
+
   @override
   void initState() {
     super.initState();
@@ -103,15 +106,46 @@ class _ExportPageState extends State<ExportPage> {
     }
   }
 
+  /// Finished exports kept for reuse.
+  static const keep = 6;
+
   Future<void> _start() async {
     final est = estimate;
     if (est == null) return;
     final dir = await widget.exportsDir();
-    final stamp = DateTime.now()
-        .toIso8601String()
-        .replaceAll(RegExp(r'[:.]'), '-')
-        .substring(0, 19);
-    await _run(options, '${dir.path}/export-$stamp.${est.extension_}');
+    final key = widget.backend.exportKey(options);
+    final path = '${dir.path}/export-$key.${est.extension_}';
+    // The same project with the same options was exported before: reuse it.
+    final done = File(path);
+    if (done.existsSync() && !File('$path.mzj').existsSync()) {
+      done.setLastModifiedSync(DateTime.now());
+      setState(() {
+        outPath = path;
+        status = null;
+        cachedBytes = done.lengthSync();
+        savedTo = null;
+        phase = _Phase.done;
+      });
+      return;
+    }
+    _prune(dir);
+    await _run(options, path);
+  }
+
+  /// Keeps the newest finished exports (and any journal being resumed).
+  void _prune(Directory dir) {
+    try {
+      final files =
+          dir.listSync().whereType<File>().where((f) {
+            final n = f.uri.pathSegments.last;
+            return n.startsWith('export-') && !n.endsWith('.mzj');
+          }).toList()..sort(
+            (a, b) => b.lastModifiedSync().compareTo(a.lastModifiedSync()),
+          );
+      for (final f in files.skip(keep - 1)) {
+        f.deleteSync();
+      }
+    } catch (_) {}
   }
 
   /// Resumes an interrupted export: same options and file, so the engine continues its journal
@@ -169,6 +203,7 @@ class _ExportPageState extends State<ExportPage> {
     );
     setState(() {
       status = s;
+      cachedBytes = null;
       phase = switch (s.state) {
         'done' => _Phase.done,
         'failed' => _Phase.failed,
@@ -502,7 +537,9 @@ class _ExportPageState extends State<ExportPage> {
           ),
           const SizedBox(height: MzSpace.m),
           Text(
-            sum == null
+            cachedBytes != null
+                ? 'Already exported · ${formatBytes(cachedBytes!)}'
+                : sum == null
                 ? 'Exported'
                 : 'Exported · ${formatBytes(sum.bytes.toInt())} in ${formatSeconds(sum.elapsedMs.toInt() / 1000)}',
             key: const Key('exportDone'),

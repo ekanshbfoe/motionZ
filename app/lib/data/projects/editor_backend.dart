@@ -149,6 +149,9 @@ abstract interface class EditorBackend {
   void exportStart(Map<String, Object?> options, String outPath);
   rust_export.ExportStatus exportStatus();
   void exportCancel();
+
+  /// Same project and options → same key (names the file, for reuse and resuming).
+  String exportKey(Map<String, Object?> options);
 }
 
 /// The engine-backed implementation.
@@ -456,4 +459,8 @@ class EngineBackend implements EditorBackend {
 
   @override
   void exportCancel() => rust_export.exportCancel();
+
+  @override
+  String exportKey(Map<String, Object?> options) =>
+      rust_export.exportKey(optionsJson: jsonEncode(options));
 }

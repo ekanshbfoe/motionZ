@@ -704,6 +704,10 @@ class FakeBackend implements EditorBackend {
   }
 
   @override
+  String exportKey(Map<String, Object?> options) =>
+      options.toString().hashCode.toRadixString(16);
+
+  @override
   void exportCancel() {
     calls.add('exportCancel');
     if (_exportState == 'running') _exportState = 'cancelled';
