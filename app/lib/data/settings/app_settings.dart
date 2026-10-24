@@ -3,7 +3,72 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
-/// Device-wide preferences from the Settings screen, kept in `device/settings.json`.
+/// The format a new project starts with (Home's slab and the Build Sheet).
+@immutable
+class ProjectFormat {
+  const ProjectFormat({
+    this.width = 1080,
+    this.height = 1920,
+    this.fps = 30,
+    this.backgroundRgba = 0x000000ff,
+  });
+
+  final int width;
+  final int height;
+  final double fps;
+  final int backgroundRgba;
+
+  Map<String, Object?> toJson() => {
+    'width': width,
+    'height': height,
+    'fps': fps,
+    'background': backgroundRgba,
+  };
+
+  static ProjectFormat? fromJson(Object? j) {
+    if (j is! Map) return null;
+    final w = j['width'], h = j['height'], f = j['fps'], b = j['background'];
+    if (w is! int || h is! int || f is! num) return null;
+    return ProjectFormat(
+      width: w,
+      height: h,
+      fps: f.toDouble(),
+      backgroundRgba: b is int ? b : 0x000000ff,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is ProjectFormat &&
+      other.width == width &&
+      other.height == height &&
+      other.fps == fps &&
+      other.backgroundRgba == backgroundRgba;
+
+  @override
+  int get hashCode => Object.hash(width, height, fps, backgroundRgba);
+}
+
+/// A named set of export options the user saved.
+@immutable
+class ExportPreset {
+  const ExportPreset(this.name, this.options);
+  final String name;
+  final Map<String, Object?> options;
+
+  Map<String, Object?> toJson() => {'name': name, 'options': options};
+
+  static ExportPreset? fromJson(Object? j) =>
+      j is Map && j['name'] is String && j['options'] is Map
+      ? ExportPreset(
+          j['name'] as String,
+          (j['options'] as Map).cast<String, Object?>(),
+        )
+      : null;
+}
+
+/// Device-wide preferences from the Settings screen, kept in `device/settings.json`. Unknown or
+/// mistyped values fall back to their defaults, so older files keep loading.
 class AppSettings extends ChangeNotifier {
   AppSettings({this.file, this.applyPreview});
 
@@ -15,6 +80,18 @@ class AppSettings extends ChangeNotifier {
 
   String _preview = 'auto';
   String? _language;
+  String _theme = 'dark';
+  bool _keepEditorDark = true;
+  bool _reduceMotion = false;
+  bool _rememberLastUsed = true;
+  ProjectFormat _defaultFormat = const ProjectFormat();
+  ProjectFormat? _lastFormat;
+  String _projectsFilter = 'projects';
+  String _projectsSort = 'recent';
+  bool _onboardingSeen = false;
+  List<ExportPreset> _exportPresets = const [];
+  Map<String, Object?>? _lastExport;
+  List<int> _savedColors = const [];
 
   /// `auto`, `smooth`, `balanced` or `sharp`.
   String get preview => _preview;
@@ -22,14 +99,69 @@ class AppSettings extends ChangeNotifier {
   /// A language code, or null to follow the phone.
   String? get language => _language;
 
+  /// `system`, `light` or `dark`.
+  String get theme => _theme;
+
+  /// The editor stays dark whatever [theme] says (colours judge better on dark grey).
+  bool get keepEditorDark => _keepEditorDark;
+
+  /// Cuts transitions and physics (the phone's own setting does too).
+  bool get reduceMotion => _reduceMotion;
+
+  /// New projects start with the last format used instead of [defaultFormat].
+  bool get rememberLastUsed => _rememberLastUsed;
+  ProjectFormat get defaultFormat => _defaultFormat;
+
+  /// The format the next new project starts with.
+  ProjectFormat get nextFormat =>
+      (_rememberLastUsed ? _lastFormat : null) ?? _defaultFormat;
+
+  /// The Projects tab's filter: `projects`, `groups` or `elements`.
+  String get projectsFilter => _projectsFilter;
+
+  /// `recent`, `name` or `length`.
+  String get projectsSort => _projectsSort;
+  bool get onboardingSeen => _onboardingSeen;
+  List<ExportPreset> get exportPresets => _exportPresets;
+
+  /// The options of the last export, offered as "Last used".
+  Map<String, Object?>? get lastExport => _lastExport;
+
+  /// Colours saved in the colour picker, as ARGB.
+  List<int> get savedColors => _savedColors;
+
   Future<void> load() async {
     try {
       final f = file;
       if (f != null && await f.exists()) {
         final j = (jsonDecode(await f.readAsString()) as Map)
             .cast<String, Object?>();
-        _preview = j['preview'] as String? ?? 'auto';
-        _language = j['language'] as String?;
+        T read<T>(String k, T fallback) => j[k] is T ? j[k] as T : fallback;
+        _preview = read('preview', 'auto');
+        _language = j['language'] is String ? j['language'] as String : null;
+        _theme = const ['system', 'light', 'dark'].contains(j['theme'])
+            ? j['theme'] as String
+            : 'dark';
+        _keepEditorDark = read('keepEditorDark', true);
+        _reduceMotion = read('reduceMotion', false);
+        _rememberLastUsed = read('rememberLastUsed', true);
+        _defaultFormat =
+            ProjectFormat.fromJson(j['defaultFormat']) ?? const ProjectFormat();
+        _lastFormat = ProjectFormat.fromJson(j['lastFormat']);
+        _projectsFilter = read('projectsFilter', 'projects');
+        _projectsSort = read('projectsSort', 'recent');
+        _onboardingSeen = read('onboardingSeen', false);
+        _exportPresets = [
+          for (final p in read<List<Object?>>('exportPresets', const []))
+            ?ExportPreset.fromJson(p),
+        ];
+        _lastExport = j['lastExport'] is Map
+            ? (j['lastExport'] as Map).cast<String, Object?>()
+            : null;
+        _savedColors = [
+          for (final c in read<List<Object?>>('savedColors', const []))
+            if (c is int) c,
+        ];
       }
     } catch (_) {
       // Unreadable settings fall back to the defaults.
@@ -38,17 +170,38 @@ class AppSettings extends ChangeNotifier {
     notifyListeners();
   }
 
+  Map<String, Object?> toJson() => {
+    'preview': _preview,
+    'language': _language,
+    'theme': _theme,
+    'keepEditorDark': _keepEditorDark,
+    'reduceMotion': _reduceMotion,
+    'rememberLastUsed': _rememberLastUsed,
+    'defaultFormat': _defaultFormat.toJson(),
+    'lastFormat': _lastFormat?.toJson(),
+    'projectsFilter': _projectsFilter,
+    'projectsSort': _projectsSort,
+    'onboardingSeen': _onboardingSeen,
+    'exportPresets': [for (final p in _exportPresets) p.toJson()],
+    'lastExport': _lastExport,
+    'savedColors': _savedColors,
+  };
+
   Future<void> _save() async {
     final f = file;
     if (f == null) return;
     try {
       await f.parent.create(recursive: true);
-      await f.writeAsString(
-        jsonEncode({'preview': _preview, 'language': _language}),
-      );
+      await f.writeAsString(jsonEncode(toJson()));
     } on FileSystemException {
       // Settings are a convenience; failing to keep them must not break the app.
     }
+  }
+
+  Future<void> _change(void Function() f) async {
+    f();
+    notifyListeners();
+    await _save();
   }
 
   Future<void> setPreview(String p) async {
@@ -58,11 +211,43 @@ class AppSettings extends ChangeNotifier {
     await _save();
   }
 
-  Future<void> setLanguage(String? code) async {
-    _language = code;
-    notifyListeners();
-    await _save();
-  }
+  Future<void> setLanguage(String? code) => _change(() => _language = code);
+  Future<void> setTheme(String t) => _change(() => _theme = t);
+  Future<void> setKeepEditorDark(bool v) => _change(() => _keepEditorDark = v);
+  Future<void> setReduceMotion(bool v) => _change(() => _reduceMotion = v);
+  Future<void> setRememberLastUsed(bool v) =>
+      _change(() => _rememberLastUsed = v);
+  Future<void> setDefaultFormat(ProjectFormat f) =>
+      _change(() => _defaultFormat = f);
+
+  /// Called when a project is created with `f`.
+  Future<void> usedFormat(ProjectFormat f) => _change(() => _lastFormat = f);
+  Future<void> setProjectsFilter(String f) =>
+      _change(() => _projectsFilter = f);
+  Future<void> setProjectsSort(String s) => _change(() => _projectsSort = s);
+  Future<void> setOnboardingSeen(bool v) => _change(() => _onboardingSeen = v);
+  Future<void> addExportPreset(ExportPreset p) => _change(
+    () => _exportPresets = [
+      for (final x in _exportPresets)
+        if (x.name != p.name) x,
+      p,
+    ],
+  );
+  Future<void> removeExportPreset(String name) => _change(
+    () => _exportPresets = [
+      for (final x in _exportPresets)
+        if (x.name != name) x,
+    ],
+  );
+  Future<void> setLastExport(Map<String, Object?> options) =>
+      _change(() => _lastExport = options);
+  Future<void> saveColor(int argb) => _change(
+    () => _savedColors = [
+      for (final c in _savedColors)
+        if (c != argb) c,
+      argb,
+    ],
+  );
 }
 
 /// Sizes and clearing of the disposable caches.
