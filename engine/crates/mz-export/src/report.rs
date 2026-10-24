@@ -39,6 +39,14 @@ pub trait Sink {
     fn stage(&mut self, stage: Stage);
     /// Bytes written to the output (or its journal) so far.
     fn bytes(&mut self, bytes: u64);
+    /// The tallest preview of the current frame wanted right now, if any. Exporters ask once per
+    /// frame; the sink decides how often to say yes (the screen wants a few per second, and none
+    /// in Turbo mode).
+    fn preview_due(&mut self) -> Option<u32> {
+        None
+    }
+    /// A small top-down RGBA8 copy of frame `frame` (1-based).
+    fn preview(&mut self, _frame: u32, _width: u32, _height: u32, _rgba: Vec<u8>) {}
 }
 
 thread_local! {
@@ -67,6 +75,51 @@ pub(crate) fn bytes(bytes: u64) {
             s.bytes(bytes)
         }
     });
+}
+
+pub(crate) fn preview_due() -> Option<u32> {
+    SINK.with(|s| s.borrow_mut().as_mut().and_then(|s| s.preview_due()))
+}
+
+pub(crate) fn preview(frame: u32, width: u32, height: u32, rgba: Vec<u8>) {
+    SINK.with(|s| {
+        if let Some(s) = s.borrow_mut().as_mut() {
+            s.preview(frame, width, height, rgba)
+        }
+    });
+}
+
+/// The size of a `w`×`h` frame scaled down to at most `max_h` tall (never up).
+pub fn fit(w: u32, h: u32, max_h: u32) -> (u32, u32) {
+    if h <= max_h {
+        return (w.max(1), h.max(1));
+    }
+    let k = max_h as f64 / h as f64;
+    (((w as f64 * k).round() as u32).max(1), max_h.max(1))
+}
+
+/// `px` (`w`×`h` RGBA8) averaged down to [`fit`]`(w, h, max_h)`.
+pub fn shrink(px: &[u8], w: u32, h: u32, max_h: u32) -> (u32, u32, Vec<u8>) {
+    let (sw, sh) = fit(w, h, max_h);
+    let mut out = Vec::with_capacity((sw * sh * 4) as usize);
+    for y in 0..sh {
+        let (y0, y1) = (y * h / sh, ((y + 1) * h / sh).max(y * h / sh + 1));
+        for x in 0..sw {
+            let (x0, x1) = (x * w / sw, ((x + 1) * w / sw).max(x * w / sw + 1));
+            let mut acc = [0u32; 4];
+            for yy in y0..y1 {
+                for xx in x0..x1 {
+                    let i = ((yy * w + xx) * 4) as usize;
+                    for c in 0..4 {
+                        acc[c] += px[i + c] as u32;
+                    }
+                }
+            }
+            let n = (y1 - y0) * (x1 - x0);
+            out.extend(acc.map(|v| (v / n) as u8));
+        }
+    }
+    (sw, sh, out)
 }
 
 /// A writer that counts what passes through it and reports the count.
@@ -176,6 +229,24 @@ pub(crate) mod tests {
         });
         stage(Stage::Package);
         assert_eq!(*log.0.lock().unwrap(), (vec![Stage::Render], 5));
+    }
+
+    #[test]
+    fn previews_shrink_by_averaging() {
+        assert_eq!(fit(1920, 1080, 270), (480, 270));
+        assert_eq!(fit(100, 50, 270), (100, 50), "never scaled up");
+        // A 4×2 frame, left half black and right half white, to 2×1.
+        let mut px = Vec::new();
+        for _ in 0..2 {
+            for x in 0..4 {
+                let v = if x < 2 { 0 } else { 255 };
+                px.extend([v, v, v, 255]);
+            }
+        }
+        assert_eq!(
+            shrink(&px, 4, 2, 1),
+            (2, 1, vec![0, 0, 0, 255, 255, 255, 255, 255])
+        );
     }
 
     #[test]

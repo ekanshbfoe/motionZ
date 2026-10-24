@@ -280,3 +280,44 @@ fn exports_report_their_stages_and_bytes() {
     assert_eq!(stages, [Stage::Audio, Stage::Package, Stage::Verify]);
     assert_eq!(bytes, std::fs::metadata(&p).unwrap().len());
 }
+
+/// Asks for a preview of every frame.
+struct EveryFrame(std::sync::Arc<std::sync::Mutex<Vec<(u32, u32, u32)>>>);
+
+impl mz_export::report::Sink for EveryFrame {
+    fn stage(&mut self, _: mz_export::report::Stage) {}
+    fn bytes(&mut self, _: u64) {}
+    fn preview_due(&mut self) -> Option<u32> {
+        Some(12)
+    }
+    fn preview(&mut self, frame: u32, w: u32, h: u32, rgba: Vec<u8>) {
+        assert_eq!(rgba.len() as u32, w * h * 4);
+        self.0.lock().unwrap().push((frame, w, h));
+    }
+}
+
+#[test]
+fn preview_frames_never_change_the_output() {
+    use mz_export::report::with_sink;
+    let ctx = EglContext::new(Target::Headless).unwrap();
+    let gpu = unsafe { Gpu::new(|n| ctx.get_proc_address(n)) }.unwrap();
+    let mut r = Renderer::new(gpu);
+    let d = doc();
+    let s = ExportSettings {
+        format: ExportFormat::Webp { loops: 0 },
+        ..ExportSettings::new(64, 48, FrameRate::FPS_30, 0, 300)
+    };
+    let (plain, watched) = (out("plain.webp"), out("watched.webp"));
+    export_images(&d, &s, &plain, &mut r, &mut NoImages, |_, _| true).unwrap();
+    let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    with_sink(Box::new(EveryFrame(seen.clone())), || {
+        export_images(&d, &s, &watched, &mut r, &mut NoImages, |_, _| true).unwrap()
+    });
+    assert_eq!(
+        std::fs::read(&plain).unwrap(),
+        std::fs::read(&watched).unwrap()
+    );
+    let seen = seen.lock().unwrap();
+    assert_eq!(seen.len(), 9);
+    assert_eq!(seen[0], (1, 16, 12));
+}

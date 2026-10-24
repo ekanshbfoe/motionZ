@@ -223,6 +223,10 @@ pub fn export_alpha_webm(
             .map_err(err("render"))?;
         let mut px = renderer.gpu.read_rgba8(&target).map_err(err("read back"))?;
         unpremultiply(&mut px);
+        if let Some(max_h) = report::preview_due() {
+            let (pw, ph, small) = report::shrink(&px, w, h, max_h);
+            report::preview(frames + 1, pw, ph, small);
+        }
         to_i420(&px, w as usize, h as usize, &mut yuv, &mut a_yuv);
         let pts = job.pts_ns / 1000;
         queue(&mut color, &yuv, pts, |c| {

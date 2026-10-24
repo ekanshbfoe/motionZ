@@ -398,6 +398,19 @@ pub fn export_video(
         ctx.set_presentation_time_ns(job.pts_ns);
         ctx.swap().map_err(err("swap"))?;
         frames += 1;
+        if let Some(max_h) = report::preview_due() {
+            // A separate small render: the encoder's surface is never read back.
+            let (pw, ph) = report::fit(w, h, max_h);
+            let small = RenderRequest {
+                document: &frame_doc,
+                scene: &frame_doc.root,
+                time: job.time,
+                output: (pw, ph),
+            };
+            if let Ok(px) = renderer.render_to_rgba8(&small, &mut provider) {
+                report::preview(frames, pw, ph, px);
+            }
+        }
         drain(&codec, Kind::Video, &mut mux, Duration::ZERO)?;
         if let Some(a) = audio.as_mut() {
             a.feed(doc, job.pts_ns / 1000 + AUDIO_LEAD_US)?;

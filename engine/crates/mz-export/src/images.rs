@@ -148,6 +148,10 @@ fn run(
             let px = g.frame(r, doc, job.time, images)?;
             f(&px)?;
             done += 1;
+            if let Some(max_h) = crate::report::preview_due() {
+                let (pw, ph, small) = crate::report::shrink(&px, w, h, max_h);
+                crate::report::preview(done, pw, ph, small);
+            }
             if !progress(done, total) {
                 return Err(ExportError("cancelled".into()));
             }
