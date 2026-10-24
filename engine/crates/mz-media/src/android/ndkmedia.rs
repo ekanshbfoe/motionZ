@@ -167,6 +167,17 @@ impl Codec {
         })
     }
 
+    /// A codec by its component name (e.g. `c2.android.avc.decoder`).
+    pub fn by_name(name: &str) -> Result<Self> {
+        let n = CString::new(name).unwrap();
+        let raw = NonNull::new(unsafe { sys::AMediaCodec_createCodecByName(n.as_ptr()) })
+            .ok_or_else(|| MediaError(format!("no codec named {name}")))?;
+        Ok(Codec {
+            raw,
+            started: false,
+        })
+    }
+
     pub fn encoder(mime: &str) -> Result<Self> {
         let m = CString::new(mime).unwrap();
         let raw = NonNull::new(unsafe { sys::AMediaCodec_createEncoderByType(m.as_ptr()) })

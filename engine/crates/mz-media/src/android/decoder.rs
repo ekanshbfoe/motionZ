@@ -17,9 +17,50 @@ const SEEK_AHEAD_US: i64 = 2_000_000;
 const IO_TIMEOUT: Duration = Duration::from_millis(10);
 const IMAGE_TIMEOUT: Duration = Duration::from_millis(500);
 const MAX_STALL: Duration = Duration::from_secs(5);
-/// How long zero-copy mode may take to produce its first frame before the decoder falls back to
-/// CPU-readable buffers (some software decoders never output into `PRIVATE` readers).
+/// How long a decoder setup may take to produce its first frame before the next setup is tried.
 const FIRST_FRAME_BUDGET: Duration = Duration::from_secs(2);
+
+/// Software decoders that ship with Android, by MIME type (Codec2 names, then OMX names on older
+/// releases): the last resort when a device's default decoder never outputs a frame.
+fn software_decoders(mime: &str) -> &'static [&'static str] {
+    match mime {
+        "video/avc" => &["c2.android.avc.decoder", "OMX.google.h264.decoder"],
+        "video/hevc" => &["c2.android.hevc.decoder", "OMX.google.hevc.decoder"],
+        "video/x-vnd.on2.vp8" => &["c2.android.vp8.decoder", "OMX.google.vp8.decoder"],
+        "video/x-vnd.on2.vp9" => &["c2.android.vp9.decoder", "OMX.google.vp9.decoder"],
+        "video/av01" => &["c2.android.av1.decoder", "c2.android.av1-dav1d.decoder"],
+        "video/mp4v-es" => &["c2.android.mpeg4.decoder", "OMX.google.mpeg4.decoder"],
+        "video/3gpp" => &["c2.android.h263.decoder", "OMX.google.h263.decoder"],
+        _ => &[],
+    }
+}
+
+/// One way to set up decoding: the reader's buffers and the codec (`None` = the default).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Setup {
+    mode: ReaderMode,
+    codec: Option<&'static str>,
+}
+
+/// Setups in the order they are tried: zero copy with the default decoder, CPU buffers with
+/// the default decoder, then CPU buffers with each software decoder.
+fn setups(mime: &str) -> Vec<Setup> {
+    let mut v = vec![
+        Setup {
+            mode: ReaderMode::Hardware,
+            codec: None,
+        },
+        Setup {
+            mode: ReaderMode::CpuYuv,
+            codec: None,
+        },
+    ];
+    v.extend(software_decoders(mime).iter().map(|&n| Setup {
+        mode: ReaderMode::CpuYuv,
+        codec: Some(n),
+    }));
+    v
+}
 
 /// How decoded pictures reach the GPU.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -102,7 +143,10 @@ pub struct VideoDecoder {
     pub matrix: Matrix,
     pub full_range: bool,
     path: PathBuf,
-    /// A frame has reached the reader at least once (zero-copy mode works on this device).
+    /// Index into [`setups`] of the setup in use.
+    setup: usize,
+    setup_count: usize,
+    /// A frame has reached the reader at least once (the setup works on this device).
     produced: bool,
 }
 
@@ -116,14 +160,27 @@ impl Drop for VideoDecoder {
 }
 
 impl VideoDecoder {
-    /// Opens `path`, preferring zero-copy output.
+    /// Opens `path`, preferring zero-copy output with the default decoder.
     pub fn open(path: &Path) -> Result<Self, MediaError> {
-        Self::open_mode(path, ReaderMode::Hardware)
+        Self::open_from(path, 0)
     }
 
-    /// Opens `path` with `prefer`red output; `Hardware` falls back to `CpuYuv` when the platform
-    /// rejects `PRIVATE` readers.
-    pub fn open_mode(path: &Path, prefer: ReaderMode) -> Result<Self, MediaError> {
+    /// Opens `path` with the first setup from `first` on that the platform accepts.
+    fn open_from(path: &Path, first: usize) -> Result<Self, MediaError> {
+        let mut last_err = MediaError("no decoder setup".into());
+        let mut i = first;
+        loop {
+            match Self::open_setup(path, i) {
+                Ok(Some(d)) => return Ok(d),
+                Ok(None) => return Err(last_err),
+                Err(e) => last_err = e,
+            }
+            i += 1;
+        }
+    }
+
+    /// Opens `path` with setup `index`, or `Ok(None)` when there is no such setup.
+    fn open_setup(path: &Path, index: usize) -> Result<Option<Self>, MediaError> {
         let extractor = Extractor::open(path)?;
         let (track, mut format) = (0..extractor.track_count())
             .find_map(|i| {
@@ -139,10 +196,14 @@ impl VideoDecoder {
         let height = format.i32("height").unwrap_or(0).max(1) as u32;
         let matrix = Matrix::from_standard(format.i32("color-standard"), height);
         let full_range = format.i32("color-range") == Some(1);
+        let all = setups(&mime);
+        let Some(&setup) = all.get(index) else {
+            return Ok(None);
+        };
         extractor.select(track)?;
         // Zero copy where the platform allows it; some (e.g. API 26 emulators) reject PRIVATE
         // readers, so fall back to CPU-readable YUV.
-        let hardware = match prefer {
+        let hardware = match setup.mode {
             ReaderMode::Hardware => ImageReader::new_with_usage(
                 width as i32,
                 height as i32,
@@ -164,10 +225,13 @@ impl VideoDecoder {
         let window = reader
             .window()
             .map_err(|e| MediaError(format!("ImageReader window: {e:?}")))?;
-        let mut codec = Codec::decoder(&mime)?;
+        let mut codec = match setup.codec {
+            Some(name) => Codec::by_name(name)?,
+            None => Codec::decoder(&mime)?,
+        };
         codec.configure(&format, Some(&window), false)?;
         codec.start()?;
-        Ok(VideoDecoder {
+        Ok(Some(VideoDecoder {
             extractor,
             codec,
             reader,
@@ -183,8 +247,10 @@ impl VideoDecoder {
             matrix,
             full_range,
             path: path.to_owned(),
+            setup: index,
+            setup_count: all.len(),
             produced: false,
-        })
+        }))
     }
 
     pub fn mode(&self) -> ReaderMode {
@@ -201,14 +267,15 @@ impl VideoDecoder {
 
     /// The frame shown at media time `t_us`: the last frame at or before it.
     pub fn frame_at(&mut self, t_us: i64) -> Result<&DecodedFrame, MediaError> {
-        if self.mode == ReaderMode::Hardware && !self.produced {
+        // Until a setup has produced a frame, give it a short budget and move on to the next
+        // one (zero copy, CPU buffers, then software decoders) when it stays silent.
+        while !self.produced && self.setup + 1 < self.setup_count {
             match self.decode_to(t_us, FIRST_FRAME_BUDGET) {
                 Ok(_) => return Ok(self.current.as_ref().unwrap()),
                 Err(e) => {
-                    // Zero copy never produced a frame here: reopen with CPU-readable buffers.
                     let path = self.path.clone();
-                    *self = Self::open_mode(&path, ReaderMode::CpuYuv)
-                        .map_err(|e2| MediaError(format!("{}; CPU fallback: {}", e.0, e2.0)))?;
+                    *self = Self::open_from(&path, self.setup + 1)
+                        .map_err(|e2| MediaError(format!("{}; fallback: {}", e.0, e2.0)))?;
                 }
             }
         }
