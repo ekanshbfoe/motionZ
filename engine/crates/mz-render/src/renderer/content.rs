@@ -48,8 +48,20 @@ impl Renderer {
                     -layout.width / 2.0,
                     -layout.height / 2.0,
                 );
-                let path = geometry.mono;
                 let tolerance = 0.2 / screen_scale;
+                if !t.animators.is_empty() {
+                    let text = AnimatedText {
+                        el,
+                        t,
+                        layout: &layout,
+                        foreground,
+                        stroke,
+                        stroke_scale,
+                        tolerance,
+                    };
+                    return self.draw_animated_text(&text, req, m, opacity, pass, images, stats);
+                }
+                let path = geometry.mono;
                 // Outline under the fill: glyphs from variable fonts overlap, and drawing the stroke
                 // first hides their inner edges (the usual outlined-text look).
                 if let Some(st) = stroke {
@@ -384,6 +396,136 @@ impl Renderer {
             BlendState::Over,
         );
     }
+
+    /// Text with animators: each glyph drawn on its own with the combined animator change
+    /// (offset, scale and rotation around the glyph's centre, opacity, fill, tracking).
+    #[allow(clippy::too_many_arguments)]
+    fn draw_animated_text(
+        &mut self,
+        a: &AnimatedText<'_>,
+        req: &RenderRequest<'_>,
+        m: Affine2,
+        opacity: f32,
+        pass: Pass,
+        images: &mut dyn ImageProvider,
+        stats: &mut FrameStats,
+    ) -> Result<(), RenderError> {
+        use mz_model::text_animator::{glyph_change, UnitIndex};
+        let (el, t, layout) = (a.el, a.t, a.layout);
+        let ctx = el.ctx_at(req.time);
+        let (w, h) = (layout.width, layout.height);
+        let glyphs = mz_text::glyph_geometries(
+            &self.fonts,
+            layout,
+            t.style.font.weight,
+            a.foreground,
+            -w / 2.0,
+            -h / 2.0,
+        );
+        // Unit indices: words end at whitespace, lines follow the layout.
+        let is_space = |cluster: u32| {
+            t.text[cluster as usize..]
+                .chars()
+                .next()
+                .is_some_and(char::is_whitespace)
+        };
+        let mut line_of = Vec::with_capacity(glyphs.len());
+        for (li, line) in layout.lines.iter().enumerate() {
+            line_of.extend(std::iter::repeat_n(li, line.glyphs.len()));
+        }
+        let mut word_of = Vec::with_capacity(glyphs.len());
+        let mut word = 0usize;
+        let mut prev_space = true;
+        for (g, _) in &glyphs {
+            let space = is_space(g.cluster);
+            if !space && prev_space && !word_of.is_empty() {
+                word += 1;
+            }
+            word_of.push(word);
+            prev_space = space;
+        }
+        let words = word + 1;
+        let bounds = [-w / 2.0, -h / 2.0, w / 2.0, h / 2.0];
+        let size = layout.size;
+        let mut extra = 0.0f32;
+        let mut last_line = usize::MAX;
+        for (i, (g, geom)) in glyphs.iter().enumerate() {
+            if line_of.get(i).copied() != Some(last_line) {
+                extra = 0.0;
+                last_line = line_of.get(i).copied().unwrap_or(0);
+            }
+            let ch = glyph_change(
+                &t.animators,
+                UnitIndex {
+                    char: i,
+                    chars: glyphs.len(),
+                    word: word_of[i],
+                    words,
+                    line: line_of.get(i).copied().unwrap_or(0),
+                    lines: layout.lines.len(),
+                },
+                ctx,
+            );
+            let shift = extra;
+            extra += ch.tracking * size;
+            let o = opacity * ch.opacity;
+            if o <= 0.0 {
+                continue;
+            }
+            // Transform around the glyph's centre.
+            let c = mz_vector::path_bounds(&geom.mono)
+                .or_else(|| {
+                    geom.color
+                        .first()
+                        .and_then(|l| mz_vector::path_bounds(&l.path))
+                })
+                .map(|b| Vec2::new((b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0))
+                .unwrap_or(Vec2::new(
+                    g.x - w / 2.0 + size * 0.3,
+                    g.y - h / 2.0 - size * 0.35,
+                ));
+            let gm = m
+                .then_after(Affine2::translate(
+                    c.x + ch.offset.x + shift,
+                    c.y + ch.offset.y,
+                ))
+                .then_after(Affine2::rotate_deg(ch.rotation))
+                .then_after(Affine2::scale(ch.scale, ch.scale))
+                .then_after(Affine2::translate(-c.x, -c.y));
+            if let Some(st) = a.stroke {
+                self.draw_stroke(&geom.mono, st, a.stroke_scale, ctx, o, gm, a.tolerance);
+            }
+            if !pass.fills() {
+                continue;
+            }
+            let base = pass.fill_override(&t.fill);
+            let mixed;
+            let fill = match (ch.fill, base) {
+                (Some((col, k)), Fill::Solid { color }) if pass != Pass::Mask => {
+                    let c0: Color = color.sample(ctx);
+                    mixed =
+                        Fill::solid(<Color as mz_model::Interpolate>::interpolate(&c0, &col, k));
+                    &mixed
+                }
+                _ => base,
+            };
+            if let Some(paint) = self.resolve_fill(fill, el, req, o, bounds, images, stats)? {
+                let mesh = mz_vector::fill(&geom.mono, false, a.tolerance);
+                self.draw_paint(&mesh, gm, &paint);
+            }
+            for layer in &geom.color {
+                let mesh = mz_vector::fill(&layer.path, false, a.tolerance);
+                let paint = if pass == Pass::Mask {
+                    Paint::Solid([1.0; 4])
+                } else {
+                    glyph_paint(&layer.paint, o)
+                };
+                self.draw_paint(&mesh, gm, &paint);
+            }
+        }
+        stats.layers_drawn += 1;
+        Ok(())
+    }
 }
 
 /// A fill resolved for one frame.
@@ -568,6 +710,17 @@ pub(super) fn text_params(t: &TextContent, ctx: EvalCtx) -> mz_text::TextParams 
         letter_spacing: t.style.letter_spacing.sample(ctx),
         line_spacing: t.style.line_spacing.sample(ctx),
     }
+}
+
+/// Text with animators, resolved for one draw.
+pub(super) struct AnimatedText<'a> {
+    pub(super) el: &'a Element,
+    pub(super) t: &'a TextContent,
+    pub(super) layout: &'a mz_text::Layout,
+    pub(super) foreground: [f32; 4],
+    pub(super) stroke: Option<&'a Stroke>,
+    pub(super) stroke_scale: f32,
+    pub(super) tolerance: f32,
 }
 
 #[cfg(test)]

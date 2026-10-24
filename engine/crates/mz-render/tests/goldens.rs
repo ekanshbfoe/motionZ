@@ -1582,3 +1582,93 @@ fn nested_scenes_in_every_precompose_mode() {
     assert!(off_stripe[2] < 120, "{off_stripe:?}");
     assert!(dyn_stripe[2] > 200 && dyn_stripe[0] < 120, "{dyn_stripe:?}");
 }
+
+#[test]
+fn text_animators_by_character_and_word() {
+    use mz_model::content::{TextAlign, TextContent, TextStyle};
+    use mz_model::text_animator::{
+        RangeSelector, SelectorShape, TextAnimator, TextAnimatorProps, TextUnit,
+    };
+    let ctx = EglContext::new(Target::Headless).unwrap();
+    let gpu = unsafe { Gpu::new(|n| ctx.get_proc_address(n)) }.unwrap();
+    let mut r = Renderer::new(gpu);
+    let mut doc = Document::new("animators", 480, 270, FrameRate::FPS_30, 2000, 0, "test");
+    doc.root.background = Color::rgba(0.08, 0.08, 0.1, 1.0);
+    let text = |s: &str, at: (f32, f32), animators: Vec<TextAnimator>| {
+        let mut style = TextStyle {
+            size: Track::fixed(40.0),
+            align: TextAlign::Center,
+            ..Default::default()
+        };
+        style.font.weight = 800;
+        let mut e = Element::new(
+            "t",
+            Lifespan::new(0, 2000),
+            Content::Text(TextContent {
+                text: s.into(),
+                style,
+                fill: Fill::solid(Color::WHITE),
+                animators,
+            }),
+        );
+        e.transform.position = Track::fixed(Vec3::new(at.0, at.1, 0.0));
+        e
+    };
+    // Typewriter: characters past 60 % are hidden (the next one half visible).
+    let typewriter = TextAnimator {
+        selector: RangeSelector {
+            start: Track::fixed(0.62),
+            end: Track::fixed(1.0),
+            ..Default::default()
+        },
+        props: TextAnimatorProps {
+            opacity: Some(Track::fixed(0.0)),
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    // Wave: a triangle bump lifts, enlarges, tilts and recolours the middle letters.
+    let wave = TextAnimator {
+        selector: RangeSelector {
+            start: Track::fixed(0.2),
+            end: Track::fixed(0.8),
+            shape: SelectorShape::Triangle,
+            ..Default::default()
+        },
+        props: TextAnimatorProps {
+            position: Some(Track::fixed(Vec2::new(0.0, -28.0))),
+            scale: Some(Track::fixed(1.5)),
+            rotation: Some(Track::fixed(-12.0)),
+            fill: Some(Track::fixed(Color::rgba(1.0, 0.8, 0.25, 1.0))),
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    // Words: the first of three words grows and turns violet.
+    let first_word = TextAnimator {
+        selector: RangeSelector {
+            end: Track::fixed(0.34),
+            unit: TextUnit::Words,
+            ..Default::default()
+        },
+        props: TextAnimatorProps {
+            scale: Some(Track::fixed(1.3)),
+            fill: Some(Track::fixed(Color::rgba(0.55, 0.45, 1.0, 1.0))),
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    doc.root.elements = vec![
+        Arc::new(text("TYPEWRITER", (240.0, 55.0), vec![typewriter])),
+        Arc::new(text("motionZ wave", (240.0, 145.0), vec![wave])),
+        Arc::new(text("one two three", (240.0, 225.0), vec![first_word])),
+    ];
+    let img = render_doc(&mut r, &doc, (480, 270));
+    assert_golden(
+        Path::new(env!("CARGO_MANIFEST_DIR")),
+        "host",
+        "text_animators",
+        &img,
+        Tolerance::EXACT_ISH,
+    );
+}
