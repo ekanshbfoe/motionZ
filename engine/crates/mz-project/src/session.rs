@@ -378,7 +378,9 @@ impl Session {
                 fade_in_ms: 0,
                 fade_out_ms: 0,
             }),
-            MediaKind::Font => return Err(SessionError::Invalid("fonts are not layers".into())),
+            MediaKind::Font | MediaKind::Lut => {
+                return Err(SessionError::Invalid("this file is not a layer".into()))
+            }
         };
         let name = Path::new(&m.name)
             .file_stem()
@@ -567,6 +569,27 @@ impl Session {
             add_brush_stroke(ops::element_mut(d, id)?, stroke).map_err(EditError::Invalid)
         })?;
         Ok(())
+    }
+
+    /// Imports a `.cube` colour table into the project (checked first) for the LUT effect.
+    pub fn import_lut(&mut self, src: &Path, name: &str) -> Result<Id> {
+        let text = std::fs::read_to_string(src)?;
+        mz_effects::cube::parse(&text).map_err(SessionError::Invalid)?;
+        self.import_media(
+            src,
+            name,
+            MediaFacts {
+                kind: MediaKind::Lut,
+                mime: "application/x-cube".into(),
+                width: None,
+                height: None,
+                rotation: 0,
+                duration_ms: None,
+                fps: None,
+                has_audio: false,
+                hdr: false,
+            },
+        )
     }
 
     /// Imports a font file into the project (so packages carry it); text uses it by family.

@@ -105,6 +105,15 @@ pub fn edit_set_clip(element_id: String, clip: bool) -> Result<ProjectView> {
     edited(|s| Ok(s.set_clip_to_below(e, clip)?))
 }
 
+/// Imports a `.cube` LUT into the open project; returns its media id for the LUT parameter.
+pub fn edit_import_lut(path: String, name: String) -> Result<String> {
+    with_session(|s, cache| {
+        let m = s.import_lut(std::path::Path::new(&path), &name)?;
+        super::project::push_preview(s, cache);
+        Ok(m.to_string())
+    })
+}
+
 pub fn edit_add_adjustment(at_ms: i64) -> Result<ProjectView> {
     edited(|s| s.add_adjustment(at_ms).map(|_| ()).map_err(Into::into))
 }

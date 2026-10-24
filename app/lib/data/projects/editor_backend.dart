@@ -125,6 +125,9 @@ abstract interface class EditorBackend {
   Future<rust.ProjectView> setClip(String id, bool clip);
   Future<rust.ProjectView> addAdjustment(int atMs);
 
+  /// Imports a `.cube` colour table; returns its media id for a LUT parameter.
+  Future<String> importLut(String path, String name);
+
   /// The effect on a sample image, top-down RGBA8.
   Future<Uint8List> effectThumbnail(String effectId, int width, int height);
 }
@@ -392,6 +395,10 @@ class EngineBackend implements EditorBackend {
   @override
   Future<rust.ProjectView> addAdjustment(int atMs) =>
       rust_fx.editAddAdjustment(atMs: atMs);
+
+  @override
+  Future<String> importLut(String path, String name) =>
+      rust_fx.editImportLut(path: path, name: name);
 
   @override
   Future<Uint8List> effectThumbnail(String effectId, int width, int height) =>

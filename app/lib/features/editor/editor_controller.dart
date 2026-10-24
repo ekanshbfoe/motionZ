@@ -270,6 +270,23 @@ class EditorController extends ChangeNotifier {
   Future<void> setClip(String id, bool clip) =>
       _run(() => backend.setClip(id, clip));
 
+  /// Imports a `.cube` file and sets it on an effect's LUT parameter.
+  Future<void> importLutInto(
+    String id,
+    String fx,
+    String name,
+    String path,
+    String fileName,
+  ) async {
+    try {
+      final lut = await backend.importLut(path, fileName);
+      await setEffectParam(id, fx, name, {'type': 'lut', 'v': lut});
+    } catch (e) {
+      error = e.toString();
+      notifyListeners();
+    }
+  }
+
   Future<void> addAdjustment() => _run(() => backend.addAdjustment(playheadMs));
 
   void setAutoKey(bool on) {

@@ -19,6 +19,8 @@ pub enum ParamValue {
     Point([f32; 2]),
     Choice(String),
     Layer(Option<Id>),
+    /// A LUT media item.
+    Lut(Option<Id>),
 }
 
 fn def_of(id: &str) -> Result<&'static EffectDef, String> {
@@ -88,6 +90,7 @@ fn track_param<'a>(inst: &'a mut EffectInstance, name: &str, kind: &ParamKind) -
             ParamKind::Bool { default } => Param::Bool(*default),
             ParamKind::Choice { options, default } => Param::Choice(options[*default].clone()),
             ParamKind::Layer => Param::Layer(None),
+            ParamKind::Lut => Param::Media(None),
         })
 }
 
@@ -152,6 +155,9 @@ pub fn set_effect_param(
         }
         (ParamKind::Layer, ParamValue::Layer(id)) => {
             inst.params.insert(name.into(), Param::Layer(*id));
+        }
+        (ParamKind::Lut, ParamValue::Lut(id)) => {
+            inst.params.insert(name.into(), Param::Media(*id));
         }
         _ => return Err(bad()),
     }
@@ -357,6 +363,13 @@ fn param_view(
             v.kind = "layer";
             v.value = ParamValue::Layer(match stored {
                 Some(Param::Layer(id)) => *id,
+                _ => None,
+            });
+        }
+        ParamKind::Lut => {
+            v.kind = "lut";
+            v.value = ParamValue::Lut(match stored {
+                Some(Param::Media(id)) => *id,
                 _ => None,
             });
         }

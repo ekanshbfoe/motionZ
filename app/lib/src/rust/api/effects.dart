@@ -112,6 +112,10 @@ Future<ProjectView> editSetClip({
   clip: clip,
 );
 
+/// Imports a `.cube` LUT into the open project; returns its media id for the LUT parameter.
+Future<String> editImportLut({required String path, required String name}) =>
+    RustLib.instance.api.crateApiEffectsEditImportLut(path: path, name: name);
+
 Future<ProjectView> editAddAdjustment({required PlatformInt64 atMs}) =>
     RustLib.instance.api.crateApiEffectsEditAddAdjustment(atMs: atMs);
 

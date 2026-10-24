@@ -582,6 +582,12 @@ class FakeBackend implements EditorBackend {
   }
 
   @override
+  Future<String> importLut(String path, String name) async {
+    calls.add('importLut $name');
+    return 'lut-1';
+  }
+
+  @override
   Future<ProjectView> addAdjustment(int atMs) async {
     calls.add('addAdjustment');
     _add('Adjustment', 'adjustment', atMs);

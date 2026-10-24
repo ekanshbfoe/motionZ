@@ -1,3 +1,4 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../../../data/projects/editor_backend.dart';
@@ -423,6 +424,28 @@ class _ParamEditor extends StatelessWidget {
                 ),
             ],
             onChanged: (o) => o == null ? null : _set('choice', o),
+          ),
+        );
+      case 'lut':
+        return _labelled(
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              key: Key('fxLut-$fxId-$name'),
+              icon: const Icon(Icons.file_open_outlined, size: 18),
+              label: Text(
+                v == null ? 'Choose .cube file' : 'Replace .cube file',
+              ),
+              onPressed: () async {
+                final files = await FilePicker.pickFiles(
+                  type: FileType.custom,
+                  allowedExtensions: const ['cube'],
+                );
+                final f = files.firstOrNull;
+                if (f?.path == null) return;
+                await c.importLutInto(id, fxId, name, f!.path!, f.name);
+              },
+            ),
           ),
         );
       case 'layer':
