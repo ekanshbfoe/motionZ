@@ -294,48 +294,48 @@ class AppLocalizationsHi extends AppLocalizations {
   String get licenses => 'ओपन-सोर्स लाइसेंस';
 
   @override
-  String get navHome => 'Home';
+  String get navHome => 'होम';
 
   @override
-  String get navProjects => 'Projects';
+  String get navProjects => 'प्रोजेक्ट';
 
   @override
-  String get navTemplates => 'Templates';
+  String get navTemplates => 'टेम्पलेट';
 
   @override
-  String get comingSoon => 'Coming in this update';
+  String get comingSoon => 'इस अपडेट में आ रहा है';
 
   @override
-  String get quickStart => 'Quick start';
+  String get quickStart => 'झटपट शुरू करें';
 
   @override
-  String get recent => 'Recent';
+  String get recent => 'हाल के';
 
   @override
-  String get viewAll => 'View all';
+  String get viewAll => 'सभी देखें';
 
   @override
-  String get recentEmpty => 'Your projects show up here';
+  String get recentEmpty => 'आपके प्रोजेक्ट यहाँ दिखेंगे';
 
   @override
-  String get justNow => 'Just now';
+  String get justNow => 'अभी-अभी';
 
   @override
   String minutesAgo(int n) {
-    return '$n min ago';
+    return '$n मिनट पहले';
   }
 
   @override
   String hoursAgo(int n) {
-    return '${n}h ago';
+    return '$n घंटे पहले';
   }
 
   @override
-  String get yesterday => 'Yesterday';
+  String get yesterday => 'कल';
 
   @override
   String daysAgo(int n) {
-    return '$n days ago';
+    return '$n दिन पहले';
   }
 
   @override
@@ -344,220 +344,221 @@ class AppLocalizationsHi extends AppLocalizations {
   }
 
   @override
-  String get search => 'Search';
+  String get search => 'खोजें';
 
   @override
-  String get importProject => 'Import a project file';
+  String get importProject => 'प्रोजेक्ट फ़ाइल इंपोर्ट करें';
 
   @override
-  String get rename => 'Rename';
+  String get rename => 'नाम बदलें';
 
   @override
-  String get open => 'Open';
+  String get open => 'खोलें';
 
   @override
-  String get renameTitle => 'Rename project';
+  String get renameTitle => 'प्रोजेक्ट का नाम बदलें';
 
   @override
-  String get name => 'Name';
+  String get name => 'नाम';
 
   @override
-  String get save => 'Save';
+  String get save => 'सेव करें';
 
   @override
-  String get today => 'Today';
+  String get today => 'आज';
 
   @override
-  String get thisWeek => 'This week';
+  String get thisWeek => 'इस हफ़्ते';
 
   @override
-  String get earlier => 'Earlier';
+  String get earlier => 'पहले';
 
   @override
-  String get groups => 'Groups';
+  String get groups => 'ग्रुप';
 
   @override
-  String get elements => 'Elements';
+  String get elements => 'एलिमेंट';
 
   @override
-  String get sortRecent => 'Recent';
+  String get sortRecent => 'हाल के';
 
   @override
-  String get sortName => 'Name';
+  String get sortName => 'नाम';
 
   @override
-  String get sortLength => 'Length';
+  String get sortLength => 'अवधि';
 
   @override
   String sortBy(String order) {
-    return 'Sort: $order';
+    return 'क्रम: $order';
   }
 
   @override
-  String get importShort => 'Import';
+  String get importShort => 'इंपोर्ट';
 
   @override
-  String get searchProjects => 'Search projects and groups';
+  String get searchProjects => 'प्रोजेक्ट और ग्रुप खोजें';
 
   @override
-  String get noGroups => 'No groups yet';
+  String get noGroups => 'अभी कोई ग्रुप नहीं';
 
   @override
   String get noGroupsHint =>
-      'Group projects to keep clients, series or school work together.';
+      'क्लाइंट, सीरीज़ या स्कूल के काम को साथ रखने के लिए प्रोजेक्ट को ग्रुप करें।';
 
   @override
-  String get noElements => 'No elements yet';
+  String get noElements => 'अभी कोई एलिमेंट नहीं';
 
   @override
   String get noElementsHint =>
-      'Elements are reusable pieces — a logo sting, a lower third — you insert into projects.';
+      'एलिमेंट दोबारा इस्तेमाल होने वाले हिस्से हैं — जैसे लोगो स्टिंग, लोअर थर्ड — जिन्हें आप प्रोजेक्ट में डालते हैं।';
 
   @override
-  String get newGroup => 'New group';
+  String get newGroup => 'नया ग्रुप';
 
   @override
   String projectsInGroup(int n) {
-    return '$n projects';
+    return '$n प्रोजेक्ट';
   }
 
   @override
-  String get newInGroup => 'New in group';
+  String get newInGroup => 'ग्रुप में नया';
 
   @override
-  String get moveToGroup => 'Move to group';
+  String get moveToGroup => 'ग्रुप में ले जाएँ';
 
   @override
-  String get noGroup => 'No group';
+  String get noGroup => 'कोई ग्रुप नहीं';
 
   @override
-  String get renameGroup => 'Rename group';
+  String get renameGroup => 'ग्रुप का नाम बदलें';
 
   @override
-  String get deleteGroup => 'Delete group';
+  String get deleteGroup => 'ग्रुप मिटाएँ';
 
   @override
   String deleteGroupTitle(String name) {
-    return 'Delete the group “$name”?';
+    return 'ग्रुप “$name” मिटाएँ?';
   }
 
   @override
-  String get deleteGroupBody => 'Its projects stay; they just leave the group.';
+  String get deleteGroupBody =>
+      'इसके प्रोजेक्ट बने रहेंगे; बस ग्रुप से बाहर हो जाएँगे।';
 
   @override
-  String get groupName => 'Group name';
+  String get groupName => 'ग्रुप का नाम';
 
   @override
-  String get all => 'All';
+  String get all => 'सभी';
 
   @override
-  String get searchHint => 'Matches titles, group names and formats like 9:16.';
+  String get searchHint =>
+      'टाइटल, ग्रुप के नाम और 9:16 जैसे फ़ॉर्मैट से मिलान करता है।';
 
   @override
   String noMatches(String query) {
-    return 'Nothing matches “$query”';
+    return '“$query” से कुछ नहीं मिला';
   }
 
   @override
-  String get newElement => 'New element';
+  String get newElement => 'नया एलिमेंट';
 
   @override
-  String get templatesHint =>
-      'Start from a ready-made project and make it yours.';
+  String get templatesHint => 'तैयार प्रोजेक्ट से शुरू करें और उसे अपना बनाएँ।';
 
   @override
-  String get modeProject => 'Project';
+  String get modeProject => 'प्रोजेक्ट';
 
   @override
-  String get modeElement => 'Element';
+  String get modeElement => 'एलिमेंट';
 
   @override
-  String get frame => 'Frame';
+  String get frame => 'फ़्रेम';
 
   @override
-  String get resolution => 'Resolution';
+  String get resolution => 'रेज़ोल्यूशन';
 
   @override
-  String get background => 'Background';
+  String get background => 'बैकग्राउंड';
 
   @override
-  String get saveToGroup => 'Save to group';
+  String get saveToGroup => 'ग्रुप में सेव करें';
 
   @override
-  String get createProjectButton => 'Create project';
+  String get createProjectButton => 'प्रोजेक्ट बनाएँ';
 
   @override
-  String get createElementButton => 'Create element';
+  String get createElementButton => 'एलिमेंट बनाएँ';
 
   @override
-  String get frameStory => 'Story';
+  String get frameStory => 'स्टोरी';
 
   @override
-  String get frameVideo => 'Video';
+  String get frameVideo => 'वीडियो';
 
   @override
-  String get frameFeed => 'Feed';
+  String get frameFeed => 'फ़ीड';
 
   @override
-  String get frameSquare => 'Square';
+  String get frameSquare => 'स्क्वेयर';
 
   @override
-  String get frameClassic => 'Classic';
+  String get frameClassic => 'क्लासिक';
 
   @override
-  String get frameCinema => 'Cinema';
+  String get frameCinema => 'सिनेमा';
 
   @override
-  String get frameCustom => 'Custom';
+  String get frameCustom => 'कस्टम';
 
   @override
   String untitledOn(String date) {
-    return 'Untitled · $date';
+    return 'बिना नाम · $date';
   }
 
   @override
   String elementN(int n) {
-    return 'Element $n';
+    return 'एलिमेंट $n';
   }
 
   @override
   String get elementWhere =>
-      'Saved to Projects → Elements and the editor’s Add → My elements. Starts at 5 s.';
+      'प्रोजेक्ट → एलिमेंट और एडिटर में जोड़ें → मेरे एलिमेंट में सेव होता है। 5 सेकंड से शुरू होता है।';
 
   @override
   String ratioLocked(String ratio) {
-    return 'Ratio locked · $ratio';
+    return 'अनुपात लॉक · $ratio';
   }
 
   @override
-  String get ratioFree => 'Free ratio';
+  String get ratioFree => 'मुक्त अनुपात';
 
   @override
   String evenMax(int max) {
-    return 'Even numbers · max $max';
+    return 'सम संख्याएँ · अधिकतम $max';
   }
 
   @override
-  String get colorBlack => 'Black';
+  String get colorBlack => 'काला';
 
   @override
-  String get colorWhite => 'White';
+  String get colorWhite => 'सफ़ेद';
 
   @override
-  String get colorGrey => 'Grey';
+  String get colorGrey => 'स्लेटी';
 
   @override
-  String get colorOrange => 'Orange';
+  String get colorOrange => 'नारंगी';
 
   @override
-  String get colorTransparent => 'Transparent';
+  String get colorTransparent => 'पारदर्शी';
 
   @override
-  String get colorCustom => 'Custom colour';
+  String get colorCustom => 'कस्टम रंग';
 
   @override
   String customSize(int width, int height) {
-    return 'Custom · $width × $height px';
+    return 'कस्टम · $width × $height px';
   }
 
   @override
@@ -566,10 +567,10 @@ class AppLocalizationsHi extends AppLocalizations {
   }
 
   @override
-  String get lockRatio => 'Lock the ratio';
+  String get lockRatio => 'अनुपात लॉक करें';
 
   @override
-  String get swapOrientation => 'Swap portrait and landscape';
+  String get swapOrientation => 'पोर्ट्रेट और लैंडस्केप बदलें';
 
   @override
   String toGroup(String group) {
@@ -578,213 +579,214 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String newGroupNamed(String group) {
-    return '→ $group (new)';
+    return '→ $group (नया)';
   }
 
   @override
-  String get width => 'Width';
+  String get width => 'चौड़ाई';
 
   @override
-  String get height => 'Height';
+  String get height => 'ऊँचाई';
 
   @override
-  String get add => 'Add';
+  String get add => 'जोड़ें';
 
   @override
-  String get swipeForMore => 'swipe for more →';
+  String get swipeForMore => 'और देखने के लिए स्वाइप करें →';
 
   @override
-  String get addMedia => 'Media';
+  String get addMedia => 'मीडिया';
 
   @override
-  String get addText => 'Text';
+  String get addText => 'टेक्स्ट';
 
   @override
-  String get addShape => 'Shape';
+  String get addShape => 'आकृति';
 
   @override
-  String get addAudio => 'Audio';
+  String get addAudio => 'ऑडियो';
 
   @override
-  String get addDraw => 'Draw';
+  String get addDraw => 'ड्रॉ';
 
   @override
-  String get addPen => 'Pen';
+  String get addPen => 'पेन';
 
   @override
-  String get addElements => 'Elements';
+  String get addElements => 'एलिमेंट';
 
   @override
-  String get addCamera => 'Camera';
+  String get addCamera => 'कैमरा';
 
   @override
-  String get addNull => 'Null';
+  String get addNull => 'नल';
 
   @override
-  String get addAdjustment => 'Adjustment';
+  String get addAdjustment => 'एडजस्टमेंट';
 
   @override
-  String get split => 'Split';
+  String get split => 'स्प्लिट';
 
   @override
-  String get group => 'Group';
+  String get group => 'ग्रुप करें';
 
   @override
-  String get ungroup => 'Ungroup';
+  String get ungroup => 'ग्रुप हटाएँ';
 
   @override
-  String get points => 'Points';
+  String get points => 'पॉइंट';
 
   @override
-  String get deselect => 'Deselect';
+  String get deselect => 'चयन हटाएँ';
 
   @override
   String layersSelected(int n) {
-    return '$n layers';
+    return '$n लेयर';
   }
 
   @override
-  String get propTransform => 'Transform & 3D';
+  String get propTransform => 'ट्रांसफ़ॉर्म और 3D';
 
   @override
-  String get propFill => 'Fill & Colour';
+  String get propFill => 'फ़िल और रंग';
 
   @override
-  String get propOutline => 'Outline & Shadow';
+  String get propOutline => 'आउटलाइन और शैडो';
 
   @override
-  String get propText => 'Text';
+  String get propText => 'टेक्स्ट';
 
   @override
-  String get propSpeed => 'Speed & Volume';
+  String get propSpeed => 'स्पीड और वॉल्यूम';
 
   @override
-  String get propVolume => 'Volume';
+  String get propVolume => 'वॉल्यूम';
 
   @override
-  String get propCamera => 'Camera';
+  String get propCamera => 'कैमरा';
 
   @override
-  String get propBlend => 'Blend & Clip';
+  String get propBlend => 'ब्लेंड और क्लिप';
 
   @override
-  String get propMotion => 'Motion';
+  String get propMotion => 'मोशन';
 
   @override
-  String get propEffects => 'Effects';
+  String get propEffects => 'इफ़ेक्ट';
 
   @override
-  String get autoKey => 'Auto-key';
+  String get autoKey => 'ऑटो-की';
 
   @override
   String get noElementsToInsert =>
-      'No elements yet. Make one from New project → Element.';
+      'अभी कोई एलिमेंट नहीं। नया प्रोजेक्ट → एलिमेंट से बनाएँ।';
 
   @override
-  String get done => 'Done';
+  String get done => 'हो गया';
 
   @override
-  String get penMode => 'Pen';
+  String get penMode => 'पेन';
 
   @override
-  String get penEditMode => 'Pen · edit points';
+  String get penEditMode => 'पेन · पॉइंट एडिट करें';
 
   @override
-  String get drawMode => 'Draw';
+  String get drawMode => 'ड्रॉ';
 
   @override
   String get penHint =>
-      'Tap to add points, drag to curve, tap the first point to close.';
+      'पॉइंट जोड़ने के लिए टैप करें, कर्व के लिए खींचें, बंद करने के लिए पहले पॉइंट पर टैप करें।';
 
   @override
-  String get penEditHint => 'Drag points and handles.';
+  String get penEditHint => 'पॉइंट और हैंडल खींचें।';
 
   @override
-  String get undoPoint => 'Remove last point';
+  String get undoPoint => 'आख़िरी पॉइंट हटाएँ';
 
   @override
-  String get precisionPad => 'Slide here to nudge the last point';
+  String get precisionPad =>
+      'आख़िरी पॉइंट को थोड़ा खिसकाने के लिए यहाँ स्लाइड करें';
 
   @override
-  String get brushSize => 'Size';
+  String get brushSize => 'साइज़';
 
   @override
-  String get brushPen => 'Pen';
+  String get brushPen => 'पेन';
 
   @override
-  String get brushBrush => 'Brush';
+  String get brushBrush => 'ब्रश';
 
   @override
-  String get brushMarker => 'Marker';
+  String get brushMarker => 'मार्कर';
 
   @override
-  String get brushEraser => 'Eraser';
+  String get brushEraser => 'इरेज़र';
 
   @override
-  String get textMode => 'Text';
+  String get textMode => 'टेक्स्ट';
 
   @override
-  String get defaultFont => 'Default';
+  String get defaultFont => 'डिफ़ॉल्ट';
 
   @override
-  String get textSize => 'Size';
+  String get textSize => 'साइज़';
 
   @override
-  String get textColour => 'Text colour';
+  String get textColour => 'टेक्स्ट का रंग';
 
   @override
-  String get alignment => 'Alignment';
+  String get alignment => 'अलाइनमेंट';
 
   @override
-  String get photosVideos => 'Photos & videos';
+  String get photosVideos => 'फ़ोटो और वीडियो';
 
   @override
-  String get photosVideosHint => 'Your gallery, no extra permission';
+  String get photosVideosHint => 'आपकी गैलरी, कोई अतिरिक्त अनुमति नहीं';
 
   @override
-  String get filesSource => 'Files';
+  String get filesSource => 'फ़ाइलें';
 
   @override
-  String get filesHint => 'ProRes, GIF, PNG sequences and other apps’ folders';
+  String get filesHint => 'ProRes, GIF, PNG सीक्वेंस और दूसरे ऐप्स के फ़ोल्डर';
 
   @override
-  String get mediaNote => 'New media lands on its own track at the playhead.';
+  String get mediaNote => 'नया मीडिया प्लेहेड पर अपने अलग ट्रैक पर आता है।';
 
   @override
-  String get myElements => 'My elements';
+  String get myElements => 'मेरे एलिमेंट';
 
   @override
-  String get newElementHint => 'Make one from New project → Element.';
+  String get newElementHint => 'नया प्रोजेक्ट → एलिमेंट से बनाएँ।';
 
   @override
-  String get kindFrame => 'Frame';
+  String get kindFrame => 'फ़्रेम';
 
   @override
-  String get kindPackage => 'Package';
+  String get kindPackage => 'पैकेज';
 
   @override
-  String get advanced => 'Advanced';
+  String get advanced => 'एडवांस्ड';
 
   @override
-  String get container => 'Container';
+  String get container => 'कंटेनर';
 
   @override
-  String get encoder => 'Encoder';
+  String get encoder => 'एनकोडर';
 
   @override
-  String get encoderAuto => 'Automatic';
+  String get encoderAuto => 'अपने-आप';
 
   @override
-  String get encoderHardware => 'Hardware';
+  String get encoderHardware => 'हार्डवेयर';
 
   @override
-  String get encoderSoftware => 'Software';
+  String get encoderSoftware => 'सॉफ़्टवेयर';
 
   @override
-  String get needsWebm => 'Needs WebM · VP9';
+  String get needsWebm => 'WebM · VP9 ज़रूरी';
 
   @override
-  String get notOnThisPhone => 'Not on this phone';
+  String get notOnThisPhone => 'इस फ़ोन पर उपलब्ध नहीं';
 
   @override
   String aboutSize(String size) {
@@ -793,289 +795,291 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String aboutTime(String time) {
-    return '≈ $time to export';
+    return 'एक्सपोर्ट में ≈ $time';
   }
 
   @override
   String freeSpace(String size) {
-    return '$size free';
+    return '$size खाली';
   }
 
   @override
-  String get presets => 'Presets';
+  String get presets => 'प्रीसेट';
 
   @override
-  String get lastUsed => 'Last used';
+  String get lastUsed => 'पिछली बार इस्तेमाल किया';
 
   @override
-  String get saveCurrent => 'Save current';
+  String get saveCurrent => 'मौजूदा सेव करें';
 
   @override
-  String get presetName => 'Preset name';
+  String get presetName => 'प्रीसेट का नाम';
 
   @override
   String exportKind(String kind) {
-    return 'Export $kind';
+    return '$kind एक्सपोर्ट करें';
   }
 
   @override
-  String get exporting => 'Exporting';
+  String get exporting => 'एक्सपोर्ट हो रहा है';
 
   @override
-  String get frames => 'frames';
+  String get frames => 'फ़्रेम';
 
   @override
-  String get speed => 'speed';
+  String get speed => 'स्पीड';
 
   @override
-  String get timeLeft => 'left';
+  String get timeLeft => 'बाकी';
 
   @override
-  String get soFar => 'so far';
+  String get soFar => 'अब तक';
 
   @override
-  String get stageRender => 'Render';
+  String get stageRender => 'रेंडर';
 
   @override
-  String get stageEncode => 'Encode';
+  String get stageEncode => 'एनकोड';
 
   @override
-  String get stageAudio => 'Audio';
+  String get stageAudio => 'ऑडियो';
 
   @override
-  String get stagePackage => 'Package';
+  String get stagePackage => 'पैकेज';
 
   @override
-  String get stageVerify => 'Verify';
+  String get stageVerify => 'जाँच';
 
   @override
   String get leaveHint =>
-      'You can leave motionZ — it keeps going and tells you when it’s done.';
+      'आप motionZ से बाहर जा सकते हैं — एक्सपोर्ट चलता रहेगा और पूरा होने पर आपको बताया जाएगा।';
 
   @override
-  String get holdToCancel => 'Hold to cancel';
+  String get holdToCancel => 'रद्द करने के लिए दबाकर रखें';
 
   @override
-  String get turbo => 'Turbo';
+  String get turbo => 'टर्बो';
 
   @override
-  String get turboHint => 'Hides the live preview for the fastest export';
+  String get turboHint =>
+      'सबसे तेज़ एक्सपोर्ट के लिए लाइव प्रीव्यू छिपा देता है';
 
   @override
-  String get doneTitle => 'Done';
+  String get doneTitle => 'हो गया';
 
   @override
   String exportedIn(String time) {
-    return 'Exported in $time';
+    return '$time में एक्सपोर्ट हुआ';
   }
 
   @override
-  String get exportAgainAs => 'Export again as';
+  String get exportAgainAs => 'इस रूप में फिर एक्सपोर्ट करें';
 
   @override
-  String get backToEditor => 'Back to editor';
+  String get backToEditor => 'एडिटर पर वापस';
 
   @override
   String failedAt(int percent) {
-    return 'Stopped at $percent%';
+    return '$percent% पर रुक गया';
   }
 
   @override
-  String get projectSafe => 'Your project is safe — nothing was changed.';
+  String get projectSafe => 'आपका प्रोजेक्ट सुरक्षित है — कुछ भी नहीं बदला।';
 
   @override
-  String get fixSoftware => 'Try the software encoder';
+  String get fixSoftware => 'सॉफ़्टवेयर एनकोडर आज़माएँ';
 
   @override
-  String get fixSoftwareHint => 'Slower, but works on every phone';
+  String get fixSoftwareHint => 'धीमा, पर हर फ़ोन पर चलता है';
 
   @override
-  String get fixLower => 'Lower to 1080p';
+  String get fixLower => '1080p पर घटाएँ';
 
   @override
-  String get fixLowerHint => 'The same codec, fewer pixels';
+  String get fixLowerHint => 'वही कोडेक, कम पिक्सेल';
 
   @override
-  String get fixH264 => 'Switch to H.264';
+  String get fixH264 => 'H.264 पर जाएँ';
 
   @override
-  String get fixH264Hint => 'The most compatible codec';
+  String get fixH264Hint => 'सबसे ज़्यादा चलने वाला कोडेक';
 
   @override
-  String get fixFreeSpace => 'Free up space';
+  String get fixFreeSpace => 'जगह खाली करें';
 
   @override
-  String get fixFreeSpaceHint => 'Clear caches in Settings, then try again';
+  String get fixFreeSpaceHint =>
+      'सेटिंग में कैश साफ़ करें, फिर दोबारा कोशिश करें';
 
   @override
-  String get fixTryAgain => 'Try again';
+  String get fixTryAgain => 'फिर कोशिश करें';
 
   @override
-  String get fixTryAgainHint => 'Same settings';
+  String get fixTryAgainHint => 'वही सेटिंग';
 
   @override
-  String get whyFailed => 'Why it stopped';
+  String get whyFailed => 'क्यों रुका';
 
   @override
-  String get tryThese => 'Try one of these';
+  String get tryThese => 'इनमें से कोई आज़माएँ';
 
   @override
-  String get defaultFormat => 'Default format';
+  String get defaultFormat => 'डिफ़ॉल्ट फ़ॉर्मैट';
 
   @override
-  String get saveDefault => 'Save as default';
+  String get saveDefault => 'डिफ़ॉल्ट के रूप में सेव करें';
 
   @override
-  String get yourStudio => 'Your studio';
+  String get yourStudio => 'आपका स्टूडियो';
 
   @override
   String studioCounts(int projects, int elements) {
-    return '$projects projects · $elements elements';
+    return '$projects प्रोजेक्ट · $elements एलिमेंट';
   }
 
   @override
-  String get appearance => 'Appearance';
+  String get appearance => 'दिखावट';
 
   @override
-  String get themeSystem => 'System';
+  String get themeSystem => 'सिस्टम';
 
   @override
-  String get themeDark => 'Dark';
+  String get themeDark => 'डार्क';
 
   @override
-  String get themeLight => 'Light';
+  String get themeLight => 'लाइट';
 
   @override
-  String get keepEditorDark => 'Keep the editor dark';
+  String get keepEditorDark => 'एडिटर डार्क रखें';
 
   @override
-  String get keepEditorDarkHint => 'Colours on the canvas read truest on dark';
+  String get keepEditorDarkHint => 'कैनवस पर रंग डार्क में सबसे सही दिखते हैं';
 
   @override
-  String get reduceMotion => 'Reduce motion';
+  String get reduceMotion => 'मोशन कम करें';
 
   @override
-  String get reduceMotionHint => 'Fewer springs, no parallax';
+  String get reduceMotionHint => 'कम उछाल, कोई पैरालैक्स नहीं';
 
   @override
-  String get editorSection => 'Editor';
+  String get editorSection => 'एडिटर';
 
   @override
-  String get newProjects => 'New projects';
+  String get newProjects => 'नए प्रोजेक्ट';
 
   @override
-  String get rememberLastUsed => 'Start from the last format used';
+  String get rememberLastUsed => 'पिछली बार के फ़ॉर्मैट से शुरू करें';
 
   @override
-  String get rememberLastUsedHint => 'Otherwise the default format below';
+  String get rememberLastUsedHint => 'वरना नीचे दिया डिफ़ॉल्ट फ़ॉर्मैट';
 
   @override
-  String get clearAll => 'Clear all';
+  String get clearAll => 'सब साफ़ करें';
 
   @override
   String storageUsed(String size) {
-    return '$size of caches';
+    return '$size कैश';
   }
 
   @override
-  String get help => 'Help';
+  String get help => 'मदद';
 
   @override
-  String get sendFeedback => 'Send feedback';
+  String get sendFeedback => 'फ़ीडबैक भेजें';
 
   @override
-  String get sendFeedbackHint => 'Ideas, bugs, anything';
+  String get sendFeedbackHint => 'आइडिया, बग, कुछ भी';
 
   @override
-  String get privacyTerms => 'Privacy & terms';
+  String get privacyTerms => 'प्राइवेसी और शर्तें';
 
   @override
   String get privacyTermsHint =>
-      'Short version: your projects never leave your phone';
+      'संक्षेप में: आपके प्रोजेक्ट कभी आपके फ़ोन से बाहर नहीं जाते';
 
   @override
-  String get privacy => 'Privacy';
+  String get privacy => 'प्राइवेसी';
 
   @override
-  String get terms => 'Terms';
+  String get terms => 'शर्तें';
 
   @override
-  String get draft => 'DRAFT';
+  String get draft => 'ड्राफ़्ट';
 
   @override
-  String get followUs => 'Follow us';
+  String get followUs => 'हमें फ़ॉलो करें';
 
   @override
   String version(String version) {
-    return 'Version $version';
+    return 'वर्शन $version';
   }
 
   @override
-  String get replayIntro => 'Replay the intro';
+  String get replayIntro => 'इंट्रो फिर से देखें';
 
   @override
-  String get feedbackTitle => 'Feedback';
+  String get feedbackTitle => 'फ़ीडबैक';
 
   @override
-  String get feedbackKind => 'What is it about?';
+  String get feedbackKind => 'यह किस बारे में है?';
 
   @override
-  String get feedbackIdea => 'Idea';
+  String get feedbackIdea => 'आइडिया';
 
   @override
-  String get feedbackBug => 'Bug';
+  String get feedbackBug => 'बग';
 
   @override
-  String get feedbackOther => 'Other';
+  String get feedbackOther => 'अन्य';
 
   @override
-  String get feedbackHint => 'Tell us what happened or what you would like…';
+  String get feedbackHint => 'बताएँ क्या हुआ या आप क्या चाहते हैं…';
 
   @override
-  String get includeDiagnostics => 'Include device details';
+  String get includeDiagnostics => 'डिवाइस की जानकारी शामिल करें';
 
   @override
   String get includeDiagnosticsHint =>
-      'Android version, GPU and memory — no projects or media';
+      'Android वर्शन, GPU और मेमोरी — कोई प्रोजेक्ट या मीडिया नहीं';
 
   @override
-  String get send => 'Send';
+  String get send => 'भेजें';
 
   @override
-  String get noEmailApp => 'No email app found';
+  String get noEmailApp => 'कोई ईमेल ऐप नहीं मिला';
 
   @override
   String get privacySummary =>
-      'motionZ works offline. No account, no ads, no tracking. Your projects, media and exports stay on this device unless you share them.';
+      'motionZ ऑफ़लाइन काम करता है। कोई अकाउंट नहीं, कोई विज्ञापन नहीं, कोई ट्रैकिंग नहीं। आपके प्रोजेक्ट, मीडिया और एक्सपोर्ट इसी डिवाइस पर रहते हैं, जब तक आप उन्हें शेयर न करें।';
 
   @override
-  String get introTitle => 'Motion, made on your phone';
+  String get introTitle => 'मोशन, आपके फ़ोन पर';
 
   @override
   String get introBody =>
-      'Keyframes, effects, text and 4K export — a whole motion studio in your pocket. Flick the tools around.';
+      'कीफ़्रेम, इफ़ेक्ट, टेक्स्ट और 4K एक्सपोर्ट — आपकी जेब में पूरा मोशन स्टूडियो। टूल्स को इधर-उधर घुमाकर देखें।';
 
   @override
-  String get introStart => 'Start creating';
+  String get introStart => 'बनाना शुरू करें';
 
   @override
-  String get introSkip => 'Skip';
+  String get introSkip => 'छोड़ें';
 
   @override
-  String get toolKeyframes => 'Keyframes';
+  String get toolKeyframes => 'कीफ़्रेम';
 
   @override
-  String get toolEffects => 'Effects';
+  String get toolEffects => 'इफ़ेक्ट';
 
   @override
-  String get toolMasks => 'Masks';
+  String get toolMasks => 'मास्क';
 
   @override
-  String get toolExport4k => '4K export';
+  String get toolExport4k => '4K एक्सपोर्ट';
 
   @override
-  String get toolCurves => 'Curves';
+  String get toolCurves => 'कर्व';
 
   @override
-  String get toolScripting => 'Scripting';
+  String get toolScripting => 'स्क्रिप्टिंग';
 }
