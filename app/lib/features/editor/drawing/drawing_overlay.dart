@@ -268,3 +268,20 @@ Offset sceneToLocal(
     scaleY == 0 ? 0 : r.dy / scaleY,
   );
 }
+
+/// An element transform applied to a local point: local → scene (inverse of [sceneToLocal]).
+Offset localToScene(
+  Offset local, {
+  required Offset position,
+  required double scaleX,
+  required double scaleY,
+  required double rotationDeg,
+}) {
+  final s = Offset(local.dx * scaleX, local.dy * scaleY);
+  final a = rotationDeg * math.pi / 180;
+  return position +
+      Offset(
+        s.dx * math.cos(a) - s.dy * math.sin(a),
+        s.dx * math.sin(a) + s.dy * math.cos(a),
+      );
+}

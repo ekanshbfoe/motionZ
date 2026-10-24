@@ -207,6 +207,9 @@ class EditorController extends ChangeNotifier {
 
   Future<void> addDrawing() => _run(() => backend.addDrawing(playheadMs));
 
+  Future<void> addPath(Map<String, Object?> geometry) =>
+      _run(() => backend.addPath(geometry, playheadMs));
+
   /// Appends a freehand stroke (document `BrushStroke` JSON) to a drawing layer.
   Future<void> addBrushStroke(String id, Map<String, Object?> stroke) =>
       _run(() => backend.addBrushStroke(id, stroke));

@@ -400,6 +400,17 @@ class FakeBackend implements EditorBackend {
   }
 
   @override
+  Future<ProjectView> addPath(Map<String, Object?> geometry, int atMs) async {
+    final contour = (geometry['contours'] as List).first as Map;
+    calls.add(
+      'addPath ${(contour['points'] as List).length} ${contour['closed']}',
+    );
+    _add('Path', 'shape', atMs);
+    p.elements.last.style['geometry'] = geometry;
+    return _view();
+  }
+
+  @override
   Future<ProjectView> addDrawing(int atMs) async {
     calls.add('addDrawing');
     _add('Drawing', 'drawing', atMs);

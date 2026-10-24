@@ -9,6 +9,7 @@ import '../../data/projects/editor_backend.dart';
 import '../../design/tokens.dart';
 import '../fonts/font_browser_page.dart';
 import 'drawing/drawing_overlay.dart';
+import 'pen/pen_overlay.dart';
 import '../preview/engine_preview.dart';
 import 'editor_controller.dart';
 import 'inspector.dart';
@@ -54,6 +55,81 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
       // Google fonts this project uses but the device lacks.
       widget.fonts?.ensureProjectFonts();
     });
+  }
+
+  /// Pen tool state: points in scene pixels, and the path layer being edited (null while
+  /// drawing a new path). `_pen` is null outside pen mode.
+  List<PenPoint>? _pen;
+  bool _penClosed = false;
+  String? _penEditing;
+
+  Offset get _canvasCentre {
+    final v = c.view!;
+    return Offset(v.width / 2, v.height / 2);
+  }
+
+  void _startPen() => setState(() {
+    _pen = [];
+    _penClosed = false;
+    _penEditing = null;
+  });
+
+  /// The selected layer's transform as point mappings (pen editing on moved or rotated paths).
+  (Offset Function(Offset), Offset Function(Offset))? _layerMaps(String id) {
+    final p = c.propsOf(id);
+    if (p == null) return null;
+    final pos = Offset(p.x, p.y);
+    return (
+      (Offset local) => localToScene(
+        local,
+        position: pos,
+        scaleX: p.scaleX,
+        scaleY: p.scaleY,
+        rotationDeg: p.rotation,
+      ),
+      (Offset scene) => sceneToLocal(
+        scene,
+        position: pos,
+        scaleX: p.scaleX,
+        scaleY: p.scaleY,
+        rotationDeg: p.rotation,
+      ),
+    );
+  }
+
+  void _editPath() {
+    final e = c.single;
+    final g = e == null ? null : c.styleOf(e.id)?['geometry'];
+    final maps = e == null ? null : _layerMaps(e.id);
+    if (g is! Map<String, Object?> || maps == null) return;
+    final read = penPointsOf(g, maps.$1);
+    if (read == null) return;
+    setState(() {
+      _pen = read.$1;
+      _penClosed = read.$2;
+      _penEditing = e!.id;
+    });
+  }
+
+  void _penChanged(List<PenPoint> points, bool closed) {
+    _penClosed = closed;
+    final id = _penEditing;
+    if (id != null) {
+      final maps = _layerMaps(id);
+      if (maps != null) {
+        c.setStyle(id, {'geometry': pathGeometry(points, closed, maps.$2)});
+      }
+    }
+    setState(() {});
+  }
+
+  Future<void> _penDone() async {
+    final pts = _pen;
+    if (_penEditing == null && pts != null && pts.length >= 2) {
+      final centre = _canvasCentre;
+      await c.addPath(pathGeometry(pts, _penClosed, (p) => p - centre));
+    }
+    if (mounted) setState(() => _pen = null);
   }
 
   /// The drawing layer being drawn on, or null outside draw mode.
@@ -116,6 +192,12 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
         ),
       ),
     );
+  }
+
+  bool _isPath(ElementInfo? e) {
+    if (e == null || e.kind != 'shape') return false;
+    final g = c.styleOf(e.id)?['geometry'];
+    return g is Map && g['type'] == 'path';
   }
 
   Future<void> _pickFont() async {
@@ -234,6 +316,15 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
               },
             ),
             ListTile(
+              key: const Key('add-pen'),
+              leading: const Icon(Icons.gesture),
+              title: const Text('Pen'),
+              onTap: () {
+                Navigator.pop(ctx);
+                _startPen();
+              },
+            ),
+            ListTile(
               key: const Key('add-drawing'),
               leading: const Icon(Icons.brush_outlined),
               title: const Text('Drawing'),
@@ -301,6 +392,17 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
                                 )
                               else
                                 const ColoredBox(color: MzColors.surfaceRaised),
+                              if (_pen != null)
+                                PenOverlay(
+                                  key: ValueKey(_penEditing ?? 'new'),
+                                  sceneSize: Size(
+                                    v.width.toDouble(),
+                                    v.height.toDouble(),
+                                  ),
+                                  points: _pen!,
+                                  closed: _penClosed,
+                                  onChanged: _penChanged,
+                                ),
                               if (_drawingId != null)
                                 DrawingOverlay(
                                   sceneSize: Size(
@@ -321,7 +423,22 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
                     Expanded(flex: 4, child: TimelineView(controller: c)),
                     SizedBox(
                       height: 210,
-                      child: _drawingId != null
+                      child: _pen != null
+                          ? Align(
+                              alignment: Alignment.topCenter,
+                              child: PenToolbar(
+                                editing: _penEditing != null,
+                                onUndoPoint: (_pen?.isEmpty ?? true)
+                                    ? null
+                                    : () => setState(() {
+                                        _pen!.removeLast();
+                                        _penClosed = false;
+                                      }),
+                                onDone: _penDone,
+                                onCancel: () => setState(() => _pen = null),
+                              ),
+                            )
+                          : _drawingId != null
                           ? Align(
                               alignment: Alignment.topCenter,
                               child: DrawingToolbar(
@@ -341,6 +458,9 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
                       onAdd: _addMenu,
                       onDraw: c.single?.kind == 'drawing' && _drawingId == null
                           ? _startDrawing
+                          : null,
+                      onEditPath: _pen == null && _isPath(c.single)
+                          ? _editPath
                           : null,
                     ),
                   ],
@@ -400,9 +520,17 @@ class _Transport extends StatelessWidget {
 }
 
 class _ToolRail extends StatelessWidget {
-  const _ToolRail({required this.c, required this.onAdd, this.onDraw});
+  const _ToolRail({
+    required this.c,
+    required this.onAdd,
+    this.onDraw,
+    this.onEditPath,
+  });
   final EditorController c;
   final VoidCallback onAdd;
+
+  /// Edits the selected path's points with the pen tool.
+  final VoidCallback? onEditPath;
 
   /// Enters draw mode on the selected drawing layer.
   final VoidCallback? onDraw;
@@ -447,6 +575,8 @@ class _ToolRail extends StatelessWidget {
           children: [
             tool('tool-add', Icons.add_circle_outline, 'Add', onAdd),
             if (onDraw != null) tool('tool-draw', Icons.brush, 'Draw', onDraw),
+            if (onEditPath != null)
+              tool('tool-path', Icons.gesture, 'Points', onEditPath),
             tool(
               'tool-split',
               Icons.content_cut,

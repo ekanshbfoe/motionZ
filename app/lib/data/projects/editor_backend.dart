@@ -77,6 +77,9 @@ abstract interface class EditorBackend {
   List<rust_style.ShapeInfo> shapeLibrary();
   Future<rust.ProjectView> addLibraryShape(String shapeId, int atMs);
   Future<rust.ProjectView> addDrawing(int atMs);
+
+  /// Adds a pen-tool shape from document `Geometry` JSON (type `path`).
+  Future<rust.ProjectView> addPath(Map<String, Object?> geometry, int atMs);
   Future<rust.ProjectView> addBrushStroke(
     String id,
     Map<String, Object?> stroke,
@@ -245,6 +248,10 @@ class EngineBackend implements EditorBackend {
   @override
   Future<rust.ProjectView> addDrawing(int atMs) =>
       rust_style.editAddDrawing(atMs: atMs);
+
+  @override
+  Future<rust.ProjectView> addPath(Map<String, Object?> geometry, int atMs) =>
+      rust_style.editAddPath(geometryJson: jsonEncode(geometry), atMs: atMs);
 
   @override
   Future<rust.ProjectView> addBrushStroke(
