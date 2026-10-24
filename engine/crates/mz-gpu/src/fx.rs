@@ -169,6 +169,36 @@ void main() {
 }
 "#;
 
+/// A texture through a homography (3D layers seen by a camera). `w` carries the depth so the GPU
+/// interpolates texture coordinates perspective-correctly.
+const PROJECTIVE_VS: &str = r#"#version 300 es
+layout(location = 0) in vec2 a_pos;
+uniform mat3 u_h;
+uniform vec2 u_target;
+out vec2 v_uv;
+void main() {
+    vec3 p = u_h * vec3(a_pos, 1.0);
+    gl_Position = vec4(2.0 * p.x / u_target.x - p.z, -(2.0 * p.y / u_target.y - p.z), 0.0, p.z);
+    v_uv = vec2(a_pos.x, 1.0 - a_pos.y);
+}
+"#;
+
+/// Fog mixes the layer toward a colour, keeping its coverage.
+const PROJECTIVE_FS: &str = r#"#version 300 es
+precision highp float;
+uniform sampler2D u_tex;
+uniform vec4 u_tint;
+uniform vec4 u_fog;
+uniform float u_fog_amount;
+in vec2 v_uv;
+out vec4 o_color;
+void main() {
+    vec4 c = texture(u_tex, v_uv) * u_tint;
+    c.rgb = mix(c.rgb, u_fog.rgb * c.a, u_fog_amount);
+    o_color = c;
+}
+"#;
+
 /// Alpha of a texture as coverage for a solid colour (shadows, glows), with a gain.
 const ALPHA_TINT_FS: &str = r#"#version 300 es
 precision highp float;
@@ -657,6 +687,50 @@ impl Gpu {
             );
             gl.uniform_4_f32_slice(prog.uniform(gl, "u_color").as_ref(), &rgba);
             gl.active_texture(glow::TEXTURE0);
+        }
+        self.apply_blend_pub(crate::BlendState::Over);
+        unsafe {
+            let gl = self.gl();
+            gl.bind_vertex_array(Some(quad_vao));
+            gl.draw_arrays(glow::TRIANGLE_STRIP, 0, 4);
+        }
+        Ok(())
+    }
+
+    /// Draws a render-target texture through `h`, a homography taking the unit square (0..1,
+    /// y down) to target pixels (row-major `[a b c; d e f; g h i]`), blended source-over.
+    /// `fog` (straight RGB) is mixed in by `fog_amount`.
+    pub fn draw_quad_projective(
+        &mut self,
+        tex: &Texture,
+        h: [f32; 9],
+        tint: [f32; 4],
+        fog: [f32; 3],
+        fog_amount: f32,
+    ) -> Result<(), GpuError> {
+        let pid = self.fx_program("mz.fx.projective", PROJECTIVE_VS, PROJECTIVE_FS)?;
+        let target = self.target_size();
+        let quad_vao = self.quad_vao_raw();
+        let (gl, prog) = self.gl_and_program(pid);
+        unsafe {
+            gl.use_program(Some(prog.raw));
+            gl.active_texture(glow::TEXTURE0);
+            gl.bind_texture(glow::TEXTURE_2D, Some(tex.raw));
+            gl.uniform_1_i32(prog.uniform(gl, "u_tex").as_ref(), 0);
+            // GL matrices are column-major: transpose the row-major homography.
+            let m = [h[0], h[3], h[6], h[1], h[4], h[7], h[2], h[5], h[8]];
+            gl.uniform_matrix_3_f32_slice(prog.uniform(gl, "u_h").as_ref(), false, &m);
+            gl.uniform_2_f32(
+                prog.uniform(gl, "u_target").as_ref(),
+                target.0 as f32,
+                target.1 as f32,
+            );
+            gl.uniform_4_f32_slice(prog.uniform(gl, "u_tint").as_ref(), &tint);
+            gl.uniform_4_f32_slice(
+                prog.uniform(gl, "u_fog").as_ref(),
+                &[fog[0], fog[1], fog[2], 1.0],
+            );
+            gl.uniform_1_f32(prog.uniform(gl, "u_fog_amount").as_ref(), fog_amount);
         }
         self.apply_blend_pub(crate::BlendState::Over);
         unsafe {
