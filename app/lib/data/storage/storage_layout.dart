@@ -27,6 +27,9 @@ class StorageLayout {
       Directory('${userDir(userId).path}/settings');
   Directory deviceSettingsDir() => Directory('${root.path}/device');
   Directory diagnosticsDir() => Directory('${root.path}/diagnostics');
+
+  /// Downloaded fonts, shared by every user on the device (they are public files).
+  Directory fontsDir() => Directory('${root.path}/fonts');
   Directory proxiesDir() => Directory('${cacheRoot.path}/proxies');
   Directory thumbnailsDir() => Directory('${cacheRoot.path}/thumbnails');
 
