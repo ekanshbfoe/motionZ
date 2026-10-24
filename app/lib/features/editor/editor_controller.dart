@@ -182,6 +182,35 @@ class EditorController extends ChangeNotifier {
   Future<void> setText(String id, String text) =>
       _run(() => backend.setText(id, text));
 
+  // ------------------------------------------------------------ styles
+
+  /// The layer's style in document JSON, or null when it cannot be read.
+  Map<String, Object?>? styleOf(String id) {
+    try {
+      return backend.style(id);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Applies a style patch (absent keys stay; null removes a decoration).
+  Future<void> setStyle(
+    String id,
+    Map<String, Object?> patch, {
+    bool gesture = false,
+  }) => _run(() => backend.setStyle(id, patch, gesture: gesture));
+
+  List<ShapeInfo> get shapeLibrary => backend.shapeLibrary();
+
+  Future<void> addLibraryShape(String shapeId) =>
+      _run(() => backend.addLibraryShape(shapeId, playheadMs));
+
+  Future<void> addDrawing() => _run(() => backend.addDrawing(playheadMs));
+
+  /// Appends a freehand stroke (document `BrushStroke` JSON) to a drawing layer.
+  Future<void> addBrushStroke(String id, Map<String, Object?> stroke) =>
+      _run(() => backend.addBrushStroke(id, stroke));
+
   void setAutoKey(bool on) {
     autoKey = on;
     notifyListeners();

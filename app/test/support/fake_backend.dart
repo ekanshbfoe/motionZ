@@ -18,6 +18,10 @@ class FakeElement {
   double x = 500;
   double y = 500;
   final keyframes = <int>{};
+
+  /// Style in document JSON, as the engine reports it.
+  final style = <String, Object?>{};
+  int strokes = 0;
 }
 
 class FakeProject {
@@ -303,10 +307,125 @@ class FakeBackend implements EditorBackend {
       fillRgba: Float32List.fromList([1, 1, 1, 1]),
       textSize: e.kind == 'text' ? 64 : null,
       volume: null,
+      strokeWidth: e.style['stroke'] == null ? null : 4,
+      strokeRgba: e.style['stroke'] == null
+          ? null
+          : Float32List.fromList([1, 1, 1, 1]),
+      trim: null,
+      letterSpacing: e.kind == 'text' ? 0 : null,
+      lineSpacing: e.kind == 'text' ? 1.2 : null,
+      cornerRadius: e.kind == 'shape' ? 0 : null,
+      shadowBlur: e.style['shadow'] == null ? null : 16,
+      shadowRgba: e.style['shadow'] == null
+          ? null
+          : Float32List.fromList([0, 0, 0, 0.5]),
+      shadowOffset: e.style['shadow'] == null
+          ? null
+          : Float32List.fromList([0, 8]),
+      glowRadius: e.style['glow'] == null ? null : 12,
+      glowIntensity: e.style['glow'] == null ? null : 1,
+      glowRgba: e.style['glow'] == null
+          ? null
+          : Float32List.fromList([1, 1, 1, 1]),
       keyedHere: e.keyframes.contains(atMs) ? ['position'] : [],
       animated: e.keyframes.isEmpty ? [] : ['position'],
     );
   }
+
+  /// Style patches in order, as sent.
+  final patches = <Map<String, Object?>>[];
+  var families = <FontFamily>[
+    const FontFamily(
+      name: 'Inter',
+      source: 'bundled',
+      minWeight: 100,
+      maxWeight: 900,
+      hasItalic: false,
+    ),
+  ];
+  var needs = <FontNeed>[];
+
+  @override
+  Map<String, Object?> style(String id) {
+    final e = p.elements.firstWhere((e) => e.id == id);
+    return {
+      'kind': e.kind,
+      if (e.kind == 'drawing') 'drawingStrokes': e.strokes,
+      'borders': <Object?>[],
+      ...e.style,
+    };
+  }
+
+  @override
+  Future<ProjectView> setStyle(
+    String id,
+    Map<String, Object?> patch, {
+    bool gesture = false,
+  }) async {
+    calls.add('setStyle ${patch.keys.join(',')}');
+    patches.add(patch);
+    final e = p.elements.firstWhere((e) => e.id == id);
+    for (final MapEntry(:key, :value) in patch.entries) {
+      if (value == null) {
+        e.style.remove(key);
+      } else {
+        e.style[key] = value;
+      }
+    }
+    return _view();
+  }
+
+  @override
+  List<ShapeInfo> shapeLibrary() => const [
+    ShapeInfo(id: 'star', label: 'Star', params: []),
+    ShapeInfo(id: 'heart', label: 'Heart', params: []),
+  ];
+
+  @override
+  Future<ProjectView> addLibraryShape(String shapeId, int atMs) async {
+    calls.add('addLibraryShape $shapeId');
+    _add(shapeId, 'shape', atMs);
+    return _view();
+  }
+
+  @override
+  Future<ProjectView> addDrawing(int atMs) async {
+    calls.add('addDrawing');
+    _add('Drawing', 'drawing', atMs);
+    return _view();
+  }
+
+  @override
+  Future<ProjectView> addBrushStroke(
+    String id,
+    Map<String, Object?> stroke,
+  ) async {
+    calls.add('addBrushStroke ${(stroke['points'] as List).length}');
+    p.elements.firstWhere((e) => e.id == id).strokes++;
+    return _view();
+  }
+
+  @override
+  Future<List<String>> importFont(String path, String name) async {
+    calls.add('importFont $name');
+    return ['Fake Sans'];
+  }
+
+  @override
+  List<FontFamily> fontFamilies() => families;
+
+  @override
+  Future<List<String>> registerFontFile(String path, String source) async {
+    calls.add('registerFontFile $source');
+    return [path.split('/').last.split('-').first];
+  }
+
+  @override
+  List<FontNeed> fontsNeeded() => needs;
+}
+
+extension FakeStyle on FakeBackend {
+  FakeElement element(String id) => p.elements.firstWhere((e) => e.id == id);
 }
 
 class FakePlayback implements Playback {

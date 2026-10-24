@@ -1,7 +1,13 @@
-import '../../src/rust/api/project.dart' as rust;
+import 'dart:convert';
 
+import '../../src/rust/api/fonts.dart' as rust_fonts;
+import '../../src/rust/api/project.dart' as rust;
+import '../../src/rust/api/style.dart' as rust_style;
+
+export '../../src/rust/api/fonts.dart' show FontFamily;
 export '../../src/rust/api/project.dart'
     show ElementInfo, ElementProps, ProjectInfo, ProjectView;
+export '../../src/rust/api/style.dart' show FontNeed, ShapeInfo, ShapeParamInfo;
 
 /// Everything the home screen and editor ask of the engine. The real implementation calls Rust;
 /// widget tests use a fake.
@@ -60,6 +66,27 @@ abstract interface class EditorBackend {
   Future<rust.ProjectView> redo();
   void endGesture();
   rust.ElementProps props(String id, int atMs);
+
+  /// The layer's style in document JSON (fill, stroke, decorations, font, geometry).
+  Map<String, Object?> style(String id);
+  Future<rust.ProjectView> setStyle(
+    String id,
+    Map<String, Object?> patch, {
+    bool gesture = false,
+  });
+  List<rust_style.ShapeInfo> shapeLibrary();
+  Future<rust.ProjectView> addLibraryShape(String shapeId, int atMs);
+  Future<rust.ProjectView> addDrawing(int atMs);
+  Future<rust.ProjectView> addBrushStroke(
+    String id,
+    Map<String, Object?> stroke,
+  );
+
+  /// Imports a font file into the project; returns its family names.
+  Future<List<String>> importFont(String path, String name);
+  List<rust_fonts.FontFamily> fontFamilies();
+  Future<List<String>> registerFontFile(String path, String source);
+  List<rust_style.FontNeed> fontsNeeded();
 }
 
 /// The engine-backed implementation.
@@ -191,4 +218,54 @@ class EngineBackend implements EditorBackend {
   @override
   rust.ElementProps props(String id, int atMs) =>
       rust.projectElementProps(elementId: id, atMs: atMs);
+
+  @override
+  Map<String, Object?> style(String id) =>
+      jsonDecode(rust_style.projectElementStyle(elementId: id))
+          as Map<String, Object?>;
+
+  @override
+  Future<rust.ProjectView> setStyle(
+    String id,
+    Map<String, Object?> patch, {
+    bool gesture = false,
+  }) => rust_style.editSetStyle(
+    elementId: id,
+    patchJson: jsonEncode(patch),
+    gesture: gesture,
+  );
+
+  @override
+  List<rust_style.ShapeInfo> shapeLibrary() => rust_style.shapesLibrary();
+
+  @override
+  Future<rust.ProjectView> addLibraryShape(String shapeId, int atMs) =>
+      rust_style.editAddLibraryShape(shapeId: shapeId, atMs: atMs);
+
+  @override
+  Future<rust.ProjectView> addDrawing(int atMs) =>
+      rust_style.editAddDrawing(atMs: atMs);
+
+  @override
+  Future<rust.ProjectView> addBrushStroke(
+    String id,
+    Map<String, Object?> stroke,
+  ) => rust_style.editAddBrushStroke(
+    elementId: id,
+    strokeJson: jsonEncode(stroke),
+  );
+
+  @override
+  Future<List<String>> importFont(String path, String name) =>
+      rust_style.editImportFont(path: path, name: name);
+
+  @override
+  List<rust_fonts.FontFamily> fontFamilies() => rust_fonts.fontsFamilies();
+
+  @override
+  Future<List<String>> registerFontFile(String path, String source) =>
+      rust_fonts.fontsRegisterFile(path: path, sourceKind: source);
+
+  @override
+  List<rust_style.FontNeed> fontsNeeded() => rust_style.projectFontsNeeded();
 }
