@@ -10,11 +10,14 @@ class LocalDefaultsConfig implements RemoteConfig {
   final Map<String, Object> _values;
 
   @override
-  bool flag(String key, {bool fallback = false}) => _values[key] is bool ? _values[key]! as bool : fallback;
+  bool flag(String key, {bool fallback = false}) =>
+      _values[key] is bool ? _values[key]! as bool : fallback;
 
   @override
-  int integer(String key, {required int fallback}) => _values[key] is int ? _values[key]! as int : fallback;
+  int integer(String key, {required int fallback}) =>
+      _values[key] is int ? _values[key]! as int : fallback;
 
   @override
-  String string(String key, {required String fallback}) => _values[key] is String ? _values[key]! as String : fallback;
+  String string(String key, {required String fallback}) =>
+      _values[key] is String ? _values[key]! as String : fallback;
 }

@@ -28,7 +28,8 @@ class LocalLogCrashReporter implements CrashReporter {
       if (logFile.existsSync() && logFile.lengthSync() > maxBytes) {
         logFile.renameSync('${logFile.path}.1');
       }
-      final entry = '${DateTime.now().toUtc().toIso8601String()} ${fatal ? 'FATAL' : 'ERROR'} $error\n$stack\n';
+      final entry =
+          '${DateTime.now().toUtc().toIso8601String()} ${fatal ? 'FATAL' : 'ERROR'} $error\n$stack\n';
       logFile.writeAsStringSync(entry, mode: FileMode.append, flush: true);
     } on FileSystemException {
       // Reporting must never crash the app.

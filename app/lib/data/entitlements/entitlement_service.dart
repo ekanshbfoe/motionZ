@@ -13,5 +13,6 @@ class AllFeaturesUnlocked implements EntitlementService {
   bool isEnabled(Feature feature) => feature != Feature.cloudBackup;
 
   @override
-  Stream<Set<Feature>> get enabledFeatures => Stream.value(_all.where(isEnabled).toSet());
+  Stream<Set<Feature>> get enabledFeatures =>
+      Stream.value(_all.where(isEnabled).toSet());
 }

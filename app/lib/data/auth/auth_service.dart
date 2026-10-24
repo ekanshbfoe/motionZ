@@ -2,7 +2,12 @@ import 'dart:async';
 
 /// A signed-in or guest user. v1 only ever has the local guest (ADR-0010).
 class AppUser {
-  const AppUser({required this.id, required this.isGuest, this.displayName, this.email});
+  const AppUser({
+    required this.id,
+    required this.isGuest,
+    this.displayName,
+    this.email,
+  });
 
   /// Stable id used to namespace on-device storage (`users/<id>/…`).
   final String id;
@@ -12,7 +17,11 @@ class AppUser {
 
   @override
   bool operator ==(Object other) =>
-      other is AppUser && other.id == id && other.isGuest == isGuest && other.displayName == displayName && other.email == email;
+      other is AppUser &&
+      other.id == id &&
+      other.isGuest == isGuest &&
+      other.displayName == displayName &&
+      other.email == email;
 
   @override
   int get hashCode => Object.hash(id, isGuest, displayName, email);
@@ -60,7 +69,8 @@ class LocalGuestAuth implements AuthService {
   bool get canSignIn => false;
 
   @override
-  Future<AppUser> signIn(SignInMethod method) => Future.error(const SignInUnavailable());
+  Future<AppUser> signIn(SignInMethod method) =>
+      Future.error(const SignInUnavailable());
 
   @override
   Future<void> signOut() async {}

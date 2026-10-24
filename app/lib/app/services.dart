@@ -40,13 +40,19 @@ class AppServices {
       entitlements: AllFeaturesUnlocked(),
       config: const LocalDefaultsConfig(),
       analytics: const NoAnalytics(),
-      crashes: LocalLogCrashReporter(storage.diagnosticsDir().file('crash.log')),
+      crashes: LocalLogCrashReporter(
+        storage.diagnosticsDir().file('crash.log'),
+      ),
     );
   }
 }
 
 class ServicesScope extends InheritedWidget {
-  const ServicesScope({super.key, required this.services, required super.child});
+  const ServicesScope({
+    super.key,
+    required this.services,
+    required super.child,
+  });
   final AppServices services;
 
   static AppServices of(BuildContext context) {
@@ -56,7 +62,8 @@ class ServicesScope extends InheritedWidget {
   }
 
   @override
-  bool updateShouldNotify(ServicesScope oldWidget) => !identical(services, oldWidget.services);
+  bool updateShouldNotify(ServicesScope oldWidget) =>
+      !identical(services, oldWidget.services);
 }
 
 extension on Directory {

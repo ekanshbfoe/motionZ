@@ -65,7 +65,10 @@ class _PreviewDemoPageState extends State<PreviewDemoPage> {
         children: [
           const Padding(
             padding: EdgeInsets.all(12),
-            child: EnginePreview(key: Key('enginePreview'), aspectRatio: 16 / 9),
+            child: EnginePreview(
+              key: Key('enginePreview'),
+              aspectRatio: 16 / 9,
+            ),
           ),
           if (s != null)
             Padding(

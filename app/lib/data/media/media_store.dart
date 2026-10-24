@@ -1,7 +1,11 @@
 /// A content-addressed media blob: projects reference media by SHA-256 so blobs
 /// can be deduplicated locally and uploaded later (ADR-0008, ADR-0010).
 class MediaRef {
-  const MediaRef({required this.sha256, required this.mimeType, required this.byteLength});
+  const MediaRef({
+    required this.sha256,
+    required this.mimeType,
+    required this.byteLength,
+  });
   final String sha256;
   final String mimeType;
   final int byteLength;

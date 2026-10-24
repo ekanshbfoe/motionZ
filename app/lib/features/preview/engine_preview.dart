@@ -30,7 +30,10 @@ class _EnginePreviewState extends State<EnginePreview> {
   }
 
   void _ensureSize(Size logical, double dpr) {
-    final physical = Size((logical.width * dpr).roundToDouble(), (logical.height * dpr).roundToDouble());
+    final physical = Size(
+      (logical.width * dpr).roundToDouble(),
+      (logical.height * dpr).roundToDouble(),
+    );
     if (physical.isEmpty || physical == _requested) return;
     _requested = physical;
     if (_textureId == null) {
@@ -38,16 +41,19 @@ class _EnginePreviewState extends State<EnginePreview> {
     } else {
       _resizeDebounce?.cancel();
       _resizeDebounce = Timer(const Duration(milliseconds: 120), () {
-        _channel.invokeMethod<bool>('resize', {'width': physical.width.toInt(), 'height': physical.height.toInt()});
+        _channel.invokeMethod<bool>('resize', {
+          'width': physical.width.toInt(),
+          'height': physical.height.toInt(),
+        });
       });
     }
   }
 
   Future<void> _create(Size physical) async {
-    final result = await _channel.invokeMapMethod<String, Object?>(
-      'create',
-      {'width': physical.width.toInt(), 'height': physical.height.toInt()},
-    );
+    final result = await _channel.invokeMapMethod<String, Object?>('create', {
+      'width': physical.width.toInt(),
+      'height': physical.height.toInt(),
+    });
     if (!mounted || result == null) return;
     setState(() => _textureId = result['textureId'] as int?);
     widget.onAttached?.call(result['attached'] == true);
@@ -60,9 +66,13 @@ class _EnginePreviewState extends State<EnginePreview> {
       aspectRatio: widget.aspectRatio,
       child: LayoutBuilder(
         builder: (context, constraints) {
-          WidgetsBinding.instance.addPostFrameCallback((_) => _ensureSize(constraints.biggest, dpr));
+          WidgetsBinding.instance.addPostFrameCallback(
+            (_) => _ensureSize(constraints.biggest, dpr),
+          );
           final id = _textureId;
-          return id == null ? const SizedBox.expand() : Texture(textureId: id, filterQuality: FilterQuality.medium);
+          return id == null
+              ? const SizedBox.expand()
+              : Texture(textureId: id, filterQuality: FilterQuality.medium);
         },
       ),
     );
