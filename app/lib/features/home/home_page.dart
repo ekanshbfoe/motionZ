@@ -5,6 +5,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../../app/settings_scope.dart';
 import '../../data/export/export_platform.dart';
 import '../../data/fonts/font_manager.dart';
 import '../../data/platform/incoming_files.dart';
@@ -156,12 +157,14 @@ class _HomePageState extends State<HomePage> {
   Future<void> _openEditor(String id) async {
     await Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => EditorPage(
-          backend: widget.backend,
-          projectId: id,
-          playback: widget.playback,
-          showPreview: widget.previewEnabled,
-          fonts: widget.fonts,
+        builder: (_) => EditorTheme(
+          child: EditorPage(
+            backend: widget.backend,
+            projectId: id,
+            playback: widget.playback,
+            showPreview: widget.previewEnabled,
+            fonts: widget.fonts,
+          ),
         ),
       ),
     );

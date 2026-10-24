@@ -13,12 +13,14 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'app/services.dart';
+import 'app/settings_scope.dart';
 import 'data/diagnostics/diagnostics.dart';
 import 'data/export/export_platform.dart';
 import 'data/fonts/font_manager.dart';
 import 'data/projects/editor_backend.dart';
 import 'data/settings/app_settings.dart';
 import 'design/theme.dart';
+import 'design/tokens.dart';
 import 'features/home/home_page.dart';
 import 'features/settings/settings_page.dart';
 import 'l10n/l10n.dart';
@@ -45,10 +47,9 @@ bool _engineReady = false;
 Future<AppServices> start({Widget? home}) async {
   WidgetsFlutterBinding.ensureInitialized();
   LicenseRegistry.addLicense(() async* {
-    yield LicenseEntryWithLineBreaks(
-      const ['Archivo'],
-      await rootBundle.loadString('assets/fonts/Archivo-OFL.txt'),
-    );
+    yield LicenseEntryWithLineBreaks(const [
+      'Archivo',
+    ], await rootBundle.loadString('assets/fonts/Archivo-OFL.txt'));
   });
   if (!_engineReady) {
     await RustLib.init();
@@ -148,7 +149,11 @@ class MotionZApp extends StatelessWidget {
     final s = settings;
     Widget app(String? language) => MaterialApp(
       title: 'motionZ',
-      theme: motionZTheme(),
+      theme: motionZTheme(MzPalette.light),
+      darkTheme: motionZTheme(MzPalette.dark),
+      themeMode: themeModeOf(s?.theme ?? 'dark'),
+      builder: (context, child) =>
+          MzReduceMotion(reduce: s?.reduceMotion ?? false, child: child!),
       locale: language == null ? null : Locale(language),
       localizationsDelegates: const [
         AppLocalizations.delegate,
@@ -170,6 +175,12 @@ class MotionZApp extends StatelessWidget {
     );
     return s == null
         ? app(null)
-        : ListenableBuilder(listenable: s, builder: (_, _) => app(s.language));
+        : SettingsScope(
+            settings: s,
+            child: ListenableBuilder(
+              listenable: s,
+              builder: (_, _) => app(s.language),
+            ),
+          );
   }
 }
