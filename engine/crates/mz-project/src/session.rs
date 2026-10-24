@@ -518,6 +518,36 @@ impl Session {
         self.add("Add shape", &[], el)
     }
 
+    /// Adds a shape drawn with the pen tool (`geometry` is in layer coordinates around the canvas
+    /// centre). Open paths get an outline, since they have no area to fill.
+    pub fn add_path_shape(&mut self, geometry: Geometry, at: Ms) -> Result<Id> {
+        let Geometry::Path { contours } = &geometry else {
+            return Err(SessionError::Invalid("not a path".into()));
+        };
+        if contours.iter().all(|c| c.points.len() < 2) {
+            return Err(SessionError::Invalid("a path needs two points".into()));
+        }
+        let open = contours.iter().any(|c| !c.closed);
+        let doc = self.document().clone();
+        let mut el = self.centred(
+            "Path",
+            at,
+            default_len(&doc),
+            Content::Shape(ShapeContent {
+                geometry,
+                fill: if open {
+                    Fill::None
+                } else {
+                    Fill::solid(Color::rgba(0.42, 0.36, 0.91, 1.0))
+                },
+            }),
+        );
+        if open {
+            el.decorations.stroke = Some(mz_model::paint::Stroke::solid(Color::WHITE, 6.0));
+        }
+        self.add("Add path", &[], el)
+    }
+
     /// Adds an empty drawing layer covering the canvas (its origin is the canvas centre).
     pub fn add_drawing(&mut self, at: Ms) -> Result<Id> {
         let doc = self.document().clone();
@@ -1135,6 +1165,55 @@ mod tests {
         assert_eq!(p.shadow_blur, Some(16.0));
         assert_eq!(Property::from_name("glowColor"), Some(Property::GlowColor));
         assert_eq!(Property::TrimOffset.name(), "trimOffset");
+        std::fs::remove_dir_all(s.store.root()).unwrap();
+    }
+
+    #[test]
+    fn pen_paths_get_an_outline_when_open() {
+        use mz_model::content::{Contour, PathPoint};
+        let mut s = session("pen");
+        let pt = |x: f32, y: f32| PathPoint {
+            pos: Track::fixed(Vec2::new(x, y)),
+            handle_in: None,
+            handle_out: None,
+        };
+        let path = |closed: bool, n: usize| Geometry::Path {
+            contours: vec![Contour {
+                closed,
+                hole: false,
+                points: (0..n)
+                    .map(|i| pt(i as f32 * 10.0, (i % 2) as f32 * 10.0))
+                    .collect(),
+            }],
+        };
+        let open = s.add_path_shape(path(false, 3), 0).unwrap();
+        let e = s.document().root.get(open).unwrap();
+        assert!(e.decorations.stroke.is_some());
+        assert!(matches!(
+            &e.content,
+            Content::Shape(ShapeContent {
+                fill: Fill::None,
+                ..
+            })
+        ));
+        let closed = s.add_path_shape(path(true, 3), 0).unwrap();
+        assert!(s
+            .document()
+            .root
+            .get(closed)
+            .unwrap()
+            .decorations
+            .stroke
+            .is_none());
+        assert!(s.add_path_shape(path(false, 1), 0).is_err());
+        assert!(s
+            .add_path_shape(
+                Geometry::Ellipse {
+                    size: Track::fixed(Vec2::new(1.0, 1.0))
+                },
+                0
+            )
+            .is_err());
         std::fs::remove_dir_all(s.store.root()).unwrap();
     }
 

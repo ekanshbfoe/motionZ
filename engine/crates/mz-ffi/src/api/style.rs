@@ -83,6 +83,13 @@ pub fn edit_add_library_shape(shape_id: String, at_ms: i64) -> Result<ProjectVie
     })
 }
 
+/// Adds a pen-tool shape: `geometry_json` is a document `Geometry` of type `path`.
+pub fn edit_add_path(geometry_json: String, at_ms: i64) -> Result<ProjectView> {
+    let g: mz_model::content::Geometry =
+        serde_json::from_str(&geometry_json).map_err(|err| anyhow!("bad path: {err}"))?;
+    edited(|s| s.add_path_shape(g, at_ms).map(|_| ()).map_err(Into::into))
+}
+
 pub fn edit_add_drawing(at_ms: i64) -> Result<ProjectView> {
     edited(|s| s.add_drawing(at_ms).map(|_| ()).map_err(Into::into))
 }

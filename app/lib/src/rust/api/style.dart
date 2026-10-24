@@ -38,6 +38,15 @@ Future<ProjectView> editAddLibraryShape({
   atMs: atMs,
 );
 
+/// Adds a pen-tool shape: `geometry_json` is a document `Geometry` of type `path`.
+Future<ProjectView> editAddPath({
+  required String geometryJson,
+  required PlatformInt64 atMs,
+}) => RustLib.instance.api.crateApiStyleEditAddPath(
+  geometryJson: geometryJson,
+  atMs: atMs,
+);
+
 Future<ProjectView> editAddDrawing({required PlatformInt64 atMs}) =>
     RustLib.instance.api.crateApiStyleEditAddDrawing(atMs: atMs);
 
