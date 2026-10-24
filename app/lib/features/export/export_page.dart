@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../data/export/export_platform.dart';
 import '../../data/projects/editor_backend.dart';
 import '../../design/tokens.dart';
+import '../../l10n/l10n.dart';
 import '../../src/rust/api/export.dart' as rust_export;
 import 'export_options.dart';
 
@@ -169,7 +170,10 @@ class _ExportPageState extends State<ExportPage> {
       });
       return;
     }
-    await widget.platform.startService('Exporting ${widget.title}');
+    if (!mounted) return;
+    await widget.platform.startService(
+      context.l10n.exportingTitle(widget.title),
+    );
     setState(() {
       phase = _Phase.running;
       outPath = path;
@@ -196,9 +200,9 @@ class _ExportPageState extends State<ExportPage> {
     final ok = s.state == 'done';
     widget.platform.stopService(
       text: ok
-          ? '${widget.title} exported'
+          ? context.l10n.exportedNotice(widget.title)
           : s.state == 'failed'
-          ? 'Export failed'
+          ? context.l10n.exportFailed
           : null,
     );
     setState(() {
@@ -218,7 +222,7 @@ class _ExportPageState extends State<ExportPage> {
   String _progressText(rust_export.ExportStatus s) => switch (choice.kind) {
     ExportKind.audio =>
       '${(s.done / (s.total == 0 ? 1 : s.total) * 100).round()} %',
-    _ => 'Frame ${s.done} of ${s.total}',
+    _ => context.l10n.frameOf(s.done, s.total),
   };
 
   String get _fileName {
@@ -235,11 +239,12 @@ class _ExportPageState extends State<ExportPage> {
       if (!mounted || where == null) return;
       setState(() => savedTo = where);
       ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Saved to your device')));
+          .showSnackBar(SnackBar(content: Text(context.l10n.savedToDevice)));
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Could not save: $e')));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(context.l10n.couldNotSave('$e'))));
     }
   }
 
@@ -247,7 +252,7 @@ class _ExportPageState extends State<ExportPage> {
   Widget build(BuildContext context) => PopScope(
     canPop: phase != _Phase.running,
     child: Scaffold(
-      appBar: AppBar(title: const Text('Export')),
+      appBar: AppBar(title: Text(context.l10n.export)),
       body: switch (phase) {
         _Phase.choose => _chooser(context),
         _Phase.running => _running(context),
@@ -294,6 +299,7 @@ class _ExportPageState extends State<ExportPage> {
   );
 
   Widget _chooser(BuildContext context) {
+    final l = context.l10n;
     final c = choice;
     final est = estimate;
     final sizes = <int, String>{};
@@ -303,11 +309,12 @@ class _ExportPageState extends State<ExportPage> {
           c.kind != ExportKind.video ||
           encoders.isEmpty ||
           sizeSupported(encoders, c.codec, w, h);
-      if (fits) sizes[s] = s == 0 ? 'Project ($w×$h)' : '${s}p';
+      if (fits) sizes[s] = s == 0 ? l.projectSize(w, h) : '${s}p';
     }
     final fpsOptions = <double?, String>{
-      null:
-          'Project (${widget.fps.toStringAsFixed(widget.fps % 1 == 0 ? 0 : 2)})',
+      null: l.projectRate(
+        widget.fps.toStringAsFixed(widget.fps % 1 == 0 ? 0 : 2),
+      ),
       if (c.kind == ExportKind.gif || c.kind == ExportKind.webp) ...{
         10.0: '10',
         15.0: '15',
@@ -329,33 +336,45 @@ class _ExportPageState extends State<ExportPage> {
             key: const Key('interruptedExport'),
             child: ListTile(
               leading: const Icon(Icons.history),
-              title: const Text('An export was interrupted'),
-              subtitle: const Text('Pick up where it stopped'),
+              title: Text(l.interrupted),
+              subtitle: Text(l.interruptedHint),
               trailing: FilledButton(
                 key: const Key('resumeExport'),
                 onPressed: _resume,
-                child: const Text('Resume'),
+                child: Text(l.resume),
               ),
             ),
           ),
-        _chips('kind', kindLabels, c.kind, (k) {
-          choice = c.copyWith(
-            kind: k,
-            shortSide: k == ExportKind.gif ? 480 : 0,
-            clearFps: k != ExportKind.gif,
-            fps: k == ExportKind.gif ? 15 : null,
-          );
-        }),
+        _chips(
+          'kind',
+          {
+            ExportKind.video: l.kindVideo,
+            ExportKind.gif: l.kindGif,
+            ExportKind.webp: l.kindWebp,
+            ExportKind.image: l.kindImage,
+            ExportKind.frames: l.kindFrames,
+            ExportKind.audio: l.kindAudio,
+          },
+          c.kind,
+          (k) {
+            choice = c.copyWith(
+              kind: k,
+              shortSide: k == ExportKind.gif ? 480 : 0,
+              clearFps: k != ExportKind.gif,
+              fps: k == ExportKind.gif ? 15 : null,
+            );
+          },
+        ),
         if (c.kind == ExportKind.video) ...[
           _section(
-            'Format',
+            l.format,
             _chips('container', containerLabels, c.container, (v) {
               choice = c.copyWith(container: v);
               _fixCodec();
             }),
           ),
           _section(
-            'Codec',
+            l.codec,
             _chips(
               'codec',
               {
@@ -368,10 +387,14 @@ class _ExportPageState extends State<ExportPage> {
             ),
           ),
           _section(
-            'Quality',
+            l.quality,
             _chips(
               'quality',
-              qualityLabels,
+              {
+                1.0: l.qualityStandard,
+                1.6: l.qualityHigh,
+                3.0: l.qualityMaster,
+              },
               c.quality,
               (v) => choice = c.copyWith(quality: v),
             ),
@@ -380,20 +403,20 @@ class _ExportPageState extends State<ExportPage> {
             SwitchListTile(
               key: const Key('tenBit'),
               contentPadding: EdgeInsets.zero,
-              title: const Text('10-bit (smoother gradients)'),
+              title: Text(l.tenBit),
               value: c.tenBit,
               onChanged: (v) => setState(() => choice = c.copyWith(tenBit: v)),
             ),
         ],
         if (c.kind == ExportKind.gif)
           _section(
-            'Colours',
+            l.colours,
             Column(
               children: [
                 SwitchListTile(
                   key: const Key('gifGlobal'),
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('One palette for all frames (smaller)'),
+                  title: Text(l.gifGlobal),
                   value: c.gifGlobalPalette,
                   onChanged: (v) =>
                       setState(() => choice = c.copyWith(gifGlobalPalette: v)),
@@ -401,7 +424,7 @@ class _ExportPageState extends State<ExportPage> {
                 SwitchListTile(
                   key: const Key('gifDither'),
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Dither (smoother gradients)'),
+                  title: Text(l.gifDither),
                   value: c.gifDither,
                   onChanged: (v) =>
                       setState(() => choice = c.copyWith(gifDither: v)),
@@ -413,13 +436,13 @@ class _ExportPageState extends State<ExportPage> {
           SwitchListTile(
             key: const Key('loop'),
             contentPadding: EdgeInsets.zero,
-            title: const Text('Loop forever'),
+            title: Text(l.loopForever),
             value: c.loop,
             onChanged: (v) => setState(() => choice = c.copyWith(loop: v)),
           ),
         if (c.kind == ExportKind.image)
           _section(
-            'Image at the playhead',
+            l.imageAtPlayhead,
             _chips(
               'still',
               const {'png': 'PNG', 'jpeg': 'JPEG'},
@@ -429,21 +452,17 @@ class _ExportPageState extends State<ExportPage> {
           ),
         if (c.kind == ExportKind.audio)
           _section(
-            'Audio format',
+            l.audioFormat,
             _chips(
               'audio',
-              const {
-                'aac': 'AAC (small)',
-                'flac': 'FLAC (lossless)',
-                'wav': 'WAV',
-              },
+              {'aac': l.audioAac, 'flac': l.audioFlac, 'wav': 'WAV'},
               c.audio,
               (v) => choice = c.copyWith(audio: v),
             ),
           ),
         if (c.hasPicture)
           _section(
-            'Size',
+            l.size,
             _chips(
               'size',
               sizes,
@@ -453,7 +472,7 @@ class _ExportPageState extends State<ExportPage> {
           ),
         if (c.hasPicture && c.kind != ExportKind.image)
           _section(
-            'Frame rate',
+            l.frameRate,
             _chips(
               'fps',
               fpsOptions,
@@ -467,7 +486,7 @@ class _ExportPageState extends State<ExportPage> {
           SwitchListTile(
             key: const Key('transparent'),
             contentPadding: EdgeInsets.zero,
-            title: const Text('Transparent background'),
+            title: Text(l.transparentBackground),
             value: c.transparent,
             onChanged: (v) =>
                 setState(() => choice = c.copyWith(transparent: v)),
@@ -475,8 +494,11 @@ class _ExportPageState extends State<ExportPage> {
         const SizedBox(height: MzSpace.l),
         Text(
           est == null
-              ? 'This combination cannot be exported.'
-              : 'About ${formatBytes(est.bytes.toInt())} · about ${formatSeconds(est.seconds)}',
+              ? l.cannotExport
+              : l.estimate(
+                  formatBytes(est.bytes.toInt()),
+                  formatSeconds(est.seconds),
+                ),
           key: const Key('exportEstimate'),
           style: const TextStyle(color: MzColors.textMuted),
         ),
@@ -485,7 +507,7 @@ class _ExportPageState extends State<ExportPage> {
           key: const Key('startExport'),
           onPressed: est == null ? null : _start,
           icon: const Icon(Icons.file_upload_outlined),
-          label: const Text('Export'),
+          label: Text(l.export),
         ),
       ],
     );
@@ -508,14 +530,14 @@ class _ExportPageState extends State<ExportPage> {
           ),
           const SizedBox(height: MzSpace.m),
           Text(
-            s == null ? 'Starting…' : _progressText(s),
+            s == null ? context.l10n.starting : _progressText(s),
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: MzSpace.xl),
           OutlinedButton(
             key: const Key('cancelExport'),
             onPressed: _cancel,
-            child: const Text('Cancel'),
+            child: Text(context.l10n.cancel),
           ),
         ],
       ),
@@ -538,10 +560,13 @@ class _ExportPageState extends State<ExportPage> {
           const SizedBox(height: MzSpace.m),
           Text(
             cachedBytes != null
-                ? 'Already exported · ${formatBytes(cachedBytes!)}'
+                ? context.l10n.alreadyExported(formatBytes(cachedBytes!))
                 : sum == null
-                ? 'Exported'
-                : 'Exported · ${formatBytes(sum.bytes.toInt())} in ${formatSeconds(sum.elapsedMs.toInt() / 1000)}',
+                ? context.l10n.exported
+                : context.l10n.exportedSummary(
+                    formatBytes(sum.bytes.toInt()),
+                    formatSeconds(sum.elapsedMs.toInt() / 1000),
+                  ),
             key: const Key('exportDone'),
             textAlign: TextAlign.center,
           ),
@@ -559,20 +584,22 @@ class _ExportPageState extends State<ExportPage> {
             key: const Key('saveExport'),
             onPressed: savedTo == null ? _save : null,
             icon: const Icon(Icons.download_outlined),
-            label: Text(savedTo == null ? 'Save to device' : 'Saved'),
+            label: Text(
+              savedTo == null ? context.l10n.saveToDevice : context.l10n.saved,
+            ),
           ),
           const SizedBox(height: MzSpace.s),
           OutlinedButton.icon(
             key: const Key('shareExport'),
             onPressed: () => widget.platform.share(outPath!, _mime),
             icon: const Icon(Icons.share_outlined),
-            label: const Text('Share'),
+            label: Text(context.l10n.share),
           ),
           const SizedBox(height: MzSpace.s),
           TextButton(
             key: const Key('exportAgain'),
             onPressed: () => setState(() => phase = _Phase.choose),
-            child: const Text('Export another'),
+            child: Text(context.l10n.exportAnother),
           ),
         ],
       ),
@@ -588,7 +615,7 @@ class _ExportPageState extends State<ExportPage> {
         const Icon(Icons.error_outline, size: 56, color: MzColors.danger),
         const SizedBox(height: MzSpace.m),
         Text(
-          error ?? 'The export failed',
+          error ?? context.l10n.exportFailed,
           key: const Key('exportError'),
           textAlign: TextAlign.center,
         ),
@@ -596,7 +623,7 @@ class _ExportPageState extends State<ExportPage> {
         FilledButton(
           key: const Key('exportRetry'),
           onPressed: () => setState(() => phase = _Phase.choose),
-          child: const Text('Back to options'),
+          child: Text(context.l10n.backToOptions),
         ),
       ],
     ),

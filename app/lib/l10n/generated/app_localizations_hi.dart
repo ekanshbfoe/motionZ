@@ -1,0 +1,295 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for Hindi (`hi`).
+class AppLocalizationsHi extends AppLocalizations {
+  AppLocalizationsHi([String locale = 'hi']) : super(locale);
+
+  @override
+  String get appTitle => 'motionZ';
+
+  @override
+  String get newProject => 'नया प्रोजेक्ट';
+
+  @override
+  String get importPackage => 'प्रोजेक्ट पैकेज इंपोर्ट करें';
+
+  @override
+  String get startFromTemplate => 'टेम्पलेट से शुरू करें';
+
+  @override
+  String get noProjects => 'अभी कोई प्रोजेक्ट नहीं';
+
+  @override
+  String get noProjectsHint => 'शुरू करने के लिए “नया प्रोजेक्ट” पर टैप करें।';
+
+  @override
+  String get duplicate => 'डुप्लिकेट';
+
+  @override
+  String get sharePackage => 'पैकेज के रूप में शेयर करें';
+
+  @override
+  String get delete => 'मिटाएँ';
+
+  @override
+  String deleteTitle(String title) {
+    return '“$title” मिटाएँ?';
+  }
+
+  @override
+  String get cannotUndo => 'इसे पूर्ववत नहीं किया जा सकता।';
+
+  @override
+  String get cancel => 'रद्द करें';
+
+  @override
+  String get notAPackage => 'यह फ़ाइल motionZ पैकेज नहीं है';
+
+  @override
+  String packageFailed(String error) {
+    return 'प्रोजेक्ट पैक नहीं हो सका: $error';
+  }
+
+  @override
+  String get settings => 'सेटिंग';
+
+  @override
+  String get export => 'एक्सपोर्ट';
+
+  @override
+  String get kindVideo => 'वीडियो';
+
+  @override
+  String get kindGif => 'GIF';
+
+  @override
+  String get kindWebp => 'WebP';
+
+  @override
+  String get kindImage => 'इमेज';
+
+  @override
+  String get kindFrames => 'PNG फ़्रेम';
+
+  @override
+  String get kindAudio => 'ऑडियो';
+
+  @override
+  String get format => 'फ़ॉर्मैट';
+
+  @override
+  String get codec => 'कोडेक';
+
+  @override
+  String get quality => 'क्वालिटी';
+
+  @override
+  String get qualityStandard => 'सामान्य';
+
+  @override
+  String get qualityHigh => 'ऊँची';
+
+  @override
+  String get qualityMaster => 'मास्टर';
+
+  @override
+  String get tenBit => '10-बिट (ज़्यादा स्मूद ग्रेडिएंट)';
+
+  @override
+  String get colours => 'रंग';
+
+  @override
+  String get gifGlobal => 'सभी फ़्रेम के लिए एक पैलेट (छोटी फ़ाइल)';
+
+  @override
+  String get gifDither => 'डिदरिंग (ज़्यादा स्मूद ग्रेडिएंट)';
+
+  @override
+  String get loopForever => 'लगातार दोहराएँ';
+
+  @override
+  String get imageAtPlayhead => 'प्लेहेड पर इमेज';
+
+  @override
+  String get audioFormat => 'ऑडियो फ़ॉर्मैट';
+
+  @override
+  String get audioAac => 'AAC (छोटी)';
+
+  @override
+  String get audioFlac => 'FLAC (लॉसलेस)';
+
+  @override
+  String get size => 'साइज़';
+
+  @override
+  String projectSize(int width, int height) {
+    return 'प्रोजेक्ट ($width×$height)';
+  }
+
+  @override
+  String get frameRate => 'फ़्रेम रेट';
+
+  @override
+  String projectRate(String fps) {
+    return 'प्रोजेक्ट ($fps)';
+  }
+
+  @override
+  String get transparentBackground => 'पारदर्शी बैकग्राउंड';
+
+  @override
+  String get cannotExport => 'यह कॉम्बिनेशन एक्सपोर्ट नहीं हो सकता।';
+
+  @override
+  String estimate(String size, String time) {
+    return 'लगभग $size · लगभग $time';
+  }
+
+  @override
+  String get starting => 'शुरू हो रहा है…';
+
+  @override
+  String frameOf(int done, int total) {
+    return 'फ़्रेम $done / $total';
+  }
+
+  @override
+  String get exported => 'एक्सपोर्ट हो गया';
+
+  @override
+  String exportedSummary(String size, String time) {
+    return 'एक्सपोर्ट हो गया · $time में $size';
+  }
+
+  @override
+  String alreadyExported(String size) {
+    return 'पहले से एक्सपोर्ट किया हुआ · $size';
+  }
+
+  @override
+  String get saveToDevice => 'डिवाइस में सेव करें';
+
+  @override
+  String get saved => 'सेव हो गया';
+
+  @override
+  String get savedToDevice => 'आपके डिवाइस में सेव हो गया';
+
+  @override
+  String couldNotSave(String error) {
+    return 'सेव नहीं हो सका: $error';
+  }
+
+  @override
+  String get share => 'शेयर करें';
+
+  @override
+  String get exportAnother => 'फिर से एक्सपोर्ट करें';
+
+  @override
+  String get exportFailed => 'एक्सपोर्ट नहीं हो सका';
+
+  @override
+  String get backToOptions => 'विकल्पों पर वापस';
+
+  @override
+  String get interrupted => 'एक एक्सपोर्ट बीच में रुक गया था';
+
+  @override
+  String get interruptedHint => 'जहाँ रुका था वहीं से जारी रखें';
+
+  @override
+  String get resume => 'जारी रखें';
+
+  @override
+  String exportingTitle(String title) {
+    return '$title एक्सपोर्ट हो रहा है';
+  }
+
+  @override
+  String exportedNotice(String title) {
+    return '$title एक्सपोर्ट हो गया';
+  }
+
+  @override
+  String get previewQuality => 'प्रीव्यू क्वालिटी';
+
+  @override
+  String get previewAuto => 'अपने-आप';
+
+  @override
+  String get previewAutoHint => 'इस फ़ोन के लिए चुनी गई';
+
+  @override
+  String get previewSmooth => 'स्मूद';
+
+  @override
+  String get previewSmoothHint => 'हल्का प्रीव्यू, बिना रुके प्लेबैक';
+
+  @override
+  String get previewBalanced => 'संतुलित';
+
+  @override
+  String get previewBalancedHint => 'बीच का रास्ता';
+
+  @override
+  String get previewSharp => 'साफ़';
+
+  @override
+  String get previewSharpHint => 'पूरी डिटेल, अटक सकता है';
+
+  @override
+  String get previewNote => 'एक्सपोर्ट हमेशा पूरी क्वालिटी में होते हैं।';
+
+  @override
+  String get language => 'भाषा';
+
+  @override
+  String get systemLanguage => 'फ़ोन की भाषा';
+
+  @override
+  String get storage => 'स्टोरेज';
+
+  @override
+  String get storageProxies => 'वीडियो प्रीव्यू';
+
+  @override
+  String get storageThumbnails => 'थंबनेल';
+
+  @override
+  String get storageAudio => 'डिकोड किया गया ऑडियो';
+
+  @override
+  String get storageExports => 'पूरे हुए एक्सपोर्ट';
+
+  @override
+  String get storageIncoming => 'मिली हुई फ़ाइलें';
+
+  @override
+  String get storageNote => 'ज़रूरत पड़ने पर ये सब फिर से बन जाते हैं।';
+
+  @override
+  String get clear => 'साफ़ करें';
+
+  @override
+  String get diagnostics => 'डायग्नोस्टिक्स';
+
+  @override
+  String get shareDiagnostics => 'डायग्नोस्टिक्स शेयर करें';
+
+  @override
+  String get diagnosticsNote =>
+      'आप शेयर न करें तो कुछ भी आपके फ़ोन से बाहर नहीं जाता।';
+
+  @override
+  String get about => 'जानकारी';
+
+  @override
+  String get licenses => 'ओपन-सोर्स लाइसेंस';
+}

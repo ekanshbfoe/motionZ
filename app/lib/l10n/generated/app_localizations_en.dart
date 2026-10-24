@@ -1,0 +1,295 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for English (`en`).
+class AppLocalizationsEn extends AppLocalizations {
+  AppLocalizationsEn([String locale = 'en']) : super(locale);
+
+  @override
+  String get appTitle => 'motionZ';
+
+  @override
+  String get newProject => 'New project';
+
+  @override
+  String get importPackage => 'Import a project package';
+
+  @override
+  String get startFromTemplate => 'Start from a template';
+
+  @override
+  String get noProjects => 'No projects yet';
+
+  @override
+  String get noProjectsHint => 'Tap “New project” to start.';
+
+  @override
+  String get duplicate => 'Duplicate';
+
+  @override
+  String get sharePackage => 'Share as package';
+
+  @override
+  String get delete => 'Delete';
+
+  @override
+  String deleteTitle(String title) {
+    return 'Delete “$title”?';
+  }
+
+  @override
+  String get cannotUndo => 'This cannot be undone.';
+
+  @override
+  String get cancel => 'Cancel';
+
+  @override
+  String get notAPackage => 'That file is not a motionZ package';
+
+  @override
+  String packageFailed(String error) {
+    return 'Could not package the project: $error';
+  }
+
+  @override
+  String get settings => 'Settings';
+
+  @override
+  String get export => 'Export';
+
+  @override
+  String get kindVideo => 'Video';
+
+  @override
+  String get kindGif => 'GIF';
+
+  @override
+  String get kindWebp => 'WebP';
+
+  @override
+  String get kindImage => 'Image';
+
+  @override
+  String get kindFrames => 'PNG frames';
+
+  @override
+  String get kindAudio => 'Audio';
+
+  @override
+  String get format => 'Format';
+
+  @override
+  String get codec => 'Codec';
+
+  @override
+  String get quality => 'Quality';
+
+  @override
+  String get qualityStandard => 'Standard';
+
+  @override
+  String get qualityHigh => 'High';
+
+  @override
+  String get qualityMaster => 'Master';
+
+  @override
+  String get tenBit => '10-bit (smoother gradients)';
+
+  @override
+  String get colours => 'Colours';
+
+  @override
+  String get gifGlobal => 'One palette for all frames (smaller)';
+
+  @override
+  String get gifDither => 'Dither (smoother gradients)';
+
+  @override
+  String get loopForever => 'Loop forever';
+
+  @override
+  String get imageAtPlayhead => 'Image at the playhead';
+
+  @override
+  String get audioFormat => 'Audio format';
+
+  @override
+  String get audioAac => 'AAC (small)';
+
+  @override
+  String get audioFlac => 'FLAC (lossless)';
+
+  @override
+  String get size => 'Size';
+
+  @override
+  String projectSize(int width, int height) {
+    return 'Project ($width×$height)';
+  }
+
+  @override
+  String get frameRate => 'Frame rate';
+
+  @override
+  String projectRate(String fps) {
+    return 'Project ($fps)';
+  }
+
+  @override
+  String get transparentBackground => 'Transparent background';
+
+  @override
+  String get cannotExport => 'This combination cannot be exported.';
+
+  @override
+  String estimate(String size, String time) {
+    return 'About $size · about $time';
+  }
+
+  @override
+  String get starting => 'Starting…';
+
+  @override
+  String frameOf(int done, int total) {
+    return 'Frame $done of $total';
+  }
+
+  @override
+  String get exported => 'Exported';
+
+  @override
+  String exportedSummary(String size, String time) {
+    return 'Exported · $size in $time';
+  }
+
+  @override
+  String alreadyExported(String size) {
+    return 'Already exported · $size';
+  }
+
+  @override
+  String get saveToDevice => 'Save to device';
+
+  @override
+  String get saved => 'Saved';
+
+  @override
+  String get savedToDevice => 'Saved to your device';
+
+  @override
+  String couldNotSave(String error) {
+    return 'Could not save: $error';
+  }
+
+  @override
+  String get share => 'Share';
+
+  @override
+  String get exportAnother => 'Export another';
+
+  @override
+  String get exportFailed => 'The export failed';
+
+  @override
+  String get backToOptions => 'Back to options';
+
+  @override
+  String get interrupted => 'An export was interrupted';
+
+  @override
+  String get interruptedHint => 'Pick up where it stopped';
+
+  @override
+  String get resume => 'Resume';
+
+  @override
+  String exportingTitle(String title) {
+    return 'Exporting $title';
+  }
+
+  @override
+  String exportedNotice(String title) {
+    return '$title exported';
+  }
+
+  @override
+  String get previewQuality => 'Preview quality';
+
+  @override
+  String get previewAuto => 'Automatic';
+
+  @override
+  String get previewAutoHint => 'Chosen for this phone';
+
+  @override
+  String get previewSmooth => 'Smooth';
+
+  @override
+  String get previewSmoothHint => 'Lighter preview, steady playback';
+
+  @override
+  String get previewBalanced => 'Balanced';
+
+  @override
+  String get previewBalancedHint => 'A middle ground';
+
+  @override
+  String get previewSharp => 'Sharp';
+
+  @override
+  String get previewSharpHint => 'Full detail, may stutter';
+
+  @override
+  String get previewNote => 'Exports always use full quality.';
+
+  @override
+  String get language => 'Language';
+
+  @override
+  String get systemLanguage => 'Phone\'s language';
+
+  @override
+  String get storage => 'Storage';
+
+  @override
+  String get storageProxies => 'Video previews';
+
+  @override
+  String get storageThumbnails => 'Thumbnails';
+
+  @override
+  String get storageAudio => 'Decoded audio';
+
+  @override
+  String get storageExports => 'Finished exports';
+
+  @override
+  String get storageIncoming => 'Received files';
+
+  @override
+  String get storageNote => 'All of these are rebuilt when needed.';
+
+  @override
+  String get clear => 'Clear';
+
+  @override
+  String get diagnostics => 'Diagnostics';
+
+  @override
+  String get shareDiagnostics => 'Share diagnostics';
+
+  @override
+  String get diagnosticsNote =>
+      'Nothing leaves your phone unless you share it.';
+
+  @override
+  String get about => 'About';
+
+  @override
+  String get licenses => 'Open-source licences';
+}

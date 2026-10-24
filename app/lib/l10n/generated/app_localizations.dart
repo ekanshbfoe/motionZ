@@ -1,0 +1,683 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:intl/intl.dart' as intl;
+
+import 'app_localizations_de.dart';
+import 'app_localizations_en.dart';
+import 'app_localizations_es.dart';
+import 'app_localizations_fr.dart';
+import 'app_localizations_hi.dart';
+import 'app_localizations_id.dart';
+import 'app_localizations_pt.dart';
+
+// ignore_for_file: type=lint
+
+/// Callers can lookup localized strings with an instance of AppLocalizations
+/// returned by `AppLocalizations.of(context)`.
+///
+/// Applications need to include `AppLocalizations.delegate()` in their app's
+/// `localizationDelegates` list, and the locales they support in the app's
+/// `supportedLocales` list. For example:
+///
+/// ```dart
+/// import 'generated/app_localizations.dart';
+///
+/// return MaterialApp(
+///   localizationsDelegates: AppLocalizations.localizationsDelegates,
+///   supportedLocales: AppLocalizations.supportedLocales,
+///   home: MyApplicationHome(),
+/// );
+/// ```
+///
+/// ## Update pubspec.yaml
+///
+/// Please make sure to update your pubspec.yaml to include the following
+/// packages:
+///
+/// ```yaml
+/// dependencies:
+///   # Internationalization support.
+///   flutter_localizations:
+///     sdk: flutter
+///   intl: any # Use the pinned version from flutter_localizations
+///
+///   # Rest of dependencies
+/// ```
+///
+/// ## iOS Applications
+///
+/// iOS applications define key application metadata, including supported
+/// locales, in an Info.plist file that is built into the application bundle.
+/// To configure the locales supported by your app, you’ll need to edit this
+/// file.
+///
+/// First, open your project’s ios/Runner.xcworkspace Xcode workspace file.
+/// Then, in the Project Navigator, open the Info.plist file under the Runner
+/// project’s Runner folder.
+///
+/// Next, select the Information Property List item, select Add Item from the
+/// Editor menu, then select Localizations from the pop-up menu.
+///
+/// Select and expand the newly-created Localizations item then, for each
+/// locale your application supports, add a new item and select the locale
+/// you wish to add from the pop-up menu in the Value field. This list should
+/// be consistent with the languages listed in the AppLocalizations.supportedLocales
+/// property.
+abstract class AppLocalizations {
+  AppLocalizations(String locale)
+    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+
+  final String localeName;
+
+  static AppLocalizations? of(BuildContext context) {
+    return Localizations.of<AppLocalizations>(context, AppLocalizations);
+  }
+
+  static const LocalizationsDelegate<AppLocalizations> delegate =
+      _AppLocalizationsDelegate();
+
+  /// A list of this localizations delegate along with the default localizations
+  /// delegates.
+  ///
+  /// Returns a list of localizations delegates containing this delegate along with
+  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
+  /// and GlobalWidgetsLocalizations.delegate.
+  ///
+  /// Additional delegates can be added by appending to this list in
+  /// MaterialApp. This list does not have to be used at all if a custom list
+  /// of delegates is preferred or required.
+  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
+      <LocalizationsDelegate<dynamic>>[
+        delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+      ];
+
+  /// A list of this localizations delegate's supported locales.
+  static const List<Locale> supportedLocales = <Locale>[
+    Locale('de'),
+    Locale('en'),
+    Locale('es'),
+    Locale('fr'),
+    Locale('hi'),
+    Locale('id'),
+    Locale('pt'),
+  ];
+
+  /// No description provided for @appTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'motionZ'**
+  String get appTitle;
+
+  /// No description provided for @newProject.
+  ///
+  /// In en, this message translates to:
+  /// **'New project'**
+  String get newProject;
+
+  /// No description provided for @importPackage.
+  ///
+  /// In en, this message translates to:
+  /// **'Import a project package'**
+  String get importPackage;
+
+  /// No description provided for @startFromTemplate.
+  ///
+  /// In en, this message translates to:
+  /// **'Start from a template'**
+  String get startFromTemplate;
+
+  /// No description provided for @noProjects.
+  ///
+  /// In en, this message translates to:
+  /// **'No projects yet'**
+  String get noProjects;
+
+  /// No description provided for @noProjectsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap “New project” to start.'**
+  String get noProjectsHint;
+
+  /// No description provided for @duplicate.
+  ///
+  /// In en, this message translates to:
+  /// **'Duplicate'**
+  String get duplicate;
+
+  /// No description provided for @sharePackage.
+  ///
+  /// In en, this message translates to:
+  /// **'Share as package'**
+  String get sharePackage;
+
+  /// No description provided for @delete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get delete;
+
+  /// No description provided for @deleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete “{title}”?'**
+  String deleteTitle(String title);
+
+  /// No description provided for @cannotUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'This cannot be undone.'**
+  String get cannotUndo;
+
+  /// No description provided for @cancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get cancel;
+
+  /// No description provided for @notAPackage.
+  ///
+  /// In en, this message translates to:
+  /// **'That file is not a motionZ package'**
+  String get notAPackage;
+
+  /// No description provided for @packageFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not package the project: {error}'**
+  String packageFailed(String error);
+
+  /// No description provided for @settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get settings;
+
+  /// No description provided for @export.
+  ///
+  /// In en, this message translates to:
+  /// **'Export'**
+  String get export;
+
+  /// No description provided for @kindVideo.
+  ///
+  /// In en, this message translates to:
+  /// **'Video'**
+  String get kindVideo;
+
+  /// No description provided for @kindGif.
+  ///
+  /// In en, this message translates to:
+  /// **'GIF'**
+  String get kindGif;
+
+  /// No description provided for @kindWebp.
+  ///
+  /// In en, this message translates to:
+  /// **'WebP'**
+  String get kindWebp;
+
+  /// No description provided for @kindImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Image'**
+  String get kindImage;
+
+  /// No description provided for @kindFrames.
+  ///
+  /// In en, this message translates to:
+  /// **'PNG frames'**
+  String get kindFrames;
+
+  /// No description provided for @kindAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio'**
+  String get kindAudio;
+
+  /// No description provided for @format.
+  ///
+  /// In en, this message translates to:
+  /// **'Format'**
+  String get format;
+
+  /// No description provided for @codec.
+  ///
+  /// In en, this message translates to:
+  /// **'Codec'**
+  String get codec;
+
+  /// No description provided for @quality.
+  ///
+  /// In en, this message translates to:
+  /// **'Quality'**
+  String get quality;
+
+  /// No description provided for @qualityStandard.
+  ///
+  /// In en, this message translates to:
+  /// **'Standard'**
+  String get qualityStandard;
+
+  /// No description provided for @qualityHigh.
+  ///
+  /// In en, this message translates to:
+  /// **'High'**
+  String get qualityHigh;
+
+  /// No description provided for @qualityMaster.
+  ///
+  /// In en, this message translates to:
+  /// **'Master'**
+  String get qualityMaster;
+
+  /// No description provided for @tenBit.
+  ///
+  /// In en, this message translates to:
+  /// **'10-bit (smoother gradients)'**
+  String get tenBit;
+
+  /// No description provided for @colours.
+  ///
+  /// In en, this message translates to:
+  /// **'Colours'**
+  String get colours;
+
+  /// No description provided for @gifGlobal.
+  ///
+  /// In en, this message translates to:
+  /// **'One palette for all frames (smaller)'**
+  String get gifGlobal;
+
+  /// No description provided for @gifDither.
+  ///
+  /// In en, this message translates to:
+  /// **'Dither (smoother gradients)'**
+  String get gifDither;
+
+  /// No description provided for @loopForever.
+  ///
+  /// In en, this message translates to:
+  /// **'Loop forever'**
+  String get loopForever;
+
+  /// No description provided for @imageAtPlayhead.
+  ///
+  /// In en, this message translates to:
+  /// **'Image at the playhead'**
+  String get imageAtPlayhead;
+
+  /// No description provided for @audioFormat.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio format'**
+  String get audioFormat;
+
+  /// No description provided for @audioAac.
+  ///
+  /// In en, this message translates to:
+  /// **'AAC (small)'**
+  String get audioAac;
+
+  /// No description provided for @audioFlac.
+  ///
+  /// In en, this message translates to:
+  /// **'FLAC (lossless)'**
+  String get audioFlac;
+
+  /// No description provided for @size.
+  ///
+  /// In en, this message translates to:
+  /// **'Size'**
+  String get size;
+
+  /// No description provided for @projectSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Project ({width}×{height})'**
+  String projectSize(int width, int height);
+
+  /// No description provided for @frameRate.
+  ///
+  /// In en, this message translates to:
+  /// **'Frame rate'**
+  String get frameRate;
+
+  /// No description provided for @projectRate.
+  ///
+  /// In en, this message translates to:
+  /// **'Project ({fps})'**
+  String projectRate(String fps);
+
+  /// No description provided for @transparentBackground.
+  ///
+  /// In en, this message translates to:
+  /// **'Transparent background'**
+  String get transparentBackground;
+
+  /// No description provided for @cannotExport.
+  ///
+  /// In en, this message translates to:
+  /// **'This combination cannot be exported.'**
+  String get cannotExport;
+
+  /// No description provided for @estimate.
+  ///
+  /// In en, this message translates to:
+  /// **'About {size} · about {time}'**
+  String estimate(String size, String time);
+
+  /// No description provided for @starting.
+  ///
+  /// In en, this message translates to:
+  /// **'Starting…'**
+  String get starting;
+
+  /// No description provided for @frameOf.
+  ///
+  /// In en, this message translates to:
+  /// **'Frame {done} of {total}'**
+  String frameOf(int done, int total);
+
+  /// No description provided for @exported.
+  ///
+  /// In en, this message translates to:
+  /// **'Exported'**
+  String get exported;
+
+  /// No description provided for @exportedSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Exported · {size} in {time}'**
+  String exportedSummary(String size, String time);
+
+  /// No description provided for @alreadyExported.
+  ///
+  /// In en, this message translates to:
+  /// **'Already exported · {size}'**
+  String alreadyExported(String size);
+
+  /// No description provided for @saveToDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Save to device'**
+  String get saveToDevice;
+
+  /// No description provided for @saved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved'**
+  String get saved;
+
+  /// No description provided for @savedToDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved to your device'**
+  String get savedToDevice;
+
+  /// No description provided for @couldNotSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save: {error}'**
+  String couldNotSave(String error);
+
+  /// No description provided for @share.
+  ///
+  /// In en, this message translates to:
+  /// **'Share'**
+  String get share;
+
+  /// No description provided for @exportAnother.
+  ///
+  /// In en, this message translates to:
+  /// **'Export another'**
+  String get exportAnother;
+
+  /// No description provided for @exportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The export failed'**
+  String get exportFailed;
+
+  /// No description provided for @backToOptions.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to options'**
+  String get backToOptions;
+
+  /// No description provided for @interrupted.
+  ///
+  /// In en, this message translates to:
+  /// **'An export was interrupted'**
+  String get interrupted;
+
+  /// No description provided for @interruptedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick up where it stopped'**
+  String get interruptedHint;
+
+  /// No description provided for @resume.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume'**
+  String get resume;
+
+  /// No description provided for @exportingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Exporting {title}'**
+  String exportingTitle(String title);
+
+  /// No description provided for @exportedNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'{title} exported'**
+  String exportedNotice(String title);
+
+  /// No description provided for @previewQuality.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview quality'**
+  String get previewQuality;
+
+  /// No description provided for @previewAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic'**
+  String get previewAuto;
+
+  /// No description provided for @previewAutoHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Chosen for this phone'**
+  String get previewAutoHint;
+
+  /// No description provided for @previewSmooth.
+  ///
+  /// In en, this message translates to:
+  /// **'Smooth'**
+  String get previewSmooth;
+
+  /// No description provided for @previewSmoothHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Lighter preview, steady playback'**
+  String get previewSmoothHint;
+
+  /// No description provided for @previewBalanced.
+  ///
+  /// In en, this message translates to:
+  /// **'Balanced'**
+  String get previewBalanced;
+
+  /// No description provided for @previewBalancedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A middle ground'**
+  String get previewBalancedHint;
+
+  /// No description provided for @previewSharp.
+  ///
+  /// In en, this message translates to:
+  /// **'Sharp'**
+  String get previewSharp;
+
+  /// No description provided for @previewSharpHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Full detail, may stutter'**
+  String get previewSharpHint;
+
+  /// No description provided for @previewNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Exports always use full quality.'**
+  String get previewNote;
+
+  /// No description provided for @language.
+  ///
+  /// In en, this message translates to:
+  /// **'Language'**
+  String get language;
+
+  /// No description provided for @systemLanguage.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone\'s language'**
+  String get systemLanguage;
+
+  /// No description provided for @storage.
+  ///
+  /// In en, this message translates to:
+  /// **'Storage'**
+  String get storage;
+
+  /// No description provided for @storageProxies.
+  ///
+  /// In en, this message translates to:
+  /// **'Video previews'**
+  String get storageProxies;
+
+  /// No description provided for @storageThumbnails.
+  ///
+  /// In en, this message translates to:
+  /// **'Thumbnails'**
+  String get storageThumbnails;
+
+  /// No description provided for @storageAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Decoded audio'**
+  String get storageAudio;
+
+  /// No description provided for @storageExports.
+  ///
+  /// In en, this message translates to:
+  /// **'Finished exports'**
+  String get storageExports;
+
+  /// No description provided for @storageIncoming.
+  ///
+  /// In en, this message translates to:
+  /// **'Received files'**
+  String get storageIncoming;
+
+  /// No description provided for @storageNote.
+  ///
+  /// In en, this message translates to:
+  /// **'All of these are rebuilt when needed.'**
+  String get storageNote;
+
+  /// No description provided for @clear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get clear;
+
+  /// No description provided for @diagnostics.
+  ///
+  /// In en, this message translates to:
+  /// **'Diagnostics'**
+  String get diagnostics;
+
+  /// No description provided for @shareDiagnostics.
+  ///
+  /// In en, this message translates to:
+  /// **'Share diagnostics'**
+  String get shareDiagnostics;
+
+  /// No description provided for @diagnosticsNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing leaves your phone unless you share it.'**
+  String get diagnosticsNote;
+
+  /// No description provided for @about.
+  ///
+  /// In en, this message translates to:
+  /// **'About'**
+  String get about;
+
+  /// No description provided for @licenses.
+  ///
+  /// In en, this message translates to:
+  /// **'Open-source licences'**
+  String get licenses;
+}
+
+class _AppLocalizationsDelegate
+    extends LocalizationsDelegate<AppLocalizations> {
+  const _AppLocalizationsDelegate();
+
+  @override
+  Future<AppLocalizations> load(Locale locale) {
+    return SynchronousFuture<AppLocalizations>(lookupAppLocalizations(locale));
+  }
+
+  @override
+  bool isSupported(Locale locale) => <String>[
+    'de',
+    'en',
+    'es',
+    'fr',
+    'hi',
+    'id',
+    'pt',
+  ].contains(locale.languageCode);
+
+  @override
+  bool shouldReload(_AppLocalizationsDelegate old) => false;
+}
+
+AppLocalizations lookupAppLocalizations(Locale locale) {
+  // Lookup logic when only language code is specified.
+  switch (locale.languageCode) {
+    case 'de':
+      return AppLocalizationsDe();
+    case 'en':
+      return AppLocalizationsEn();
+    case 'es':
+      return AppLocalizationsEs();
+    case 'fr':
+      return AppLocalizationsFr();
+    case 'hi':
+      return AppLocalizationsHi();
+    case 'id':
+      return AppLocalizationsId();
+    case 'pt':
+      return AppLocalizationsPt();
+  }
+
+  throw FlutterError(
+    'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
+    'an issue with the localizations generation tool. Please file an issue '
+    'on GitHub with a reproducible sample app and the gen-l10n configuration '
+    'that was used.',
+  );
+}

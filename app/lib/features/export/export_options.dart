@@ -3,15 +3,6 @@ import '../../data/export/export_platform.dart';
 /// What the user exports, in the export screen's terms.
 enum ExportKind { video, gif, webp, image, frames, audio }
 
-const kindLabels = {
-  ExportKind.video: 'Video',
-  ExportKind.gif: 'GIF',
-  ExportKind.webp: 'WebP',
-  ExportKind.image: 'Image',
-  ExportKind.frames: 'PNG frames',
-  ExportKind.audio: 'Audio',
-};
-
 const containerLabels = {
   'mp4': 'MP4',
   'mov': 'MOV',
@@ -40,8 +31,6 @@ const containerCodecs = {
   'mkv': ['avc', 'hevc', 'vp9', 'av1'],
   'webm': ['vp9', 'av1'],
 };
-
-final qualityLabels = {1.0: 'Standard', 1.6: 'High', 3.0: 'Master'};
 
 /// Short sides offered for sizing (0 = the project's own size).
 const shortSides = [0, 480, 720, 1080, 1440, 2160];

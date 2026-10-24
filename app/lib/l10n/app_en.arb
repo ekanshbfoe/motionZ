@@ -1,0 +1,179 @@
+{
+  "@@locale": "en",
+  "appTitle": "motionZ",
+  "newProject": "New project",
+  "importPackage": "Import a project package",
+  "startFromTemplate": "Start from a template",
+  "noProjects": "No projects yet",
+  "noProjectsHint": "Tap “New project” to start.",
+  "duplicate": "Duplicate",
+  "sharePackage": "Share as package",
+  "delete": "Delete",
+  "deleteTitle": "Delete “{title}”?",
+  "@deleteTitle": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "cannotUndo": "This cannot be undone.",
+  "cancel": "Cancel",
+  "notAPackage": "That file is not a motionZ package",
+  "packageFailed": "Could not package the project: {error}",
+  "@packageFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "settings": "Settings",
+  "export": "Export",
+  "kindVideo": "Video",
+  "kindGif": "GIF",
+  "kindWebp": "WebP",
+  "kindImage": "Image",
+  "kindFrames": "PNG frames",
+  "kindAudio": "Audio",
+  "format": "Format",
+  "codec": "Codec",
+  "quality": "Quality",
+  "qualityStandard": "Standard",
+  "qualityHigh": "High",
+  "qualityMaster": "Master",
+  "tenBit": "10-bit (smoother gradients)",
+  "colours": "Colours",
+  "gifGlobal": "One palette for all frames (smaller)",
+  "gifDither": "Dither (smoother gradients)",
+  "loopForever": "Loop forever",
+  "imageAtPlayhead": "Image at the playhead",
+  "audioFormat": "Audio format",
+  "audioAac": "AAC (small)",
+  "audioFlac": "FLAC (lossless)",
+  "size": "Size",
+  "projectSize": "Project ({width}×{height})",
+  "@projectSize": {
+    "placeholders": {
+      "width": {
+        "type": "int"
+      },
+      "height": {
+        "type": "int"
+      }
+    }
+  },
+  "frameRate": "Frame rate",
+  "projectRate": "Project ({fps})",
+  "@projectRate": {
+    "placeholders": {
+      "fps": {
+        "type": "String"
+      }
+    }
+  },
+  "transparentBackground": "Transparent background",
+  "cannotExport": "This combination cannot be exported.",
+  "estimate": "About {size} · about {time}",
+  "@estimate": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "starting": "Starting…",
+  "frameOf": "Frame {done} of {total}",
+  "@frameOf": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "exported": "Exported",
+  "exportedSummary": "Exported · {size} in {time}",
+  "@exportedSummary": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "alreadyExported": "Already exported · {size}",
+  "@alreadyExported": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "saveToDevice": "Save to device",
+  "saved": "Saved",
+  "savedToDevice": "Saved to your device",
+  "couldNotSave": "Could not save: {error}",
+  "@couldNotSave": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "share": "Share",
+  "exportAnother": "Export another",
+  "exportFailed": "The export failed",
+  "backToOptions": "Back to options",
+  "interrupted": "An export was interrupted",
+  "interruptedHint": "Pick up where it stopped",
+  "resume": "Resume",
+  "exportingTitle": "Exporting {title}",
+  "@exportingTitle": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "exportedNotice": "{title} exported",
+  "@exportedNotice": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "previewQuality": "Preview quality",
+  "previewAuto": "Automatic",
+  "previewAutoHint": "Chosen for this phone",
+  "previewSmooth": "Smooth",
+  "previewSmoothHint": "Lighter preview, steady playback",
+  "previewBalanced": "Balanced",
+  "previewBalancedHint": "A middle ground",
+  "previewSharp": "Sharp",
+  "previewSharpHint": "Full detail, may stutter",
+  "previewNote": "Exports always use full quality.",
+  "language": "Language",
+  "systemLanguage": "Phone's language",
+  "storage": "Storage",
+  "storageProxies": "Video previews",
+  "storageThumbnails": "Thumbnails",
+  "storageAudio": "Decoded audio",
+  "storageExports": "Finished exports",
+  "storageIncoming": "Received files",
+  "storageNote": "All of these are rebuilt when needed.",
+  "clear": "Clear",
+  "diagnostics": "Diagnostics",
+  "shareDiagnostics": "Share diagnostics",
+  "diagnosticsNote": "Nothing leaves your phone unless you share it.",
+  "about": "About",
+  "licenses": "Open-source licences"
+}

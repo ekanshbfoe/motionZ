@@ -10,6 +10,7 @@ import '../../data/fonts/font_manager.dart';
 import '../../data/platform/incoming_files.dart';
 import '../../data/projects/editor_backend.dart';
 import '../../design/tokens.dart';
+import '../../l10n/l10n.dart';
 import '../editor/editor_page.dart';
 import '../editor/playback.dart';
 import 'create_project_sheet.dart';
@@ -68,9 +69,10 @@ class _HomePageState extends State<HomePage> {
     super.dispose();
   }
 
-  void _toast(String text) {
+  void _toast(String Function(AppLocalizations l) text) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(text(context.l10n))));
   }
 
   Future<void> _import(String path) async {
@@ -79,7 +81,7 @@ class _HomePageState extends State<HomePage> {
       await _refresh();
       if (mounted) await _openEditor(id);
     } catch (e) {
-      _toast('That file is not a motionZ package');
+      _toast((l) => l.notAPackage);
     }
   }
 
@@ -116,7 +118,7 @@ class _HomePageState extends State<HomePage> {
         'application/x-motionz',
       );
     } catch (e) {
-      _toast('Could not package the project: $e');
+      _toast((l) => l.packageFailed('$e'));
     }
   }
 
@@ -173,16 +175,16 @@ class _HomePageState extends State<HomePage> {
         final ok = await showDialog<bool>(
           context: context,
           builder: (c) => AlertDialog(
-            title: Text('Delete "${p.title}"?'),
-            content: const Text('This cannot be undone.'),
+            title: Text(c.l10n.deleteTitle(p.title)),
+            content: Text(c.l10n.cannotUndo),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(c, false),
-                child: const Text('Cancel'),
+                child: Text(c.l10n.cancel),
               ),
               FilledButton(
                 onPressed: () => Navigator.pop(c, true),
-                child: const Text('Delete'),
+                child: Text(c.l10n.delete),
               ),
             ],
           ),
@@ -211,7 +213,7 @@ class _HomePageState extends State<HomePage> {
         key: const Key('newProject'),
         onPressed: _create,
         icon: const Icon(Icons.add),
-        label: const Text('New project'),
+        label: Text(context.l10n.newProject),
       ),
       body: _error != null
           ? Center(
@@ -278,7 +280,7 @@ class _Starters extends StatelessWidget {
           MzSpace.s,
         ),
         child: Text(
-          'Start from a template',
+          context.l10n.startFromTemplate,
           style: Theme.of(context).textTheme.labelLarge,
         ),
       ),
@@ -328,21 +330,21 @@ class _Empty extends StatelessWidget {
   const _Empty();
 
   @override
-  Widget build(BuildContext context) => const Center(
+  Widget build(BuildContext context) => Center(
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(
+        const Icon(
           Icons.movie_creation_outlined,
           size: 56,
           color: MzColors.textMuted,
         ),
-        SizedBox(height: MzSpace.m),
-        Text('No projects yet', key: Key('noProjects')),
-        SizedBox(height: MzSpace.xs),
+        const SizedBox(height: MzSpace.m),
+        Text(context.l10n.noProjects, key: const Key('noProjects')),
+        const SizedBox(height: MzSpace.xs),
         Text(
-          'Tap “New project” to start.',
-          style: TextStyle(color: MzColors.textMuted),
+          context.l10n.noProjectsHint,
+          style: const TextStyle(color: MzColors.textMuted),
         ),
       ],
     ),
@@ -421,16 +423,19 @@ class _ProjectCard extends StatelessWidget {
                   ),
                   PopupMenuButton<String>(
                     onSelected: onMenu,
-                    itemBuilder: (_) => const [
+                    itemBuilder: (c) => [
                       PopupMenuItem(
                         value: 'duplicate',
-                        child: Text('Duplicate'),
+                        child: Text(c.l10n.duplicate),
                       ),
                       PopupMenuItem(
                         value: 'package',
-                        child: Text('Share as package'),
+                        child: Text(c.l10n.sharePackage),
                       ),
-                      PopupMenuItem(value: 'delete', child: Text('Delete')),
+                      PopupMenuItem(
+                        value: 'delete',
+                        child: Text(c.l10n.delete),
+                      ),
                     ],
                   ),
                 ],

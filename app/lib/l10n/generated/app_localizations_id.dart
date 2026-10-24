@@ -1,0 +1,295 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for Indonesian (`id`).
+class AppLocalizationsId extends AppLocalizations {
+  AppLocalizationsId([String locale = 'id']) : super(locale);
+
+  @override
+  String get appTitle => 'motionZ';
+
+  @override
+  String get newProject => 'Proyek baru';
+
+  @override
+  String get importPackage => 'Impor paket proyek';
+
+  @override
+  String get startFromTemplate => 'Mulai dari templat';
+
+  @override
+  String get noProjects => 'Belum ada proyek';
+
+  @override
+  String get noProjectsHint => 'Ketuk “Proyek baru” untuk memulai.';
+
+  @override
+  String get duplicate => 'Duplikat';
+
+  @override
+  String get sharePackage => 'Bagikan sebagai paket';
+
+  @override
+  String get delete => 'Hapus';
+
+  @override
+  String deleteTitle(String title) {
+    return 'Hapus “$title”?';
+  }
+
+  @override
+  String get cannotUndo => 'Tindakan ini tidak dapat dibatalkan.';
+
+  @override
+  String get cancel => 'Batal';
+
+  @override
+  String get notAPackage => 'File itu bukan paket motionZ';
+
+  @override
+  String packageFailed(String error) {
+    return 'Proyek tidak dapat dikemas: $error';
+  }
+
+  @override
+  String get settings => 'Setelan';
+
+  @override
+  String get export => 'Ekspor';
+
+  @override
+  String get kindVideo => 'Video';
+
+  @override
+  String get kindGif => 'GIF';
+
+  @override
+  String get kindWebp => 'WebP';
+
+  @override
+  String get kindImage => 'Gambar';
+
+  @override
+  String get kindFrames => 'Bingkai PNG';
+
+  @override
+  String get kindAudio => 'Audio';
+
+  @override
+  String get format => 'Format';
+
+  @override
+  String get codec => 'Codec';
+
+  @override
+  String get quality => 'Kualitas';
+
+  @override
+  String get qualityStandard => 'Standar';
+
+  @override
+  String get qualityHigh => 'Tinggi';
+
+  @override
+  String get qualityMaster => 'Master';
+
+  @override
+  String get tenBit => '10-bit (gradasi lebih halus)';
+
+  @override
+  String get colours => 'Warna';
+
+  @override
+  String get gifGlobal => 'Satu palet untuk semua bingkai (lebih kecil)';
+
+  @override
+  String get gifDither => 'Dithering (gradasi lebih halus)';
+
+  @override
+  String get loopForever => 'Ulangi terus';
+
+  @override
+  String get imageAtPlayhead => 'Gambar di posisi putar';
+
+  @override
+  String get audioFormat => 'Format audio';
+
+  @override
+  String get audioAac => 'AAC (kecil)';
+
+  @override
+  String get audioFlac => 'FLAC (lossless)';
+
+  @override
+  String get size => 'Ukuran';
+
+  @override
+  String projectSize(int width, int height) {
+    return 'Proyek ($width×$height)';
+  }
+
+  @override
+  String get frameRate => 'Kecepatan bingkai';
+
+  @override
+  String projectRate(String fps) {
+    return 'Proyek ($fps)';
+  }
+
+  @override
+  String get transparentBackground => 'Latar transparan';
+
+  @override
+  String get cannotExport => 'Kombinasi ini tidak dapat diekspor.';
+
+  @override
+  String estimate(String size, String time) {
+    return 'Sekitar $size · sekitar $time';
+  }
+
+  @override
+  String get starting => 'Memulai…';
+
+  @override
+  String frameOf(int done, int total) {
+    return 'Bingkai $done dari $total';
+  }
+
+  @override
+  String get exported => 'Diekspor';
+
+  @override
+  String exportedSummary(String size, String time) {
+    return 'Diekspor · $size dalam $time';
+  }
+
+  @override
+  String alreadyExported(String size) {
+    return 'Sudah diekspor · $size';
+  }
+
+  @override
+  String get saveToDevice => 'Simpan ke perangkat';
+
+  @override
+  String get saved => 'Tersimpan';
+
+  @override
+  String get savedToDevice => 'Tersimpan di perangkat Anda';
+
+  @override
+  String couldNotSave(String error) {
+    return 'Gagal menyimpan: $error';
+  }
+
+  @override
+  String get share => 'Bagikan';
+
+  @override
+  String get exportAnother => 'Ekspor lagi';
+
+  @override
+  String get exportFailed => 'Ekspor gagal';
+
+  @override
+  String get backToOptions => 'Kembali ke opsi';
+
+  @override
+  String get interrupted => 'Sebuah ekspor terhenti';
+
+  @override
+  String get interruptedHint => 'Lanjutkan dari bagian terakhir';
+
+  @override
+  String get resume => 'Lanjutkan';
+
+  @override
+  String exportingTitle(String title) {
+    return 'Mengekspor $title';
+  }
+
+  @override
+  String exportedNotice(String title) {
+    return '$title diekspor';
+  }
+
+  @override
+  String get previewQuality => 'Kualitas pratinjau';
+
+  @override
+  String get previewAuto => 'Otomatis';
+
+  @override
+  String get previewAutoHint => 'Dipilih untuk ponsel ini';
+
+  @override
+  String get previewSmooth => 'Lancar';
+
+  @override
+  String get previewSmoothHint => 'Pratinjau lebih ringan, pemutaran stabil';
+
+  @override
+  String get previewBalanced => 'Seimbang';
+
+  @override
+  String get previewBalancedHint => 'Jalan tengah';
+
+  @override
+  String get previewSharp => 'Tajam';
+
+  @override
+  String get previewSharpHint => 'Detail penuh, mungkin tersendat';
+
+  @override
+  String get previewNote => 'Ekspor selalu memakai kualitas penuh.';
+
+  @override
+  String get language => 'Bahasa';
+
+  @override
+  String get systemLanguage => 'Bahasa ponsel';
+
+  @override
+  String get storage => 'Penyimpanan';
+
+  @override
+  String get storageProxies => 'Pratinjau video';
+
+  @override
+  String get storageThumbnails => 'Gambar mini';
+
+  @override
+  String get storageAudio => 'Audio terdekode';
+
+  @override
+  String get storageExports => 'Ekspor selesai';
+
+  @override
+  String get storageIncoming => 'File yang diterima';
+
+  @override
+  String get storageNote => 'Semua ini dibuat ulang saat diperlukan.';
+
+  @override
+  String get clear => 'Hapus';
+
+  @override
+  String get diagnostics => 'Diagnostik';
+
+  @override
+  String get shareDiagnostics => 'Bagikan diagnostik';
+
+  @override
+  String get diagnosticsNote =>
+      'Tidak ada yang keluar dari ponsel Anda kecuali Anda membagikannya.';
+
+  @override
+  String get about => 'Tentang';
+
+  @override
+  String get licenses => 'Lisensi sumber terbuka';
+}
