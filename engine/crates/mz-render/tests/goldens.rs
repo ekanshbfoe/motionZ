@@ -1004,14 +1004,14 @@ fn every_library_shape() {
         .collect();
     let img = render_doc(&mut r, &doc, (640, 640));
     // Every cell has some shape pixels.
-    for i in 0..lib.len() {
+    for (i, def) in lib.iter().enumerate() {
         let (cx, cy) = (80 + (i % 4) as u32 * 160, 80 + (i / 4) as u32 * 160);
         let lit = (cx - 60..cx + 60)
             .step_by(4)
             .flat_map(|x| (cy - 60..cy + 60).step_by(4).map(move |y| (x, y)))
             .filter(|&(x, y)| img.get(x, y)[1] > 60)
             .count();
-        assert!(lit > 20, "{} renders nothing", lib[i].id);
+        assert!(lit > 20, "{} renders nothing", def.id);
     }
     assert_golden(
         Path::new(env!("CARGO_MANIFEST_DIR")),
