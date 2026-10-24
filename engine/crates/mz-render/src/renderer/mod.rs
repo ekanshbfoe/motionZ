@@ -89,6 +89,8 @@ pub struct Renderer {
     /// Multisampling for the composite (0 = off). Export keeps the default; preview follows the device policy.
     msaa_samples: u32,
     msaa: Option<MsaaTarget>,
+    /// Fixed-size group images from the last frames, by element id (see [`GroupImage`]).
+    groups: HashMap<Id, GroupImage>,
     /// Fonts available to text layers (the bundled font plus any the app registers).
     pub fonts: mz_text::FontStore,
     /// Effect detail, 0..1: 1 in export; the preview follows the device policy. Effects may only
@@ -114,6 +116,7 @@ impl Renderer {
             luts: HashMap::new(),
             msaa_samples: 4,
             msaa: None,
+            groups: HashMap::new(),
             fonts: mz_text::FontStore::with_bundled(),
             effect_lod: 1.0,
         }
@@ -195,6 +198,21 @@ impl Renderer {
         // Forget tessellated drawings of elements no longer in the scene (or its groups).
         if !self.drawings.is_empty() {
             self.drawings.retain(|id, _| scene.find_deep(*id).is_some());
+        }
+        // Keep only group images this frame drew.
+        let stale: Vec<Id> = self
+            .groups
+            .iter()
+            .filter(|(_, g)| !g.used)
+            .map(|(id, _)| *id)
+            .collect();
+        for id in stale {
+            if let Some(g) = self.groups.remove(&id) {
+                self.gpu.release_target(g.image);
+            }
+        }
+        for g in self.groups.values_mut() {
+            g.used = false;
         }
         self.gpu.end_frame();
         Ok(stats)

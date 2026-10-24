@@ -1759,3 +1759,74 @@ fn camera_perspective_fog_and_focus() {
         Tolerance::EXACT_ISH,
     );
 }
+
+#[test]
+fn fixed_groups_reuse_their_image_until_the_scene_or_time_changes() {
+    use mz_gpu::Format;
+    use mz_model::content::{GroupContent, Precompose, Retime};
+    let ctx = EglContext::new(Target::Headless).unwrap();
+    let gpu = unsafe { Gpu::new(|n| ctx.get_proc_address(n)) }.unwrap();
+    let mut r = Renderer::new(gpu);
+    let mut inner = Scene::new(100, 100, FrameRate::FPS_30, 2000);
+    inner.elements = (0..5)
+        .map(|i| {
+            Arc::new(shape(
+                "dot",
+                Geometry::Ellipse {
+                    size: Track::fixed(Vec2::new(20.0, 20.0)),
+                },
+                (10.0 + i as f32 * 20.0, 50.0),
+                Color::WHITE,
+            ))
+        })
+        .collect();
+    let group = |scene: Scene| {
+        let mut e = Element::new(
+            "g",
+            Lifespan::new(0, 2000),
+            Content::Group(GroupContent {
+                scene: Arc::new(scene),
+                precompose: Precompose::Fixed,
+                retime: Retime::default(),
+                timing: ClipTiming::default(),
+                show_background: false,
+            }),
+        );
+        e.transform.position = Track::fixed(Vec3::new(100.0, 100.0, 0.0));
+        e
+    };
+    let mut doc = Document::new("cache", 200, 200, FrameRate::FPS_30, 2000, 0, "test");
+    doc.root.elements = vec![Arc::new(group(inner.clone()))];
+    let target = r.gpu.create_target(200, 200, Format::Rgba8).unwrap();
+    let frame = |r: &mut Renderer, doc: &Document, time: f64| {
+        let req = RenderRequest {
+            document: doc,
+            scene: &doc.root,
+            time,
+            output: (200, 200),
+        };
+        let stats = r.render(&req, Some(&target), &mut Checker).unwrap();
+        (stats.layers_drawn, r.gpu.read_rgba8(&target).unwrap())
+    };
+    let (first, px1) = frame(&mut r, &doc, 500.0);
+    let (again, px2) = frame(&mut r, &doc, 500.0);
+    assert!(
+        again < first,
+        "{again} vs {first}: the group image is reused"
+    );
+    assert_eq!(px1, px2);
+    let (later, _) = frame(&mut r, &doc, 600.0);
+    assert_eq!(later, first, "a new time redraws");
+    // An edit replaces the scene: the dots go red and the image follows.
+    let mut edited = inner;
+    for e in &mut edited.elements {
+        if let Content::Shape(s) = &mut Arc::make_mut(e).content {
+            s.fill = Fill::solid(Color::rgba(1.0, 0.0, 0.0, 1.0));
+        }
+    }
+    doc.root.elements = vec![Arc::new(group(edited))];
+    let (_, px3) = frame(&mut r, &doc, 600.0);
+    let at = (100 * 200 + 100) * 4;
+    assert_eq!(&px3[at..at + 3], &[255, 0, 0]);
+    r.gpu.delete_target(target);
+}

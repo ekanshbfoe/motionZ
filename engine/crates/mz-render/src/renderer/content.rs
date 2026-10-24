@@ -129,19 +129,36 @@ impl Renderer {
                 // The nested scene's canvas is centred on the element origin.
                 let to_scene = m.then_after(Affine2::translate(-w / 2.0, -h / 2.0));
                 if g.precompose == Precompose::Fixed {
-                    // At the nested scene's own resolution, then transformed like an image.
+                    // At the nested scene's own resolution, then transformed like an image. The
+                    // image depends only on the scene and its time, so a paused preview or a
+                    // looping group reuses it; scenes with media are redrawn (frames arrive
+                    // asynchronously).
                     let (pw, ph) = (ns.width.max(1), ns.height.max(1));
-                    let image = self.render_layer(pw, ph, |r, lm| {
-                        r.draw_scene(
-                            &nested,
-                            Affine2::IDENTITY,
-                            1.0,
-                            g.show_background,
-                            lm,
-                            images,
-                            stats,
-                        )
-                    })?;
+                    let key = (
+                        std::sync::Arc::as_ptr(&g.scene) as usize,
+                        (t * 1000.0).round() as i64,
+                        g.show_background,
+                    );
+                    let cacheable = !has_media(ns);
+                    let image = match self.groups.remove(&el.id) {
+                        Some(c) if cacheable && c.key == key => c.image,
+                        old => {
+                            if let Some(c) = old {
+                                self.gpu.release_target(c.image);
+                            }
+                            self.render_layer(pw, ph, |r, lm| {
+                                r.draw_scene(
+                                    &nested,
+                                    Affine2::IDENTITY,
+                                    1.0,
+                                    g.show_background,
+                                    lm,
+                                    images,
+                                    stats,
+                                )
+                            })?
+                        }
+                    };
                     self.bind_main(main);
                     self.gpu.draw_quad(mz_gpu::QuadDraw {
                         texture: &image.texture,
@@ -149,7 +166,18 @@ impl Renderer {
                         tint: [opacity; 4],
                         blend: BlendState::Over,
                     });
-                    self.gpu.release_target(image);
+                    if cacheable {
+                        self.groups.insert(
+                            el.id,
+                            GroupImage {
+                                key,
+                                image,
+                                used: true,
+                            },
+                        );
+                    } else {
+                        self.gpu.release_target(image);
+                    }
                 } else {
                     self.draw_scene(
                         &nested,
@@ -710,6 +738,25 @@ pub(super) fn text_params(t: &TextContent, ctx: EvalCtx) -> mz_text::TextParams 
         letter_spacing: t.style.letter_spacing.sample(ctx),
         line_spacing: t.style.line_spacing.sample(ctx),
     }
+}
+
+/// A fixed-size group's rendered image, reused while its scene (by identity: edits replace
+/// the `Arc`) and time stay the same.
+pub(super) struct GroupImage {
+    pub(super) key: (usize, i64, bool),
+    pub(super) image: RenderTarget,
+    pub(super) used: bool,
+}
+
+/// Whether a scene (or any group in it) shows video or images.
+fn has_media(scene: &Scene) -> bool {
+    scene.elements.iter().any(|e| match &e.content {
+        Content::Media(_) => true,
+        Content::Group(g) => has_media(&g.scene),
+        Content::Shape(s) => matches!(s.fill, Fill::Media { .. }),
+        Content::Text(t) => matches!(t.fill, Fill::Media { .. }),
+        _ => false,
+    })
 }
 
 /// Text with animators, resolved for one draw.
