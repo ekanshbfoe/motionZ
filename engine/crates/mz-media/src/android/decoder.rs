@@ -224,7 +224,7 @@ impl VideoDecoder {
                             }
                         }
                         Decision::Show { show, next } => {
-                            self.pending = next.map(|(p, i)| (p, i));
+                            self.pending = next;
                             break show;
                         }
                     }

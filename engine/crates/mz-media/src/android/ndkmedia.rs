@@ -237,7 +237,7 @@ impl Codec {
         (r >= 0).then_some(r as usize)
     }
 
-    pub fn input_buffer(&self, index: usize) -> &mut [u8] {
+    pub fn input_buffer(&mut self, index: usize) -> &mut [u8] {
         let mut size = 0usize;
         let p = unsafe { sys::AMediaCodec_getInputBuffer(self.raw.as_ptr(), index, &mut size) };
         if p.is_null() {
