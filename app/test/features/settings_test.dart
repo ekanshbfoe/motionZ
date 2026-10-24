@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:motionz/data/settings/app_settings.dart';
 import 'package:motionz/design/theme.dart';
-import 'package:motionz/features/home/home_page.dart';
+import 'package:motionz/features/home/home_tab.dart';
+import 'package:motionz/features/projects/library.dart';
+import 'package:motionz/features/shell/app_shell.dart';
 import 'package:motionz/features/settings/settings_page.dart';
 import 'package:motionz/main.dart';
 
@@ -81,24 +83,24 @@ void main() {
     await tester.pumpWidget(
       MotionZApp(
         settings: settings,
-        home: HomePage(
-          backend: FakeBackend(),
+        home: AppShell(
+          library: ProjectLibrary(backend: FakeBackend()),
           playback: FakePlayback(),
           previewEnabled: false,
+          tabs: {ShellTab.home: (_) => const HomeTab()},
         ),
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('New project'), findsOneWidget);
+    expect(find.text('NEW PROJECT'), findsOneWidget);
     await settings.setLanguage('es');
     await tester.pumpAndSettle();
-    expect(find.text('Nuevo proyecto'), findsOneWidget);
-    expect(find.text('Empezar con una plantilla'), findsOneWidget);
+    expect(find.text('NUEVO PROYECTO'), findsOneWidget);
     await settings.setLanguage('hi');
     await tester.pumpAndSettle();
-    expect(find.text('नया प्रोजेक्ट'), findsOneWidget);
+    expect(find.text('नया प्रोजेक्ट'.toUpperCase()), findsOneWidget);
     await settings.setLanguage(null);
     await tester.pumpAndSettle();
-    expect(find.text('New project'), findsOneWidget);
+    expect(find.text('NEW PROJECT'), findsOneWidget);
   });
 }

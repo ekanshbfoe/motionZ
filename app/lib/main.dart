@@ -21,7 +21,7 @@ import 'data/projects/editor_backend.dart';
 import 'data/settings/app_settings.dart';
 import 'design/theme.dart';
 import 'design/tokens.dart';
-import 'features/home/home_page.dart';
+import 'features/home/home_tab.dart';
 import 'features/projects/library.dart';
 import 'features/settings/settings_page.dart';
 import 'features/shell/app_shell.dart';
@@ -167,11 +167,8 @@ class MotionZApp extends StatelessWidget {
             library: library,
             fonts: fonts,
             tabs: {
-              ShellTab.home: (_) => HomePage(
-                backend: library.backend,
-                fonts: fonts,
-                incoming: MethodChannelIncomingFiles(),
-              ),
+              ShellTab.home: (_) =>
+                  HomeTab(incoming: MethodChannelIncomingFiles()),
               ShellTab.projects: (c) =>
                   ComingSoonTab(title: c.l10n.navProjects),
               ShellTab.templates: (c) =>

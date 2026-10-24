@@ -305,4 +305,63 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get comingSoon => 'Coming in this update';
+
+  @override
+  String get quickStart => 'Quick start';
+
+  @override
+  String get recent => 'Recent';
+
+  @override
+  String get viewAll => 'View all';
+
+  @override
+  String get recentEmpty => 'Your projects show up here';
+
+  @override
+  String get justNow => 'Just now';
+
+  @override
+  String minutesAgo(int n) {
+    return '$n min ago';
+  }
+
+  @override
+  String hoursAgo(int n) {
+    return '${n}h ago';
+  }
+
+  @override
+  String get yesterday => 'Yesterday';
+
+  @override
+  String daysAgo(int n) {
+    return '$n days ago';
+  }
+
+  @override
+  String fps(int n) {
+    return '$n fps';
+  }
+
+  @override
+  String get search => 'Search';
+
+  @override
+  String get importProject => 'Import a project file';
+
+  @override
+  String get rename => 'Rename';
+
+  @override
+  String get open => 'Open';
+
+  @override
+  String get renameTitle => 'Rename project';
+
+  @override
+  String get name => 'Name';
+
+  @override
+  String get save => 'Save';
 }

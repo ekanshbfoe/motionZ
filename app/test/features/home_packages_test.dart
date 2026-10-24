@@ -4,10 +4,12 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:motionz/data/platform/incoming_files.dart';
-import 'package:motionz/design/theme.dart';
-import 'package:motionz/features/home/home_page.dart';
+import 'package:motionz/features/home/home_tab.dart';
+import 'package:motionz/features/projects/library.dart';
+import 'package:motionz/features/shell/app_shell.dart';
 
 import '../support/fake_backend.dart';
+import '../support/shell_host.dart';
 
 class _Incoming implements IncomingFiles {
   final ctrl = StreamController<String>.broadcast();
@@ -33,15 +35,12 @@ void main() {
     final platform = FakeExportPlatform();
     final incoming = _Incoming()..first = launchedWith;
     await tester.pumpWidget(
-      MaterialApp(
-        theme: motionZTheme(),
-        home: HomePage(
+      shellApp(
+        {ShellTab.home: (_) => HomeTab(incoming: incoming)},
+        library: ProjectLibrary(
           backend: backend,
-          playback: FakePlayback(),
-          previewEnabled: false,
           exportPlatform: platform,
           exportsDir: () async => Directory.systemTemp,
-          incoming: incoming,
           pickPackage: () async => picked,
         ),
       ),
@@ -53,6 +52,7 @@ void main() {
   testWidgets('a template starts a new project in the editor', (tester) async {
     final (backend, _, _) = await home(tester);
     expect(find.byKey(const Key('noProjects')), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('starter-story')));
     await tester.tap(find.byKey(const Key('starter-story')));
     await tester.pumpAndSettle();
     expect(backend.calls, contains('createStarter story'));
@@ -91,10 +91,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('That file is not a motionZ package'), findsOneWidget);
 
-      // Share the first project as a package.
-      await tester.tap(find.byType(PopupMenuButton<String>).first);
+      // Share the first project as a package from its card menu.
+      await tester.tap(find.byTooltip('Show menu').first);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Share as package'));
+      await tester.tap(find.byKey(const Key('action-package')));
       await tester.pumpAndSettle();
       expect(backend.packages.values.single, endsWith('Imported.mzp'));
       expect(platform.calls, contains('share application/x-motionz'));

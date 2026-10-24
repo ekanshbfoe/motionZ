@@ -3,9 +3,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:motionz/design/theme.dart';
 import 'package:motionz/features/editor/editor_page.dart';
 import 'package:motionz/features/home/create_project_sheet.dart';
-import 'package:motionz/features/home/home_page.dart';
+import 'package:motionz/features/home/home_tab.dart';
+import 'package:motionz/features/shell/app_shell.dart';
 
 import '../support/fake_backend.dart';
+import '../support/shell_host.dart';
 
 Widget _app(Widget home) => MaterialApp(theme: motionZTheme(), home: home);
 
@@ -16,16 +18,11 @@ void main() {
     addTearDown(tester.view.reset);
     final backend = FakeBackend();
     await tester.pumpWidget(
-      _app(
-        HomePage(
-          backend: backend,
-          playback: FakePlayback(),
-          previewEnabled: false,
-        ),
-      ),
+      shellApp({ShellTab.home: (_) => const HomeTab()}, backend: backend),
     );
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('noProjects')), findsOneWidget);
+    expect(find.text('9:16 · 1080p · 30 fps'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('newProject')));
     await tester.pumpAndSettle();
@@ -39,6 +36,19 @@ void main() {
     expect(backend.calls, contains('create Trailer 1920x1080 30'));
     expect(find.byType(EditorPage), findsOneWidget);
     expect(find.text('Trailer'), findsOneWidget);
+
+    // Back on Home: the slab remembers the format, and Recent lists the project.
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('16:9 · 1080p · 30 fps'), findsOneWidget);
+    expect(find.text('Trailer'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('viewAll')));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Projects'),
+      findsOneWidget,
+      reason: 'the Projects tab is active',
+    );
   });
 
   testWidgets('add, select, edit, undo and delete a layer in the editor', (

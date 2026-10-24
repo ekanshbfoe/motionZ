@@ -179,5 +179,50 @@
   "navHome": "Home",
   "navProjects": "Projects",
   "navTemplates": "Templates",
-  "comingSoon": "Coming in this update"
+  "comingSoon": "Coming in this update",
+  "quickStart": "Quick start",
+  "recent": "Recent",
+  "viewAll": "View all",
+  "recentEmpty": "Your projects show up here",
+  "justNow": "Just now",
+  "minutesAgo": "{n} min ago",
+  "@minutesAgo": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "hoursAgo": "{n}h ago",
+  "@hoursAgo": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "yesterday": "Yesterday",
+  "daysAgo": "{n} days ago",
+  "@daysAgo": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "fps": "{n} fps",
+  "@fps": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "search": "Search",
+  "importProject": "Import a project file",
+  "rename": "Rename",
+  "open": "Open",
+  "renameTitle": "Rename project",
+  "name": "Name",
+  "save": "Save"
 }

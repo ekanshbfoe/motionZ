@@ -1,29 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:motionz/design/theme.dart';
-import 'package:motionz/features/projects/library.dart';
 import 'package:motionz/features/shell/app_shell.dart';
-import 'package:motionz/l10n/generated/app_localizations.dart';
 
-import '../support/fake_backend.dart';
-
-Widget shellApp(Map<ShellTab, WidgetBuilder> tabs, {FakeBackend? backend}) =>
-    MaterialApp(
-      theme: motionZTheme(),
-      localizationsDelegates: const [
-        AppLocalizations.delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-      ],
-      supportedLocales: AppLocalizations.supportedLocales,
-      home: AppShell(
-        library: ProjectLibrary(backend: backend ?? FakeBackend()),
-        previewEnabled: false,
-        playback: FakePlayback(),
-        tabs: tabs,
-      ),
-    );
+import '../support/shell_host.dart';
 
 void main() {
   testWidgets('the floating nav switches tabs and Back returns Home', (
