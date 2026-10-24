@@ -341,6 +341,12 @@ class ElementProps {
 
   /// Media time (ms) shown by a time-remapped clip.
   final double? timeRemap;
+
+  /// A morphing shape's progress (0..1).
+  final double? morph;
+
+  /// Where a following element is along its path (0..1).
+  final double? follow;
   final List<String> keyedHere;
   final List<String> animated;
 
@@ -373,6 +379,8 @@ class ElementProps {
     required this.tilt,
     this.fov,
     this.timeRemap,
+    this.morph,
+    this.follow,
     required this.keyedHere,
     required this.animated,
     required this.expressions,
@@ -405,6 +413,8 @@ class ElementProps {
       tilt.hashCode ^
       fov.hashCode ^
       timeRemap.hashCode ^
+      morph.hashCode ^
+      follow.hashCode ^
       keyedHere.hashCode ^
       animated.hashCode ^
       expressions.hashCode;
@@ -439,6 +449,8 @@ class ElementProps {
           tilt == other.tilt &&
           fov == other.fov &&
           timeRemap == other.timeRemap &&
+          morph == other.morph &&
+          follow == other.follow &&
           keyedHere == other.keyedHere &&
           animated == other.animated &&
           expressions == other.expressions;

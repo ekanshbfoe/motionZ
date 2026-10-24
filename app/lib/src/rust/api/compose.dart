@@ -30,3 +30,39 @@ Future<ProjectView> editSetParent({
   elementId: elementId,
   parentId: parentId,
 );
+
+/// Shakes a layer: `strength` px and `twist` degrees at `speed` jolts per second, settling over
+/// `settle` seconds (0 keeps shaking). Zero strength and twist remove the shake.
+Future<ProjectView> editSetShake({
+  required String elementId,
+  required double strength,
+  required double twist,
+  required double speed,
+  required double settle,
+}) => RustLib.instance.api.crateApiComposeEditSetShake(
+  elementId: elementId,
+  strength: strength,
+  twist: twist,
+  speed: speed,
+  settle: settle,
+);
+
+/// Makes a layer ride along a shape's outline; an empty `path_id` stops following.
+Future<ProjectView> editSetFollow({
+  required String elementId,
+  required String pathId,
+  required bool orient,
+}) => RustLib.instance.api.crateApiComposeEditSetFollow(
+  elementId: elementId,
+  pathId: pathId,
+  orient: orient,
+);
+
+/// Morphs a shape into a library shape; an empty `shape_id` ends the morph.
+Future<ProjectView> editMorphInto({
+  required String elementId,
+  required String shapeId,
+}) => RustLib.instance.api.crateApiComposeEditMorphInto(
+  elementId: elementId,
+  shapeId: shapeId,
+);

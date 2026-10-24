@@ -1217,6 +1217,7 @@ dependencies = [
  "mz-format",
  "mz-model",
  "mz-time",
+ "mz-vector",
  "serde",
  "serde_json",
 ]

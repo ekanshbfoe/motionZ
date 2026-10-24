@@ -71,6 +71,10 @@ pub struct ElementProps {
     pub fov: Option<f32>,
     /// Media time (ms) shown by a time-remapped clip.
     pub time_remap: Option<f32>,
+    /// A morphing shape's progress (0..1).
+    pub morph: Option<f32>,
+    /// Where a following element is along its path (0..1).
+    pub follow: Option<f32>,
     pub keyed_here: Vec<String>,
     pub animated: Vec<String>,
     /// Properties computed by an expression.
@@ -410,6 +414,8 @@ pub fn project_element_props(element_id: String, at_ms: i64) -> Result<ElementPr
             tilt: vec![p.tilt.0, p.tilt.1],
             fov: p.fov,
             time_remap: p.time_remap,
+            morph: p.morph,
+            follow: p.follow,
             keyed_here: p.keyed_here,
             animated: p.animated,
             expressions: s
