@@ -14,6 +14,7 @@ use mz_model::Document;
 
 use crate::format::{AudioFormat, ExportFormat};
 use crate::plan::ExportSettings;
+use crate::report::{self, Counted, Stage};
 use crate::ExportError;
 
 const BLOCK: usize = 4096;
@@ -39,10 +40,10 @@ pub fn export_audio(
         ExportFormat::Audio(k @ (AudioFormat::Wav | AudioFormat::Flac)) => k,
         _ => return Err(ExportError("WAV or FLAC expected".into())),
     };
-    let file = BufWriter::new(File::create(out)?);
+    let file = BufWriter::new(Counted::new(File::create(out)?));
     enum Sink {
-        Wav(WavWriter<BufWriter<File>>),
-        Flac(FlacWriter<BufWriter<File>>),
+        Wav(WavWriter<BufWriter<Counted<File>>>),
+        Flac(FlacWriter<BufWriter<Counted<File>>>),
     }
     let mut sink = match kind {
         AudioFormat::Wav => Sink::Wav(WavWriter::new(file, RATE, CHANNELS as u16)?),
@@ -54,6 +55,7 @@ pub fn export_audio(
     let mut buf = vec![0f32; BLOCK * CHANNELS];
     let mut done = 0i64;
     let scale = |v: i64| (v * 1000 / total.max(1)) as u32;
+    report::stage(Stage::Audio);
     while done < total {
         let n = (BLOCK as i64).min(total - done) as usize;
         let b = &mut buf[..n * CHANNELS];
@@ -67,6 +69,7 @@ pub fn export_audio(
             return Err(ExportError("cancelled".into()));
         }
     }
+    report::stage(Stage::Package);
     match sink {
         Sink::Wav(w) => {
             w.finish()?;
@@ -74,6 +77,10 @@ pub fn export_audio(
         Sink::Flac(f) => {
             f.finish()?;
         }
+    }
+    match kind {
+        AudioFormat::Wav => report::verify(out, 8, b"WAVE")?,
+        _ => report::verify(out, 0, b"fLaC")?,
     }
     Ok(AudioReport {
         frames: total as u64,

@@ -225,3 +225,58 @@ fn exports_evaluate_expressions() {
     assert!(at(30, 10) > 240, "the dot follows the expression");
     assert!(at(30, 24) < 100, "not its keyframed place");
 }
+
+/// Records an export's telemetry.
+#[derive(Clone, Default)]
+struct Telemetry(std::sync::Arc<std::sync::Mutex<(Vec<mz_export::report::Stage>, u64)>>);
+
+impl mz_export::report::Sink for Telemetry {
+    fn stage(&mut self, stage: mz_export::report::Stage) {
+        let mut g = self.0.lock().unwrap();
+        if g.0.last() != Some(&stage) {
+            g.0.push(stage);
+        }
+    }
+    fn bytes(&mut self, bytes: u64) {
+        self.0.lock().unwrap().1 = bytes;
+    }
+}
+
+#[test]
+fn exports_report_their_stages_and_bytes() {
+    use mz_export::report::{with_sink, Stage};
+    let ctx = EglContext::new(Target::Headless).unwrap();
+    let gpu = unsafe { Gpu::new(|n| ctx.get_proc_address(n)) }.unwrap();
+    let mut r = Renderer::new(gpu);
+    let d = doc();
+
+    let t = Telemetry::default();
+    let s = ExportSettings {
+        format: ExportFormat::Gif {
+            global_palette: false,
+            dither: false,
+            repeat: None,
+        },
+        ..ExportSettings::new(64, 48, FrameRate::FPS_30, 0, 500)
+    };
+    let p = out("telemetry.gif");
+    with_sink(Box::new(t.clone()), || {
+        export_images(&d, &s, &p, &mut r, &mut NoImages, |_, _| true).unwrap()
+    });
+    let (stages, bytes) = t.0.lock().unwrap().clone();
+    assert_eq!(stages, [Stage::Render, Stage::Package, Stage::Verify]);
+    assert_eq!(bytes, std::fs::metadata(&p).unwrap().len());
+
+    let t = Telemetry::default();
+    let s = ExportSettings {
+        format: ExportFormat::Audio(AudioFormat::Wav),
+        ..ExportSettings::new(64, 48, FrameRate::FPS_30, 0, 500)
+    };
+    let p = out("telemetry.wav");
+    with_sink(Box::new(t.clone()), || {
+        export_audio(&d, &s, &p, &mut Silence, |_, _| true).unwrap()
+    });
+    let (stages, bytes) = t.0.lock().unwrap().clone();
+    assert_eq!(stages, [Stage::Audio, Stage::Package, Stage::Verify]);
+    assert_eq!(bytes, std::fs::metadata(&p).unwrap().len());
+}

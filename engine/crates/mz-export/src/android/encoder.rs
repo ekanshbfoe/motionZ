@@ -20,6 +20,7 @@ use ndk::media::media_format::MediaFormat;
 use super::mux::{Kind, Mux};
 use crate::format::{AudioFormat, Container, ExportFormat};
 use crate::plan::ExportSettings;
+use crate::report::{self, Stage};
 
 const COLOR_FORMAT_SURFACE: i32 = 0x7F00_0789;
 const HEVC_MAIN10: i32 = 2;
@@ -239,6 +240,7 @@ pub fn export_aac(
     let deadline = Instant::now() + Duration::from_secs(600);
     let step_us = 100_000;
     let mut until = 0i64;
+    report::stage(Stage::Audio);
     while !mux.eos[1] {
         if Instant::now() > deadline {
             return Err(ExportError("audio encoder did not finish".into()));
@@ -251,7 +253,9 @@ pub fn export_aac(
             return Err(ExportError("cancelled".into()));
         }
     }
+    report::stage(Stage::Package);
     mux.finish()?;
+    report::verify_container(out, Container::Mp4)?;
     Ok(ExportReport {
         frames: 0,
         audio_frames: a.fed as u64,
@@ -379,6 +383,7 @@ pub fn export_video(
     }
     let mut frames = first_frame as u32;
     let mut scripts = crate::scripts::resolver();
+    report::stage(Stage::Render);
     for job in settings.frames().skip(first_frame) {
         let frame_doc = crate::scripts::frame(&mut scripts, doc, job.time);
         let req = RenderRequest {
@@ -403,6 +408,7 @@ pub fn export_video(
             return Err(ExportError("cancelled".into()));
         }
     }
+    report::stage(Stage::Encode);
     codec
         .signal_end_of_input_stream()
         .map_err(err("end of stream"))?;
@@ -410,6 +416,9 @@ pub fn export_video(
     while !(mux.eos[0] && mux.eos[1]) {
         if Instant::now() > deadline {
             return Err(ExportError("encoders did not finish".into()));
+        }
+        if mux.eos[0] {
+            report::stage(Stage::Audio);
         }
         if let Some(a) = audio.as_mut() {
             a.feed(doc, i64::MAX)?;
@@ -419,7 +428,9 @@ pub fn export_video(
     }
     provider.release(&renderer.gpu);
     media_errors.append(&mut provider.errors);
+    report::stage(Stage::Package);
     mux.finish()?;
+    report::verify_container(out, container)?;
     let encoder = codec.name();
     let audio_frames = audio.as_ref().map_or(0, |a| a.fed as u64);
     drop(renderer);

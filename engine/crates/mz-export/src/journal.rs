@@ -103,6 +103,8 @@ pub fn journal_path(out: &Path) -> PathBuf {
 
 pub struct JournalWriter {
     file: BufWriter<File>,
+    /// Bytes in the journal so far, reported as the export's size (P15).
+    len: u64,
 }
 
 impl JournalWriter {
@@ -111,7 +113,10 @@ impl JournalWriter {
         let mut f = BufWriter::new(File::create(path)?);
         f.write_all(MAGIC)?;
         f.write_all(&key.to_le_bytes())?;
-        Ok(JournalWriter { file: f })
+        Ok(JournalWriter {
+            file: f,
+            len: HEADER,
+        })
     }
 
     /// Continues an existing journal after its first `keep` bytes (records past it are cut).
@@ -120,7 +125,7 @@ impl JournalWriter {
         f.set_len(keep)?;
         let mut w = BufWriter::new(f);
         w.seek(SeekFrom::Start(keep))?;
-        Ok(JournalWriter { file: w })
+        Ok(JournalWriter { file: w, len: keep })
     }
 
     pub fn append(
@@ -136,6 +141,8 @@ impl JournalWriter {
         f.write_all(&pts_us.to_le_bytes())?;
         f.write_all(&(data.len() as u32).to_le_bytes())?;
         f.write_all(data)?;
+        self.len += 17 + data.len() as u64;
+        crate::report::bytes(self.len);
         Ok(())
     }
 

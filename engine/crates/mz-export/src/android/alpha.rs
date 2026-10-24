@@ -23,6 +23,7 @@ use super::mux::{Kind, Mux};
 use crate::format::{Container, ExportFormat};
 use crate::images::unpremultiply;
 use crate::plan::ExportSettings;
+use crate::report::{self, Stage};
 use crate::{err, ExportError};
 
 const VP9: &str = "video/x-vnd.on2.vp9";
@@ -208,6 +209,7 @@ pub fn export_alpha_webm(
     let total = settings.frame_count() as u32;
     let mut frames = 0u32;
     let mut scripts = crate::scripts::resolver();
+    report::stage(Stage::Render);
     for job in settings.frames() {
         let frame_doc = crate::scripts::frame(&mut scripts, doc, job.time);
         let req = RenderRequest {
@@ -241,6 +243,7 @@ pub fn export_alpha_webm(
             return Err(ExportError("cancelled".into()));
         }
     }
+    report::stage(Stage::Encode);
     let end_pts = settings.frame_count() * frame_us;
     for c in [&mut color, &mut alpha] {
         let idx = loop {
@@ -256,6 +259,9 @@ pub fn export_alpha_webm(
         if Instant::now() > deadline {
             return Err(ExportError("encoders did not finish".into()));
         }
+        if mux.eos[0] && alpha_eos {
+            report::stage(Stage::Audio);
+        }
         if let Some(a) = audio.as_mut() {
             a.feed(doc, i64::MAX)?;
             drain(&a.codec, Kind::Audio, &mut mux, Duration::from_millis(2))?;
@@ -265,8 +271,10 @@ pub fn export_alpha_webm(
     }
     provider.release(&renderer.gpu);
     media_errors.append(&mut provider.errors);
+    report::stage(Stage::Package);
     mux.finish()?;
     renderer.gpu.delete_target(target);
+    report::verify_container(out, Container::Webm)?;
     Ok(ExportReport {
         frames,
         audio_frames: audio.as_ref().map_or(0, |a| a.fed as u64),

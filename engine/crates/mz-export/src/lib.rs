@@ -10,6 +10,7 @@ pub mod images;
 pub mod journal;
 pub mod plan;
 pub mod remux;
+pub mod report;
 mod scripts;
 pub mod verify;
 

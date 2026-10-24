@@ -18,6 +18,7 @@ use mz_render::{ImageProvider, RenderRequest, Renderer};
 
 use crate::format::{ExportFormat, StillFormat};
 use crate::plan::ExportSettings;
+use crate::report::Stage;
 use crate::{err, ExportError};
 
 #[derive(Clone, Debug, PartialEq)]
@@ -105,6 +106,18 @@ pub fn export_images(
     let result = run(doc, s, out, r, images, &g, &mut progress);
     r.gpu.delete_target(g.target);
     let frames = result?;
+    let (offset, magic): (usize, &[u8]) = match s.format {
+        ExportFormat::Gif { .. } => (0, b"GIF8"),
+        ExportFormat::Webp { .. } => (8, b"WEBP"),
+        ExportFormat::PngSequence => (0, b"PK\x03\x04"),
+        ExportFormat::Still {
+            format: StillFormat::Png,
+            ..
+        } => (1, b"PNG"),
+        ExportFormat::Still { .. } => (0, b"\xff\xd8\xff"),
+        ExportFormat::Video { .. } | ExportFormat::Audio(_) => (0, b""),
+    };
+    crate::report::verify(out, offset, magic)?;
     Ok(ImageReport {
         frames,
         elapsed_ms: started.elapsed().as_millis() as u64,
@@ -122,7 +135,7 @@ fn run(
     progress: &mut dyn FnMut(u32, u32) -> bool,
 ) -> Result<u32, ExportError> {
     let (w, h) = g.size;
-    let file = BufWriter::new(File::create(out)?);
+    let file = BufWriter::new(crate::report::Counted::new(File::create(out)?));
     let fps = s.frame_rate.as_f64();
     let total = s.frame_count() as u32;
     let mut done = 0u32;
@@ -130,6 +143,7 @@ fn run(
                     images: &mut dyn ImageProvider,
                     f: &mut dyn FnMut(&[u8]) -> Result<(), ExportError>|
      -> Result<(), ExportError> {
+        crate::report::stage(Stage::Render);
         for job in s.frames() {
             let px = g.frame(r, doc, job.time, images)?;
             f(&px)?;
@@ -178,17 +192,20 @@ fn run(
             };
             let mut gif = GifWriter::new(file, w, h, opts, palette)?;
             each(r, images, &mut |px| Ok(gif.push(frame_of(w, h, px))?))?;
+            crate::report::stage(Stage::Package);
             gif.finish()?;
         }
         ExportFormat::Webp { loops } => {
             let alpha = s.transparent;
             let mut webp = WebpWriter::new(file, w, h, fps, loops, alpha)?;
             each(r, images, &mut |px| Ok(webp.push(frame_of(w, h, px))?))?;
+            crate::report::stage(Stage::Package);
             webp.finish()?;
         }
         ExportFormat::PngSequence => {
             let mut seq = PngSequence::new(file);
             each(r, images, &mut |px| Ok(seq.push(frame_of(w, h, px))?))?;
+            crate::report::stage(Stage::Package);
             seq.finish()?;
         }
         ExportFormat::Still { format, at_ms } => {
