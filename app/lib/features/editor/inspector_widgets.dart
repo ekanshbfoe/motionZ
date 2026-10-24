@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../data/projects/editor_backend.dart';
+import '../../design/components/components.dart';
 import '../../design/tokens.dart';
 import 'editor_controller.dart';
 import 'expressions/expression_sheet.dart';
@@ -48,59 +49,39 @@ class PropSlider extends StatelessWidget {
     final keyed = props.keyedHere.contains(prop);
     final animated = props.animated.contains(prop);
     final scripted = props.expressions.contains(prop);
-    return Row(
-      children: [
-        SizedBox(
-          width: 64,
-          child: Text(label, style: const TextStyle(fontSize: 12)),
-        ),
-        Expanded(
-          child: Slider(
-            key: Key('slider-$prop-$label'),
-            value: value.clamp(min, max).toDouble(),
-            min: min,
-            max: max,
-            // A scripted property is computed each frame; its slider would have no effect.
-            onChanged: scripted
-                ? null
-                : (x) => c.setProperty(id, prop, pack(x)),
-            onChangeEnd: (_) => c.endGesture(),
-          ),
-        ),
-        SizedBox(
-          width: 56,
-          child: Text(
-            value.toStringAsFixed(max <= 4 ? 2 : 0),
-            textAlign: TextAlign.end,
-            style: const TextStyle(fontSize: 12),
-          ),
-        ),
-        if (showKey)
-          IconButton(
-            key: Key('expr-$prop'),
-            tooltip: scripted ? 'Edit expression' : 'Add expression',
-            visualDensity: VisualDensity.compact,
-            icon: Icon(
-              Icons.functions,
-              size: 18,
-              color: scripted ? MzColors.accent : MzColors.textMuted,
-            ),
-            onPressed: () => _editExpression(context),
-          ),
-        if (showKey)
-          IconButton(
-            key: Key('key-$prop'),
-            tooltip: keyed ? 'Remove keyframe' : 'Add keyframe',
-            icon: Icon(
-              keyed ? Icons.diamond : Icons.diamond_outlined,
-              size: 18,
-              color: keyed || animated ? MzColors.keyframe : MzColors.textMuted,
-            ),
-            onPressed: () => c.toggleKeyframe(id, prop, keyed),
-          )
-        else
-          const SizedBox(width: 96),
-      ],
+    final decimals = max - min <= 4 ? 2 : 0;
+    return MzPropertyRow(
+      label: label,
+      value: value,
+      min: min,
+      max: max,
+      decimals: decimals,
+      keyed: keyed,
+      animated: animated,
+      // A scripted property is computed each frame; its slider would have no effect.
+      expression: scripted ? (c.expressionOf(id, prop) ?? 'ƒ') : null,
+      sliderKey: Key('slider-$prop-$label'),
+      expressionKey: Key('expr-$prop'),
+      keyframeKey: Key('key-$prop'),
+      valueKey: Key('value-$prop-$label'),
+      onChanged: (x) => c.setProperty(id, prop, pack(x)),
+      onChangeEnd: (_) => c.endGesture(),
+      onExpression: showKey ? () => _editExpression(context) : null,
+      onKeyframe: showKey ? () => c.toggleKeyframe(id, prop, keyed) : null,
+      onValueTap: () async {
+        final v = await showMzKeypad(
+          context,
+          label: label,
+          initial: value,
+          decimals: decimals,
+          min: min,
+          max: max,
+          step: decimals == 0 ? 1 : 0.1,
+          onPreview: (x) => c.setProperty(id, prop, pack(x)),
+        );
+        await c.setProperty(id, prop, pack(v ?? value), gesture: false);
+        c.endGesture();
+      },
     );
   }
 }
