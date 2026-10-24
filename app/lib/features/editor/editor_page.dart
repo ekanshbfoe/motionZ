@@ -19,6 +19,7 @@ import 'editor_chrome.dart';
 import 'canvas/selection_overlay.dart';
 import 'dock.dart';
 import 'editor_controller.dart';
+import 'tool_panels.dart';
 import 'inspector.dart';
 import 'playback.dart';
 import 'timeline/timeline_view.dart';
@@ -360,33 +361,26 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
     if (_pen != null) {
       return SizedBox(
         height: 210,
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: PenToolbar(
-            editing: _penEditing != null,
-            onUndoPoint: (_pen?.isEmpty ?? true)
-                ? null
-                : () => setState(() {
-                    _pen!.removeLast();
-                    _penClosed = false;
-                  }),
-            onDone: _penDone,
-            onCancel: () => setState(() => _pen = null),
-          ),
+        child: PenPanel(
+          editing: _penEditing != null,
+          onUndoPoint: (_pen?.isEmpty ?? true)
+              ? null
+              : () => setState(() {
+                  _pen!.removeLast();
+                  _penClosed = false;
+                }),
+          onNudge: (_pen?.isEmpty ?? true)
+              ? null
+              : (d) {
+                  final last = _pen!.last;
+                  last.pos += d;
+                  _penChanged(_pen!, _penClosed);
+                },
         ),
       );
     }
     if (_drawingId != null) {
-      return SizedBox(
-        height: 210,
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: DrawingToolbar(
-            settings: _brush,
-            onDone: () => setState(() => _drawingId = null),
-          ),
-        ),
-      );
+      return SizedBox(height: 200, child: DrawPanel(settings: _brush));
     }
     if (page != null && e != null) {
       final title = pagesFor(context, e)
@@ -472,11 +466,31 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
       builder: (context, _) {
         final v = c.view;
         return Scaffold(
-          appBar: EditorTopBar(
-            title: v?.title ?? '',
-            onClose: () => Navigator.of(context).maybePop(),
-            onExport: v == null ? null : _export,
-          ),
+          appBar: _pen != null
+              ? ModeBar(
+                  mode: _penEditing != null
+                      ? context.l10n.penEditMode
+                      : context.l10n.penMode,
+                  layer: _penEditing == null ? '' : (c.single?.name ?? ''),
+                  onDone: _penDone,
+                  onCancel: _penEditing != null
+                      ? null
+                      : () => setState(() => _pen = null),
+                  doneKey: const Key('penDone'),
+                  cancelKey: const Key('penCancel'),
+                )
+              : _drawingId != null
+              ? ModeBar(
+                  mode: context.l10n.drawMode,
+                  layer: c.single?.name ?? '',
+                  onDone: () => setState(() => _drawingId = null),
+                  doneKey: const Key('drawingDone'),
+                )
+              : EditorTopBar(
+                  title: v?.title ?? '',
+                  onClose: () => Navigator.of(context).maybePop(),
+                  onExport: v == null ? null : _export,
+                ),
           body: v == null
               ? Center(
                   child: c.error != null

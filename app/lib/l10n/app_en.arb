@@ -416,5 +416,18 @@
   "propMotion": "Motion",
   "propEffects": "Effects",
   "autoKey": "Auto-key",
-  "noElementsToInsert": "No elements yet. Make one from New project → Element."
+  "noElementsToInsert": "No elements yet. Make one from New project → Element.",
+  "done": "Done",
+  "penMode": "Pen",
+  "penEditMode": "Pen · edit points",
+  "drawMode": "Draw",
+  "penHint": "Tap to add points, drag to curve, tap the first point to close.",
+  "penEditHint": "Drag points and handles.",
+  "undoPoint": "Remove last point",
+  "precisionPad": "Slide here to nudge the last point",
+  "brushSize": "Size",
+  "brushPen": "Pen",
+  "brushBrush": "Brush",
+  "brushMarker": "Marker",
+  "brushEraser": "Eraser"
 }

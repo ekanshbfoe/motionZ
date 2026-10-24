@@ -1325,6 +1325,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No elements yet. Make one from New project → Element.'**
   String get noElementsToInsert;
+
+  /// No description provided for @done.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get done;
+
+  /// No description provided for @penMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Pen'**
+  String get penMode;
+
+  /// No description provided for @penEditMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Pen · edit points'**
+  String get penEditMode;
+
+  /// No description provided for @drawMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Draw'**
+  String get drawMode;
+
+  /// No description provided for @penHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to add points, drag to curve, tap the first point to close.'**
+  String get penHint;
+
+  /// No description provided for @penEditHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag points and handles.'**
+  String get penEditHint;
+
+  /// No description provided for @undoPoint.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove last point'**
+  String get undoPoint;
+
+  /// No description provided for @precisionPad.
+  ///
+  /// In en, this message translates to:
+  /// **'Slide here to nudge the last point'**
+  String get precisionPad;
+
+  /// No description provided for @brushSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Size'**
+  String get brushSize;
+
+  /// No description provided for @brushPen.
+  ///
+  /// In en, this message translates to:
+  /// **'Pen'**
+  String get brushPen;
+
+  /// No description provided for @brushBrush.
+  ///
+  /// In en, this message translates to:
+  /// **'Brush'**
+  String get brushBrush;
+
+  /// No description provided for @brushMarker.
+  ///
+  /// In en, this message translates to:
+  /// **'Marker'**
+  String get brushMarker;
+
+  /// No description provided for @brushEraser.
+  ///
+  /// In en, this message translates to:
+  /// **'Eraser'**
+  String get brushEraser;
 }
 
 class _AppLocalizationsDelegate

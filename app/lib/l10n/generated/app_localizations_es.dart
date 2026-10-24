@@ -680,4 +680,44 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get noElementsToInsert =>
       'No elements yet. Make one from New project → Element.';
+
+  @override
+  String get done => 'Done';
+
+  @override
+  String get penMode => 'Pen';
+
+  @override
+  String get penEditMode => 'Pen · edit points';
+
+  @override
+  String get drawMode => 'Draw';
+
+  @override
+  String get penHint =>
+      'Tap to add points, drag to curve, tap the first point to close.';
+
+  @override
+  String get penEditHint => 'Drag points and handles.';
+
+  @override
+  String get undoPoint => 'Remove last point';
+
+  @override
+  String get precisionPad => 'Slide here to nudge the last point';
+
+  @override
+  String get brushSize => 'Size';
+
+  @override
+  String get brushPen => 'Pen';
+
+  @override
+  String get brushBrush => 'Brush';
+
+  @override
+  String get brushMarker => 'Marker';
+
+  @override
+  String get brushEraser => 'Eraser';
 }
