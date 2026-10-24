@@ -1,0 +1,42 @@
+id = "blur.lens"
+name = "Lens Blur"
+category = "Blur"
+
+[[param]]
+name = "radius"
+label = "Radius"
+type = "float"
+default = 10
+min = 0
+max = 60
+unit = "px"
+
+[[param]]
+name = "highlights"
+label = "Highlight boost"
+type = "float"
+default = 1.5
+min = 0
+max = 5
+
+[margin]
+param = "radius"
+
+[[pass]]
+glsl = """
+vec4 effect(vec2 uv) {
+    // A disc kernel on a golden-angle spiral; bright samples weigh more, giving round bokeh.
+    int n = int(mix(16.0, 64.0, u_lod));
+    vec4 acc = vec4(0.0);
+    float wsum = 0.0;
+    for (int i = 0; i < n; i++) {
+        float r = sqrt((float(i) + 0.5) / float(n)) * p_radius;
+        float a = float(i) * 2.39996323;
+        vec4 s = mz_sample(uv + vec2(cos(a), sin(a)) * r * u_texel);
+        float w = 1.0 + p_highlights * pow(mz_luma(mz_unpremul(s)), 4.0) * s.a;
+        acc += s * w;
+        wsum += w;
+    }
+    return acc / wsum;
+}
+"""

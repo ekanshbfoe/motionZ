@@ -1,0 +1,26 @@
+id = "generate.fill"
+name = "Colour Fill"
+category = "Generate"
+
+[[param]]
+name = "color"
+label = "Colour"
+type = "color"
+default = [0.48, 0.42, 0.95, 1.0]
+
+[[param]]
+name = "amount"
+label = "Amount"
+type = "float"
+default = 0.7
+min = 0
+max = 1
+
+[[pass]]
+glsl = """
+vec4 effect(vec2 uv) {
+    vec4 c = mz_sample(uv);
+    // Recolour inside the layer's shape, keeping its alpha.
+    return vec4(mix(c.rgb, p_color.rgb * c.a, p_amount * p_color.a), c.a);
+}
+"""

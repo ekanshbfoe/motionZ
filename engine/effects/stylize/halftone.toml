@@ -1,0 +1,47 @@
+id = "stylize.halftone"
+name = "Halftone"
+category = "Stylize"
+
+[[param]]
+name = "size"
+label = "Dot size"
+type = "float"
+default = 8
+min = 2
+max = 100
+unit = "px"
+
+[[param]]
+name = "angle"
+label = "Angle"
+type = "float"
+default = 45
+min = -90
+max = 90
+unit = "deg"
+
+[[param]]
+name = "colour"
+label = "Colour dots"
+type = "bool"
+default = true
+
+[[pass]]
+glsl = """
+vec4 effect(vec2 uv) {
+    vec2 px = uv * u_size;
+    mat2 r = mat2(cos(p_angle), sin(p_angle), -sin(p_angle), cos(p_angle));
+    vec2 g = r * px / p_size;
+    vec2 cell = floor(g) + 0.5;
+    vec2 centre = transpose(r) * (cell * p_size);
+    vec4 c = mz_sample(centre / u_size);
+    vec3 rgb = mz_unpremul(c);
+    float ink = 1.0 - mz_luma(rgb);
+    float radius = sqrt(ink) * 0.7;
+    float d = length(g - cell);
+    float aa = 1.5 / p_size;
+    float dot = 1.0 - smoothstep(radius - aa, radius + aa, d);
+    vec3 col = p_colour ? mix(vec3(1.0), rgb, dot) : vec3(1.0 - dot);
+    return vec4(col * c.a, c.a);
+}
+"""

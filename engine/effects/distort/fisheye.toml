@@ -1,0 +1,23 @@
+id = "distort.fisheye"
+name = "Fisheye"
+category = "Distort"
+
+[[param]]
+name = "amount"
+label = "Amount"
+type = "float"
+default = 0.5
+min = -1
+max = 1
+
+[[pass]]
+glsl = """
+vec4 effect(vec2 uv) {
+    vec2 aspect = vec2(u_size.x / u_size.y, 1.0);
+    vec2 d = (uv - 0.5) * aspect;
+    float r2 = dot(d, d);
+    // Barrel (positive) or pincushion (negative) lens distortion.
+    d *= 1.0 + p_amount * r2 * 1.5;
+    return mz_sample(0.5 + d / aspect);
+}
+"""

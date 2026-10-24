@@ -1,0 +1,37 @@
+id = "stylize.sharpen"
+name = "Sharpen"
+category = "Stylize"
+
+[[param]]
+name = "amount"
+label = "Amount"
+type = "float"
+default = 1
+min = 0
+max = 5
+
+[[param]]
+name = "radius"
+label = "Radius"
+type = "float"
+default = 2
+min = 0.5
+max = 30
+unit = "px"
+
+[[pass]]
+blur = "radius"
+save = "soft"
+
+[[pass]]
+input = "src"
+buffers = ["soft"]
+glsl = """
+vec4 effect(vec2 uv) {
+    vec4 c = mz_sample(uv);
+    vec4 b = mz_buffer_soft(uv);
+    // Unsharp mask on colour; alpha stays.
+    vec3 rgb = c.rgb + (c.rgb - b.rgb) * p_amount;
+    return vec4(clamp(rgb, 0.0, c.a), c.a);
+}
+"""

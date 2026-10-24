@@ -1,0 +1,45 @@
+id = "color.color_balance"
+name = "Colour Balance"
+category = "Colour"
+
+[[param]]
+name = "shadows"
+label = "Shadows"
+type = "color"
+default = [0.45, 0.5, 0.6, 1.0]
+
+[[param]]
+name = "midtones"
+label = "Midtones"
+type = "color"
+default = [0.5, 0.5, 0.5, 1.0]
+
+[[param]]
+name = "highlights"
+label = "Highlights"
+type = "color"
+default = [0.6, 0.52, 0.42, 1.0]
+
+[[param]]
+name = "amount"
+label = "Amount"
+type = "float"
+default = 0.7
+min = 0
+max = 1
+
+[[pass]]
+glsl = """
+vec4 effect(vec2 uv) {
+    vec4 c = mz_sample(uv);
+    vec3 rgb = mz_unpremul(c);
+    float l = mz_luma(rgb);
+    // Grey (0.5) means no change; each colour pushes its tonal range.
+    float ws = 1.0 - smoothstep(0.0, 0.5, l);
+    float wh = smoothstep(0.5, 1.0, l);
+    float wm = 1.0 - ws - wh;
+    vec3 shift = (p_shadows.rgb - 0.5) * ws + (p_midtones.rgb - 0.5) * wm + (p_highlights.rgb - 0.5) * wh;
+    rgb = clamp(rgb + shift * p_amount, 0.0, 1.0);
+    return vec4(rgb * c.a, c.a);
+}
+"""

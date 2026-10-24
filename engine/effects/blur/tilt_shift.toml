@@ -1,0 +1,46 @@
+id = "blur.tilt_shift"
+name = "Tilt-Shift"
+category = "Blur"
+
+[[param]]
+name = "focus"
+label = "Focus line"
+type = "float"
+default = 0.5
+min = 0
+max = 1
+
+[[param]]
+name = "band"
+label = "Sharp band"
+type = "float"
+default = 0.2
+min = 0
+max = 1
+
+[[param]]
+name = "radius"
+label = "Blur"
+type = "float"
+default = 12
+min = 0
+max = 100
+unit = "px"
+
+[margin]
+param = "radius"
+
+[[pass]]
+blur = "radius"
+save = "soft"
+
+[[pass]]
+input = "src"
+buffers = ["soft"]
+glsl = """
+vec4 effect(vec2 uv) {
+    float d = abs(uv.y - p_focus);
+    float k = smoothstep(p_band * 0.5, p_band * 0.5 + 0.25, d);
+    return mix(mz_sample(uv), mz_buffer_soft(uv), k);
+}
+"""

@@ -1,0 +1,42 @@
+id = "generate.checker"
+name = "Checkerboard"
+category = "Generate"
+
+[[param]]
+name = "size"
+label = "Square size"
+type = "float"
+default = 24
+min = 2
+max = 500
+unit = "px"
+
+[[param]]
+name = "a"
+label = "Colour A"
+type = "color"
+default = [1.0, 1.0, 1.0, 1.0]
+
+[[param]]
+name = "b"
+label = "Colour B"
+type = "color"
+default = [0.1, 0.1, 0.12, 1.0]
+
+[[param]]
+name = "amount"
+label = "Amount"
+type = "float"
+default = 1
+min = 0
+max = 1
+
+[[pass]]
+glsl = """
+vec4 effect(vec2 uv) {
+    vec4 c = mz_sample(uv);
+    vec2 cell = floor(uv * u_size / max(p_size, 1.0));
+    vec4 k = mod(cell.x + cell.y, 2.0) < 1.0 ? p_a : p_b;
+    return vec4(mix(c.rgb, k.rgb * c.a, p_amount * k.a), c.a);
+}
+"""

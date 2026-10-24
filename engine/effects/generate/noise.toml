@@ -1,0 +1,69 @@
+id = "generate.noise"
+name = "Fractal Noise"
+category = "Generate"
+
+[[param]]
+name = "scale"
+label = "Size"
+type = "float"
+default = 80
+min = 4
+max = 2000
+unit = "px"
+
+[[param]]
+name = "detail"
+label = "Detail"
+type = "int"
+default = 5
+min = 1
+max = 8
+
+[[param]]
+name = "contrast"
+label = "Contrast"
+type = "float"
+default = 1.2
+min = 0.1
+max = 5
+
+[[param]]
+name = "speed"
+label = "Evolution"
+type = "float"
+default = 0.2
+min = 0
+max = 10
+
+[[param]]
+name = "amount"
+label = "Amount"
+type = "float"
+default = 1
+min = 0
+max = 1
+
+[[pass]]
+glsl = """
+float vnoise(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    return mix(mix(mz_hash(i), mz_hash(i + vec2(1, 0)), u.x), mix(mz_hash(i + vec2(0, 1)), mz_hash(i + vec2(1, 1)), u.x), u.y);
+}
+vec4 effect(vec2 uv) {
+    vec4 c = mz_sample(uv);
+    vec2 p = uv * u_size / p_scale + vec2(u_time * p_speed, -u_time * p_speed * 0.7);
+    float v = 0.0, a = 0.5, norm = 0.0;
+    // Fewer octaves in a reduced preview; the base shape is the same.
+    int octaves = max(1, int(float(p_detail) * u_lod + 0.5));
+    for (int i = 0; i < 8; i++) {
+        if (i >= octaves) break;
+        v += a * vnoise(p);
+        norm += a;
+        p = mat2(1.6, 1.2, -1.2, 1.6) * p;
+        a *= 0.5;
+    }
+    v = clamp((v / norm - 0.5) * p_contrast + 0.5, 0.0, 1.0);
+    return vec4(mix(c.rgb, vec3(v) * c.a, p_amount), c.a);
+}
+"""

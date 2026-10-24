@@ -1,0 +1,26 @@
+id = "color.vibrance"
+name = "Vibrance"
+category = "Colour"
+
+[[param]]
+name = "amount"
+label = "Vibrance"
+type = "float"
+default = 0.5
+min = -1
+max = 1
+
+[[pass]]
+glsl = """
+vec4 effect(vec2 uv) {
+    vec4 c = mz_sample(uv);
+    vec3 rgb = mz_unpremul(c);
+    float mx = max(rgb.r, max(rgb.g, rgb.b));
+    float mn = min(rgb.r, min(rgb.g, rgb.b));
+    // Muted colours move more than saturated ones; skin-like hues are protected by the falloff.
+    float k = p_amount * (1.0 - (mx - mn));
+    float l = mz_luma(rgb);
+    rgb = mix(vec3(l), rgb, 1.0 + k);
+    return vec4(clamp(rgb, 0.0, 1.0) * c.a, c.a);
+}
+"""

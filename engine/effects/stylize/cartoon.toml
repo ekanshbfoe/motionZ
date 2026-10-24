@@ -1,0 +1,46 @@
+id = "stylize.cartoon"
+name = "Cartoon"
+category = "Stylize"
+
+[[param]]
+name = "levels"
+label = "Colours"
+type = "int"
+default = 6
+min = 2
+max = 16
+
+[[param]]
+name = "edges"
+label = "Edge strength"
+type = "float"
+default = 3
+min = 0
+max = 10
+
+[[param]]
+name = "smooth"
+label = "Smoothing"
+type = "float"
+default = 3
+min = 0
+max = 30
+unit = "px"
+
+[[pass]]
+blur = "smooth"
+save = "soft"
+
+[[pass]]
+glsl = """
+vec4 effect(vec2 uv) {
+    vec4 c = mz_sample(uv);
+    vec2 t = u_texel * 1.5;
+    float gx = mz_luma(mz_sample(uv + vec2(t.x, 0.0)).rgb) - mz_luma(mz_sample(uv - vec2(t.x, 0.0)).rgb);
+    float gy = mz_luma(mz_sample(uv + vec2(0.0, t.y)).rgb) - mz_luma(mz_sample(uv - vec2(0.0, t.y)).rgb);
+    float e = clamp(length(vec2(gx, gy)) * p_edges, 0.0, 1.0);
+    float n = float(p_levels - 1);
+    vec3 rgb = floor(mz_unpremul(c) * n + 0.5) / n;
+    return vec4(rgb * (1.0 - e) * c.a, c.a);
+}
+"""

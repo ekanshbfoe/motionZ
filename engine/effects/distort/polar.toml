@@ -1,0 +1,33 @@
+id = "distort.polar"
+name = "Polar Coordinates"
+category = "Distort"
+
+[[param]]
+name = "mode"
+label = "Mode"
+type = "choice"
+options = ["to_polar", "to_rect"]
+
+[[param]]
+name = "amount"
+label = "Amount"
+type = "float"
+default = 1
+min = 0
+max = 1
+
+[[pass]]
+glsl = """
+vec4 effect(vec2 uv) {
+    vec2 q;
+    if (p_mode == 0) {
+        // Wrap the layer around its centre: x becomes the angle, y the radius.
+        vec2 d = uv - 0.5;
+        q = vec2(fract(atan(d.y, d.x) / TAU + 0.5), length(d) * 2.0);
+    } else {
+        float a = (uv.x - 0.5) * TAU;
+        q = vec2(0.5) + vec2(cos(a), sin(a)) * uv.y * 0.5;
+    }
+    return mz_sample(mix(uv, q, p_amount));
+}
+"""

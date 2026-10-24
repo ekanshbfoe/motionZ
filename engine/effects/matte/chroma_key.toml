@@ -1,0 +1,54 @@
+id = "matte.chroma_key"
+name = "Chroma Key"
+category = "Matte"
+
+[[param]]
+name = "key"
+label = "Key colour"
+type = "color"
+default = [0.1, 0.8, 0.2, 1.0]
+
+[[param]]
+name = "tolerance"
+label = "Tolerance"
+type = "float"
+default = 0.25
+min = 0
+max = 1
+
+[[param]]
+name = "softness"
+label = "Softness"
+type = "float"
+default = 0.1
+min = 0
+max = 1
+
+[[param]]
+name = "spill"
+label = "Spill removal"
+type = "float"
+default = 0.5
+min = 0
+max = 1
+
+[[pass]]
+glsl = """
+vec2 chroma(vec3 c) {
+    // CbCr: brightness-independent colour, so shadows on the screen still key out.
+    return vec2(-0.1687 * c.r - 0.3313 * c.g + 0.5 * c.b, 0.5 * c.r - 0.4187 * c.g - 0.0813 * c.b);
+}
+vec4 effect(vec2 uv) {
+    vec4 c = mz_sample(uv);
+    vec3 rgb = mz_unpremul(c);
+    float d = distance(chroma(rgb), chroma(p_key.rgb)) * 2.0;
+    float a = smoothstep(p_tolerance, p_tolerance + p_softness + 1e-4, d);
+    // Spill: pull the key's dominant channel down to the others where it remains.
+    vec3 k = p_key.rgb;
+    if (k.g >= k.r && k.g >= k.b) rgb.g = mix(rgb.g, min(rgb.g, max(rgb.r, rgb.b)), p_spill);
+    else if (k.b >= k.r) rgb.b = mix(rgb.b, min(rgb.b, max(rgb.r, rgb.g)), p_spill);
+    else rgb.r = mix(rgb.r, min(rgb.r, max(rgb.g, rgb.b)), p_spill);
+    float alpha = c.a * a;
+    return vec4(rgb * alpha, alpha);
+}
+"""

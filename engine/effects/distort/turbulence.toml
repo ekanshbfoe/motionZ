@@ -1,0 +1,51 @@
+id = "distort.turbulence"
+name = "Turbulent Displace"
+category = "Distort"
+
+[[param]]
+name = "amount"
+label = "Amount"
+type = "float"
+default = 12
+min = 0
+max = 200
+unit = "px"
+
+[[param]]
+name = "scale"
+label = "Size"
+type = "float"
+default = 60
+min = 4
+max = 1000
+unit = "px"
+
+[[param]]
+name = "speed"
+label = "Evolution"
+type = "float"
+default = 0.5
+min = 0
+max = 10
+
+[margin]
+param = "amount"
+
+[[pass]]
+glsl = """
+float vnoise(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    return mix(mix(mz_hash(i), mz_hash(i + vec2(1, 0)), u.x), mix(mz_hash(i + vec2(0, 1)), mz_hash(i + vec2(1, 1)), u.x), u.y);
+}
+float fbm(vec2 p) {
+    float v = 0.0, a = 0.5;
+    for (int i = 0; i < 4; i++) { v += a * vnoise(p); p *= 2.03; a *= 0.5; }
+    return v;
+}
+vec4 effect(vec2 uv) {
+    vec2 p = uv * u_size / p_scale + u_time * p_speed;
+    vec2 n = vec2(fbm(p), fbm(p + vec2(5.2, 1.3))) - 0.5;
+    return mz_sample(uv + n * 2.0 * p_amount * u_texel);
+}
+"""

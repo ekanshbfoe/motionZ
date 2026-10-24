@@ -1,0 +1,51 @@
+id = "distort.ripple"
+name = "Ripple"
+category = "Distort"
+
+[[param]]
+name = "center"
+label = "Centre"
+type = "point"
+default = [0.5, 0.5]
+
+[[param]]
+name = "amplitude"
+label = "Amplitude"
+type = "float"
+default = 6
+min = 0
+max = 100
+unit = "px"
+
+[[param]]
+name = "wavelength"
+label = "Wavelength"
+type = "float"
+default = 30
+min = 4
+max = 500
+unit = "px"
+
+[[param]]
+name = "speed"
+label = "Speed"
+type = "float"
+default = 1
+min = -10
+max = 10
+
+[margin]
+param = "amplitude"
+
+[[pass]]
+glsl = """
+vec4 effect(vec2 uv) {
+    vec2 px = uv * u_size;
+    vec2 c = p_center * u_size;
+    vec2 d = px - c;
+    float r = length(d);
+    float w = sin(r / p_wavelength * TAU - u_time * p_speed * TAU) * p_amplitude;
+    vec2 dir = r > 0.0 ? d / r : vec2(0.0);
+    return mz_sample((px + dir * w) / u_size);
+}
+"""

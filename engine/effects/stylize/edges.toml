@@ -1,0 +1,33 @@
+id = "stylize.edges"
+name = "Find Edges"
+category = "Stylize"
+
+[[param]]
+name = "strength"
+label = "Strength"
+type = "float"
+default = 2
+min = 0
+max = 10
+
+[[param]]
+name = "invert"
+label = "Dark lines"
+type = "bool"
+default = false
+
+[[pass]]
+glsl = """
+vec4 effect(vec2 uv) {
+    vec4 c = mz_sample(uv);
+    vec2 t = u_texel;
+    float tl = mz_luma(mz_sample(uv + vec2(-t.x, -t.y)).rgb), tm = mz_luma(mz_sample(uv + vec2(0.0, -t.y)).rgb), tr = mz_luma(mz_sample(uv + vec2(t.x, -t.y)).rgb);
+    float ml = mz_luma(mz_sample(uv + vec2(-t.x, 0.0)).rgb), mr = mz_luma(mz_sample(uv + vec2(t.x, 0.0)).rgb);
+    float bl = mz_luma(mz_sample(uv + vec2(-t.x, t.y)).rgb), bm = mz_luma(mz_sample(uv + vec2(0.0, t.y)).rgb), br = mz_luma(mz_sample(uv + vec2(t.x, t.y)).rgb);
+    float gx = -tl - 2.0 * ml - bl + tr + 2.0 * mr + br;
+    float gy = -tl - 2.0 * tm - tr + bl + 2.0 * bm + br;
+    float e = clamp(length(vec2(gx, gy)) * p_strength, 0.0, 1.0);
+    if (p_invert) e = 1.0 - e;
+    return vec4(vec3(e) * c.a, c.a);
+}
+"""

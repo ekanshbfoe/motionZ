@@ -1,0 +1,38 @@
+id = "transition.dissolve"
+name = "Dissolve"
+category = "Transition"
+
+[[param]]
+name = "progress"
+label = "Progress"
+type = "float"
+default = 0.5
+min = 0
+max = 1
+
+[[param]]
+name = "grain"
+label = "Grain size"
+type = "float"
+default = 3
+min = 1
+max = 100
+unit = "px"
+
+[[param]]
+name = "softness"
+label = "Softness"
+type = "float"
+default = 0.1
+min = 0
+max = 1
+
+[[pass]]
+glsl = """
+vec4 effect(vec2 uv) {
+    vec4 c = mz_sample(uv);
+    float n = mz_hash(floor(uv * u_size / max(p_grain, 1.0)));
+    float edge = p_progress * (1.0 + p_softness);
+    return c * smoothstep(edge - p_softness - 1e-4, edge, n);
+}
+"""

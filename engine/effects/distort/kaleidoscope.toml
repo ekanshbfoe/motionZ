@@ -1,0 +1,41 @@
+id = "distort.kaleidoscope"
+name = "Kaleidoscope"
+category = "Distort"
+
+[[param]]
+name = "center"
+label = "Centre"
+type = "point"
+default = [0.5, 0.5]
+
+[[param]]
+name = "segments"
+label = "Segments"
+type = "int"
+default = 6
+min = 2
+max = 32
+
+[[param]]
+name = "angle"
+label = "Rotation"
+type = "float"
+default = 0
+min = -180
+max = 180
+unit = "deg"
+
+[[pass]]
+glsl = """
+vec4 effect(vec2 uv) {
+    vec2 aspect = vec2(u_size.x / u_size.y, 1.0);
+    vec2 d = (uv - p_center) * aspect;
+    float seg = TAU / float(p_segments);
+    float a = atan(d.y, d.x) - p_angle;
+    a = mod(a, seg);
+    a = abs(a - seg * 0.5);
+    float r = length(d);
+    vec2 q = vec2(cos(a + p_angle), sin(a + p_angle)) * r;
+    return mz_sample(p_center + q / aspect);
+}
+"""

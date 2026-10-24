@@ -1,0 +1,42 @@
+id = "distort.displace"
+name = "Displacement Map"
+category = "Distort"
+
+[[param]]
+name = "map"
+label = "Map layer"
+type = "layer"
+
+[[param]]
+name = "amount"
+label = "Amount"
+type = "float"
+default = 20
+min = -200
+max = 200
+unit = "px"
+
+[[param]]
+name = "angle"
+label = "Direction"
+type = "float"
+default = 45
+min = -180
+max = 180
+unit = "deg"
+
+[margin]
+param = "amount"
+
+[[pass]]
+glsl = """
+vec4 effect(vec2 uv) {
+    if (!p_map_set) return mz_sample(uv);
+    vec4 m = texture(p_map, mz_gl(uv));
+    // Mid grey stays put; bright pushes one way, dark the other. The map sits on mid grey, so
+    // where it is transparent nothing moves.
+    float v = (mz_luma(mz_unpremul(m)) * m.a + 0.5 * (1.0 - m.a) - 0.5) * 2.0;
+    vec2 off = vec2(cos(p_angle), sin(p_angle)) * v * p_amount * u_texel;
+    return mz_sample(uv + off);
+}
+"""

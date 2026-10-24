@@ -1,0 +1,32 @@
+id = "distort.mirror"
+name = "Mirror"
+category = "Distort"
+common = """
+bool p_mode_x(int a) { return a == 0 || a == 2; }
+bool p_mode_y(int a) { return a == 1 || a == 2; }
+"""
+
+
+[[param]]
+name = "axis"
+label = "Axis"
+type = "choice"
+options = ["vertical", "horizontal", "both"]
+
+[[param]]
+name = "position"
+label = "Position"
+type = "float"
+default = 0.5
+min = 0
+max = 1
+
+[[pass]]
+glsl = """
+vec4 effect(vec2 uv) {
+    vec2 q = uv;
+    if (p_mode_x(p_axis) && q.x > p_position) q.x = 2.0 * p_position - q.x;
+    if (p_mode_y(p_axis) && q.y > p_position) q.y = 2.0 * p_position - q.y;
+    return mz_sample(q);
+}
+"""

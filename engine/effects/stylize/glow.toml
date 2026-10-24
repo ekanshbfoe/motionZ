@@ -1,0 +1,65 @@
+id = "stylize.glow"
+name = "Bloom"
+category = "Stylize"
+
+[[param]]
+name = "threshold"
+label = "Threshold"
+type = "float"
+default = 0.6
+min = 0
+max = 1
+
+[[param]]
+name = "radius"
+label = "Radius"
+type = "float"
+default = 24
+min = 0
+max = 300
+unit = "px"
+
+[[param]]
+name = "intensity"
+label = "Intensity"
+type = "float"
+default = 1.2
+min = 0
+max = 5
+
+[[param]]
+name = "color"
+label = "Colour"
+type = "color"
+default = [1.0, 1.0, 1.0, 1.0]
+
+[margin]
+param = "radius"
+scale = 1.5
+
+[[pass]]
+glsl = """
+vec4 effect(vec2 uv) {
+    vec4 c = mz_sample(uv);
+    float l = mz_luma(mz_unpremul(c));
+    float k = smoothstep(p_threshold, min(p_threshold + 0.2, 1.0001), l);
+    return c * k;
+}
+"""
+
+[[pass]]
+blur = "radius"
+save = "bloom"
+
+[[pass]]
+input = "src"
+buffers = ["bloom"]
+glsl = """
+vec4 effect(vec2 uv) {
+    vec4 c = mz_sample(uv);
+    vec4 b = mz_buffer_bloom(uv) * p_intensity * vec4(p_color.rgb, 1.0);
+    // Screen the glow over the layer so highlights do not clip harshly.
+    vec4 s = c + b - c * b;
+    return clamp(s, 0.0, 1.0);
+}
+"""

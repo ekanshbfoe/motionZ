@@ -1,0 +1,32 @@
+id = "color.channel_mixer"
+name = "Channel Mixer"
+category = "Colour"
+
+[[param]]
+name = "red"
+label = "Red from"
+type = "color"
+default = [1.0, 0.2, 0.0, 1.0]
+
+[[param]]
+name = "green"
+label = "Green from"
+type = "color"
+default = [0.0, 1.0, 0.0, 1.0]
+
+[[param]]
+name = "blue"
+label = "Blue from"
+type = "color"
+default = [0.0, 0.2, 1.0, 1.0]
+
+[[pass]]
+glsl = """
+vec4 effect(vec2 uv) {
+    vec4 c = mz_sample(uv);
+    vec3 rgb = mz_unpremul(c);
+    // Each output channel is a mix of the input channels given by a colour's r, g and b.
+    vec3 o = vec3(dot(rgb, p_red.rgb), dot(rgb, p_green.rgb), dot(rgb, p_blue.rgb));
+    return vec4(clamp(o, 0.0, 1.0) * c.a, c.a);
+}
+"""

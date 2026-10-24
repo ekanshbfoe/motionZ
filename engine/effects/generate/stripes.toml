@@ -1,0 +1,47 @@
+id = "generate.stripes"
+name = "Stripes"
+category = "Generate"
+
+[[param]]
+name = "width"
+label = "Width"
+type = "float"
+default = 16
+min = 1
+max = 500
+unit = "px"
+
+[[param]]
+name = "angle"
+label = "Angle"
+type = "float"
+default = 45
+min = -180
+max = 180
+unit = "deg"
+
+[[param]]
+name = "color"
+label = "Colour"
+type = "color"
+default = [1.0, 1.0, 1.0, 0.5]
+
+[[param]]
+name = "speed"
+label = "Speed"
+type = "float"
+default = 0
+min = -500
+max = 500
+unit = "px"
+
+[[pass]]
+glsl = """
+vec4 effect(vec2 uv) {
+    vec4 c = mz_sample(uv);
+    vec2 px = uv * u_size;
+    float d = dot(px, vec2(cos(p_angle), sin(p_angle))) + u_time * p_speed;
+    float s = step(0.5, fract(d / (2.0 * max(p_width, 1.0))));
+    return vec4(mix(c.rgb, p_color.rgb * c.a, s * p_color.a), c.a);
+}
+"""

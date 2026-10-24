@@ -1,0 +1,30 @@
+id = "color.exposure"
+name = "Exposure"
+category = "Colour"
+
+[[param]]
+name = "stops"
+label = "Exposure"
+type = "float"
+default = 0.5
+min = -5
+max = 5
+
+[[param]]
+name = "offset"
+label = "Offset"
+type = "float"
+default = 0
+min = -0.5
+max = 0.5
+
+[[pass]]
+glsl = """
+vec3 to_linear(vec3 c) { return pow(c, vec3(2.2)); }
+vec3 to_display(vec3 c) { return pow(max(c, 0.0), vec3(1.0 / 2.2)); }
+vec4 effect(vec2 uv) {
+    vec4 c = mz_sample(uv);
+    vec3 lin = to_linear(mz_unpremul(c)) * exp2(p_stops) + p_offset;
+    return vec4(clamp(to_display(lin), 0.0, 1.0) * c.a, c.a);
+}
+"""

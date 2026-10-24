@@ -1,0 +1,32 @@
+id = "color.duotone"
+name = "Duotone"
+category = "Colour"
+
+[[param]]
+name = "shadow"
+label = "Shadows"
+type = "color"
+default = [0.1, 0.1, 0.35, 1.0]
+
+[[param]]
+name = "highlight"
+label = "Highlights"
+type = "color"
+default = [1.0, 0.75, 0.3, 1.0]
+
+[[param]]
+name = "contrast"
+label = "Contrast"
+type = "float"
+default = 1.2
+min = 0.2
+max = 4
+
+[[pass]]
+glsl = """
+vec4 effect(vec2 uv) {
+    vec4 c = mz_sample(uv);
+    float l = clamp((mz_luma(mz_unpremul(c)) - 0.5) * p_contrast + 0.5, 0.0, 1.0);
+    return vec4(mix(p_shadow.rgb, p_highlight.rgb, l) * c.a, c.a);
+}
+"""

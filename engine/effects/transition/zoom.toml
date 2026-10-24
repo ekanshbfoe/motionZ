@@ -1,0 +1,32 @@
+id = "transition.zoom"
+name = "Zoom Fade"
+category = "Transition"
+
+[[param]]
+name = "progress"
+label = "Progress"
+type = "float"
+default = 0.3
+min = 0
+max = 1
+
+[[param]]
+name = "scale"
+label = "End scale"
+type = "float"
+default = 2
+min = 0.05
+max = 10
+
+[margin]
+relative = 0.5
+
+[[pass]]
+glsl = """
+vec4 effect(vec2 uv) {
+    float t = p_progress * p_progress;
+    float s = mix(1.0, p_scale, t);
+    vec4 c = mz_sample(0.5 + (uv - 0.5) / s);
+    return c * (1.0 - t);
+}
+"""

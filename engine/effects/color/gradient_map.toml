@@ -1,0 +1,40 @@
+id = "color.gradient_map"
+name = "Gradient Map"
+category = "Colour"
+
+[[param]]
+name = "dark"
+label = "Dark"
+type = "color"
+default = [0.12, 0.05, 0.35, 1.0]
+
+[[param]]
+name = "mid"
+label = "Middle"
+type = "color"
+default = [0.9, 0.25, 0.45, 1.0]
+
+[[param]]
+name = "light"
+label = "Light"
+type = "color"
+default = [1.0, 0.9, 0.55, 1.0]
+
+[[param]]
+name = "amount"
+label = "Amount"
+type = "float"
+default = 1
+min = 0
+max = 1
+
+[[pass]]
+glsl = """
+vec4 effect(vec2 uv) {
+    vec4 c = mz_sample(uv);
+    vec3 rgb = mz_unpremul(c);
+    float l = mz_luma(rgb);
+    vec3 m = l < 0.5 ? mix(p_dark.rgb, p_mid.rgb, l * 2.0) : mix(p_mid.rgb, p_light.rgb, l * 2.0 - 1.0);
+    return vec4(mix(rgb, m, p_amount) * c.a, c.a);
+}
+"""
