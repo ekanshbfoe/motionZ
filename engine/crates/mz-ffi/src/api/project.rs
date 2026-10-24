@@ -63,6 +63,14 @@ pub struct ElementProps {
     pub glow_radius: Option<f32>,
     pub glow_intensity: Option<f32>,
     pub glow_rgba: Option<Vec<f32>>,
+    /// Position along z.
+    pub depth: f32,
+    /// 3D tilt about x and y, degrees.
+    pub tilt: Vec<f32>,
+    /// A camera's field of view, degrees.
+    pub fov: Option<f32>,
+    /// Media time (ms) shown by a time-remapped clip.
+    pub time_remap: Option<f32>,
     pub keyed_here: Vec<String>,
     pub animated: Vec<String>,
 }
@@ -340,6 +348,10 @@ pub fn project_element_props(element_id: String, at_ms: i64) -> Result<ElementPr
             glow_radius: p.glow_radius,
             glow_intensity: p.glow_intensity,
             glow_rgba: p.glow_rgba.map(|c| c.to_vec()),
+            depth: p.depth,
+            tilt: vec![p.tilt.0, p.tilt.1],
+            fov: p.fov,
+            time_remap: p.time_remap,
             keyed_here: p.keyed_here,
             animated: p.animated,
         })
@@ -694,7 +706,8 @@ mod tests {
         assert!(v.dirty);
         let props = project_element_props(el.clone(), 0).unwrap();
         assert_eq!((props.x, props.y, props.opacity), (100.0, 200.0, 0.5));
-        assert_eq!(props.keyed_here, vec!["position".to_string()]);
+        // Depth is the position track's z, so it shares the position keyframe.
+        assert_eq!(props.keyed_here, ["position", "depth"]);
         let v = edit_add_text("Hi".into(), 500).unwrap();
         assert_eq!(v.elements.len(), 2);
         let v = edit_undo().unwrap();

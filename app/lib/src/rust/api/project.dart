@@ -306,6 +306,18 @@ class ElementProps {
   final double? glowRadius;
   final double? glowIntensity;
   final Float32List? glowRgba;
+
+  /// Position along z.
+  final double depth;
+
+  /// 3D tilt about x and y, degrees.
+  final Float32List tilt;
+
+  /// A camera's field of view, degrees.
+  final double? fov;
+
+  /// Media time (ms) shown by a time-remapped clip.
+  final double? timeRemap;
   final List<String> keyedHere;
   final List<String> animated;
 
@@ -331,6 +343,10 @@ class ElementProps {
     this.glowRadius,
     this.glowIntensity,
     this.glowRgba,
+    required this.depth,
+    required this.tilt,
+    this.fov,
+    this.timeRemap,
     required this.keyedHere,
     required this.animated,
   });
@@ -358,6 +374,10 @@ class ElementProps {
       glowRadius.hashCode ^
       glowIntensity.hashCode ^
       glowRgba.hashCode ^
+      depth.hashCode ^
+      tilt.hashCode ^
+      fov.hashCode ^
+      timeRemap.hashCode ^
       keyedHere.hashCode ^
       animated.hashCode;
 
@@ -387,6 +407,10 @@ class ElementProps {
           glowRadius == other.glowRadius &&
           glowIntensity == other.glowIntensity &&
           glowRgba == other.glowRgba &&
+          depth == other.depth &&
+          tilt == other.tilt &&
+          fov == other.fov &&
+          timeRemap == other.timeRemap &&
           keyedHere == other.keyedHere &&
           animated == other.animated;
 }

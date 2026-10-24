@@ -3083,6 +3083,10 @@ impl SseDecode for crate::api::project::ElementProps {
         let mut var_glowRadius = <Option<f32>>::sse_decode(deserializer);
         let mut var_glowIntensity = <Option<f32>>::sse_decode(deserializer);
         let mut var_glowRgba = <Option<Vec<f32>>>::sse_decode(deserializer);
+        let mut var_depth = <f32>::sse_decode(deserializer);
+        let mut var_tilt = <Vec<f32>>::sse_decode(deserializer);
+        let mut var_fov = <Option<f32>>::sse_decode(deserializer);
+        let mut var_timeRemap = <Option<f32>>::sse_decode(deserializer);
         let mut var_keyedHere = <Vec<String>>::sse_decode(deserializer);
         let mut var_animated = <Vec<String>>::sse_decode(deserializer);
         return crate::api::project::ElementProps {
@@ -3107,6 +3111,10 @@ impl SseDecode for crate::api::project::ElementProps {
             glow_radius: var_glowRadius,
             glow_intensity: var_glowIntensity,
             glow_rgba: var_glowRgba,
+            depth: var_depth,
+            tilt: var_tilt,
+            fov: var_fov,
+            time_remap: var_timeRemap,
             keyed_here: var_keyedHere,
             animated: var_animated,
         };
@@ -3845,6 +3853,10 @@ impl flutter_rust_bridge::IntoDart for crate::api::project::ElementProps {
             self.glow_radius.into_into_dart().into_dart(),
             self.glow_intensity.into_into_dart().into_dart(),
             self.glow_rgba.into_into_dart().into_dart(),
+            self.depth.into_into_dart().into_dart(),
+            self.tilt.into_into_dart().into_dart(),
+            self.fov.into_into_dart().into_dart(),
+            self.time_remap.into_into_dart().into_dart(),
             self.keyed_here.into_into_dart().into_dart(),
             self.animated.into_into_dart().into_dart(),
         ]
@@ -4225,6 +4237,10 @@ impl SseEncode for crate::api::project::ElementProps {
         <Option<f32>>::sse_encode(self.glow_radius, serializer);
         <Option<f32>>::sse_encode(self.glow_intensity, serializer);
         <Option<Vec<f32>>>::sse_encode(self.glow_rgba, serializer);
+        <f32>::sse_encode(self.depth, serializer);
+        <Vec<f32>>::sse_encode(self.tilt, serializer);
+        <Option<f32>>::sse_encode(self.fov, serializer);
+        <Option<f32>>::sse_encode(self.time_remap, serializer);
         <Vec<String>>::sse_encode(self.keyed_here, serializer);
         <Vec<String>>::sse_encode(self.animated, serializer);
     }

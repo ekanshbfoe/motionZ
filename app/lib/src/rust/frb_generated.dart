@@ -3100,8 +3100,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ElementProps dco_decode_element_props(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 23)
-      throw Exception('unexpected arr length: expect 23 but see ${arr.length}');
+    if (arr.length != 27)
+      throw Exception('unexpected arr length: expect 27 but see ${arr.length}');
     return ElementProps(
       x: dco_decode_f_32(arr[0]),
       y: dco_decode_f_32(arr[1]),
@@ -3124,8 +3124,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       glowRadius: dco_decode_opt_box_autoadd_f_32(arr[18]),
       glowIntensity: dco_decode_opt_box_autoadd_f_32(arr[19]),
       glowRgba: dco_decode_opt_list_prim_f_32_strict(arr[20]),
-      keyedHere: dco_decode_list_String(arr[21]),
-      animated: dco_decode_list_String(arr[22]),
+      depth: dco_decode_f_32(arr[21]),
+      tilt: dco_decode_list_prim_f_32_strict(arr[22]),
+      fov: dco_decode_opt_box_autoadd_f_32(arr[23]),
+      timeRemap: dco_decode_opt_box_autoadd_f_32(arr[24]),
+      keyedHere: dco_decode_list_String(arr[25]),
+      animated: dco_decode_list_String(arr[26]),
     );
   }
 
@@ -3585,6 +3589,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_glowRadius = sse_decode_opt_box_autoadd_f_32(deserializer);
     var var_glowIntensity = sse_decode_opt_box_autoadd_f_32(deserializer);
     var var_glowRgba = sse_decode_opt_list_prim_f_32_strict(deserializer);
+    var var_depth = sse_decode_f_32(deserializer);
+    var var_tilt = sse_decode_list_prim_f_32_strict(deserializer);
+    var var_fov = sse_decode_opt_box_autoadd_f_32(deserializer);
+    var var_timeRemap = sse_decode_opt_box_autoadd_f_32(deserializer);
     var var_keyedHere = sse_decode_list_String(deserializer);
     var var_animated = sse_decode_list_String(deserializer);
     return ElementProps(
@@ -3609,6 +3617,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       glowRadius: var_glowRadius,
       glowIntensity: var_glowIntensity,
       glowRgba: var_glowRgba,
+      depth: var_depth,
+      tilt: var_tilt,
+      fov: var_fov,
+      timeRemap: var_timeRemap,
       keyedHere: var_keyedHere,
       animated: var_animated,
     );
@@ -4192,6 +4204,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_box_autoadd_f_32(self.glowRadius, serializer);
     sse_encode_opt_box_autoadd_f_32(self.glowIntensity, serializer);
     sse_encode_opt_list_prim_f_32_strict(self.glowRgba, serializer);
+    sse_encode_f_32(self.depth, serializer);
+    sse_encode_list_prim_f_32_strict(self.tilt, serializer);
+    sse_encode_opt_box_autoadd_f_32(self.fov, serializer);
+    sse_encode_opt_box_autoadd_f_32(self.timeRemap, serializer);
     sse_encode_list_String(self.keyedHere, serializer);
     sse_encode_list_String(self.animated, serializer);
   }

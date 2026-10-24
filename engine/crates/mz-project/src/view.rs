@@ -132,6 +132,14 @@ pub struct PropsView {
     pub glow_radius: Option<f32>,
     pub glow_intensity: Option<f32>,
     pub glow_rgba: Option<[f32; 4]>,
+    /// Position along z.
+    pub depth: f32,
+    /// 3D tilt about x and y, degrees.
+    pub tilt: (f32, f32),
+    /// A camera's field of view.
+    pub fov: Option<f32>,
+    /// Media time (ms) a time-remapped clip shows.
+    pub time_remap: Option<f32>,
     /// Property names (as used by the edit API) with a keyframe on this frame.
     pub keyed_here: Vec<String>,
     /// Property names that are animated at all.
@@ -152,6 +160,8 @@ struct Extra {
     glow_radius: Option<f32>,
     glow_intensity: Option<f32>,
     glow_rgba: Option<[f32; 4]>,
+    fov: Option<f32>,
+    time_remap: Option<f32>,
 }
 
 pub fn element_props(doc: &Document, id: Id, at_ms: i64) -> Option<PropsView> {
@@ -173,6 +183,11 @@ pub fn element_props(doc: &Document, id: Id, at_ms: i64) -> Option<PropsView> {
     let t = &e.transform;
     note(
         "position",
+        t.position.key_near(ctx.p, tol).is_some(),
+        t.position.is_animated(),
+    );
+    note(
+        "depth",
         t.position.key_near(ctx.p, tol).is_some(),
         t.position.is_animated(),
     );
@@ -286,8 +301,19 @@ pub fn element_props(doc: &Document, id: Id, at_ms: i64) -> Option<PropsView> {
                 extra.corner_radius = Some(track!("cornerRadius", radius));
             }
         }
+        Content::Camera(c) => extra.fov = Some(track!("fov", &c.fov)),
         _ => {}
     }
+    let timing = match &e.content {
+        Content::Media(m) => Some(&m.timing),
+        Content::Audio(a) => Some(&a.timing),
+        Content::Group(g) => Some(&g.timing),
+        _ => None,
+    };
+    if let Some(r) = timing.and_then(|t| t.remap.as_ref()) {
+        extra.time_remap = Some(track!("timeRemap", r));
+    }
+    let tilt = track!("tilt", &e.transform.tilt);
     Some(PropsView {
         position: (tv.position.x, tv.position.y),
         scale: (tv.scale.x, tv.scale.y),
@@ -308,6 +334,10 @@ pub fn element_props(doc: &Document, id: Id, at_ms: i64) -> Option<PropsView> {
         glow_radius: extra.glow_radius,
         glow_intensity: extra.glow_intensity,
         glow_rgba: extra.glow_rgba,
+        depth: tv.position.z,
+        tilt: (tilt.x, tilt.y),
+        fov: extra.fov,
+        time_remap: extra.time_remap,
         keyed_here: keyed,
         animated,
     })
