@@ -970,6 +970,50 @@ void main() {
     },
   );
 
+  testWidgets('templates build, and a project travels as a package', (
+    tester,
+  ) async {
+    final report = <String, Object?>{};
+    try {
+      await app.start();
+      for (var i = 0; i < 8; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      final starters = projects.projectsStarters();
+      report['starters'] = [for (final s in starters) s.id];
+      final ids = <String>[];
+      for (final s in starters) {
+        ids.add(await projects.projectsCreateStarter(starterId: s.id));
+      }
+      final v = await projects.projectOpen(
+        projectId: ids.first,
+        undoBudgetMb: 32,
+      );
+      report['firstElements'] = v.elements.length;
+      expect(v.elements, isNotEmpty);
+      final dir = await getTemporaryDirectory();
+      final pkg = '${dir.path}/device-test.mzp';
+      await projects.projectsExportPackage(projectId: ids.first, outPath: pkg);
+      final imported = await projects.projectsImportPackage(path: pkg);
+      final w = await projects.projectOpen(
+        projectId: imported,
+        undoBudgetMb: 32,
+      );
+      report['importedElements'] = w.elements.length;
+      expect(w.elements.length, v.elements.length);
+      await projects.projectClose();
+      for (final id in [...ids, imported]) {
+        await projects.projectsDelete(projectId: id);
+      }
+      File(pkg).deleteSync();
+    } catch (err) {
+      report['error'] = err.toString();
+      rethrow;
+    } finally {
+      await Report.write(binding, 'packages', report);
+    }
+  });
+
   testWidgets('every effect compiles and renders on this GPU', (tester) async {
     await app.start(home: const PreviewDemoPage());
     await tester.pump(const Duration(milliseconds: 300));
