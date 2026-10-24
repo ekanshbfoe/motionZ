@@ -90,6 +90,27 @@ pub enum PassKind {
     /// The engine's Gaussian blur; `sigma` names a px parameter (the blur radius), halved to a
     /// standard deviation, or is a number.
     Blur { blur: String },
+    /// Re-renders the element at other times (reads parameters by fixed names; see [`TimeOp`]).
+    /// Earlier effects in the chain do not apply to the re-rendered frames.
+    Time { time: TimeOp },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TimeOp {
+    /// `count` copies, `delay` ms apart, each `decay` times as opaque as the one after it.
+    Echo,
+    /// Holds frames at `fps` frames per second.
+    Posterize,
+}
+
+impl TimeOp {
+    fn params(self) -> &'static [&'static str] {
+        match self {
+            TimeOp::Echo => &["count", "delay", "decay"],
+            TimeOp::Posterize => &["fps"],
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]
@@ -226,6 +247,13 @@ impl EffectDef {
                 }
                 PassKind::Blur { blur } if blur.parse::<f32>().is_err() && !px(blur) => {
                     return err(format!("pass {i} blurs by {blur}, not a px parameter"));
+                }
+                PassKind::Time { time } => {
+                    for p in time.params() {
+                        if self.param(p).is_none() {
+                            return err(format!("pass {i} needs a parameter named {p}"));
+                        }
+                    }
                 }
                 _ => {}
             }
