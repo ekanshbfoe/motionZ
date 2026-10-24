@@ -315,11 +315,22 @@ Phases are ordered by hard dependencies; P9–P12 can partly interleave.
 
 ### P15: UI redesign (usability pass)
 Until this phase, each phase ships working but plain UI for its features; only real UI bugs are fixed along the way. Usability feedback from your phone tests is collected in `PROGRESS.md` (Usability notes) and acted on here, once the feature set is complete.
-1. **Information architecture:** home, editor layout, tool rail, add menu and inspector reorganised around tasks rather than engine concepts; progressive disclosure (basic controls first, advanced on demand).
-2. **Design system refresh:** tokens, typography, icons, motion, light and dark themes; touch targets of at least 48 dp; one-handed reach for frequent actions.
-3. **Editor interactions:** canvas gizmos, timeline ergonomics, contextual toolbars, empty states and first-run hints, and a clear export flow.
-4. **Scope:** UI only, through the existing controllers and `EditorBackend`; no engine or document-format changes.
-5. **Gate:** widget tests and goldens for every redesigned screen at phone and tablet sizes, the end-to-end integration test updated, and your sign-off on a phone build.
+The approved design lives on the design canvas (https://claude.ai/artifact/KfL8Nj1F1gBcK8sJYPM7Rq, rows 7–13); the canvas is the reference for every screen below.
+1. **Design system v2 (ADR-0021):** orange accent (`#FF7A1A`) on warm near-black, dark and light token sets as a theme extension, Archivo for display type, spring motion that honours Reduce motion; a component kit (segmented pills, tiles, slab buttons, chips, swatches, picker sheet, property row, number keypad, shared colour picker); the editor stays dark unless the user turns that off.
+2. **App shell:** a floating four-tab nav (Home · Projects · Templates · Settings).
+   - **Home:** quick-start squares (the starter projects), the New Project slab (long-press: new or import) and a Recent strip whose "View all" switches to Projects.
+   - **Projects:** import, search with scopes and highlighted matches, a Projects · Groups · Elements filter, sort, a dated feed with thumbnails, and groups as folders that expand in place.
+3. **Build Sheet:** Project or Element; frame tiles ("Story 9:16"…) with an inline custom size, resolution and frame-rate pills, background swatches (transparent included), and group chips with an inline new group. No length row.
+4. **Editor:** one context dock (Add tiles · Edit tiles per layer kind · a panel per tool mode), selection chips and snap guides on the canvas, a centred playhead with orange selection and trim handles, and ghost rows on an empty timeline.
+5. **Inspector:** property tiles open focused pages (Transform & 3D, Fill & Colour, Outline & Shadow, Blend & Clip, Motion, Text, Speed & Volume, Camera, Effects stack); drag up for every section; a keypad for any value.
+6. **Pickers:** one sheet design for Media (system photo picker, files), Shapes, Text, Audio (your own files), Effects (categories, then a list with a live preview before adding), Fonts, Colour and My elements.
+7. **Export ("Render Bay"):** format tiles, pills, Advanced with reasons for impossible combinations, estimate and presets; progress with the live frame, stages and the project's own timeline as the bar; hold to cancel; a finish moment; Done with looping playback; resume and failure-with-fixes screens.
+8. **Settings and support:** studio card, appearance tiles, storage bar, feedback by email or GitHub, privacy and terms reader, follow-us links (hidden until links exist).
+9. **Onboarding ("Zero-G Studio"):** physics tool pills and a tilted 3D card field together, gravity that follows the phone, a feature showcase and a morph into the New Project slab; at most 15 s, skippable, shown once.
+10. **Engine additions (ADR-0020), additive and backward-compatible:** a project kind (project or element) in the header, a local library index with groups, `opened_at` and size in summaries, project thumbnails cached by revision, inserting an element as a nested scene, and export progress with stages, bytes, a low-resolution live frame and classified failures.
+11. **Build order** (one atomic commit each, the app working after every one): decisions → engine library → export observability → design system → shell, Home, Projects, Templates → Build Sheet → editor → inspector → pickers → export → settings → onboarding → colour lint, accessibility, translations, integration test, device runs.
+12. **Stop-and-ask:** the final privacy and terms wording, the feedback address and the social links; each is built behind config and hidden until you supply it.
+13. **Gate:** widget tests and goldens for every redesigned screen at phone and tablet sizes (light as well where the light theme applies), the end-to-end integration test covering the new flows, and your sign-off on a phone build.
 
 ### P16: Hardening and release candidate (blueprint M11)
 1. Performance budgets enforced via the Test Lab perf scenario (§11): cold start, preview fps, export speed and memory peaks per tier.
