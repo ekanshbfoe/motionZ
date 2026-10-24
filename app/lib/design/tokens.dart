@@ -192,9 +192,9 @@ abstract final class MzType {
     color: color,
   );
 
-  /// Hex values and timecodes.
+  /// Hex values, timecodes and expressions: tabular figures keep digits from jumping.
   static TextStyle mono({double size = 14, Color? color}) => TextStyle(
-    fontFamily: 'monospace',
+    fontFamily: family,
     fontSize: size,
     fontWeight: FontWeight.w700,
     fontFeatures: const [FontFeature.tabularFigures()],
