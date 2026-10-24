@@ -179,7 +179,7 @@ Every knob can be overridden from a hidden debug panel. Golden tests force **one
   2. Robo crawl for crash discovery on UI phases.
   3. Perf scenario: frame-time histograms, decode fps, export speed and governor decisions logged as JSON.
 - **Results:** `--directories-to-pull` plus `gcloud storage cp` of the results bucket → `tools/ftl/report` turns the run into a Markdown summary (pass/fail, golden diffs per GPU family, perf numbers) committed under `test-reports/`.
-- **Cadence:** smoke runs on any day with device-relevant changes; low-end and high-end physical runs at the end of each phase; gpu-spread at P10, P12 and P15. Anything that doesn't fit today is queued for tomorrow.
+- **Cadence:** smoke runs on any day with device-relevant changes; low-end and high-end physical runs at the end of each phase; gpu-spread at P10, P12 and P16. Anything that doesn't fit today is queued for tomorrow.
 
 ### 3.3 Manual phone path (you, at the end): Cloudflare + wireless ADB
 These scripts live in `scripts/phone/` and are written and dry-run during P2. You run them at the final milestone.
@@ -195,7 +195,7 @@ These scripts live in `scripts/phone/` and are written and dry-run during P2. Yo
 
 Each phase ends with a **gate** in two parts:
 - **Host gate (blocking):** the exit criteria pass on the host, `PROGRESS.md` is updated and everything is pushed. The next phase can start.
-- **Device gate (queued):** the stated Test Lab matrix runs as soon as quota allows, possibly days later. The phase is marked *Host ✓ / Device pending* until it passes. All device gates must be green before P15 ends.
+- **Device gate (queued):** the stated Test Lab matrix runs as soon as quota allows, possibly days later. The phase is marked *Host ✓ / Device pending* until it passes. All device gates must be green before P16 ends.
 
 Phases are ordered by hard dependencies; P9–P12 can partly interleave.
 
@@ -274,7 +274,7 @@ Phases are ordered by hard dependencies; P9–P12 can partly interleave.
 1. Effect format: a manifest (params, passes, buffers, iterations) plus GLSL ES 3.0 with an original prelude. It is compiled and validated at build time into a compact bundle, and every effect is checked against `glslangValidator` in CI.
 2. `mz-effects` and the render integration: parameter evaluation over time, multi-pass graphs, ping-pong buffers, preview LOD hooks.
 3. All 29 blend modes: fixed-function where possible, backdrop-read shaders otherwise. Clipping masks and track mattes.
-4. **Original effect library: 60+ effects in P10, growing to 150+ across P11–P15 as content work.** Starting categories:
+4. **Original effect library: 60+ effects in P10, growing to 150+ across P11–P16 as content work.** Starting categories:
    - **Blur:** gaussian, directional, radial, zoom.
    - **Colour:** curves, levels, HSL, tint, LUT (.cube import).
    - **Distort:** wave, twirl, bulge, displacement.
@@ -313,22 +313,30 @@ Phases are ordered by hard dependencies; P9–P12 can partly interleave.
 - A scripting runtime with budgets (time and memory), an expression and script-effect API, and native built-ins for path-follow, morph and shake.
 - QuickJS vs V8 is chosen by a benchmark on low-end and high-end devices (startup, memory, per-frame cost) and recorded as an ADR.
 
-### P15: Hardening and release candidate (blueprint M11)
+### P15: UI redesign (usability pass)
+Until this phase, each phase ships working but plain UI for its features; only real UI bugs are fixed along the way. Usability feedback from your phone tests is collected in `PROGRESS.md` (Usability notes) and acted on here, once the feature set is complete.
+1. **Information architecture:** home, editor layout, tool rail, add menu and inspector reorganised around tasks rather than engine concepts; progressive disclosure (basic controls first, advanced on demand).
+2. **Design system refresh:** tokens, typography, icons, motion, light and dark themes; touch targets of at least 48 dp; one-handed reach for frequent actions.
+3. **Editor interactions:** canvas gizmos, timeline ergonomics, contextual toolbars, empty states and first-run hints, and a clear export flow.
+4. **Scope:** UI only, through the existing controllers and `EditorBackend`; no engine or document-format changes.
+5. **Gate:** widget tests and goldens for every redesigned screen at phone and tablet sizes, the end-to-end integration test updated, and your sign-off on a phone build.
+
+### P16: Hardening and release candidate (blueprint M11)
 1. Performance budgets enforced via the Test Lab perf scenario (§11): cold start, preview fps, export speed and memory peaks per tier.
 2. Robustness: kill during save or export, low storage, missing media, GL context loss, OOM, and interrupted audio focus (calls, Bluetooth switches).
 3. Packaging: per-ABI splits and R8 (for speed, not size). If the APK becomes very large, content packs move to on-first-run downloads from GitHub releases (still $0); that's optional, since size is not a constraint.
 4. Accessibility pass, then a final `gpu-spread` matrix and a 3-hour Robo crawl spread over days.
 5. Release build signed with a keystore you create and own (stop-and-ask), published as a GitHub release with the APKs.
-6. **Gate:** release-candidate criteria (§11) are met, and every queued device gate from P2–P14 is green.
+6. **Gate:** release-candidate criteria (§11) are met, and every queued device gate from P2–P15 is green.
 
-### P16: Manual phone milestone (you)
+### P17: Manual phone milestone (you)
 - Run `scripts/phone/README.md` (Cloudflare tunnel + wireless ADB). I then push builds directly to your phone, collect logs and perf data, and fix what we find.
 
 ## 5. Dependency graph
 
 ```
 P1 → P2 → P3 → P4 → P5 → P6 → P7 ─┐
-                       └→ P8 ─────┼→ P9 → P10 → P11 → P12 → P13 → P14 → P15 → P16
+                       └→ P8 ─────┼→ P9 → P10 → P11 → P12 → P13 → P14 → P15 → P16 → P17
                                   └───────────────────────────────┘
 ```
 
