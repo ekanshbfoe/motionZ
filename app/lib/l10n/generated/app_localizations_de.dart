@@ -446,4 +446,15 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get groupName => 'Group name';
+
+  @override
+  String get all => 'All';
+
+  @override
+  String get searchHint => 'Matches titles, group names and formats like 9:16.';
+
+  @override
+  String noMatches(String query) {
+    return 'Nothing matches “$query”';
+  }
 }

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../app/settings_scope.dart';
@@ -7,9 +8,11 @@ import '../../design/tokens.dart';
 import '../../l10n/l10n.dart';
 import '../shell/app_shell.dart';
 import 'create_flow.dart';
+import 'formats.dart';
 import 'library.dart';
 import 'project_actions.dart';
 import 'project_card.dart';
+import 'time_ago.dart';
 
 /// The Projects workspace (P15): Import, search, the Projects · Groups · Elements filter, sort
 /// and a feed of every project, newest first.
@@ -22,9 +25,23 @@ class ProjectsTab extends StatefulWidget {
 
 class ProjectsTabState extends State<ProjectsTab> {
   final _query = TextEditingController();
+  final _focus = FocusNode();
   String _filter = 'projects';
   String _sort = 'recent';
   bool _loaded = false;
+
+  /// The search screen: title collapsed, scopes and result rows.
+  bool _searching = false;
+  String _scope = 'all';
+  ValueListenable<int>? _requests;
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(() {
+      if (_focus.hasFocus && !_searching) setState(() => _searching = true);
+    });
+  }
 
   @override
   void didChangeDependencies() {
@@ -37,12 +54,33 @@ class ProjectsTabState extends State<ProjectsTab> {
         _sort = s.projectsSort;
       }
     }
+    final r = ShellScope.of(context).searchRequests;
+    if (r != _requests) {
+      _requests?.removeListener(_openSearch);
+      _requests = r..addListener(_openSearch);
+    }
   }
 
   @override
   void dispose() {
+    _requests?.removeListener(_openSearch);
     _query.dispose();
+    _focus.dispose();
     super.dispose();
+  }
+
+  void _openSearch() {
+    setState(() => _searching = true);
+    _focus.requestFocus();
+  }
+
+  void _closeSearch() {
+    _query.clear();
+    _focus.unfocus();
+    setState(() {
+      _searching = false;
+      _scope = 'all';
+    });
   }
 
   void _setFilter(String f) {
@@ -95,9 +133,14 @@ class ProjectsTabState extends State<ProjectsTab> {
     return out;
   }
 
-  bool _matches(String text) {
-    final q = _query.text.trim().toLowerCase();
-    return q.isEmpty || text.toLowerCase().contains(q);
+  String get _q => _query.text.trim().toLowerCase();
+
+  bool _projectMatches(ProjectLibrary library, ProjectInfo p) {
+    final q = _q;
+    return q.isEmpty ||
+        p.title.toLowerCase().contains(q) ||
+        aspectLabel(p.width, p.height).contains(q) ||
+        (library.groupOf(p)?.name.toLowerCase().contains(q) ?? false);
   }
 
   @override
@@ -111,18 +154,10 @@ class ProjectsTabState extends State<ProjectsTab> {
         child: ListenableBuilder(
           listenable: library,
           builder: (context, _) {
-            final projects = _sorted([
-              for (final x in library.projects)
-                if (_matches(x.title)) x,
-            ]);
-            final elements = _sorted([
-              for (final x in library.elements)
-                if (_matches(x.title)) x,
-            ]);
-            final groups = [
-              for (final g in library.groups)
-                if (_matches(g.name)) g,
-            ];
+            if (_searching) return _searchView(context, library);
+            final projects = _sorted(library.projects);
+            final elements = _sorted(library.elements);
+            final groups = library.groups;
             return CustomScrollView(
               slivers: [
                 SliverToBoxAdapter(
@@ -138,6 +173,7 @@ class ProjectsTabState extends State<ProjectsTab> {
                       key: const Key('projectsSearch'),
                       hint: l.searchProjects,
                       controller: _query,
+                      focusNode: _focus,
                       onChanged: (_) => setState(() {}),
                     ),
                   ),
@@ -204,6 +240,170 @@ class ProjectsTabState extends State<ProjectsTab> {
           },
         ),
       ),
+    );
+  }
+
+  Widget _searchView(BuildContext context, ProjectLibrary library) {
+    final l = context.l10n;
+    final p = MzPalette.of(context);
+    final q = _q;
+    final groups = q.isEmpty
+        ? <GroupInfo>[]
+        : [
+            for (final g in library.groups)
+              if (g.name.toLowerCase().contains(q)) g,
+          ];
+    final projects = q.isEmpty
+        ? <ProjectInfo>[]
+        : _sorted([
+            for (final x in library.projects)
+              if (_projectMatches(library, x)) x,
+          ]);
+    final elements = q.isEmpty
+        ? <ProjectInfo>[]
+        : _sorted([
+            for (final x in library.elements)
+              if (_projectMatches(library, x)) x,
+          ]);
+    final showGroups = _scope == 'all' || _scope == 'groups';
+    final showProjects = _scope == 'all' || _scope == 'projects';
+    final showElements = _scope == 'all' || _scope == 'elements';
+    Widget label(String t) => Padding(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+      child: Text(t.toUpperCase(), style: MzType.label(color: p.textMuted)),
+    );
+    final nothing =
+        q.isNotEmpty &&
+        (!showGroups || groups.isEmpty) &&
+        (!showProjects || projects.isEmpty) &&
+        (!showElements || elements.isEmpty);
+    return ListView(
+      key: const Key('searchResults'),
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.paddingOf(context).bottom + 24,
+      ),
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 8, 10),
+          child: Row(
+            children: [
+              Expanded(
+                child: MzSearchField(
+                  key: const Key('projectsSearch'),
+                  hint: l.searchProjects,
+                  controller: _query,
+                  focusNode: _focus,
+                  onChanged: (_) => setState(() {}),
+                ),
+              ),
+              TextButton(
+                key: const Key('cancelSearch'),
+                onPressed: _closeSearch,
+                child: Text(
+                  l.cancel,
+                  style: MzType.body(color: p.text, weight: FontWeight.w700),
+                ),
+              ),
+            ],
+          ),
+        ),
+        SizedBox(
+          height: mzMinTouch,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            children: [
+              for (final (k, t, n) in [
+                (
+                  'all',
+                  l.all,
+                  groups.length + projects.length + elements.length,
+                ),
+                ('projects', l.navProjects, projects.length),
+                ('groups', l.groups, groups.length),
+                ('elements', l.elements, elements.length),
+              ])
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: MzChip(
+                    key: Key('scope-$k'),
+                    label: q.isEmpty ? t : '$t $n',
+                    selected: _scope == k,
+                    onTap: () => setState(() => _scope = k),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        if (q.isEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            child: Text(l.searchHint, style: MzType.body(color: p.textMuted)),
+          ),
+        if (nothing)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
+            child: Text(
+              l.noMatches(_query.text.trim()),
+              style: MzType.body(color: p.textMuted),
+            ),
+          ),
+        if (showGroups && groups.isNotEmpty) ...[
+          label(l.groups),
+          for (final g in groups)
+            _ResultRow(
+              key: Key('result-group-${g.id}'),
+              leading: Container(
+                width: 56,
+                height: 56,
+                decoration: BoxDecoration(
+                  color: p.raised,
+                  borderRadius: const BorderRadius.all(Radius.circular(12)),
+                ),
+                child: Icon(Icons.folder, color: p.accent),
+              ),
+              title: highlight(g.name, q, p),
+              subtitle: l.projectsInGroup(library.inGroup(g.id).length),
+              trailing: Icons.chevron_right,
+              onTap: () {
+                _closeSearch();
+                _setFilter('groups');
+                setState(() => _openGroup = g.id);
+              },
+            ),
+        ],
+        for (final (show, title, list) in [
+          (showProjects, l.navProjects, projects),
+          (showElements, l.elements, elements),
+        ])
+          if (show && list.isNotEmpty) ...[
+            label(title),
+            for (final pr in list)
+              _ResultRow(
+                key: Key('result-${pr.id}'),
+                leading: SizedBox(
+                  width: 56,
+                  height: 72,
+                  child: ProjectCover(
+                    project: pr,
+                    library: library,
+                    radius: 10,
+                    chips: false,
+                  ),
+                ),
+                title: highlight(pr.title, q, p),
+                subtitle: [
+                  aspectLabel(pr.width, pr.height),
+                  durationLabel(pr.durationMs),
+                  timeAgo(l, ProjectLibrary.lastTouched(pr)),
+                  if (library.groupOf(pr) case final g?) g.name,
+                ].join(' · '),
+                trailing: Icons.more_horiz,
+                onTap: () => ShellScope.of(context).openEditor(pr.id),
+                onTrailing: () => showProjectActions(context, library, pr),
+              ),
+          ],
+      ],
     );
   }
 
@@ -840,6 +1040,86 @@ class FolderCard extends StatelessWidget {
                   ),
                 ),
               ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// `text` with the matched part of `query` in bold orange.
+TextSpan highlight(String text, String query, MzPalette p) {
+  final i = query.isEmpty ? -1 : text.toLowerCase().indexOf(query);
+  if (i < 0) return TextSpan(text: text);
+  return TextSpan(
+    children: [
+      TextSpan(text: text.substring(0, i)),
+      TextSpan(
+        text: text.substring(i, i + query.length),
+        style: TextStyle(color: p.accent, fontWeight: FontWeight.w900),
+      ),
+      TextSpan(text: text.substring(i + query.length)),
+    ],
+  );
+}
+
+class _ResultRow extends StatelessWidget {
+  const _ResultRow({
+    super.key,
+    required this.leading,
+    required this.title,
+    required this.subtitle,
+    required this.trailing,
+    required this.onTap,
+    this.onTrailing,
+  });
+
+  final Widget leading;
+  final InlineSpan title;
+  final String subtitle;
+  final IconData trailing;
+  final VoidCallback onTap;
+  final VoidCallback? onTrailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = MzPalette.of(context);
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 4, 8),
+        child: Row(
+          children: [
+            leading,
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text.rich(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: MzType.body(
+                      size: 15,
+                      color: p.text,
+                      weight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: MzType.body(size: 12, color: p.textMuted),
+                  ),
+                ],
+              ),
+            ),
+            IconButton(
+              onPressed: onTrailing ?? onTap,
+              icon: Icon(trailing, color: p.textMuted, size: 20),
             ),
           ],
         ),

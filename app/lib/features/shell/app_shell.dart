@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../app/settings_scope.dart';
@@ -17,10 +18,14 @@ class ShellScope extends InheritedWidget {
     required this.library,
     required this.goTo,
     required this.openEditor,
+    required this.searchRequests,
     required super.child,
   });
 
   final ProjectLibrary library;
+
+  /// Bumped each time something asks the Projects tab to open its search.
+  final ValueListenable<int> searchRequests;
 
   /// Switches tabs; `search` opens the Projects search straight away.
   final void Function(ShellTab tab, {bool search}) goTo;
@@ -113,6 +118,7 @@ class AppShellState extends State<AppShell> {
     library: widget.library,
     goTo: goTo,
     openEditor: openEditor,
+    searchRequests: searchRequests,
     child: PopScope(
       // Back from another tab returns Home before leaving the app.
       canPop: _tab == ShellTab.home,

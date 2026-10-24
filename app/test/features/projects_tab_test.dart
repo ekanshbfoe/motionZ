@@ -56,12 +56,43 @@ void main() {
       reason: 'folder label',
     );
 
+    // Searching: groups first, matches highlighted, scopes with counts.
+    await tester.tap(find.byKey(const Key('projectsSearch')));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Matches titles, group names and formats like 9:16.'),
+      findsOneWidget,
+    );
     await tester.enterText(find.byKey(const Key('projectsSearch')), 'logo');
     await tester.pump();
     expect(find.text('Logo reveal'), findsOneWidget);
     expect(find.text('Summer promo'), findsNothing);
-    await tester.enterText(find.byKey(const Key('projectsSearch')), '');
+    await tester.enterText(find.byKey(const Key('projectsSearch')), 'client');
     await tester.pump();
+    expect(
+      find.text('All 2'),
+      findsOneWidget,
+      reason: 'the group and its project',
+    );
+    expect(find.text('Client work'), findsOneWidget);
+    expect(
+      find.text('Summer promo'),
+      findsOneWidget,
+      reason: 'matched by its group',
+    );
+    await tester.tap(find.byKey(const Key('scope-groups')));
+    await tester.pump();
+    expect(find.text('Summer promo'), findsNothing);
+    await tester.enterText(find.byKey(const Key('projectsSearch')), '9:16');
+    await tester.tap(find.byKey(const Key('scope-projects')));
+    await tester.pump();
+    expect(find.text('Projects 3'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('projectsSearch')), 'zzz');
+    await tester.pump();
+    expect(find.text('Nothing matches “zzz”'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('cancelSearch')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('sort')), findsOneWidget);
 
     // Sort by name, then by length: the first card changes.
     await tester.tap(find.byKey(const Key('sort')));
@@ -163,5 +194,26 @@ void main() {
     await tester.tap(find.byKey(const Key('saveName')));
     await tester.pumpAndSettle();
     expect(find.text('School'), findsOneWidget);
+  });
+
+  testWidgets('the Home search button opens the Projects search', (
+    tester,
+  ) async {
+    late ShellScope scope;
+    await tester.pumpWidget(
+      shellApp({
+        ShellTab.home: (_) => Builder(
+          builder: (c) {
+            scope = ShellScope.of(c);
+            return const SizedBox();
+          },
+        ),
+        ShellTab.projects: (_) => const ProjectsTab(),
+      }),
+    );
+    await tester.pumpAndSettle();
+    scope.goTo(ShellTab.projects, search: true);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('cancelSearch')), findsOneWidget);
   });
 }

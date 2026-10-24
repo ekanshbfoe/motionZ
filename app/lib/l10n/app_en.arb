@@ -270,5 +270,15 @@
     }
   },
   "deleteGroupBody": "Its projects stay; they just leave the group.",
-  "groupName": "Group name"
+  "groupName": "Group name",
+  "all": "All",
+  "searchHint": "Matches titles, group names and formats like 9:16.",
+  "noMatches": "Nothing matches “{query}”",
+  "@noMatches": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  }
 }
