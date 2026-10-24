@@ -491,7 +491,19 @@ impl Renderer {
             .iter()
             .map(|f| f.def.margin_px(&f.values, k, extent))
             .sum::<f32>();
-        let rect = layer_rect(local, m, margin, main.size);
+        // Time effects draw the element where it was at other times, so their layer covers the
+        // whole output.
+        let timed = fx.iter().any(|f| {
+            f.def
+                .passes
+                .iter()
+                .any(|p| matches!(p.kind, mz_effects::PassKind::Time { .. }))
+        });
+        let rect = if timed {
+            Some((0, 0, main.size.0, main.size.1))
+        } else {
+            layer_rect(local, m, margin, main.size)
+        };
         let Some((x0, y0, lw, lh)) = rect else {
             return Ok(());
         };
@@ -567,6 +579,7 @@ impl Renderer {
                 w: lw,
                 h: lh,
             };
+            let subject = Some(el);
             self.apply_effects(
                 layer,
                 &fx,
@@ -574,6 +587,7 @@ impl Renderer {
                 frame,
                 req,
                 area,
+                subject,
                 images,
                 stats,
             )?
@@ -694,6 +708,7 @@ impl Renderer {
             frame,
             req,
             area,
+            None,
             images,
             stats,
         )?;
@@ -816,10 +831,11 @@ impl Renderer {
         frame: &Frame<'_>,
         req: &RenderRequest<'_>,
         area: LayerArea,
+        subject: Option<&Element>,
         images: &mut dyn ImageProvider,
         stats: &mut FrameStats,
     ) -> Result<RenderTarget, RenderError> {
-        use mz_effects::{Input, PassKind, Value};
+        use mz_effects::{Input, PassKind, TimeOp, Value};
         use mz_gpu::fx::Uniform;
         let (w, h) = (area.w, area.h);
         let mut current = layer;
@@ -858,6 +874,87 @@ impl Renderer {
                             let full = self.gpu.resample(&b.texture, w, h)?;
                             self.gpu.release_target(b);
                             full
+                        }
+                    }
+                    PassKind::Time { time } => {
+                        let float = |n: &str| match f.values.get(n) {
+                            Some(Value::Float(v)) => *v,
+                            Some(Value::Int(v)) => *v as f32,
+                            _ => 0.0,
+                        };
+                        match subject {
+                            // Adjustment layers have no element of their own to re-render.
+                            None => self.gpu.resample(&input_tex, w, h)?,
+                            Some(sel) => {
+                                let start = sel.span.start as f64;
+                                // The element moves over time: place each copy with its
+                                // transform at that time.
+                                let place_at = |t: f64| {
+                                    let w = crate::layout::world_matrices(req.scene, t);
+                                    let m = w.get(&sel.id).map_or(Affine2::IDENTITY, |w| w.matrix);
+                                    Affine2::translate(-(area.x0 as f32), -(area.y0 as f32))
+                                        .then_after(frame.viewport.then_after(m))
+                                };
+                                let at = |t: f64| RenderRequest {
+                                    document: req.document,
+                                    scene: req.scene,
+                                    time: t,
+                                    output: req.output,
+                                };
+                                match time {
+                                    TimeOp::Posterize => {
+                                        let fps = float("fps").max(0.1) as f64;
+                                        let local = (req.time - start).max(0.0) / 1000.0;
+                                        let t = start + (local * fps).floor() / fps * 1000.0;
+                                        self.render_layer(w, h, |r| {
+                                            r.draw_element(
+                                                sel,
+                                                &at(t),
+                                                place_at(t),
+                                                1.0,
+                                                Pass::All,
+                                                images,
+                                                stats,
+                                            )
+                                        })?
+                                    }
+                                    TimeOp::Echo => {
+                                        let count = float("count").max(0.0) as usize;
+                                        let (delay, decay) = (float("delay"), float("decay"));
+                                        let out = self.gpu.acquire_target(w, h, Format::Rgba8)?;
+                                        self.gpu.bind_target(Some(&out), (w, h));
+                                        self.gpu.clear([0.0; 4]);
+                                        // Oldest first, so the present frame lands on top.
+                                        for i in (0..=count).rev() {
+                                            let t = req.time - i as f64 * delay as f64;
+                                            if t < start {
+                                                continue;
+                                            }
+                                            let copy = self.render_layer(w, h, |r| {
+                                                r.draw_element(
+                                                    sel,
+                                                    &at(t),
+                                                    place_at(t),
+                                                    1.0,
+                                                    Pass::All,
+                                                    images,
+                                                    stats,
+                                                )
+                                            })?;
+                                            let a = decay.powi(i as i32);
+                                            self.gpu.bind_target(Some(&out), (w, h));
+                                            self.gpu.draw_quad(mz_gpu::QuadDraw {
+                                                texture: &copy.texture,
+                                                transform: [w as f32, 0.0, 0.0, h as f32, 0.0, 0.0],
+                                                tint: [a; 4],
+                                                blend: BlendState::Over,
+                                            });
+                                            self.gpu.release_target(copy);
+                                        }
+                                        out
+                                    }
+                                }
+                            }
                         }
                     }
                     PassKind::Glsl { .. } => {

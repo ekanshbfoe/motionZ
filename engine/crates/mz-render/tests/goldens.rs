@@ -1380,3 +1380,74 @@ fn clipping_masks_and_adjustment_layers() {
         Tolerance::EXACT_ISH,
     );
 }
+
+#[test]
+fn time_effects_echo_and_hold_frames() {
+    use mz_model::effect::{EffectInstance, Param};
+    let ctx = EglContext::new(Target::Headless).unwrap();
+    let gpu = unsafe { Gpu::new(|n| ctx.get_proc_address(n)) }.unwrap();
+    let mut r = Renderer::new(gpu);
+    let moving = |effect: EffectInstance| {
+        let mut doc = Document::new("time", 320, 120, FrameRate::FPS_30, 2000, 0, "test");
+        doc.root.background = Color::rgba(0.1, 0.1, 0.12, 1.0);
+        let mut e = shape(
+            "ball",
+            Geometry::Ellipse {
+                size: Track::fixed(Vec2::new(30.0, 30.0)),
+            },
+            (0.0, 60.0),
+            Color::rgba(1.0, 0.8, 0.25, 1.0),
+        );
+        // 20 px → 300 px over the 2 s clip.
+        e.transform.position = Track::keyed(vec![
+            Keyframe::new(0.0, Vec3::new(20.0, 60.0, 0.0)),
+            Keyframe::new(1.0, Vec3::new(300.0, 60.0, 0.0)),
+        ]);
+        e.effects = vec![effect];
+        doc.root.elements = vec![Arc::new(e)];
+        doc
+    };
+    let at = |r: &mut Renderer, doc: &Document, t: f64| {
+        let req = RenderRequest {
+            document: doc,
+            scene: &doc.root,
+            time: t,
+            output: (320, 120),
+        };
+        let px = r.render_to_rgba8(&req, &mut Checker).unwrap();
+        Rgba8Image {
+            width: 320,
+            height: 120,
+            pixels: px,
+        }
+    };
+    let echo = EffectInstance::new("time.echo")
+        .with("count", Param::Int(4))
+        .with("delay", Param::Float(Track::fixed(100.0)))
+        .with("decay", Param::Float(Track::fixed(0.6)));
+    let img = at(&mut r, &moving(echo), 1000.0);
+    assert_golden(
+        Path::new(env!("CARGO_MANIFEST_DIR")),
+        "host",
+        "time_echo",
+        &img,
+        Tolerance::EXACT_ISH,
+    );
+    // The ball sits at x = 160 now; fainter copies trail behind it (14 px per 100 ms).
+    let lit = |x: u32| img.get(x, 60)[0] as i32;
+    assert!(lit(160) > 230, "{}", lit(160));
+    assert!(
+        lit(132) > 60 && lit(132) < lit(160),
+        "{} {}",
+        lit(132),
+        lit(160)
+    );
+    assert!(lit(100) < 60, "nothing before the oldest echo");
+    // Posterize time at 2 fps: 0.3 s and 0.45 s show the same frame (held from 0 s).
+    let doc =
+        moving(EffectInstance::new("time.posterize").with("fps", Param::Float(Track::fixed(2.0))));
+    let a = at(&mut r, &doc, 300.0);
+    let b = at(&mut r, &doc, 450.0);
+    assert_eq!(a.pixels, b.pixels);
+    assert!(a.get(20, 60)[0] > 230, "held at the start position");
+}
