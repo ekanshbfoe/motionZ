@@ -4,22 +4,33 @@ import 'package:flutter/services.dart';
 import '../editor_controller.dart';
 import 'timeline_layout.dart';
 import 'timeline_painter.dart';
+import '../../../design/tokens.dart';
 
 enum _Mode { none, scrub, scroll, move, trimStart, trimEnd, zoom }
 
-/// The editor timeline: tap to select, drag the ruler to scrub, drag a clip to move it, drag its
-/// edges to trim, drag empty space to scroll, pinch to zoom.
+/// The editor timeline (P15): the playhead stays in the middle and the clips move under it.
+/// Tap to select, drag empty space or the ruler to scrub, drag a clip to move it, drag its
+/// edges to trim, pinch to zoom. An empty project shows "+ Add media / + Add music" rows.
 class TimelineView extends StatefulWidget {
-  const TimelineView({super.key, required this.controller});
+  const TimelineView({
+    super.key,
+    required this.controller,
+    this.onAddMedia,
+    this.onAddAudio,
+  });
   final EditorController controller;
+
+  /// The empty project's ghost rows.
+  final VoidCallback? onAddMedia;
+  final VoidCallback? onAddAudio;
 
   @override
   State<TimelineView> createState() => _TimelineViewState();
 }
 
 class _TimelineViewState extends State<TimelineView> {
-  double _scroll = 0;
   _Mode _mode = _Mode.none;
+  double _scrubFrom = 0;
   String? _dragId;
   double _dragStartX = 0;
   int _sentDeltaMs = 0;
@@ -32,14 +43,31 @@ class _TimelineViewState extends State<TimelineView> {
 
   EditorController get c => widget.controller;
 
+  /// Scroll that keeps the playhead in the middle.
+  double _scrollFor(double width) =>
+      TimelineLayout.leftPad + c.playheadMs * c.pxPerSecond / 1000 - width / 2;
+
   TimelineLayout _layout(double width) => TimelineLayout(
     elements: c.elements,
     pxPerSecond: c.pxPerSecond,
-    scroll: _scroll,
+    scroll: _scrollFor(width),
     width: width,
   );
 
+  List<String> get _ghosts => c.elements.isEmpty && widget.onAddMedia != null
+      ? const ['Add media', 'Add music']
+      : const [];
+
   void _onTapUp(TapUpDetails d, double width) {
+    if (_ghosts.isNotEmpty &&
+        d.localPosition.dy >= TimelineLayout.rulerHeight) {
+      final row =
+          (d.localPosition.dy - TimelineLayout.rulerHeight) ~/
+          TimelineLayout.rowHeight;
+      if (row == 0) widget.onAddMedia?.call();
+      if (row == 1) widget.onAddAudio?.call();
+      return;
+    }
     final hit = _layout(width).hit(d.localPosition.dx, d.localPosition.dy);
     switch (hit.region) {
       case TimelineRegion.ruler:
@@ -77,7 +105,7 @@ class _TimelineViewState extends State<TimelineView> {
     switch (hit.region) {
       case TimelineRegion.ruler:
         _mode = _Mode.scrub;
-        c.seek(l.ms(d.localFocalPoint.dx).round());
+        _scrubFrom = c.playheadMs.toDouble();
       case TimelineRegion.body:
         _mode = _Mode.move;
         _dragId = hit.element!.id;
@@ -89,7 +117,8 @@ class _TimelineViewState extends State<TimelineView> {
         _mode = _Mode.trimEnd;
         _dragId = hit.element!.id;
       case TimelineRegion.empty:
-        _mode = _Mode.scroll;
+        _mode = _Mode.scrub;
+        _scrubFrom = c.playheadMs.toDouble();
     }
   }
 
@@ -99,25 +128,12 @@ class _TimelineViewState extends State<TimelineView> {
       case _Mode.zoom:
         final factor = d.scale / _lastScale;
         _lastScale = d.scale;
-        // Keep the time under the fingers fixed while zooming.
-        final anchorMs = l.ms(d.localFocalPoint.dx);
         c.zoom(factor);
-        setState(
-          () => _scroll =
-              (anchorMs * c.pxPerSecond / 1000 +
-                      TimelineLayout.leftPad -
-                      d.localFocalPoint.dx)
-                  .clamp(0, double.infinity),
-        );
-      case _Mode.scrub:
-        c.seek(l.ms(d.localFocalPoint.dx).round());
-      case _Mode.scroll:
-        setState(
-          () => _scroll = (_scroll - d.focalPointDelta.dx).clamp(
-            0,
-            double.infinity,
-          ),
-        );
+      case _Mode.scrub || _Mode.scroll:
+        // Dragging moves the timeline under the fixed playhead.
+        final moved =
+            (d.localFocalPoint.dx - _dragStartX) * 1000 / c.pxPerSecond;
+        c.seek((_scrubFrom - moved).clamp(0, c.durationMs.toDouble()).round());
       case _Mode.move:
         final total = snapToFrame(
           (d.localFocalPoint.dx - _dragStartX) * 1000 / c.pxPerSecond,
@@ -158,16 +174,6 @@ class _TimelineViewState extends State<TimelineView> {
         return ListenableBuilder(
           listenable: c,
           builder: (context, _) {
-            final l = _layout(box.maxWidth);
-            // Follow the playhead during playback.
-            if (c.playing) {
-              final px = l.x(c.playheadMs);
-              if (px > box.maxWidth * 0.8 || px < 0) {
-                _scroll =
-                    (c.playheadMs * c.pxPerSecond / 1000 - box.maxWidth * 0.2)
-                        .clamp(0, double.infinity);
-              }
-            }
             return Listener(
               onPointerDown: (e) => _down = e.localPosition,
               child: GestureDetector(
@@ -184,6 +190,8 @@ class _TimelineViewState extends State<TimelineView> {
                     layout: _layout(box.maxWidth),
                     playheadMs: c.playheadMs,
                     durationMs: c.durationMs,
+                    palette: MzPalette.of(context),
+                    ghosts: _ghosts,
                   ),
                 ),
               ),

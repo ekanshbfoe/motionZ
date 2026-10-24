@@ -550,7 +550,14 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
                       ),
                     ),
                     EditorTransport(c: c),
-                    Expanded(flex: 3, child: TimelineView(controller: c)),
+                    Expanded(
+                      flex: 3,
+                      child: TimelineView(
+                        controller: c,
+                        onAddMedia: _addMedia,
+                        onAddAudio: _addAudio,
+                      ),
+                    ),
                     Container(
                       decoration: BoxDecoration(
                         color: MzPalette.of(context).surface,

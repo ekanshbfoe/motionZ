@@ -75,10 +75,11 @@ void main() {
       ),
     );
     final b = c.backend as FakeBackend;
-    // The top row is the last-added ellipse at 2500 ms (x = 16 + 2.5 × 120 = 316).
+    // The top row is the last-added ellipse, starting at the playhead (1500 ms), which sits in
+    // the middle (x = 400): grab its body to the right of the trim edge.
     final start =
         tester.getTopLeft(find.byType(TimelineView)) +
-        const Offset(400, TimelineLayout.rulerHeight + 20);
+        const Offset(460, TimelineLayout.rulerHeight + 20);
     final g = await tester.startGesture(start);
     await g.moveBy(const Offset(30, 0));
     await g.moveBy(const Offset(30, 0));

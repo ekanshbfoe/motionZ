@@ -10,14 +10,20 @@ class TimelinePainter extends CustomPainter {
     required this.layout,
     required this.playheadMs,
     required this.durationMs,
+    this.palette = MzPalette.dark,
+    this.ghosts = const [],
   });
 
   final TimelineLayout layout;
   final int playheadMs;
   final int durationMs;
+  final MzPalette palette;
 
-  static final _label = TextStyle(
-    color: MzColors.textMuted,
+  /// Dashed "+ Add …" rows shown while the project is empty.
+  final List<String> ghosts;
+
+  TextStyle get _label => TextStyle(
+    color: palette.textMuted,
     fontSize: 10,
     fontFeatures: const [FontFeature.tabularFigures()],
   );
@@ -25,13 +31,13 @@ class TimelinePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final l = layout;
-    canvas.drawRect(Offset.zero & size, Paint()..color = MzColors.surface);
+    canvas.drawRect(Offset.zero & size, Paint()..color = palette.background);
     // Lanes.
     for (var r = 0; r < l.rows.length; r++) {
       if (r.isOdd) {
         canvas.drawRect(
           Rect.fromLTWH(0, l.rowTop(r), size.width, TimelineLayout.rowHeight),
-          Paint()..color = const Color(0x08FFFFFF),
+          Paint()..color = palette.text.withValues(alpha: 0.03),
         );
       }
     }
@@ -47,9 +53,10 @@ class TimelinePainter extends CustomPainter {
     for (var r = 0; r < l.rows.length; r++) {
       _clip(canvas, size, r);
     }
-    // Playhead.
+    _ghosts(canvas, size);
+    // Playhead: fixed in the middle; the timeline moves under it.
     final px = l.x(playheadMs);
-    final ph = Paint()..color = MzColors.playhead;
+    final ph = Paint()..color = palette.text;
     canvas.drawRect(Rect.fromLTWH(px - 1, 0, 2, size.height), ph);
     canvas.drawPath(
       Path()
@@ -65,12 +72,17 @@ class TimelinePainter extends CustomPainter {
     final l = layout;
     canvas.drawRect(
       Rect.fromLTWH(0, 0, size.width, TimelineLayout.rulerHeight),
-      Paint()..color = MzColors.surfaceRaised,
+      Paint()..color = palette.background,
+    );
+    canvas.drawLine(
+      Offset(0, TimelineLayout.rulerHeight - 0.5),
+      Offset(size.width, TimelineLayout.rulerHeight - 0.5),
+      Paint()..color = palette.line,
     );
     final step = rulerStepMs(l.pxPerSecond);
     final first = (l.ms(0) / step).floor() * step;
     final tick = Paint()
-      ..color = MzColors.outline
+      ..color = palette.line
       ..strokeWidth = 1;
     for (var t = math.max(0, first); l.x(t) < size.width; t += step) {
       final x = l.x(t);
@@ -105,36 +117,39 @@ class TimelinePainter extends CustomPainter {
     );
     if (rect.right < 0 || rect.left > size.width) return;
     final base = MzColors.clip(e.kind);
-    final rr = RRect.fromRectAndRadius(rect, MzRadius.s);
+    final rr = RRect.fromRectAndRadius(rect, const Radius.circular(9));
     canvas.drawRRect(
       rr,
       Paint()
         ..color = e.hidden
             ? base.withValues(alpha: 0.35)
-            : base.withValues(alpha: 0.85),
+            : base.withValues(alpha: 0.9),
     );
     if (e.selected) {
+      // Orange means selected: an outline and trim handles outside the clip's ends.
+      final accent = Paint()..color = palette.accent;
       canvas.drawRRect(
-        rr.deflate(1),
+        rr.inflate(1.25),
         Paint()
-          ..color = Colors.white
+          ..color = palette.accent
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 2,
-      );
-      final handle = Paint()..color = Colors.white;
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(rect.left, rect.top, 5, rect.height),
-          MzRadius.s,
-        ),
-        handle,
+          ..strokeWidth = 2.5,
       );
       canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(rect.right - 5, rect.top, 5, rect.height),
-          MzRadius.s,
+        RRect.fromRectAndCorners(
+          Rect.fromLTWH(rect.left - 9, rect.top, 9, rect.height),
+          topLeft: const Radius.circular(5),
+          bottomLeft: const Radius.circular(5),
         ),
-        handle,
+        accent,
+      );
+      canvas.drawRRect(
+        RRect.fromRectAndCorners(
+          Rect.fromLTWH(rect.right, rect.top, 9, rect.height),
+          topRight: const Radius.circular(5),
+          bottomRight: const Radius.circular(5),
+        ),
+        accent,
       );
     }
     canvas.save();
@@ -171,11 +186,58 @@ class TimelinePainter extends CustomPainter {
     canvas.restore();
   }
 
+  void _ghosts(Canvas canvas, Size size) {
+    final l = layout;
+    for (var i = 0; i < ghosts.length; i++) {
+      final top = l.rowTop(i) + 6;
+      final rect = Rect.fromLTRB(
+        l.x(playheadMs) + 2,
+        top,
+        size.width - 12,
+        top + TimelineLayout.rowHeight - 10,
+      );
+      if (rect.width < 40) continue;
+      final path = Path()
+        ..addRRect(RRect.fromRectAndRadius(rect, const Radius.circular(10)));
+      final dash = Paint()
+        ..color = palette.line
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5;
+      for (final m in path.computeMetrics()) {
+        for (var d = 0.0; d < m.length; d += 10) {
+          canvas.drawPath(m.extractPath(d, d + 5), dash);
+        }
+      }
+      final tp = TextPainter(
+        text: TextSpan(
+          children: [
+            TextSpan(
+              text: '+  ',
+              style: TextStyle(color: palette.accent, fontSize: 15),
+            ),
+            TextSpan(
+              text: ghosts[i],
+              style: TextStyle(
+                color: palette.textMuted,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout(maxWidth: rect.width - 20);
+      tp.paint(canvas, Offset(rect.left + 12, rect.center.dy - tp.height / 2));
+    }
+  }
+
   @override
   bool shouldRepaint(TimelinePainter old) =>
       old.playheadMs != playheadMs ||
       old.durationMs != durationMs ||
       old.layout.pxPerSecond != layout.pxPerSecond ||
       old.layout.scroll != layout.scroll ||
+      old.palette != palette ||
+      old.ghosts.length != ghosts.length ||
       !identical(old.layout.elements, layout.elements);
 }

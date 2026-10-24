@@ -55,11 +55,12 @@ void main() {
     await add('add-rectangle');
     await add('add-ellipse');
     expect(find.byKey(const Key('tool-group')), findsNothing);
-    final timeline = tester.getTopLeft(find.byKey(const Key('timeline')));
+    // The playhead (0 s) sits in the middle, so the clips start there.
+    final timeline = tester.getRect(find.byKey(const Key('timeline')));
     await tester.longPressAt(
-      timeline +
-          const Offset(
-            100,
+      timeline.topLeft +
+          Offset(
+            timeline.width / 2 + 60,
             TimelineLayout.rulerHeight + TimelineLayout.rowHeight * 1.5,
           ),
     );
