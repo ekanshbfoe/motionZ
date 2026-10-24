@@ -38,3 +38,11 @@ ndk-sys = "0.6"
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }
+
+[features]
+# Benchmark builds only (ADR-0019): V8 alongside QuickJS. Prebuilt V8 exists for the host and
+# arm64 Android, so other targets ignore it.
+v8-bench = ["dep:mz-script-v8"]
+
+[target.'cfg(any(not(target_os = "android"), target_arch = "aarch64"))'.dependencies]
+mz-script-v8 = { path = "../mz-script-v8", optional = true }

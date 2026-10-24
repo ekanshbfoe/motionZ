@@ -64,6 +64,9 @@ android {
         def args = [cargo, 'ndk', '--platform', '26', '-o', "${buildDir}/rustJniLibs/${profile}"]
         abis.each { args += ['-t', it] }
         args += ['build', '-p', 'mz-ffi']
+        // Extra engine features for one-off builds (e.g. MZ_FEATURES=v8-bench for ADR-0019).
+        def features = System.getenv('MZ_FEATURES')
+        if (features) args += ['--features', features]
         if (profile == 'release') args += ['--release']
         commandLine args
         doFirst { delete("${buildDir}/rustJniLibs/${profile}") }

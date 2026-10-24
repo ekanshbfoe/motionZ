@@ -73,3 +73,15 @@ pub fn script_check(source_code: String, value: Vec<f64>) -> Result<Vec<f64>, St
         .map_err(|e| e.0)
     })
 }
+
+/// The scripting-engine benchmark (ADR-0019) as JSON: QuickJS always, V8 in `v8-bench` builds.
+pub fn script_benchmark() -> String {
+    #[allow(unused_mut)]
+    let mut results = vec![mz_script::bench::quickjs()];
+    #[cfg(all(
+        feature = "v8-bench",
+        any(not(target_os = "android"), target_arch = "aarch64")
+    ))]
+    results.push(mz_script_v8::v8_bench());
+    serde_json::to_string(&results).unwrap_or_default()
+}

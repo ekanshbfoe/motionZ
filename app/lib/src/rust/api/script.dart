@@ -52,3 +52,7 @@ Float64List scriptCheck({
   sourceCode: sourceCode,
   value: value,
 );
+
+/// The scripting-engine benchmark (ADR-0019) as JSON: QuickJS always, V8 in `v8-bench` builds.
+Future<String> scriptBenchmark() =>
+    RustLib.instance.api.crateApiScriptScriptBenchmark();
