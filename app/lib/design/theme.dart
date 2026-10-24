@@ -52,6 +52,77 @@ ThemeData motionZTheme([MzPalette p = MzPalette.dark]) {
       thumbColor: p.text,
       inactiveTrackColor: p.raised,
     ),
+    // Material controls still used inside inspector sections look like the kit's.
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: ButtonStyle(
+        backgroundColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.selected) ? p.accent : p.card,
+        ),
+        foregroundColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.selected) ? p.onAccent : p.text,
+        ),
+        side: WidgetStatePropertyAll(BorderSide(color: p.card, width: 3)),
+        shape: const WidgetStatePropertyAll(StadiumBorder()),
+        textStyle: WidgetStatePropertyAll(
+          MzType.body(size: 12, weight: FontWeight.w800),
+        ),
+      ),
+    ),
+    switchTheme: SwitchThemeData(
+      thumbColor: WidgetStateProperty.resolveWith(
+        (s) => s.contains(WidgetState.selected) ? p.onAccent : p.textMuted,
+      ),
+      trackColor: WidgetStateProperty.resolveWith(
+        (s) => s.contains(WidgetState.selected) ? p.accent : p.raised,
+      ),
+      trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+    ),
+    chipTheme: ChipThemeData(
+      backgroundColor: p.card,
+      selectedColor: p.accent,
+      side: BorderSide.none,
+      shape: const StadiumBorder(),
+      labelStyle: MzType.body(size: 13, color: p.text, weight: FontWeight.w700),
+      secondaryLabelStyle: MzType.body(
+        size: 13,
+        color: p.onAccent,
+        weight: FontWeight.w800,
+      ),
+      checkmarkColor: p.onAccent,
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        backgroundColor: p.accent,
+        foregroundColor: p.onAccent,
+        textStyle: MzType.body(weight: FontWeight.w800),
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(foregroundColor: p.accentText),
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: p.card,
+      border: const OutlineInputBorder(
+        borderRadius: BorderRadius.all(Radius.circular(14)),
+        borderSide: BorderSide.none,
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: const BorderRadius.all(Radius.circular(14)),
+        borderSide: BorderSide(color: p.accent, width: 2),
+      ),
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: p.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(24)),
+      ),
+    ),
+    snackBarTheme: SnackBarThemeData(
+      backgroundColor: p.raised,
+      contentTextStyle: MzType.body(color: p.text),
+      behavior: SnackBarBehavior.floating,
+    ),
     visualDensity: VisualDensity.compact,
   );
 }
