@@ -9,3 +9,6 @@ export PATH="$SDK_ROOT/flutter/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDRO
 # The build box has 4 vCPU / 8 GB: keep native and Gradle builds from starving each other.
 export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-3}"
 export GRADLE_OPTS="${GRADLE_OPTS:--Xmx2g -Dorg.gradle.daemon=true}"
+# The 20 GB build disk fills up with incremental caches (several GB across host and Android
+# targets); full rebuilds of the engine crates take seconds, so skip them.
+export CARGO_INCREMENTAL="${CARGO_INCREMENTAL:-0}"
