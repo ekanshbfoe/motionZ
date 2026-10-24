@@ -56,6 +56,7 @@ class StyleSections extends StatelessWidget {
             props: props,
             pack: (r) => [r],
           ),
+        if (kind == 'shape') _ShapeParams(this),
         if (fillable) _StrokeSection(this),
         if (kind != 'audio') _EffectsSection(this),
       ],
@@ -312,6 +313,69 @@ class _FillSection extends StatelessWidget {
                 s.c.setStyle(s.id, {'fill': gradientFill(kind, colors.$1, c)}),
           ),
         ],
+      ],
+    );
+  }
+}
+
+// ------------------------------------------------------------------ shape
+
+/// Sliders for a library shape's own parameters (points, inner radius, …). They edit the
+/// geometry as a whole, so a drag is one undo step.
+class _ShapeParams extends StatelessWidget {
+  const _ShapeParams(this.s);
+  final StyleSections s;
+
+  @override
+  Widget build(BuildContext context) {
+    final g = s.style['geometry'] as Json?;
+    if (g == null || g['type'] != 'parametric') return const SizedBox.shrink();
+    final shapeId = g['shape'] as String?;
+    final def = s.c.shapeLibrary.where((d) => d.id == shapeId).firstOrNull;
+    if (def == null || def.params.isEmpty) return const SizedBox.shrink();
+    final params = Json.of(g['params'] as Json? ?? const {});
+    double valueOf(ShapeParamInfo p) {
+      final entry = params[p.name] as Json?;
+      return trackDouble(entry?['v']) ?? p.defaultValue;
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _Header(def.label),
+        for (final p in def.params)
+          Row(
+            children: [
+              SizedBox(
+                width: 64,
+                child: Text(p.name, style: const TextStyle(fontSize: 12)),
+              ),
+              Expanded(
+                child: Slider(
+                  key: Key('shapeParam-${p.name}'),
+                  value: valueOf(p).clamp(p.min, p.max).toDouble(),
+                  min: p.min,
+                  max: p.max,
+                  onChanged: (v) => s.c.setStyle(s.id, {
+                    'geometry': withKey(g, 'params', {
+                      ...params,
+                      p.name: {'type': 'float', 'v': fixed(v)},
+                    }),
+                  }, gesture: true),
+                  onChangeEnd: (_) => s.c.endGesture(),
+                ),
+              ),
+              SizedBox(
+                width: 56,
+                child: Text(
+                  valueOf(p).toStringAsFixed(p.max <= 4 ? 2 : 0),
+                  textAlign: TextAlign.end,
+                  style: const TextStyle(fontSize: 12),
+                ),
+              ),
+              const SizedBox(width: 48),
+            ],
+          ),
       ],
     );
   }
