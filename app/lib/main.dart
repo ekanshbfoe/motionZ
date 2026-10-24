@@ -24,6 +24,7 @@ import 'design/tokens.dart';
 import 'features/home/home_tab.dart';
 import 'features/projects/library.dart';
 import 'features/projects/projects_tab.dart';
+import 'features/onboarding/onboarding_page.dart';
 import 'features/settings/settings_page.dart';
 import 'features/shell/app_shell.dart';
 import 'features/templates/templates_tab.dart';
@@ -142,6 +143,12 @@ class MotionZApp extends StatelessWidget {
         );
         await MethodChannelExportPlatform().share(out.path, 'text/plain');
       },
+      replayIntro: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          fullscreenDialog: true,
+          builder: (c) => OnboardingPage(onDone: () => Navigator.of(c).pop()),
+        ),
+      ),
       deviceInfo: () {
         final s = perf.perfSnapshot();
         return 'Android SDK ${s.sdk} · ${s.ramMb} MB RAM · ${s.gpuRenderer}';
@@ -169,18 +176,21 @@ class MotionZApp extends StatelessWidget {
       supportedLocales: AppLocalizations.supportedLocales,
       home:
           home ??
-          AppShell(
-            library: library,
-            fonts: fonts,
-            tabs: {
-              ShellTab.home: (_) =>
-                  HomeTab(incoming: MethodChannelIncomingFiles()),
-              ShellTab.projects: (_) => const ProjectsTab(),
-              ShellTab.templates: (_) => const TemplatesTab(),
-              ShellTab.settings: (c) => s == null
-                  ? ComingSoonTab(title: c.l10n.settings)
-                  : _settingsPage(c),
-            },
+          _FirstRun(
+            settings: s,
+            child: AppShell(
+              library: library,
+              fonts: fonts,
+              tabs: {
+                ShellTab.home: (_) =>
+                    HomeTab(incoming: MethodChannelIncomingFiles()),
+                ShellTab.projects: (_) => const ProjectsTab(),
+                ShellTab.templates: (_) => const TemplatesTab(),
+                ShellTab.settings: (c) => s == null
+                    ? ComingSoonTab(title: c.l10n.settings)
+                    : _settingsPage(c),
+              },
+            ),
           ),
     );
     return s == null
@@ -192,5 +202,19 @@ class MotionZApp extends StatelessWidget {
               builder: (_, _) => app(s.language),
             ),
           );
+  }
+}
+
+/// Shows the intro until it has been seen once, then the app.
+class _FirstRun extends StatelessWidget {
+  const _FirstRun({required this.settings, required this.child});
+  final AppSettings? settings;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = settings;
+    if (s == null || s.onboardingSeen) return child;
+    return OnboardingPage(onDone: () => s.setOnboardingSeen(true));
   }
 }
