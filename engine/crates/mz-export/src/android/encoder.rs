@@ -310,7 +310,10 @@ pub fn export_video(
     // MOV and Matroska are written without composition offsets.
     format.set_i32("max-bframes", 0);
 
-    let mut codec = Codec::encoder(settings.codec().mime()).map_err(err("encoder"))?;
+    let mut codec = match &settings.encoder {
+        Some(name) => Codec::by_name(name).map_err(err("encoder"))?,
+        None => Codec::encoder(settings.codec().mime()).map_err(err("encoder"))?,
+    };
     codec
         .configure(&format, None, true)
         .map_err(err("configure encoder"))?;

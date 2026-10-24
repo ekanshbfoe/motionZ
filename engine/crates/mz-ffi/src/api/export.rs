@@ -42,6 +42,8 @@ pub struct Options {
     pub jpeg_quality: Option<u8>,
     /// The frame a still shows.
     pub at_ms: Option<i64>,
+    /// A specific video encoder by name; absent lets the platform choose.
+    pub encoder: Option<String>,
 }
 
 fn frame_rate(fps: f64) -> Result<FrameRate> {
@@ -123,6 +125,7 @@ impl Options {
         );
         s.format = format;
         s.transparent = self.transparent;
+        s.encoder = self.encoder.clone();
         s.bitrate = self.bitrate.or_else(|| {
             self.quality
                 .map(|q| (s.default_bitrate() as f32 * q.clamp(0.25, 8.0)) as u32)
@@ -540,6 +543,17 @@ mod tests {
             }
             std::thread::sleep(std::time::Duration::from_millis(20));
         }
+    }
+
+    #[test]
+    fn options_can_name_an_encoder() {
+        let doc = Document::new("d", 1280, 720, FrameRate::FPS_30, 1000, 0, "t");
+        let o: Options =
+            serde_json::from_str(r#"{"format":"mp4","encoder":"c2.android.avc.encoder"}"#).unwrap();
+        let s = o.settings(&doc).unwrap();
+        assert_eq!(s.encoder.as_deref(), Some("c2.android.avc.encoder"));
+        let o: Options = serde_json::from_str(r#"{"format":"mp4"}"#).unwrap();
+        assert_eq!(o.settings(&doc).unwrap().encoder, None);
     }
 
     #[test]

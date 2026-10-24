@@ -19,6 +19,9 @@ pub struct ExportSettings {
     pub key_frame_interval: f32,
     /// AAC bit rate for the audio track (when the project has audio).
     pub audio_bitrate: u32,
+    /// A specific video encoder by its Android name (a software one when the default stalls);
+    /// `None` lets the platform choose.
+    pub encoder: Option<String>,
 }
 
 /// One frame to produce.
@@ -44,6 +47,7 @@ impl ExportSettings {
             bitrate: None,
             key_frame_interval: 1.0,
             audio_bitrate: 192_000,
+            encoder: None,
         }
     }
 
