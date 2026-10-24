@@ -292,4 +292,16 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get licenses => 'Licenças de código aberto';
+
+  @override
+  String get navHome => 'Home';
+
+  @override
+  String get navProjects => 'Projects';
+
+  @override
+  String get navTemplates => 'Templates';
+
+  @override
+  String get comingSoon => 'Coming in this update';
 }

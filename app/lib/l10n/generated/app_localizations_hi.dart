@@ -292,4 +292,16 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get licenses => 'ओपन-सोर्स लाइसेंस';
+
+  @override
+  String get navHome => 'Home';
+
+  @override
+  String get navProjects => 'Projects';
+
+  @override
+  String get navTemplates => 'Templates';
+
+  @override
+  String get comingSoon => 'Coming in this update';
 }

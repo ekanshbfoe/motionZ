@@ -175,5 +175,9 @@
   "shareDiagnostics": "Share diagnostics",
   "diagnosticsNote": "Nothing leaves your phone unless you share it.",
   "about": "About",
-  "licenses": "Open-source licences"
+  "licenses": "Open-source licences",
+  "navHome": "Home",
+  "navProjects": "Projects",
+  "navTemplates": "Templates",
+  "comingSoon": "Coming in this update"
 }

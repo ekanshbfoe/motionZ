@@ -22,7 +22,9 @@ import 'data/settings/app_settings.dart';
 import 'design/theme.dart';
 import 'design/tokens.dart';
 import 'features/home/home_page.dart';
+import 'features/projects/library.dart';
 import 'features/settings/settings_page.dart';
+import 'features/shell/app_shell.dart';
 import 'l10n/l10n.dart';
 import 'src/rust/api/perf.dart' as perf;
 import 'src/rust/api/project.dart' as projects;
@@ -101,46 +103,43 @@ Future<String> _deviceId(AppServices services) async {
 }
 
 class MotionZApp extends StatelessWidget {
-  const MotionZApp({super.key, this.home, this.fonts, this.settings});
+  MotionZApp({super.key, this.home, this.fonts, this.settings});
   final Widget? home;
   final FontManager? fonts;
   final AppSettings? settings;
+  final library = ProjectLibrary(backend: const EngineBackend());
 
-  void _openSettings(BuildContext context) {
+  Widget _settingsPage(BuildContext context) {
     final services = ServicesScope.of(context);
     final storage = services.storage;
     final cache = storage.cacheRoot.path;
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => SettingsPage(
-          settings: settings!,
-          caches: DirectoryCacheInspector({
-            'proxies': storage.proxiesDir(),
-            'thumbnails': storage.thumbnailsDir(),
-            'audio': Directory('$cache/pcm'),
-            'exports': Directory('$cache/exports'),
-            'incoming': Directory('$cache/incoming'),
-          }),
-          shareDiagnostics: () async {
-            final s = perf.perfSnapshot();
-            final out = await writeDiagnosticsReport(
-              out: File(
-                '${(await getTemporaryDirectory()).path}/exports/diagnostics.txt',
-              ),
-              crashLog: File('${storage.diagnosticsDir().path}/crash.log'),
-              device: {
-                'sdk': s.sdk,
-                'ram MB': s.ramMb,
-                'GPU': s.gpuRenderer,
-                'scores':
-                    'gpu ${s.scoreGpu} decode ${s.scoreDecode} cpu ${s.scoreCpu} memory ${s.scoreMemory}',
-                'preview': settings!.preview,
-              },
-            );
-            await MethodChannelExportPlatform().share(out.path, 'text/plain');
+    return SettingsPage(
+      settings: settings!,
+      caches: DirectoryCacheInspector({
+        'proxies': storage.proxiesDir(),
+        'thumbnails': storage.thumbnailsDir(),
+        'audio': Directory('$cache/pcm'),
+        'exports': Directory('$cache/exports'),
+        'incoming': Directory('$cache/incoming'),
+      }),
+      shareDiagnostics: () async {
+        final s = perf.perfSnapshot();
+        final out = await writeDiagnosticsReport(
+          out: File(
+            '${(await getTemporaryDirectory()).path}/exports/diagnostics.txt',
+          ),
+          crashLog: File('${storage.diagnosticsDir().path}/crash.log'),
+          device: {
+            'sdk': s.sdk,
+            'ram MB': s.ramMb,
+            'GPU': s.gpuRenderer,
+            'scores':
+                'gpu ${s.scoreGpu} decode ${s.scoreDecode} cpu ${s.scoreCpu} memory ${s.scoreMemory}',
+            'preview': settings!.preview,
           },
-        ),
-      ),
+        );
+        await MethodChannelExportPlatform().share(out.path, 'text/plain');
+      },
     );
   }
 
@@ -164,13 +163,23 @@ class MotionZApp extends StatelessWidget {
       supportedLocales: AppLocalizations.supportedLocales,
       home:
           home ??
-          Builder(
-            builder: (context) => HomePage(
-              backend: const EngineBackend(),
-              fonts: fonts,
-              incoming: MethodChannelIncomingFiles(),
-              onOpenSettings: s == null ? null : () => _openSettings(context),
-            ),
+          AppShell(
+            library: library,
+            fonts: fonts,
+            tabs: {
+              ShellTab.home: (_) => HomePage(
+                backend: library.backend,
+                fonts: fonts,
+                incoming: MethodChannelIncomingFiles(),
+              ),
+              ShellTab.projects: (c) =>
+                  ComingSoonTab(title: c.l10n.navProjects),
+              ShellTab.templates: (c) =>
+                  ComingSoonTab(title: c.l10n.navTemplates),
+              ShellTab.settings: (c) => s == null
+                  ? ComingSoonTab(title: c.l10n.settings)
+                  : _settingsPage(c),
+            },
           ),
     );
     return s == null

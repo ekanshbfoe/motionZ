@@ -292,4 +292,16 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get licenses => 'Open-Source-Lizenzen';
+
+  @override
+  String get navHome => 'Home';
+
+  @override
+  String get navProjects => 'Projects';
+
+  @override
+  String get navTemplates => 'Templates';
+
+  @override
+  String get comingSoon => 'Coming in this update';
 }

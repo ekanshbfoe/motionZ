@@ -1,0 +1,277 @@
+import 'package:flutter/material.dart';
+
+import '../../app/settings_scope.dart';
+import '../../data/fonts/font_manager.dart';
+import '../../design/tokens.dart';
+import '../../l10n/l10n.dart';
+import '../editor/editor_page.dart';
+import '../editor/playback.dart';
+import '../projects/library.dart';
+
+enum ShellTab { home, projects, templates, settings }
+
+/// What the tabs can ask of the shell.
+class ShellScope extends InheritedWidget {
+  const ShellScope({
+    super.key,
+    required this.library,
+    required this.goTo,
+    required this.openEditor,
+    required super.child,
+  });
+
+  final ProjectLibrary library;
+
+  /// Switches tabs; `search` opens the Projects search straight away.
+  final void Function(ShellTab tab, {bool search}) goTo;
+
+  /// Opens a project in the editor and refreshes the library when it closes.
+  final Future<void> Function(String projectId) openEditor;
+
+  static ShellScope of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<ShellScope>()!;
+
+  static ShellScope? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<ShellScope>();
+
+  @override
+  bool updateShouldNotify(ShellScope old) => library != old.library;
+}
+
+/// The app's frame (P15): four tabs under a floating nav, Home · Projects · Templates ·
+/// Settings. Tabs keep their state while hidden.
+class AppShell extends StatefulWidget {
+  const AppShell({
+    super.key,
+    required this.library,
+    required this.tabs,
+    this.playback = const EnginePlayback(),
+    this.previewEnabled = true,
+    this.fonts,
+    this.initial = ShellTab.home,
+  });
+
+  final ProjectLibrary library;
+
+  /// The page for each tab.
+  final Map<ShellTab, WidgetBuilder> tabs;
+  final Playback playback;
+
+  /// Widget tests run without the native preview.
+  final bool previewEnabled;
+  final FontManager? fonts;
+  final ShellTab initial;
+
+  @override
+  State<AppShell> createState() => AppShellState();
+}
+
+class AppShellState extends State<AppShell> {
+  late ShellTab _tab = widget.initial;
+
+  /// Bumped to ask the Projects tab to open its search.
+  final searchRequests = ValueNotifier<int>(0);
+
+  ShellTab get tab => _tab;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.library.refresh();
+  }
+
+  @override
+  void dispose() {
+    searchRequests.dispose();
+    super.dispose();
+  }
+
+  void goTo(ShellTab t, {bool search = false}) {
+    setState(() => _tab = t);
+    if (search) searchRequests.value++;
+  }
+
+  Future<void> openEditor(String id) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => EditorTheme(
+          child: EditorPage(
+            backend: widget.library.backend,
+            projectId: id,
+            playback: widget.playback,
+            showPreview: widget.previewEnabled,
+            fonts: widget.fonts,
+          ),
+        ),
+      ),
+    );
+    await widget.library.refresh();
+  }
+
+  @override
+  Widget build(BuildContext context) => ShellScope(
+    library: widget.library,
+    goTo: goTo,
+    openEditor: openEditor,
+    child: PopScope(
+      // Back from another tab returns Home before leaving the app.
+      canPop: _tab == ShellTab.home,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped) goTo(ShellTab.home);
+      },
+      child: Scaffold(
+        extendBody: true,
+        body: IndexedStack(
+          index: _tab.index,
+          children: [
+            for (final t in ShellTab.values)
+              KeyedSubtree(
+                key: ValueKey(t),
+                child: (widget.tabs[t] ?? (_) => const SizedBox())(context),
+              ),
+          ],
+        ),
+        bottomNavigationBar: _NavBar(tab: _tab, onTab: goTo),
+      ),
+    ),
+  );
+}
+
+/// The floating nav: the current tab is an orange pill with its name, the others icons only.
+class _NavBar extends StatelessWidget {
+  const _NavBar({required this.tab, required this.onTab});
+
+  final ShellTab tab;
+  final void Function(ShellTab, {bool search}) onTab;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = MzPalette.of(context);
+    final l = context.l10n;
+    final items = [
+      (ShellTab.home, Icons.home_outlined, Icons.home, l.navHome),
+      (
+        ShellTab.projects,
+        Icons.video_library_outlined,
+        Icons.video_library,
+        l.navProjects,
+      ),
+      (
+        ShellTab.templates,
+        Icons.dashboard_outlined,
+        Icons.dashboard,
+        l.navTemplates,
+      ),
+      (ShellTab.settings, Icons.settings_outlined, Icons.settings, l.settings),
+    ];
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+        child: Container(
+          height: 68,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          decoration: BoxDecoration(
+            color: p.card,
+            border: Border.all(color: p.line),
+            borderRadius: const BorderRadius.all(Radius.circular(24)),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x40000000),
+                blurRadius: 30,
+                offset: Offset(0, 10),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              for (final (t, icon, active, label) in items)
+                Expanded(
+                  flex: t == tab ? 17 : 10,
+                  child: Semantics(
+                    selected: t == tab,
+                    button: true,
+                    label: label,
+                    excludeSemantics: true,
+                    child: GestureDetector(
+                      key: Key('tab-${t.name}'),
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => onTab(t),
+                      child: AnimatedContainer(
+                        duration: MzMotion.of(context, MzMotion.medium),
+                        curve: MzMotion.standard,
+                        height: 50,
+                        margin: const EdgeInsets.symmetric(horizontal: 2),
+                        decoration: BoxDecoration(
+                          color: t == tab ? p.accent : Colors.transparent,
+                          borderRadius: const BorderRadius.all(
+                            Radius.circular(18),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              t == tab ? active : icon,
+                              color: t == tab ? p.onAccent : p.textMuted,
+                            ),
+                            if (t == tab) ...[
+                              const SizedBox(width: 6),
+                              Flexible(
+                                child: Text(
+                                  label,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.fade,
+                                  softWrap: false,
+                                  style: MzType.body(
+                                    size: 13,
+                                    color: p.onAccent,
+                                    weight: FontWeight.w800,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Stands in for a tab that is still being built.
+class ComingSoonTab extends StatelessWidget {
+  const ComingSoonTab({super.key, required this.title});
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = MzPalette.of(context);
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                title.toUpperCase(),
+                style: MzType.display(30, color: p.text),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                context.l10n.comingSoon,
+                style: MzType.body(color: p.textMuted),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

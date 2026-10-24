@@ -292,4 +292,16 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get licenses => 'Lisensi sumber terbuka';
+
+  @override
+  String get navHome => 'Home';
+
+  @override
+  String get navProjects => 'Projects';
+
+  @override
+  String get navTemplates => 'Templates';
+
+  @override
+  String get comingSoon => 'Coming in this update';
 }
