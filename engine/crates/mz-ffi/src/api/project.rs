@@ -73,6 +73,8 @@ pub struct ElementProps {
     pub time_remap: Option<f32>,
     pub keyed_here: Vec<String>,
     pub animated: Vec<String>,
+    /// Properties computed by an expression.
+    pub expressions: Vec<String>,
 }
 
 pub struct ProjectView {
@@ -410,6 +412,11 @@ pub fn project_element_props(element_id: String, at_ms: i64) -> Result<ElementPr
             time_remap: p.time_remap,
             keyed_here: p.keyed_here,
             animated: p.animated,
+            expressions: s
+                .expression_names(e)
+                .iter()
+                .map(|n| (*n).to_owned())
+                .collect(),
         })
     })
 }
@@ -652,7 +659,7 @@ pub fn edit_set_text(element_id: String, text: String) -> Result<ProjectView> {
     edited(|s| Ok(s.set_text(e, &text)?))
 }
 
-fn property(name: &str) -> Result<Property> {
+pub(crate) fn property(name: &str) -> Result<Property> {
     Property::from_name(name).ok_or_else(|| anyhow!("unknown property {name}"))
 }
 

@@ -15,6 +15,7 @@ import 'api/media.dart';
 import 'api/perf.dart';
 import 'api/preview.dart';
 import 'api/project.dart';
+import 'api/script.dart';
 import 'api/style.dart';
 
 import 'dart:async';

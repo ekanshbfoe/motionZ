@@ -1122,6 +1122,7 @@ dependencies = [
  "mz-player",
  "mz-project",
  "mz-render",
+ "mz-script",
  "mz-text",
  "mz-time",
  "mz-vector",

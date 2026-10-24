@@ -65,6 +65,9 @@ class PreviewStats {
   final double avOffsetMsP95;
   final String? lastError;
 
+  /// Expressions that failed on the last frame: `<element id>: <message>`.
+  final List<String> expressionErrors;
+
   const PreviewStats({
     required this.attached,
     required this.framesRendered,
@@ -84,6 +87,7 @@ class PreviewStats {
     required this.avOffsetMsMean,
     required this.avOffsetMsP95,
     this.lastError,
+    required this.expressionErrors,
   });
 
   @override
@@ -105,7 +109,8 @@ class PreviewStats {
       audioUnderruns.hashCode ^
       avOffsetMsMean.hashCode ^
       avOffsetMsP95.hashCode ^
-      lastError.hashCode;
+      lastError.hashCode ^
+      expressionErrors.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -129,5 +134,6 @@ class PreviewStats {
           audioUnderruns == other.audioUnderruns &&
           avOffsetMsMean == other.avOffsetMsMean &&
           avOffsetMsP95 == other.avOffsetMsP95 &&
-          lastError == other.lastError;
+          lastError == other.lastError &&
+          expressionErrors == other.expressionErrors;
 }

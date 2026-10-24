@@ -344,6 +344,9 @@ class ElementProps {
   final List<String> keyedHere;
   final List<String> animated;
 
+  /// Properties computed by an expression.
+  final List<String> expressions;
+
   const ElementProps({
     required this.x,
     required this.y,
@@ -372,6 +375,7 @@ class ElementProps {
     this.timeRemap,
     required this.keyedHere,
     required this.animated,
+    required this.expressions,
   });
 
   @override
@@ -402,7 +406,8 @@ class ElementProps {
       fov.hashCode ^
       timeRemap.hashCode ^
       keyedHere.hashCode ^
-      animated.hashCode;
+      animated.hashCode ^
+      expressions.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -435,7 +440,8 @@ class ElementProps {
           fov == other.fov &&
           timeRemap == other.timeRemap &&
           keyedHere == other.keyedHere &&
-          animated == other.animated;
+          animated == other.animated &&
+          expressions == other.expressions;
 }
 
 class ProjectInfo {

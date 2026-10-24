@@ -28,6 +28,8 @@ pub struct PreviewStats {
     pub av_offset_ms_mean: f32,
     pub av_offset_ms_p95: f32,
     pub last_error: Option<String>,
+    /// Expressions that failed on the last frame: `<element id>: <message>`.
+    pub expression_errors: Vec<String>,
 }
 
 fn now_ms() -> i64 {
@@ -116,6 +118,7 @@ pub fn preview_stats() -> PreviewStats {
             av_offset_ms_mean: st.av_offset_ms_mean,
             av_offset_ms_p95: st.av_offset_ms_p95,
             last_error: st.last_error.or_else(|| s.last_error.clone()),
+            expression_errors: st.expression_errors,
         }
     })
 }
