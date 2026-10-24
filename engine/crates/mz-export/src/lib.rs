@@ -7,7 +7,9 @@
 pub mod audio;
 pub mod format;
 pub mod images;
+pub mod journal;
 pub mod plan;
+pub mod remux;
 pub mod verify;
 
 #[cfg(target_os = "android")]
