@@ -555,7 +555,16 @@ mod tests {
             "dev".into(),
         )
         .unwrap();
-        let pid = projects_create("E".into(), 108, 192, 30.0, 1000, 0x203040ff).unwrap();
+        let pid = projects_create(
+            "E".into(),
+            108,
+            192,
+            30.0,
+            1000,
+            0x203040ff,
+            "project".into(),
+        )
+        .unwrap();
         project_open(pid, 32).unwrap();
         edit_add_shape("ellipse".into(), 0).unwrap();
 

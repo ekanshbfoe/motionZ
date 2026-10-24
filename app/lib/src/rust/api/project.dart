@@ -8,7 +8,7 @@ import 'media.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `decode_audio`, `edited`, `export_session`, `facts_for`, `id`, `ids`, `now_ms`, `pcm_cache`, `probe_av`, `property`, `push_preview`, `rebuild_missing_audio`, `view`, `with_session`, `with`
+// These functions are ignored because they are not marked as `pub`: `decode_audio`, `edited`, `export_session`, `facts_for`, `group_info`, `id`, `ids`, `kind_name`, `now_ms`, `pcm_cache`, `probe_av`, `property`, `push_preview`, `rebuild_missing_audio`, `view`, `with_session`, `with`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `State`
 
 /// Points the project store at the signed-in user's directory (`users/<id>`) and a cache directory.
@@ -25,6 +25,32 @@ Future<void> projectsInit({
 Future<List<ProjectInfo>> projectsList() =>
     RustLib.instance.api.crateApiProjectProjectsList();
 
+/// The library's groups, oldest first.
+Future<List<GroupInfo>> libraryGroups() =>
+    RustLib.instance.api.crateApiProjectLibraryGroups();
+
+Future<GroupInfo> libraryCreateGroup({required String name}) =>
+    RustLib.instance.api.crateApiProjectLibraryCreateGroup(name: name);
+
+Future<void> libraryRenameGroup({
+  required String groupId,
+  required String name,
+}) => RustLib.instance.api.crateApiProjectLibraryRenameGroup(
+  groupId: groupId,
+  name: name,
+);
+
+/// Deletes a group; its projects become ungrouped.
+Future<void> libraryDeleteGroup({required String groupId}) =>
+    RustLib.instance.api.crateApiProjectLibraryDeleteGroup(groupId: groupId);
+
+/// Puts a project in a group, or takes it out with `None`.
+Future<void> libraryAssignGroup({required String projectId, String? groupId}) =>
+    RustLib.instance.api.crateApiProjectLibraryAssignGroup(
+      projectId: projectId,
+      groupId: groupId,
+    );
+
 /// Creates a project and returns its id. `fps` may be fractional (29.97).
 Future<String> projectsCreate({
   required String title,
@@ -33,6 +59,7 @@ Future<String> projectsCreate({
   required double fps,
   required PlatformInt64 durationMs,
   required int backgroundRgba,
+  required String kind,
 }) => RustLib.instance.api.crateApiProjectProjectsCreate(
   title: title,
   width: width,
@@ -40,6 +67,7 @@ Future<String> projectsCreate({
   fps: fps,
   durationMs: durationMs,
   backgroundRgba: backgroundRgba,
+  kind: kind,
 );
 
 Future<void> projectsDelete({required String projectId}) =>
@@ -102,6 +130,15 @@ Future<String> projectThumbnail({
 }) => RustLib.instance.api.crateApiProjectProjectThumbnail(
   projectId: projectId,
   maxSide: maxSide,
+);
+
+/// Inserts a copy of an element project at `at_ms` as one nested layer (ADR-0020).
+Future<ProjectView> editInsertElement({
+  required String elementId,
+  required PlatformInt64 atMs,
+}) => RustLib.instance.api.crateApiProjectEditInsertElement(
+  elementId: elementId,
+  atMs: atMs,
 );
 
 /// Saves and closes the open project.
@@ -467,6 +504,31 @@ class ElementProps {
           expressions == other.expressions;
 }
 
+/// A group of projects in the library (ADR-0020).
+class GroupInfo {
+  final String id;
+  final String name;
+  final PlatformInt64 createdAt;
+
+  const GroupInfo({
+    required this.id,
+    required this.name,
+    required this.createdAt,
+  });
+
+  @override
+  int get hashCode => id.hashCode ^ name.hashCode ^ createdAt.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is GroupInfo &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          name == other.name &&
+          createdAt == other.createdAt;
+}
+
 class ProjectInfo {
   final String id;
   final String title;
@@ -477,6 +539,18 @@ class ProjectInfo {
   final PlatformInt64 modifiedAt;
   final int elements;
 
+  /// `project` or `element` (ADR-0020).
+  final String kind;
+
+  /// The library group the project is in.
+  final String? group;
+
+  /// When it was last opened in the editor (epoch ms; 0 = never).
+  final PlatformInt64 openedAt;
+
+  /// The document plus the media it uses.
+  final PlatformInt64 sizeBytes;
+
   const ProjectInfo({
     required this.id,
     required this.title,
@@ -486,6 +560,10 @@ class ProjectInfo {
     required this.durationMs,
     required this.modifiedAt,
     required this.elements,
+    required this.kind,
+    this.group,
+    required this.openedAt,
+    required this.sizeBytes,
   });
 
   @override
@@ -497,7 +575,11 @@ class ProjectInfo {
       fps.hashCode ^
       durationMs.hashCode ^
       modifiedAt.hashCode ^
-      elements.hashCode;
+      elements.hashCode ^
+      kind.hashCode ^
+      group.hashCode ^
+      openedAt.hashCode ^
+      sizeBytes.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -511,7 +593,11 @@ class ProjectInfo {
           fps == other.fps &&
           durationMs == other.durationMs &&
           modifiedAt == other.modifiedAt &&
-          elements == other.elements;
+          elements == other.elements &&
+          kind == other.kind &&
+          group == other.group &&
+          openedAt == other.openedAt &&
+          sizeBytes == other.sizeBytes;
 }
 
 class ProjectView {

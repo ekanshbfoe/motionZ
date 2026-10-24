@@ -104,6 +104,9 @@ class FakeBackend implements EditorBackend {
         durationMs: x.durationMs,
         modifiedAt: 0,
         elements: x.elements.length,
+        kind: 'project',
+        openedAt: 0,
+        sizeBytes: 0,
       ),
   ];
 

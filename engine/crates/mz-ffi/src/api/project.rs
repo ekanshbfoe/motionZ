@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use anyhow::{anyhow, bail, Result};
-use mz_model::{Color, Id, MediaKind, Vec2};
+use mz_model::{Color, Id, MediaKind, ProjectKind, Vec2};
 use mz_project::session::{MediaFacts, Property, ShapeKind, Value};
 use mz_project::view::{doc_view, parse_ids};
 use mz_project::{NewProject, ProjectStore, Session};
@@ -23,6 +23,21 @@ pub struct ProjectInfo {
     pub duration_ms: i64,
     pub modified_at: i64,
     pub elements: u32,
+    /// `project` or `element` (ADR-0020).
+    pub kind: String,
+    /// The library group the project is in.
+    pub group: Option<String>,
+    /// When it was last opened in the editor (epoch ms; 0 = never).
+    pub opened_at: i64,
+    /// The document plus the media it uses.
+    pub size_bytes: i64,
+}
+
+/// A group of projects in the library (ADR-0020).
+pub struct GroupInfo {
+    pub id: String,
+    pub name: String,
+    pub created_at: i64,
 }
 
 pub struct ElementInfo {
@@ -228,9 +243,63 @@ pub fn projects_list() -> Result<Vec<ProjectInfo>> {
                 duration_ms: p.duration_ms,
                 modified_at: p.modified_at,
                 elements: p.elements as u32,
+                kind: kind_name(p.kind).into(),
+                group: p.group,
+                opened_at: p.opened_at,
+                size_bytes: p.bytes as i64,
             })
             .collect())
     })
+}
+
+fn kind_name(k: ProjectKind) -> &'static str {
+    match k {
+        ProjectKind::Project => "project",
+        ProjectKind::Element => "element",
+    }
+}
+
+fn group_info(g: mz_project::Group) -> GroupInfo {
+    GroupInfo {
+        id: g.id,
+        name: g.name,
+        created_at: g.created_at,
+    }
+}
+
+/// The library's groups, oldest first.
+pub fn library_groups() -> Result<Vec<GroupInfo>> {
+    with(|st| {
+        Ok(st
+            .store
+            .library()
+            .groups
+            .into_iter()
+            .map(group_info)
+            .collect())
+    })
+}
+
+pub fn library_create_group(name: String) -> Result<GroupInfo> {
+    let name = name.trim().to_owned();
+    if name.is_empty() {
+        bail!("a group needs a name");
+    }
+    with(|st| Ok(group_info(st.store.create_group(&name, now_ms())?)))
+}
+
+pub fn library_rename_group(group_id: String, name: String) -> Result<()> {
+    with(|st| Ok(st.store.rename_group(&group_id, &name)?))
+}
+
+/// Deletes a group; its projects become ungrouped.
+pub fn library_delete_group(group_id: String) -> Result<()> {
+    with(|st| Ok(st.store.delete_group(&group_id)?))
+}
+
+/// Puts a project in a group, or takes it out with `None`.
+pub fn library_assign_group(project_id: String, group_id: Option<String>) -> Result<()> {
+    with(|st| Ok(st.store.assign_group(&project_id, group_id.as_deref())?))
 }
 
 /// Creates a project and returns its id. `fps` may be fractional (29.97).
@@ -241,7 +310,13 @@ pub fn projects_create(
     fps: f64,
     duration_ms: i64,
     background_rgba: u32,
+    kind: String,
 ) -> Result<String> {
+    let kind = match kind.as_str() {
+        "project" => ProjectKind::Project,
+        "element" => ProjectKind::Element,
+        other => bail!("unknown project kind {other}"),
+    };
     if !(16..=8192).contains(&width) || !(16..=8192).contains(&height) {
         bail!("canvas must be between 16 and 8192 px");
     }
@@ -255,7 +330,12 @@ pub fn projects_create(
             duration_ms: duration_ms.max(100),
             background: Color::from_rgba_u32(background_rgba),
         };
-        Ok(st.store.create(&p, now_ms())?.header.id.to_string())
+        let mut doc = st.store.create(&p, now_ms())?;
+        if kind != ProjectKind::Project {
+            doc.header.kind = kind;
+            st.store.save(&doc)?;
+        }
+        Ok(doc.header.id.to_string())
     })
 }
 
@@ -350,6 +430,7 @@ pub fn project_open(project_id: String, undo_budget_mb: u32) -> Result<ProjectVi
             (undo_budget_mb.max(4) as usize) << 20,
             now_ms,
         )?;
+        st.store.mark_opened(&project_id, now_ms())?;
         crate::api::style::register_project_fonts(&s);
         // A newly opened project starts paused at its beginning, whatever played before.
         preview_state::with(|p| {
@@ -423,6 +504,15 @@ pub fn project_thumbnail(project_id: String, max_side: u32) -> Result<String> {
     crate::api::export::run_images(&settings, inputs, &tmp, |_, _| true)?;
     std::fs::rename(&tmp, &out)?;
     Ok(out.to_string_lossy().into_owned())
+}
+
+/// Inserts a copy of an element project at `at_ms` as one nested layer (ADR-0020).
+pub fn edit_insert_element(element_id: String, at_ms: i64) -> Result<ProjectView> {
+    let element = with(|st| Ok(st.store.open(&element_id)?.0))?;
+    edited(|s| {
+        s.insert_element(&element, at_ms)?;
+        Ok(())
+    })
 }
 
 /// Saves and closes the open project.
@@ -849,6 +939,54 @@ pub(crate) mod tests {
     pub(crate) static SERIAL: Mutex<()> = Mutex::new(());
 
     #[test]
+    fn library_groups_kinds_and_elements() {
+        let _serial = SERIAL.lock().unwrap_or_else(|p| p.into_inner());
+        let root = std::env::temp_dir().join(format!("mz-ffi-lib-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        projects_init(
+            root.join("users/local").to_string_lossy().into(),
+            root.join("cache").to_string_lossy().into(),
+            "dev".into(),
+        )
+        .unwrap();
+        let el =
+            projects_create("Sting".into(), 500, 500, 30.0, 2000, 0, "element".into()).unwrap();
+        project_open(el.clone(), 8).unwrap();
+        edit_add_shape("ellipse".into(), 0).unwrap();
+        project_close().unwrap();
+        let pid =
+            projects_create("Ad".into(), 1080, 1920, 30.0, 5000, 0xff, "project".into()).unwrap();
+        assert!(projects_create("X".into(), 100, 100, 30.0, 100, 0, "folder".into()).is_err());
+
+        let g = library_create_group(" Client ".into()).unwrap();
+        assert_eq!(g.name, "Client");
+        assert!(library_create_group("  ".into()).is_err());
+        library_assign_group(pid.clone(), Some(g.id.clone())).unwrap();
+        library_rename_group(g.id.clone(), "Clients".into()).unwrap();
+        assert_eq!(library_groups().unwrap()[0].name, "Clients");
+
+        let v = project_open(pid.clone(), 8).unwrap();
+        assert!(v.elements.is_empty());
+        let v = edit_insert_element(el.clone(), 500).unwrap();
+        assert_eq!(v.elements.len(), 1);
+        assert_eq!(v.elements[0].name, "Sting");
+        project_close().unwrap();
+
+        let list = projects_list().unwrap();
+        let p = list.iter().find(|p| p.id == pid).unwrap();
+        assert_eq!(
+            (p.kind.as_str(), p.group.as_deref()),
+            ("project", Some(g.id.as_str()))
+        );
+        assert!(p.opened_at > 0 && p.size_bytes > 0);
+        let e = list.iter().find(|p| p.id == el).unwrap();
+        assert_eq!(e.kind, "element");
+        library_delete_group(g.id).unwrap();
+        assert!(projects_list().unwrap().iter().all(|p| p.group.is_none()));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
     fn thumbnails_render_once_per_revision() {
         let _serial = SERIAL.lock().unwrap_or_else(|p| p.into_inner());
         let root = std::env::temp_dir().join(format!("mz-ffi-thumb-{}", std::process::id()));
@@ -859,7 +997,16 @@ pub(crate) mod tests {
             "dev".into(),
         )
         .unwrap();
-        let pid = projects_create("Red".into(), 1080, 1920, 30.0, 3000, 0xff0000ff).unwrap();
+        let pid = projects_create(
+            "Red".into(),
+            1080,
+            1920,
+            30.0,
+            3000,
+            0xff0000ff,
+            "project".into(),
+        )
+        .unwrap();
         let a = project_thumbnail(pid.clone(), 256).unwrap();
         let bytes = std::fs::read(&a).unwrap();
         assert_eq!(&bytes[1..4], b"PNG");
@@ -888,7 +1035,16 @@ pub(crate) mod tests {
             "dev".into(),
         )
         .unwrap();
-        let pid = projects_create("Clip".into(), 1080, 1920, 29.97, 6000, 0x000000ff).unwrap();
+        let pid = projects_create(
+            "Clip".into(),
+            1080,
+            1920,
+            29.97,
+            6000,
+            0x000000ff,
+            "project".into(),
+        )
+        .unwrap();
         assert_eq!(projects_list().unwrap().len(), 1);
         let v = project_open(pid.clone(), 32).unwrap();
         assert_eq!((v.width, v.height), (1080, 1920));
@@ -938,7 +1094,16 @@ pub(crate) mod tests {
             "dev".into(),
         )
         .unwrap();
-        let pid = projects_create("E2E".into(), 1920, 1080, 30.0, 10_000, 0x000000ff).unwrap();
+        let pid = projects_create(
+            "E2E".into(),
+            1920,
+            1080,
+            30.0,
+            10_000,
+            0x000000ff,
+            "project".into(),
+        )
+        .unwrap();
         // Something was playing before (another project or the demo).
         preview_state::with(|p| p.playing = true);
         let v = project_open(pid, 32).unwrap();
@@ -992,7 +1157,16 @@ pub(crate) mod tests {
             "dev".into(),
         )
         .unwrap();
-        let pid = projects_create("S".into(), 1080, 1080, 30.0, 6000, 0x000000ff).unwrap();
+        let pid = projects_create(
+            "S".into(),
+            1080,
+            1080,
+            30.0,
+            6000,
+            0x000000ff,
+            "project".into(),
+        )
+        .unwrap();
         project_open(pid, 32).unwrap();
         let v = edit_add_text("Hi".into(), 0).unwrap();
         let text = v.elements[0].id.clone();
@@ -1075,7 +1249,8 @@ pub(crate) mod tests {
             "dev".into(),
         )
         .unwrap();
-        let pid = projects_create("Pkg".into(), 320, 240, 30.0, 1000, 0xff).unwrap();
+        let pid =
+            projects_create("Pkg".into(), 320, 240, 30.0, 1000, 0xff, "project".into()).unwrap();
         project_open(pid.clone(), 32).unwrap();
         edit_add_text("Hello".into(), 0).unwrap();
         let pkg = root.join("p.mzp");

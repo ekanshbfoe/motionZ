@@ -229,6 +229,7 @@ class EngineBackend implements EditorBackend {
     fps: fps,
     durationMs: durationMs,
     backgroundRgba: backgroundRgba,
+    kind: 'project',
   );
 
   @override
