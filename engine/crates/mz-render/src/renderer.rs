@@ -5,9 +5,9 @@ use mz_gpu::{
     RenderTarget, Texture,
 };
 use mz_model::content::Content;
-use mz_model::paint::{Fill, Fit, Gradient, GradientKind};
+use mz_model::paint::{Fill, Fit, Gradient, GradientKind, Stroke};
 use mz_model::{Affine2, Color, Document, Element, EvalCtx, Id, MediaKind, Scene, Vec2};
-use mz_vector::Mesh;
+use mz_vector::{strokeops, Mesh};
 
 use crate::layout::world_matrices;
 
@@ -194,22 +194,7 @@ impl Renderer {
                     // Outline under the fill: glyphs from variable fonts overlap, and drawing the stroke
                     // first hides their inner edges (the usual outlined-text look).
                     if let Some(st) = &el.decorations.stroke {
-                        let c = st.color.sample(ctx);
-                        let a = (c.a * w.opacity).clamp(0.0, 1.0);
-                        let style = mz_vector::StrokeStyle {
-                            width: st.width.sample(ctx),
-                            cap: st.cap,
-                            join: st.join,
-                            miter_limit: 4.0,
-                        };
-                        let mesh = mz_vector::stroke(&path, style, tolerance);
-                        self.gpu.draw_mesh(
-                            &mesh.positions,
-                            &mesh.indices,
-                            affine6(m),
-                            [c.r * a, c.g * a, c.b * a, a],
-                            BlendState::Over,
-                        );
+                        self.draw_stroke(&path, st, ctx, w.opacity, m, tolerance);
                     }
                     let bounds = [
                         -layout.width / 2.0,
@@ -242,22 +227,7 @@ impl Renderer {
                         }
                     }
                     if let Some(st) = &el.decorations.stroke {
-                        let c = st.color.sample(ctx);
-                        let a = (c.a * w.opacity).clamp(0.0, 1.0);
-                        let style = mz_vector::StrokeStyle {
-                            width: st.width.sample(ctx),
-                            cap: st.cap,
-                            join: st.join,
-                            miter_limit: 4.0,
-                        };
-                        let mesh = mz_vector::stroke(&path, style, tolerance);
-                        self.gpu.draw_mesh(
-                            &mesh.positions,
-                            &mesh.indices,
-                            affine6(m),
-                            [c.r * a, c.g * a, c.b * a, a],
-                            BlendState::Over,
-                        );
+                        self.draw_stroke(&path, st, ctx, w.opacity, m, tolerance);
                     }
                 }
                 Content::Media(media) => {
@@ -343,6 +313,64 @@ impl Renderer {
                 })
             }
         })
+    }
+
+    /// Strokes `path` with trim, dashes and line-end decorations applied (in that order: ends sit
+    /// on the trimmed line, and dashes do not cut them).
+    fn draw_stroke(
+        &mut self,
+        path: &mz_vector::Path,
+        st: &Stroke,
+        ctx: EvalCtx,
+        opacity: f32,
+        m: Affine2,
+        tolerance: f32,
+    ) {
+        let c = st.color.sample(ctx);
+        let a = (c.a * opacity).clamp(0.0, 1.0);
+        let width = st.width.sample(ctx);
+        if a <= 0.0 || width <= 0.0 {
+            return;
+        }
+        let rgba = [c.r * a, c.g * a, c.b * a, a];
+        let style = mz_vector::StrokeStyle {
+            width,
+            cap: st.cap,
+            join: st.join,
+            miter_limit: 4.0,
+        };
+        let trimmed;
+        let mut line = path;
+        if let Some(t) = &st.trim {
+            trimmed = strokeops::trim(
+                path,
+                t.start.sample(ctx),
+                t.end.sample(ctx),
+                t.offset.sample(ctx),
+            );
+            line = &trimmed;
+        }
+        let ends = strokeops::line_ends(line, st.start, st.end, width * st.end_scale);
+        let dashed;
+        if !st.dashes.is_empty() {
+            dashed = strokeops::dash(line, &st.dashes, st.dash_offset.sample(ctx));
+            line = &dashed;
+        }
+        let draw = |gpu: &mut Gpu, mesh: Mesh| {
+            gpu.draw_mesh(
+                &mesh.positions,
+                &mesh.indices,
+                affine6(m),
+                rgba,
+                BlendState::Over,
+            );
+        };
+        draw(&mut self.gpu, mz_vector::stroke(line, style, tolerance));
+        draw(
+            &mut self.gpu,
+            mz_vector::stroke(&ends.stroke, style, tolerance),
+        );
+        draw(&mut self.gpu, mz_vector::fill(&ends.fill, false, tolerance));
     }
 
     fn draw_paint(&mut self, mesh: &Mesh, m: Affine2, paint: &Paint) {

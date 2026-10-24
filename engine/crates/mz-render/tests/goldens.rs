@@ -534,3 +534,131 @@ fn gradient_and_media_fills() {
         Tolerance::EXACT_ISH,
     );
 }
+
+#[test]
+fn stroke_dashes_trim_and_line_ends() {
+    use mz_model::content::{Contour, PathPoint};
+    use mz_model::paint::{LineCap, LineEnd, Stroke, Trim};
+    let ctx = EglContext::new(Target::Headless).unwrap();
+    let gpu = unsafe { Gpu::new(|n| ctx.get_proc_address(n)) }.unwrap();
+    let mut r = Renderer::new(gpu);
+    let mut doc = Document::new("strokes", 480, 270, FrameRate::FPS_30, 2000, 0, "test");
+    doc.root.background = Color::rgba(0.08, 0.08, 0.1, 1.0);
+    let outlined = |mut e: Element, st: Stroke| {
+        if let Content::Shape(s) = &mut e.content {
+            s.fill = Fill::None;
+        }
+        e.decorations.stroke = Some(st);
+        e
+    };
+    let pt = |x: f32, y: f32| PathPoint {
+        pos: Track::fixed(Vec2::new(x, y)),
+        handle_in: None,
+        handle_out: None,
+    };
+    let open_path = |points: Vec<PathPoint>| Geometry::Path {
+        contours: vec![Contour {
+            closed: false,
+            hole: false,
+            points,
+        }],
+    };
+    let mut dashed = Stroke::solid(Color::rgba(0.48, 0.42, 0.95, 1.0), 5.0);
+    dashed.dashes = vec![14.0, 8.0];
+    dashed.cap = LineCap::Butt;
+    let mut trimmed = Stroke::solid(Color::rgba(0.3, 0.9, 0.7, 1.0), 10.0);
+    trimmed.trim = Some(Trim {
+        start: Track::fixed(0.0),
+        end: Track::fixed(0.7),
+        offset: Track::fixed(0.1),
+    });
+    let mut arrow = Stroke::solid(Color::rgba(1.0, 0.8, 0.25, 1.0), 4.0);
+    arrow.start = LineEnd::CircleFilled;
+    arrow.end = LineEnd::ArrowFilled;
+    arrow.end_scale = 3.0;
+    let mut dotted = Stroke::solid(Color::WHITE, 6.0);
+    dotted.dashes = vec![0.0, 14.0];
+    dotted.start = LineEnd::Diamond;
+    dotted.end = LineEnd::Bar;
+    dotted.end_scale = 3.0;
+    let mut wavy = Stroke::solid(Color::rgba(1.0, 0.35, 0.45, 1.0), 5.0);
+    wavy.start = LineEnd::Arrow;
+    wavy.end = LineEnd::SquareFilled;
+    wavy.end_scale = 2.5;
+    wavy.trim = Some(Trim {
+        start: Track::fixed(0.1),
+        end: Track::fixed(0.9),
+        offset: Track::fixed(0.0),
+    });
+    doc.root.elements = vec![
+        Arc::new(outlined(
+            shape(
+                "dashed",
+                Geometry::Rect {
+                    size: Track::fixed(Vec2::new(120.0, 80.0)),
+                    radius: Track::fixed(12.0),
+                },
+                (90.0, 70.0),
+                Color::WHITE,
+            ),
+            dashed,
+        )),
+        Arc::new(outlined(
+            shape(
+                "trimmed",
+                Geometry::Ellipse {
+                    size: Track::fixed(Vec2::new(90.0, 90.0)),
+                },
+                (240.0, 70.0),
+                Color::WHITE,
+            ),
+            trimmed,
+        )),
+        Arc::new(outlined(
+            shape(
+                "arrow",
+                open_path(vec![pt(-60.0, 30.0), pt(0.0, -30.0), pt(60.0, 30.0)]),
+                (385.0, 70.0),
+                Color::WHITE,
+            ),
+            arrow,
+        )),
+        Arc::new(outlined(
+            shape(
+                "dotted",
+                open_path(vec![pt(-90.0, 0.0), pt(90.0, 0.0)]),
+                (130.0, 200.0),
+                Color::WHITE,
+            ),
+            dotted,
+        )),
+        Arc::new(outlined(
+            shape(
+                "wavy",
+                parametric("wave", 110.0, &[("cycles", 2.0)]),
+                (360.0, 195.0),
+                Color::WHITE,
+            ),
+            wavy,
+        )),
+    ];
+    let req = RenderRequest {
+        document: &doc,
+        scene: &doc.root,
+        time: 0.0,
+        output: (480, 270),
+    };
+    let px = r.render_to_rgba8(&req, &mut Checker).unwrap();
+    let img = Rgba8Image {
+        width: 480,
+        height: 270,
+        pixels: px,
+    };
+    assert_golden(
+        Path::new(env!("CARGO_MANIFEST_DIR")),
+        "host",
+        "strokes",
+        &img,
+        Tolerance::EXACT_ISH,
+    );
+}
