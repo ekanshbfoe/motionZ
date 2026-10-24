@@ -15,7 +15,7 @@ use mz_model::{
 use mz_render::{RenderRequest, Renderer};
 use mz_time::{FrameRate, Lifespan};
 
-use crate::android::encoder::ExportError;
+use crate::ExportError;
 
 /// Presentation timestamps of every video sample, in file order.
 pub fn sample_times_us(path: &Path) -> Result<Vec<i64>, ExportError> {
