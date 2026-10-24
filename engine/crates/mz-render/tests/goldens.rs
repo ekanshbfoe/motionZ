@@ -969,3 +969,183 @@ fn colour_emoji_and_fallback() {
         Tolerance::EXACT_ISH,
     );
 }
+
+#[test]
+fn every_library_shape() {
+    let ctx = EglContext::new(Target::Headless).unwrap();
+    let gpu = unsafe { Gpu::new(|n| ctx.get_proc_address(n)) }.unwrap();
+    let mut r = Renderer::new(gpu);
+    let mut doc = Document::new("library", 640, 640, FrameRate::FPS_30, 2000, 0, "test");
+    doc.root.background = Color::rgba(0.08, 0.08, 0.1, 1.0);
+    let lib = mz_vector::shapes::LIBRARY;
+    assert!(lib.len() <= 16, "grow the grid");
+    doc.root.elements = lib
+        .iter()
+        .enumerate()
+        .map(|(i, def)| {
+            let (col, row) = ((i % 4) as f32, (i / 4) as f32);
+            let hue = i as f32 / lib.len() as f32;
+            let c = Color::rgba(
+                0.4 + 0.6 * hue,
+                0.9 - 0.5 * hue,
+                0.6 + 0.3 * (1.0 - hue),
+                1.0,
+            );
+            let mut e = shape(
+                def.id,
+                parametric(def.id, 120.0, &[]),
+                (80.0 + col * 160.0, 80.0 + row * 160.0),
+                c,
+            );
+            // Open shapes (the line) only show their outline.
+            e.decorations.stroke = Some(mz_model::paint::Stroke::solid(Color::WHITE, 3.0));
+            Arc::new(e)
+        })
+        .collect();
+    let img = render_doc(&mut r, &doc, (640, 640));
+    // Every cell has some shape pixels.
+    for i in 0..lib.len() {
+        let (cx, cy) = (80 + (i % 4) as u32 * 160, 80 + (i / 4) as u32 * 160);
+        let lit = (cx - 60..cx + 60)
+            .step_by(4)
+            .flat_map(|x| (cy - 60..cy + 60).step_by(4).map(move |y| (x, y)))
+            .filter(|&(x, y)| img.get(x, y)[1] > 60)
+            .count();
+        assert!(lit > 20, "{} renders nothing", lib[i].id);
+    }
+    assert_golden(
+        Path::new(env!("CARGO_MANIFEST_DIR")),
+        "host",
+        "shape_library",
+        &img,
+        Tolerance::EXACT_ISH,
+    );
+}
+
+#[test]
+fn stroke_caps_and_joins() {
+    use mz_model::content::{Contour, PathPoint};
+    use mz_model::paint::{LineCap, LineJoin, Stroke};
+    let ctx = EglContext::new(Target::Headless).unwrap();
+    let gpu = unsafe { Gpu::new(|n| ctx.get_proc_address(n)) }.unwrap();
+    let mut r = Renderer::new(gpu);
+    let mut doc = Document::new("caps", 480, 270, FrameRate::FPS_30, 2000, 0, "test");
+    doc.root.background = Color::rgba(0.08, 0.08, 0.1, 1.0);
+    let zigzag = |x: f32, y: f32, cap: LineCap, join: LineJoin| {
+        let pt = |px: f32, py: f32| PathPoint {
+            pos: Track::fixed(Vec2::new(px, py)),
+            handle_in: None,
+            handle_out: None,
+        };
+        let mut e = shape(
+            "z",
+            Geometry::Path {
+                contours: vec![Contour {
+                    closed: false,
+                    hole: false,
+                    points: vec![
+                        pt(-50.0, 25.0),
+                        pt(-15.0, -25.0),
+                        pt(15.0, 25.0),
+                        pt(50.0, -25.0),
+                    ],
+                }],
+            },
+            (x, y),
+            Color::WHITE,
+        );
+        if let Content::Shape(s) = &mut e.content {
+            s.fill = Fill::None;
+        }
+        let mut st = Stroke::solid(Color::rgba(1.0, 0.8, 0.25, 1.0), 14.0);
+        st.cap = cap;
+        st.join = join;
+        e.decorations.stroke = Some(st);
+        e
+    };
+    doc.root.elements = vec![
+        Arc::new(zigzag(85.0, 75.0, LineCap::Butt, LineJoin::Miter)),
+        Arc::new(zigzag(240.0, 75.0, LineCap::Round, LineJoin::Round)),
+        Arc::new(zigzag(395.0, 75.0, LineCap::Square, LineJoin::Bevel)),
+        Arc::new(zigzag(85.0, 195.0, LineCap::Round, LineJoin::Miter)),
+        Arc::new(zigzag(240.0, 195.0, LineCap::Square, LineJoin::Round)),
+        Arc::new(zigzag(395.0, 195.0, LineCap::Butt, LineJoin::Bevel)),
+    ];
+    let img = render_doc(&mut r, &doc, (480, 270));
+    assert_golden(
+        Path::new(env!("CARGO_MANIFEST_DIR")),
+        "host",
+        "stroke_caps_joins",
+        &img,
+        Tolerance::EXACT_ISH,
+    );
+}
+
+#[test]
+fn text_alignment_options() {
+    use mz_model::content::{TextAlign, TextContent, TextStyle};
+    let ctx = EglContext::new(Target::Headless).unwrap();
+    let gpu = unsafe { Gpu::new(|n| ctx.get_proc_address(n)) }.unwrap();
+    let mut r = Renderer::new(gpu);
+    let mut doc = Document::new("align", 480, 360, FrameRate::FPS_30, 2000, 0, "test");
+    doc.root.background = Color::rgba(0.08, 0.08, 0.1, 1.0);
+    let para = "Motion graphics on a phone, aligned four ways and wrapped to a box.";
+    let block = |align: TextAlign, at: (f32, f32)| {
+        let style = TextStyle {
+            size: Track::fixed(15.0),
+            align,
+            wrap_width: Some(200.0),
+            ..Default::default()
+        };
+        let mut e = Element::new(
+            "t",
+            Lifespan::new(0, 2000),
+            Content::Text(TextContent {
+                text: para.into(),
+                style,
+                fill: Fill::solid(Color::rgba(0.9, 0.9, 0.95, 1.0)),
+            }),
+        );
+        e.transform.position = Track::fixed(Vec3::new(at.0, at.1, 0.0));
+        e
+    };
+    // Guides show each block's 200 px box.
+    let guide = |at: (f32, f32)| {
+        let mut g = shape(
+            "box",
+            Geometry::Rect {
+                size: Track::fixed(Vec2::new(200.0, 80.0)),
+                radius: Track::fixed(0.0),
+            },
+            at,
+            Color::rgba(0.2, 0.2, 0.26, 1.0),
+        );
+        g.transform.opacity = Track::fixed(0.6);
+        g
+    };
+    let spots = [(125.0, 90.0), (355.0, 90.0), (125.0, 260.0), (355.0, 260.0)];
+    let aligns = [
+        TextAlign::Left,
+        TextAlign::Center,
+        TextAlign::Right,
+        TextAlign::Justify,
+    ];
+    doc.root.elements = spots
+        .iter()
+        .map(|&s| Arc::new(guide(s)))
+        .chain(
+            aligns
+                .iter()
+                .zip(spots)
+                .map(|(&a, s)| Arc::new(block(a, s))),
+        )
+        .collect();
+    let img = render_doc(&mut r, &doc, (480, 360));
+    assert_golden(
+        Path::new(env!("CARGO_MANIFEST_DIR")),
+        "host",
+        "text_alignment",
+        &img,
+        Tolerance::EXACT_ISH,
+    );
+}
