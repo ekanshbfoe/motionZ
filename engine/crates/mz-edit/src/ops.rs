@@ -162,6 +162,31 @@ pub fn visit_tracks(el: &mut Element, v: &mut dyn FnMut(&mut dyn RetimeKeys)) {
             v(&mut t.style.letter_spacing);
             v(&mut t.style.line_spacing);
             fill_tracks(&mut t.fill, v);
+            for a in &mut t.animators {
+                let sel = &mut a.selector;
+                v(&mut sel.start);
+                v(&mut sel.end);
+                v(&mut sel.offset);
+                v(&mut sel.amount);
+                let p = &mut a.props;
+                if let Some(t) = &mut p.position {
+                    v(t);
+                }
+                for t in [
+                    &mut p.scale,
+                    &mut p.rotation,
+                    &mut p.opacity,
+                    &mut p.tracking,
+                ]
+                .into_iter()
+                .flatten()
+                {
+                    v(t);
+                }
+                if let Some(t) = &mut p.fill {
+                    v(t);
+                }
+            }
         }
         Content::Media(m) => v(&mut m.volume),
         Content::Audio(a) => v(&mut a.volume),
@@ -179,6 +204,11 @@ pub fn visit_tracks(el: &mut Element, v: &mut dyn FnMut(&mut dyn RetimeKeys)) {
             }
         }
         Content::Drawing(_) | Content::Group(_) | Content::Adjustment | Content::Null => {}
+    }
+    for timing in clip_timings(el) {
+        if let Some(r) = &mut timing.remap {
+            v(r);
+        }
     }
 }
 
@@ -615,6 +645,29 @@ mod tests {
         assert!((rotation_at(&d, bid, 2000) - 50.0).abs() < 1e-3);
         assert!((rotation_at(&d, r, 3000) - 75.0).abs() < 1e-3);
         assert!(split(&mut d, r, 2500).is_err());
+    }
+
+    #[test]
+    fn split_keeps_a_time_remap_in_place() {
+        let mut v = video(0, 4000);
+        if let Content::Media(m) = &mut v.content {
+            m.timing.remap = Some(Track::keyed(vec![
+                mz_model::Keyframe::new(0.0, 0.0),
+                mz_model::Keyframe::new(1.0, 4000.0),
+            ]));
+        }
+        let id = v.id;
+        let mut d = doc_with(vec![v]);
+        let shown = |d: &Document, id: Id, t: f64| match &d.root.get(id).unwrap().content {
+            Content::Media(m) => m
+                .timing
+                .media_time(d.root.get(id).unwrap().span, Some(5000), t),
+            _ => unreachable!(),
+        };
+        let before = shown(&d, id, 3000.0);
+        let right = split(&mut d, id, 1000).unwrap();
+        assert!((shown(&d, right, 3000.0) - before).abs() < 1e-3);
+        assert!((shown(&d, id, 500.0) - 500.0).abs() < 1e-3);
     }
 
     #[test]
