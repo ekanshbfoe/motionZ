@@ -21,7 +21,8 @@ opt-level = 3
 
 # Line tables keep backtraces useful while cutting debug artifacts several-fold (the build box has a small disk).
 [profile.dev]
-debug = "line-tables-only"
+# No debug info: the 20 GB build disk cannot hold it for host and two Android targets.
+debug = false
 
 [profile.dev.package."*"]
 debug = false
