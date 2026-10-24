@@ -28,6 +28,7 @@ Every direct dependency, with its licence and why it was chosen (ADR-0013). Tran
 | rustybuzz | 0.20 | MIT | mz-text | Text shaping (kerning, ligatures, complex scripts) |
 | ttf-parser | 0.25 | MIT/Apache-2.0 | mz-text | Glyph outlines and variable-font axes |
 | Inter font | 4.x | SIL OFL 1.1 | engine/assets/fonts | Bundled UI and default text font (licence alongside) |
+| toml | 0.8 | MIT/Apache-2.0 | mz-effects | Effect manifests |
 | unicode-bidi | 0.3 | MIT/Apache-2.0 | mz-text | Bidirectional text levels and reordering (UAX #9) |
 | unicode-linebreak | 0.1 | Apache-2.0 | mz-text | Line break opportunities (UAX #14) |
 | unicode-segmentation | 1 | MIT/Apache-2.0 | mz-text | Grapheme clusters for font fallback (UAX #29) |
