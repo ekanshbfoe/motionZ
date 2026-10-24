@@ -623,7 +623,7 @@ fn export_session(
     cache: &Path,
     out: &str,
 ) -> Result<crate::api::media::ExportSummary> {
-    use mz_export::android::{export_mp4, MediaFiles};
+    use mz_export::android::{export_video, MediaFiles};
     let doc = s.document().clone();
     let mut files = MediaFiles {
         fonts: Some(crate::fonts_state::current()),
@@ -645,7 +645,7 @@ fn export_session(
         0,
         doc.root.duration,
     );
-    let r = export_mp4(&doc, &settings, Path::new(out), files, |_, _| true)
+    let r = export_video(&doc, &settings, Path::new(out), files, |_, _| true)
         .map_err(|e| anyhow!("{e}"))?;
     Ok(crate::api::media::ExportSummary {
         frames: r.frames,

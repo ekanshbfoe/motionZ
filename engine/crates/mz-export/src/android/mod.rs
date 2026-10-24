@@ -2,7 +2,8 @@
 
 mod encoder;
 mod inspect;
+mod mux;
 
 pub use crate::ExportError;
-pub use encoder::{export_mp4, make_proxy, ExportReport, MediaFiles};
+pub use encoder::{export_aac, export_video, make_proxy, ExportReport, MediaFiles};
 pub use inspect::{decode_frames_rgba, sample_times_us, video_document};

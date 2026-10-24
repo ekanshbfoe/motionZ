@@ -50,7 +50,7 @@ mod imp {
     use mz_audio::pcmfile::{PcmFile, PcmWriter};
     use mz_audio::source::PcmSource;
     use mz_export::android::{
-        decode_frames_rgba, export_mp4, sample_times_us, video_document, ExportReport, MediaFiles,
+        decode_frames_rgba, export_video, sample_times_us, video_document, ExportReport, MediaFiles,
     };
     use mz_export::verify::{av_offsets_ms, check_pts, flash_times_ms, onset_times_ms, psnr_rgb};
     use mz_export::ExportSettings;
@@ -112,7 +112,7 @@ mod imp {
         let doc = demo_document(0);
         let s = ExportSettings::new(width, height, rate(fps)?, 0, ms);
         Ok(summary(
-            export_mp4(&doc, &s, Path::new(out), MediaFiles::default(), |_, _| true)
+            export_video(&doc, &s, Path::new(out), MediaFiles::default(), |_, _| true)
                 .map_err(|e| anyhow!("{e}"))?,
         ))
     }
@@ -137,7 +137,7 @@ mod imp {
             media.audio_pcm.insert(id, pcm.into());
         }
         let r =
-            export_mp4(&doc, &s, Path::new(out), media, |_, _| true).map_err(|e| anyhow!("{e}"));
+            export_video(&doc, &s, Path::new(out), media, |_, _| true).map_err(|e| anyhow!("{e}"));
         let _ = std::fs::remove_file(format!("{out}.audio.pcm"));
         Ok(summary(r?))
     }
@@ -156,7 +156,7 @@ mod imp {
             fonts: None,
         };
         let r =
-            export_mp4(&doc, &s, Path::new(out), media, |_, _| true).map_err(|e| anyhow!("{e}"));
+            export_video(&doc, &s, Path::new(out), media, |_, _| true).map_err(|e| anyhow!("{e}"));
         let _ = std::fs::remove_file(&pcm);
         Ok(summary(r?))
     }
