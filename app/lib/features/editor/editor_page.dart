@@ -242,12 +242,23 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
   Future<void> _addEffect() async {
     final e = c.single;
     if (e == null) return;
-    final effect = await Navigator.of(context).push<String>(
-      MaterialPageRoute(
-        builder: (_) => EffectBrowserPage(backend: widget.backend),
-      ),
+    // Browsing shows each effect live on the layer: one add, undone when the next is tried
+    // or the sheet closes without Add.
+    var previewing = false;
+    await EffectBrowser.show(
+      context,
+      backend: widget.backend,
+      onPreview: (id) async {
+        if (previewing) {
+          await c.undo();
+          previewing = false;
+        }
+        if (id != null) {
+          await c.addEffect(e.id, id);
+          previewing = true;
+        }
+      },
     );
-    if (effect != null) await c.addEffect(e.id, effect);
   }
 
   Future<void> _pickFont() async {

@@ -5,22 +5,13 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
 import '../../../data/projects/editor_backend.dart';
+import '../../../design/components/components.dart';
 import '../../../design/tokens.dart';
-
-/// Picks an effect: search, categories, and a thumbnail of each effect rendered by the engine
-/// on a sample image. Pops with the effect id.
-class EffectBrowserPage extends StatefulWidget {
-  const EffectBrowserPage({super.key, required this.backend});
-  final EditorBackend backend;
-
-  @override
-  State<EffectBrowserPage> createState() => _EffectBrowserPageState();
-}
 
 /// Thumbnails rendered this session, by effect id.
 final _thumbs = <String, Future<ui.Image?>>{};
 
-const _thumbW = 160, _thumbH = 90;
+const _thumbW = 160, _thumbH = 120;
 
 Future<ui.Image?> _thumbnail(EditorBackend b, String id) =>
     _thumbs[id] ??= () async {
@@ -40,101 +31,286 @@ Future<ui.Image?> _thumbnail(EditorBackend b, String id) =>
       }
     }();
 
-class _EffectBrowserPageState extends State<EffectBrowserPage> {
-  late final _all = widget.backend.effectsLibrary();
-  String _query = '';
-  String? _category;
+/// An effect's engine-rendered thumbnail.
+class EffectThumb extends StatelessWidget {
+  const EffectThumb({super.key, required this.backend, required this.id});
+  final EditorBackend backend;
+  final String id;
 
   @override
-  Widget build(BuildContext context) {
-    final categories = {for (final e in _all) e['category'] as String}.toList();
-    final q = _query.toLowerCase();
-    final shown = [
+  Widget build(BuildContext context) => FutureBuilder<ui.Image?>(
+    future: _thumbnail(backend, id),
+    builder: (_, snap) => snap.data == null
+        ? ColoredBox(color: MzPalette.of(context).raised)
+        : RawImage(image: snap.data, fit: BoxFit.cover),
+  );
+}
+
+/// The effect browser (P15): picture tiles per category, then the category's effects. Tapping
+/// an effect previews it live on the canvas (`onPreview`); Add keeps it. Pops with the effect
+/// id that was added, or null.
+class EffectBrowser extends StatefulWidget {
+  const EffectBrowser({
+    super.key,
+    required this.backend,
+    this.onPreview,
+    this.scroll,
+  });
+
+  final EditorBackend backend;
+
+  /// Shows an effect on the canvas while browsing (null id: stop previewing).
+  final Future<void> Function(String? id)? onPreview;
+  final ScrollController? scroll;
+
+  /// Opens the browser as a sheet.
+  static Future<String?> show(
+    BuildContext context, {
+    required EditorBackend backend,
+    Future<void> Function(String? id)? onPreview,
+  }) async {
+    final picked = await showMzSheet<String>(
+      context: context,
+      initial: 0.62,
+      min: 0.4,
+      max: 0.95,
+      builder: (context, scroll) =>
+          EffectBrowser(backend: backend, onPreview: onPreview, scroll: scroll),
+    );
+    if (picked == null) await onPreview?.call(null);
+    return picked;
+  }
+
+  @override
+  State<EffectBrowser> createState() => _EffectBrowserState();
+}
+
+class _EffectBrowserState extends State<EffectBrowser> {
+  late final _all = widget.backend.effectsLibrary();
+  late final _categories = {for (final e in _all) e['category'] as String}
+      .toList();
+  final _query = TextEditingController();
+
+  /// The open category, or null for the category tiles.
+  String? _category;
+  String? _previewing;
+
+  @override
+  void dispose() {
+    _query.dispose();
+    super.dispose();
+  }
+
+  Future<void> _preview(String id) async {
+    setState(() => _previewing = id);
+    await widget.onPreview?.call(id);
+  }
+
+  List<Map<String, Object?>> get _shown {
+    final q = _query.text.trim().toLowerCase();
+    return [
       for (final e in _all)
-        if ((_category == null || e['category'] == _category) &&
+        if ((q.isNotEmpty || e['category'] == _category) &&
             (q.isEmpty || (e['name'] as String).toLowerCase().contains(q)))
           e,
     ];
-    return Scaffold(
-      appBar: AppBar(
-        title: TextField(
-          key: const Key('effectSearch'),
-          decoration: const InputDecoration(
-            hintText: 'Search effects',
-            border: InputBorder.none,
-          ),
-          onChanged: (v) => setState(() => _query = v),
-        ),
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = MzPalette.of(context);
+    final browsing = _category != null || _query.text.trim().isNotEmpty;
+    final previewName = _previewing == null
+        ? null
+        : _all.firstWhere((e) => e['id'] == _previewing)['name'] as String;
+    return MzSheet(
+      title: _category ?? 'Effects',
+      onBack: _category == null ? null : () => setState(() => _category = null),
+      search: MzSearchField(
+        key: const Key('effectSearch'),
+        hint: 'Search ${_all.length} effects',
+        controller: _query,
+        onChanged: (_) => setState(() {}),
       ),
-      body: Column(
-        children: [
-          SizedBox(
-            height: 48,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: MzSpace.m),
+      tabs: browsing && _query.text.trim().isEmpty
+          ? MzCategoryTabs(
+              labels: _categories,
+              selected: _categories.indexOf(_category!),
+              onSelected: (i) => setState(() => _category = _categories[i]),
+            )
+          : null,
+      footer: _previewing == null
+          ? null
+          : Row(
               children: [
-                for (final c in [null, ...categories])
-                  Padding(
-                    padding: const EdgeInsets.only(right: MzSpace.s),
-                    child: ChoiceChip(
-                      key: Key('effectCategory-${c ?? 'all'}'),
-                      label: Text(c ?? 'All'),
-                      selected: _category == c,
-                      onSelected: (_) => setState(() => _category = c),
+                Expanded(
+                  child: Container(
+                    height: 58,
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    decoration: BoxDecoration(
+                      color: p.card,
+                      borderRadius: const BorderRadius.all(MzRadius.l),
                     ),
-                  ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: GridView.builder(
-              key: const Key('effectGrid'),
-              padding: const EdgeInsets.all(MzSpace.m),
-              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                maxCrossAxisExtent: 180,
-                mainAxisSpacing: MzSpace.m,
-                crossAxisSpacing: MzSpace.m,
-                childAspectRatio: 1.2,
-              ),
-              itemCount: shown.length,
-              itemBuilder: (context, i) {
-                final e = shown[i];
-                final id = e['id'] as String;
-                return InkWell(
-                  key: Key('effect-$id'),
-                  borderRadius: const BorderRadius.all(MzRadius.m),
-                  onTap: () => Navigator.of(context).pop(id),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(
-                        child: ClipRRect(
-                          borderRadius: const BorderRadius.all(MzRadius.s),
-                          child: FutureBuilder<ui.Image?>(
-                            future: _thumbnail(widget.backend, id),
-                            builder: (_, snap) => snap.data == null
-                                ? const ColoredBox(
-                                    color: MzColors.surfaceRaised,
-                                  )
-                                : RawImage(image: snap.data, fit: BoxFit.cover),
+                    child: Row(
+                      children: [
+                        Icon(Icons.visibility, color: p.accent),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            '$previewName\npreviewing live',
+                            maxLines: 2,
+                            style: MzType.body(
+                              size: 12,
+                              color: p.text,
+                              weight: FontWeight.w700,
+                            ),
                           ),
                         ),
-                      ),
-                      const SizedBox(height: MzSpace.xs),
-                      Text(
-                        e['name'] as String,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                );
-              },
+                ),
+                const SizedBox(width: 10),
+                SizedBox(
+                  width: 130,
+                  child: MzSlabButton(
+                    key: const Key('effectAdd'),
+                    label: 'Add',
+                    icon: Icons.add,
+                    height: 58,
+                    onTap: () => Navigator.of(context).pop(_previewing),
+                  ),
+                ),
+              ],
             ),
+      body: browsing ? _grid(p) : _categoryTiles(p),
+    );
+  }
+
+  Widget _categoryTiles(MzPalette p) => GridView.builder(
+    key: const Key('effectCategories'),
+    controller: widget.scroll,
+    padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+      crossAxisCount: 2,
+      mainAxisSpacing: 10,
+      crossAxisSpacing: 10,
+      childAspectRatio: 1.9,
+    ),
+    itemCount: _categories.length,
+    itemBuilder: (context, i) {
+      final cat = _categories[i];
+      final inCat = [
+        for (final e in _all)
+          if (e['category'] == cat) e,
+      ];
+      return GestureDetector(
+        key: Key('effectCategory-$cat'),
+        onTap: () => setState(() => _category = cat),
+        child: ClipRRect(
+          borderRadius: const BorderRadius.all(Radius.circular(18)),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              EffectThumb(
+                backend: widget.backend,
+                id: inCat.first['id'] as String,
+              ),
+              const DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Color(0x000B0A09), Color(0xD90B0A09)],
+                  ),
+                ),
+              ),
+              Positioned(
+                left: 12,
+                right: 12,
+                bottom: 10,
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        cat.toUpperCase(),
+                        style: MzType.display(
+                          16,
+                          color: const Color(0xFFF4EFE9),
+                        ),
+                      ),
+                    ),
+                    Text(
+                      '${inCat.length}',
+                      style: MzType.body(
+                        size: 12,
+                        color: const Color(0xFFF4EFE9),
+                        weight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
+      );
+    },
+  );
+
+  Widget _grid(MzPalette p) {
+    final shown = _shown;
+    return GridView.builder(
+      key: const Key('effectGrid'),
+      controller: widget.scroll,
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 3,
+        mainAxisSpacing: 12,
+        crossAxisSpacing: 8,
+        childAspectRatio: 0.78,
       ),
+      itemCount: shown.length,
+      itemBuilder: (context, i) {
+        final e = shown[i];
+        final id = e['id'] as String;
+        final on = id == _previewing;
+        return GestureDetector(
+          key: Key('effect-$id'),
+          onTap: () => _preview(id),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: Container(
+                  decoration: BoxDecoration(
+                    borderRadius: const BorderRadius.all(MzRadius.l),
+                    border: Border.all(
+                      color: on ? p.accent : Colors.transparent,
+                      width: 2.5,
+                    ),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: const BorderRadius.all(Radius.circular(14)),
+                    child: EffectThumb(backend: widget.backend, id: id),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                e['name'] as String,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: MzType.body(
+                  size: 12,
+                  color: on ? p.text : p.textMuted,
+                  weight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }
