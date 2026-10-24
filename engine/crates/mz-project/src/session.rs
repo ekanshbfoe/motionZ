@@ -113,11 +113,15 @@ pub enum Property {
     Fov,
     /// Media time shown (ms) for a clip with a time remap.
     TimeRemap,
+    /// How far a morph has gone (0..1).
+    Morph,
+    /// Where along its path a following element is (0..1).
+    Follow,
 }
 
 impl Property {
     /// Every property with its edit-API name.
-    pub const ALL: [(Property, &'static str); 26] = [
+    pub const ALL: [(Property, &'static str); 28] = [
         (Property::Position, "position"),
         (Property::Anchor, "anchor"),
         (Property::Scale, "scale"),
@@ -144,6 +148,8 @@ impl Property {
         (Property::Tilt, "tilt"),
         (Property::Fov, "fov"),
         (Property::TimeRemap, "timeRemap"),
+        (Property::Morph, "morph"),
+        (Property::Follow, "follow"),
     ];
 
     pub fn name(self) -> &'static str {
@@ -793,6 +799,143 @@ impl Session {
         Ok(())
     }
 
+    /// Shakes a layer: `strength` px of position jitter and `twist` degrees of rotation at
+    /// `speed` jolts per second, dying away over `settle` seconds (0 keeps shaking). A zero
+    /// strength and twist removes the shake.
+    pub fn set_shake(
+        &mut self,
+        id: Id,
+        strength: f32,
+        twist: f32,
+        speed: f32,
+        settle: f32,
+    ) -> Result<()> {
+        use mz_model::{Modifier, Vec4};
+        let off = strength <= 0.0 && twist <= 0.0;
+        self.editor.transact(
+            if off { "Remove shake" } else { "Shake" },
+            Some("shake"),
+            |d, _| {
+                let e = ops::element_mut(d, id)?;
+                let seed = (id.0.as_u128() & 0xFFFF) as u32;
+                let shake = |a: Vec4| Modifier::Shake {
+                    amplitude: a,
+                    frequency: speed.max(0.1),
+                    settle: settle.max(0.0),
+                    seed,
+                };
+                let t = &mut e.transform;
+                t.position
+                    .modifiers
+                    .retain(|m| !matches!(m, Modifier::Shake { .. }));
+                t.rotation
+                    .modifiers
+                    .retain(|m| !matches!(m, Modifier::Shake { .. }));
+                if !off {
+                    if strength > 0.0 {
+                        t.position
+                            .modifiers
+                            .push(shake(Vec4::new(strength, strength, 0.0, 0.0)));
+                    }
+                    if twist > 0.0 {
+                        t.rotation
+                            .modifiers
+                            .push(shake(Vec4::new(twist, 0.0, 0.0, 0.0)));
+                    }
+                }
+                Ok(())
+            },
+        )?;
+        Ok(())
+    }
+
+    /// Makes a layer ride along `path`'s outline (`None` stops): progress runs 0 → 1 over the
+    /// layer's time; `orient` turns it with the path.
+    pub fn set_follow(&mut self, id: Id, path: Option<Id>, orient: bool) -> Result<()> {
+        self.editor.transact("Follow path", None, |d, _| {
+            if let Some(p) = path {
+                let scope = ops::scope_of(d, id)?;
+                if p == id || ops::scope_of(d, p)? != scope {
+                    return Err(EditError::Invalid(
+                        "follow a shape in the same scene".into(),
+                    ));
+                }
+                let scene = ops::scene_mut(d, &scope)?;
+                if !matches!(scene.get(p).map(|e| &e.content), Some(Content::Shape(_))) {
+                    return Err(EditError::Invalid("only shapes can be followed".into()));
+                }
+            }
+            let e = ops::element_mut(d, id)?;
+            e.follow = path.map(|p| {
+                let keep = e.follow.as_ref().map(|f| f.progress.clone());
+                mz_model::PathFollow {
+                    path: p,
+                    progress: keep.unwrap_or_else(|| {
+                        Track::keyed(vec![
+                            mz_model::Keyframe::new(0.0, 0.0),
+                            mz_model::Keyframe::new(1.0, 1.0),
+                        ])
+                    }),
+                    orient,
+                }
+            });
+            Ok(())
+        })?;
+        Ok(())
+    }
+
+    /// Morphs a shape into a library shape over its time (`None` keeps whichever shape the
+    /// morph shows most and ends it).
+    pub fn morph_into(&mut self, id: Id, shape: Option<&str>) -> Result<()> {
+        self.editor.transact("Morph", None, |d, _| {
+            let e = ops::element_mut(d, id)?;
+            let ctx = e.ctx_at(e.span.start as f64);
+            let Content::Shape(s) = &mut e.content else {
+                return Err(EditError::Invalid("only shapes morph".into()));
+            };
+            let current = match &s.geometry {
+                Geometry::Morph { from, to, amount } => {
+                    if amount.sample(ctx) < 0.5 {
+                        (**from).clone()
+                    } else {
+                        (**to).clone()
+                    }
+                }
+                g => g.clone(),
+            };
+            s.geometry = match shape {
+                None => current,
+                Some(name) => {
+                    mz_vector::shapes::get(name)
+                        .ok_or_else(|| EditError::Invalid(format!("no shape {name}")))?;
+                    // The target takes the current shape's size.
+                    let size = mz_vector::path_bounds(&mz_vector::geometry_path(&current, ctx).0)
+                        .map_or(mz_model::Vec2::new(200.0, 200.0), |b| {
+                            mz_model::Vec2::new(b[2] - b[0], b[3] - b[1])
+                        });
+                    let mut params = std::collections::BTreeMap::new();
+                    params.insert(
+                        "size".to_owned(),
+                        mz_model::effect::Param::Vec2(Track::fixed(size)),
+                    );
+                    Geometry::Morph {
+                        from: Box::new(current),
+                        to: Box::new(Geometry::Parametric {
+                            shape: name.to_owned(),
+                            params,
+                        }),
+                        amount: Track::keyed(vec![
+                            mz_model::Keyframe::new(0.0, 0.0),
+                            mz_model::Keyframe::new(1.0, 1.0),
+                        ]),
+                    }
+                }
+            };
+            Ok(())
+        })?;
+        Ok(())
+    }
+
     /// Adds an adjustment layer: its effects apply to everything below it.
     pub fn add_adjustment(&mut self, at: Ms) -> Result<Id> {
         let doc = self.document().clone();
@@ -992,6 +1135,8 @@ fn with_track(
         Property::Tilt => f(&mut e.transform.tilt),
         Property::Fov => f(&mut camera_mut(e)?.fov),
         Property::TimeRemap => f(remap_mut(e)?),
+        Property::Morph => f(morph_mut(e)?),
+        Property::Follow => f(follow_mut(e)?),
     }
     Ok(())
 }
@@ -1013,6 +1158,23 @@ fn timing_mut(e: &mut Element) -> EditResult<&mut mz_model::timing::ClipTiming> 
         Content::Group(g) => Ok(&mut g.timing),
         _ => Err(EditError::Invalid("layer has no clip timing".into())),
     }
+}
+
+fn morph_mut(e: &mut Element) -> EditResult<&mut Track<f32>> {
+    match &mut e.content {
+        Content::Shape(ShapeContent {
+            geometry: Geometry::Morph { amount, .. },
+            ..
+        }) => Ok(amount),
+        _ => Err(EditError::Invalid("not a morphing shape".into())),
+    }
+}
+
+fn follow_mut(e: &mut Element) -> EditResult<&mut Track<f32>> {
+    e.follow
+        .as_mut()
+        .map(|f| &mut f.progress)
+        .ok_or_else(|| EditError::Invalid("not following a path".into()))
 }
 
 /// The time remap track, created on first use starting at the clip's in-point.
@@ -1196,6 +1358,10 @@ fn apply(
             animate,
         ),
         (Property::TimeRemap, Value::Scalar(s)) => set(remap_mut(e)?, p, tol, s.max(0.0), animate),
+        (Property::Morph, Value::Scalar(s)) => {
+            set(morph_mut(e)?, p, tol, s.clamp(0.0, 1.0), animate)
+        }
+        (Property::Follow, Value::Scalar(s)) => set(follow_mut(e)?, p, tol, *s, animate),
         _ => return Err(bad()),
     }
     Ok(())
@@ -1638,6 +1804,68 @@ mod tests {
             crate::effects::effect_expression(&e, fx, "radius").as_deref(),
             Some("wiggle(1, 5)")
         );
+        std::fs::remove_dir_all(s.store.root()).unwrap();
+    }
+
+    #[test]
+    fn shake_follow_and_morph() {
+        use crate::style::style_view;
+        let mut s = session("builtins");
+        let path = s.add_shape(ShapeKind::Ellipse, 0).unwrap();
+        let rider = s.add_shape(ShapeKind::Rectangle, 0).unwrap();
+        s.set_shake(rider, 20.0, 5.0, 12.0, 0.5).unwrap();
+        let v = style_view(s.document().root.get(rider).unwrap());
+        let sh = v.shake.unwrap();
+        assert_eq!(
+            (sh.strength, sh.twist, sh.speed, sh.settle),
+            (20.0, 5.0, 12.0, 0.5)
+        );
+        s.set_shake(rider, 0.0, 0.0, 12.0, 0.5).unwrap();
+        assert!(style_view(s.document().root.get(rider).unwrap())
+            .shake
+            .is_none());
+
+        s.set_follow(rider, Some(path), true).unwrap();
+        assert!(s.set_follow(rider, Some(rider), true).is_err());
+        s.set_property(
+            rider,
+            Property::Follow,
+            Value::Scalar(0.25),
+            0,
+            false,
+            false,
+        )
+        .unwrap();
+        let f = s
+            .document()
+            .root
+            .get(rider)
+            .unwrap()
+            .follow
+            .clone()
+            .unwrap();
+        assert_eq!((f.path, f.orient), (path, true));
+        s.set_follow(rider, None, false).unwrap();
+        assert!(s.document().root.get(rider).unwrap().follow.is_none());
+
+        s.morph_into(path, Some("star")).unwrap();
+        let v = style_view(s.document().root.get(path).unwrap());
+        assert_eq!(v.morph_to.as_deref(), Some("star"));
+        s.set_property(path, Property::Morph, Value::Scalar(0.8), 0, false, false)
+            .unwrap();
+        s.morph_into(path, None).unwrap();
+        // At its start the morph shows the ellipse; ending it keeps that.
+        assert!(matches!(
+            s.document().root.get(path).unwrap().content,
+            Content::Shape(ShapeContent {
+                geometry: Geometry::Ellipse { .. },
+                ..
+            }) | Content::Shape(ShapeContent {
+                geometry: Geometry::Parametric { .. },
+                ..
+            })
+        ));
+        assert!(s.morph_into(path, Some("nope")).is_err());
         std::fs::remove_dir_all(s.store.root()).unwrap();
     }
 

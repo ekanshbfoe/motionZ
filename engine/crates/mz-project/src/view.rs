@@ -140,6 +140,9 @@ pub struct PropsView {
     pub fov: Option<f32>,
     /// Media time (ms) a time-remapped clip shows.
     pub time_remap: Option<f32>,
+    /// A morphing shape's progress, and a following element's place on its path.
+    pub morph: Option<f32>,
+    pub follow: Option<f32>,
     /// Property names (as used by the edit API) with a keyframe on this frame.
     pub keyed_here: Vec<String>,
     /// Property names that are animated at all.
@@ -162,6 +165,8 @@ struct Extra {
     glow_rgba: Option<[f32; 4]>,
     fov: Option<f32>,
     time_remap: Option<f32>,
+    morph: Option<f32>,
+    follow: Option<f32>,
 }
 
 pub fn element_props(doc: &Document, id: Id, at_ms: i64) -> Option<PropsView> {
@@ -300,6 +305,9 @@ pub fn element_props(doc: &Document, id: Id, at_ms: i64) -> Option<PropsView> {
             if let mz_model::content::Geometry::Rect { radius, .. } = &s.geometry {
                 extra.corner_radius = Some(track!("cornerRadius", radius));
             }
+            if let mz_model::content::Geometry::Morph { amount, .. } = &s.geometry {
+                extra.morph = Some(track!("morph", amount));
+            }
         }
         Content::Camera(c) => extra.fov = Some(track!("fov", &c.fov)),
         _ => {}
@@ -312,6 +320,9 @@ pub fn element_props(doc: &Document, id: Id, at_ms: i64) -> Option<PropsView> {
     };
     if let Some(r) = timing.and_then(|t| t.remap.as_ref()) {
         extra.time_remap = Some(track!("timeRemap", r));
+    }
+    if let Some(f) = &e.follow {
+        extra.follow = Some(track!("follow", &f.progress));
     }
     let tilt = track!("tilt", &e.transform.tilt);
     Some(PropsView {
@@ -338,6 +349,8 @@ pub fn element_props(doc: &Document, id: Id, at_ms: i64) -> Option<PropsView> {
         tilt: (tilt.x, tilt.y),
         fov: extra.fov,
         time_remap: extra.time_remap,
+        morph: extra.morph,
+        follow: extra.follow,
         keyed_here: keyed,
         animated,
     })

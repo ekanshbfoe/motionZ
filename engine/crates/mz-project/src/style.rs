@@ -122,6 +122,30 @@ pub struct StyleView {
     /// Size of a group's scene, px.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub group_size: Option<(u32, u32)>,
+    /// The layer's shake, if any.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shake: Option<ShakeView>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub follow: Option<FollowView>,
+    /// The library shape a morphing shape becomes.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub morph_to: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ShakeView {
+    pub strength: f32,
+    pub twist: f32,
+    pub speed: f32,
+    pub settle: f32,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FollowView {
+    pub path: mz_model::Id,
+    pub orient: bool,
 }
 
 pub fn style_view(e: &Element) -> StyleView {
@@ -148,11 +172,43 @@ pub fn style_view(e: &Element) -> StyleView {
         retime: None,
         show_background: None,
         group_size: None,
+        shake: None,
+        follow: e.follow.as_ref().map(|f| FollowView {
+            path: f.path,
+            orient: f.orient,
+        }),
+        morph_to: None,
     };
+    let shake_of = |m: &[mz_model::Modifier]| {
+        m.iter().find_map(|m| match m {
+            mz_model::Modifier::Shake {
+                amplitude,
+                frequency,
+                settle,
+                ..
+            } => Some((amplitude.x, *frequency, *settle)),
+            _ => None,
+        })
+    };
+    let pos = shake_of(&e.transform.position.modifiers);
+    let rot = shake_of(&e.transform.rotation.modifiers);
+    if let Some((_, speed, settle)) = pos.or(rot) {
+        v.shake = Some(ShakeView {
+            strength: pos.map_or(0.0, |p| p.0),
+            twist: rot.map_or(0.0, |r| r.0),
+            speed,
+            settle,
+        });
+    }
     match &e.content {
         Content::Shape(s) => {
             v.fill = Some(s.fill.clone());
             v.geometry = Some(s.geometry.clone());
+            if let Geometry::Morph { to, .. } = &s.geometry {
+                if let Geometry::Parametric { shape, .. } = &**to {
+                    v.morph_to = Some(shape.clone());
+                }
+            }
         }
         Content::Text(t) => {
             v.fill = Some(t.fill.clone());
