@@ -76,6 +76,44 @@ pub struct QuadDraw<'a> {
     pub blend: BlendState,
 }
 
+/// Most stops a gradient can carry (extra stops are dropped).
+pub const MAX_GRADIENT_STOPS: usize = 16;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GradientShape {
+    /// Along the line from `start` to `end`.
+    Linear,
+    /// Circles around `start`, reaching the last stop at `end`.
+    Radial,
+    /// Around `start`, starting at the direction of `end`.
+    Sweep,
+}
+
+/// A gradient in the mesh's local coordinates. Stops are sorted positions (0..1) with
+/// premultiplied colours.
+#[derive(Clone, Debug, PartialEq)]
+pub struct GradientPaint {
+    pub shape: GradientShape,
+    pub start: [f32; 2],
+    pub end: [f32; 2],
+    pub stops: Vec<(f32, [f32; 4])>,
+}
+
+/// How a mesh is coloured.
+#[derive(Clone, Copy, Debug)]
+pub enum MeshPaint<'a> {
+    /// Premultiplied colour.
+    Solid([f32; 4]),
+    Gradient(&'a GradientPaint),
+    /// A texture placed by `uv` (local → texture coordinates, `[a, b, c, d, e, f]` like
+    /// [`QuadDraw::transform`]), with a premultiplied tint.
+    Texture {
+        texture: &'a Texture,
+        uv: [f32; 6],
+        tint: [f32; 4],
+    },
+}
+
 const QUAD_VS: &str = r#"#version 300 es
 layout(location = 0) in vec2 a_pos;
 uniform mat3 u_xf;
@@ -94,16 +132,107 @@ const MESH_VS: &str = r#"#version 300 es
 layout(location = 0) in vec2 a_pos;
 uniform mat3 u_xf;
 uniform vec2 u_target;
+out vec2 v_local;
 void main() {
     vec3 p = u_xf * vec3(a_pos, 1.0);
     vec2 ndc = p.xy / u_target * 2.0 - 1.0;
     gl_Position = vec4(ndc.x, -ndc.y, 0.0, 1.0);
+    v_local = a_pos;
+}
+"#;
+
+/// Gradient over the mesh's local coordinates. Stops are premultiplied, so transparent stops
+/// fade without dark fringes; a tiny ordered dither hides 8-bit banding (deterministic per pixel).
+const MESH_GRADIENT_FS: &str = r#"#version 300 es
+precision highp float;
+#define MAX_STOPS 16
+uniform int u_kind;
+uniform vec2 u_start;
+uniform vec2 u_end;
+uniform int u_count;
+uniform float u_at[MAX_STOPS];
+uniform vec4 u_col[MAX_STOPS];
+in vec2 v_local;
+out vec4 o_color;
+const float TAU = 6.28318530718;
+void main() {
+    vec2 d = u_end - u_start;
+    vec2 p = v_local - u_start;
+    float t;
+    if (u_kind == 0) {
+        t = dot(p, d) / max(dot(d, d), 1e-12);
+    } else if (u_kind == 1) {
+        t = length(p) / max(length(d), 1e-6);
+    } else {
+        float a = atan(p.y, p.x) - atan(d.y, d.x);
+        t = fract(a / TAU + 1.0);
+    }
+    t = clamp(t, 0.0, 1.0);
+    vec4 c = u_col[0];
+    for (int i = 1; i < MAX_STOPS; i++) {
+        if (i >= u_count) break;
+        float a0 = u_at[i - 1];
+        float a1 = u_at[i];
+        if (t >= a1) {
+            c = u_col[i];
+        } else if (t > a0) {
+            c = mix(u_col[i - 1], u_col[i], (t - a0) / max(a1 - a0, 1e-6));
+            break;
+        } else {
+            break;
+        }
+    }
+    float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+    c.rgb += (n - 0.5) / 255.0 * c.a;
+    o_color = c;
+}
+"#;
+
+/// A texture mapped over the mesh: `u_uv` takes local coordinates to texture coordinates, and
+/// anything outside the texture is transparent (letterboxed media inside a shape).
+const MESH_TEXTURE_FS: &str = r#"#version 300 es
+precision highp float;
+uniform sampler2D u_tex;
+uniform mat3 u_uv;
+uniform bool u_flip_v;
+uniform bool u_premultiply;
+uniform vec4 u_tint;
+in vec2 v_local;
+out vec4 o_color;
+void main() {
+    vec2 uv = (u_uv * vec3(v_local, 1.0)).xy;
+    if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) { o_color = vec4(0.0); return; }
+    if (u_flip_v) uv.y = 1.0 - uv.y;
+    vec4 c = texture(u_tex, uv);
+    if (u_premultiply) c.rgb *= c.a;
+    o_color = c * u_tint;
+}
+"#;
+
+const MESH_TEXTURE_EXTERNAL_FS: &str = r#"#version 300 es
+#extension GL_OES_EGL_image_external_essl3 : require
+precision highp float;
+uniform samplerExternalOES u_tex;
+uniform mat3 u_uv;
+uniform bool u_flip_v;
+uniform bool u_premultiply;
+uniform vec4 u_tint;
+in vec2 v_local;
+out vec4 o_color;
+void main() {
+    vec2 uv = (u_uv * vec3(v_local, 1.0)).xy;
+    if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) { o_color = vec4(0.0); return; }
+    if (u_flip_v) uv.y = 1.0 - uv.y;
+    vec4 c = texture(u_tex, uv);
+    if (u_premultiply) c.rgb *= c.a;
+    o_color = c * u_tint;
 }
 "#;
 
 const MESH_FS: &str = r#"#version 300 es
 precision highp float;
 uniform vec4 u_color;
+in vec2 v_local;
 out vec4 o_color;
 void main() {
     o_color = u_color;
@@ -150,6 +279,9 @@ pub struct Gpu {
     quad_program: ProgramId,
     quad_external_program: Option<ProgramId>,
     mesh_program: ProgramId,
+    mesh_gradient_program: ProgramId,
+    mesh_texture_program: ProgramId,
+    mesh_texture_external_program: Option<ProgramId>,
     mesh_vao: glow::VertexArray,
     mesh_vbo: glow::Buffer,
     mesh_ibo: glow::Buffer,
@@ -205,6 +337,9 @@ impl Gpu {
             quad_program: ProgramId(0),
             quad_external_program: None,
             mesh_program: ProgramId(0),
+            mesh_gradient_program: ProgramId(0),
+            mesh_texture_program: ProgramId(0),
+            mesh_texture_external_program: None,
             mesh_vao,
             mesh_vbo,
             mesh_ibo,
@@ -213,9 +348,18 @@ impl Gpu {
         };
         gpu.quad_program = gpu.program("mz.quad", QUAD_VS, QUAD_FS)?;
         gpu.mesh_program = gpu.program("mz.mesh", MESH_VS, MESH_FS)?;
+        gpu.mesh_gradient_program = gpu.program("mz.mesh.gradient", MESH_VS, MESH_GRADIENT_FS)?;
+        gpu.mesh_texture_program = gpu.program("mz.mesh.texture", MESH_VS, MESH_TEXTURE_FS)?;
         if gpu.caps.external_images {
             gpu.quad_external_program = gpu
                 .program("mz.quad.external", QUAD_VS, QUAD_EXTERNAL_FS)
+                .ok();
+            gpu.mesh_texture_external_program = gpu
+                .program(
+                    "mz.mesh.texture.external",
+                    MESH_VS,
+                    MESH_TEXTURE_EXTERNAL_FS,
+                )
                 .ok();
         }
         Ok(gpu)
@@ -481,11 +625,34 @@ impl Gpu {
         rgba: [f32; 4],
         blend: BlendState,
     ) {
+        self.draw_mesh_paint(positions, indices, transform, MeshPaint::Solid(rgba), blend);
+    }
+
+    /// Draws indexed triangles (`positions` as x, y pairs in local units) with any paint.
+    pub fn draw_mesh_paint(
+        &mut self,
+        positions: &[f32],
+        indices: &[u32],
+        transform: [f32; 6],
+        paint: MeshPaint<'_>,
+        blend: BlendState,
+    ) {
         if indices.is_empty() {
             return;
         }
         let (tw, th) = self.target_size;
-        let pid = self.mesh_program;
+        let pid = match paint {
+            MeshPaint::Solid(_) => self.mesh_program,
+            MeshPaint::Gradient(g) if g.stops.is_empty() => return,
+            MeshPaint::Gradient(_) => self.mesh_gradient_program,
+            MeshPaint::Texture { texture, .. } if texture.external => {
+                match self.mesh_texture_external_program {
+                    Some(p) => p,
+                    None => return,
+                }
+            }
+            MeshPaint::Texture { .. } => self.mesh_texture_program,
+        };
         let prog = &mut self.programs[pid.0];
         unsafe {
             let gl = &self.gl;
@@ -494,7 +661,48 @@ impl Gpu {
             let m = [t[0], t[1], 0.0, t[2], t[3], 0.0, t[4], t[5], 1.0];
             gl.uniform_matrix_3_f32_slice(prog.uniform(gl, "u_xf").as_ref(), false, &m);
             gl.uniform_2_f32(prog.uniform(gl, "u_target").as_ref(), tw as f32, th as f32);
-            gl.uniform_4_f32_slice(prog.uniform(gl, "u_color").as_ref(), &rgba);
+            match paint {
+                MeshPaint::Solid(rgba) => {
+                    gl.uniform_4_f32_slice(prog.uniform(gl, "u_color").as_ref(), &rgba);
+                }
+                MeshPaint::Gradient(g) => {
+                    let n = g.stops.len().min(MAX_GRADIENT_STOPS);
+                    let kind = match g.shape {
+                        GradientShape::Linear => 0,
+                        GradientShape::Radial => 1,
+                        GradientShape::Sweep => 2,
+                    };
+                    gl.uniform_1_i32(prog.uniform(gl, "u_kind").as_ref(), kind);
+                    gl.uniform_2_f32_slice(prog.uniform(gl, "u_start").as_ref(), &g.start);
+                    gl.uniform_2_f32_slice(prog.uniform(gl, "u_end").as_ref(), &g.end);
+                    gl.uniform_1_i32(prog.uniform(gl, "u_count").as_ref(), n as i32);
+                    let at: Vec<f32> = g.stops[..n].iter().map(|s| s.0).collect();
+                    let col: Vec<f32> = g.stops[..n].iter().flat_map(|s| s.1).collect();
+                    gl.uniform_1_f32_slice(prog.uniform(gl, "u_at[0]").as_ref(), &at);
+                    gl.uniform_4_f32_slice(prog.uniform(gl, "u_col[0]").as_ref(), &col);
+                }
+                MeshPaint::Texture { texture, uv, tint } => {
+                    let u = [uv[0], uv[1], 0.0, uv[2], uv[3], 0.0, uv[4], uv[5], 1.0];
+                    gl.uniform_matrix_3_f32_slice(prog.uniform(gl, "u_uv").as_ref(), false, &u);
+                    gl.uniform_1_i32(
+                        prog.uniform(gl, "u_flip_v").as_ref(),
+                        texture.flipped as i32,
+                    );
+                    gl.uniform_1_i32(
+                        prog.uniform(gl, "u_premultiply").as_ref(),
+                        (!texture.premultiplied) as i32,
+                    );
+                    gl.uniform_4_f32_slice(prog.uniform(gl, "u_tint").as_ref(), &tint);
+                    gl.uniform_1_i32(prog.uniform(gl, "u_tex").as_ref(), 0);
+                    gl.active_texture(glow::TEXTURE0);
+                    let target = if texture.external {
+                        TEXTURE_EXTERNAL_OES
+                    } else {
+                        glow::TEXTURE_2D
+                    };
+                    gl.bind_texture(target, Some(texture.raw));
+                }
+            }
             gl.bind_vertex_array(Some(self.mesh_vao));
             gl.bind_buffer(glow::ARRAY_BUFFER, Some(self.mesh_vbo));
             gl.buffer_data_u8_slice(glow::ARRAY_BUFFER, as_bytes(positions), glow::STREAM_DRAW);

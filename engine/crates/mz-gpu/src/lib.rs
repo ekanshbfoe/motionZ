@@ -16,7 +16,10 @@ mod msaa;
 mod program;
 mod texture;
 
-pub use gpu::{BlendState, Caps, Gpu, GpuError, QuadDraw};
+pub use gpu::{
+    BlendState, Caps, Gpu, GpuError, GradientPaint, GradientShape, MeshPaint, QuadDraw,
+    MAX_GRADIENT_STOPS,
+};
 pub use msaa::MsaaTarget;
 pub use program::ProgramId;
 pub use texture::{Format, RenderTarget, Texture};
