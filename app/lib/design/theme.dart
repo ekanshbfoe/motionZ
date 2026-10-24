@@ -28,6 +28,8 @@ ThemeData motionZTheme([MzPalette p = MzPalette.dark]) {
       );
   return ThemeData(
     useMaterial3: true,
+    // Standard density keeps Material controls at the 48 dp touch minimum.
+    visualDensity: VisualDensity.standard,
     fontFamily: MzType.family,
     brightness: p.brightness,
     colorScheme: scheme,
@@ -98,7 +100,10 @@ ThemeData motionZTheme([MzPalette p = MzPalette.dark]) {
       ),
     ),
     textButtonTheme: TextButtonThemeData(
-      style: TextButton.styleFrom(foregroundColor: p.accentText),
+      style: TextButton.styleFrom(
+        foregroundColor: p.accentText,
+        minimumSize: const Size(mzMinTouch, mzMinTouch),
+      ),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
@@ -123,6 +128,5 @@ ThemeData motionZTheme([MzPalette p = MzPalette.dark]) {
       contentTextStyle: MzType.body(color: p.text),
       behavior: SnackBarBehavior.floating,
     ),
-    visualDensity: VisualDensity.compact,
   );
 }

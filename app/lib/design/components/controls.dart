@@ -113,55 +113,58 @@ class MzRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = MzPalette.of(context);
-    return InkWell(
-      onTap: toggle != null ? () => onToggle?.call(!toggle!) : onTap,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 56),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-          child: Row(
-            children: [
-              if (icon != null) ...[
-                Icon(icon, size: 22, color: p.textMuted),
-                const SizedBox(width: 14),
-              ],
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      title,
-                      style: MzType.body(
-                        size: 15,
-                        color: p.text,
-                        weight: FontWeight.w600,
-                      ),
-                    ),
-                    if (subtitle != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 2),
-                        child: Text(
-                          subtitle!,
-                          style: MzType.body(size: 12, color: p.textMuted),
+    // One screen-reader item: the title, its line and the switch state together.
+    return MergeSemantics(
+      child: InkWell(
+        onTap: toggle != null ? () => onToggle?.call(!toggle!) : onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 56),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+            child: Row(
+              children: [
+                if (icon != null) ...[
+                  Icon(icon, size: 22, color: p.textMuted),
+                  const SizedBox(width: 14),
+                ],
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        title,
+                        style: MzType.body(
+                          size: 15,
+                          color: p.text,
+                          weight: FontWeight.w600,
                         ),
                       ),
-                  ],
-                ),
-              ),
-              if (value != null)
-                Padding(
-                  padding: const EdgeInsets.only(left: 8),
-                  child: Text(
-                    value!,
-                    style: MzType.body(size: 13, color: p.textMuted),
+                      if (subtitle != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Text(
+                            subtitle!,
+                            style: MzType.body(size: 12, color: p.textMuted),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
-              if (toggle != null)
-                MzToggle(value: toggle!, onChanged: onToggle)
-              else if (onTap != null)
-                Icon(Icons.chevron_right, size: 20, color: p.textMuted),
-            ],
+                if (value != null)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 8),
+                    child: Text(
+                      value!,
+                      style: MzType.body(size: 13, color: p.textMuted),
+                    ),
+                  ),
+                if (toggle != null)
+                  MzToggle(value: toggle!, onChanged: onToggle)
+                else if (onTap != null)
+                  Icon(Icons.chevron_right, size: 20, color: p.textMuted),
+              ],
+            ),
           ),
         ),
       ),

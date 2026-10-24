@@ -131,7 +131,35 @@ class ProjectCard extends StatelessWidget {
           children: [
             SizedBox(
               height: coverHeight,
-              child: ProjectCover(project: project, library: library),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  ProjectCover(project: project, library: library),
+                  Positioned(
+                    top: 0,
+                    right: 0,
+                    child: IconButton(
+                      key: Key('menu-${project.id}'),
+                      tooltip: MaterialLocalizations.of(context)
+                          .showMenuTooltip,
+                      onPressed: onMenu,
+                      icon: Container(
+                        width: 30,
+                        height: 30,
+                        decoration: const BoxDecoration(
+                          color: MzColors.scrim,
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.more_horiz,
+                          size: 18,
+                          color: MzColors.onImage,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
             const SizedBox(height: 8),
             Row(
@@ -146,17 +174,6 @@ class ProjectCard extends StatelessWidget {
                       color: p.text,
                       weight: FontWeight.w700,
                     ),
-                  ),
-                ),
-                SizedBox(
-                  width: 32,
-                  height: 28,
-                  child: IconButton(
-                    key: Key('menu-${project.id}'),
-                    padding: EdgeInsets.zero,
-                    tooltip: MaterialLocalizations.of(context).showMenuTooltip,
-                    icon: Icon(Icons.more_horiz, size: 20, color: p.textMuted),
-                    onPressed: onMenu,
                   ),
                 ),
               ],

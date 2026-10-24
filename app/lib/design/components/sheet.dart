@@ -46,7 +46,7 @@ class MzSearchField extends StatelessWidget {
         filled: true,
         fillColor: p.card,
         isDense: true,
-        contentPadding: const EdgeInsets.symmetric(vertical: 14),
+        contentPadding: const EdgeInsets.symmetric(vertical: 16),
         border: const OutlineInputBorder(
           borderRadius: BorderRadius.all(MzRadius.pill),
           borderSide: BorderSide.none,

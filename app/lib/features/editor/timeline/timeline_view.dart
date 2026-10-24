@@ -176,22 +176,26 @@ class _TimelineViewState extends State<TimelineView> {
           builder: (context, _) {
             return Listener(
               onPointerDown: (e) => _down = e.localPosition,
-              child: GestureDetector(
-                key: const Key('timeline'),
-                behavior: HitTestBehavior.opaque,
-                onTapUp: (d) => _onTapUp(d, box.maxWidth),
-                onLongPressStart: (d) => _onLongPress(d, box.maxWidth),
-                onScaleStart: (d) => _onStart(d, box.maxWidth),
-                onScaleUpdate: (d) => _onUpdate(d, box.maxWidth),
-                onScaleEnd: _onEnd,
-                child: CustomPaint(
-                  size: Size(box.maxWidth, box.maxHeight),
-                  painter: TimelinePainter(
-                    layout: _layout(box.maxWidth),
-                    playheadMs: c.playheadMs,
-                    durationMs: c.durationMs,
-                    palette: MzPalette.of(context),
-                    ghosts: _ghosts,
+              child: Semantics(
+                label: 'Timeline',
+                hint: 'Tap a clip to select it, drag to scrub',
+                child: GestureDetector(
+                  key: const Key('timeline'),
+                  behavior: HitTestBehavior.opaque,
+                  onTapUp: (d) => _onTapUp(d, box.maxWidth),
+                  onLongPressStart: (d) => _onLongPress(d, box.maxWidth),
+                  onScaleStart: (d) => _onStart(d, box.maxWidth),
+                  onScaleUpdate: (d) => _onUpdate(d, box.maxWidth),
+                  onScaleEnd: _onEnd,
+                  child: CustomPaint(
+                    size: Size(box.maxWidth, box.maxHeight),
+                    painter: TimelinePainter(
+                      layout: _layout(box.maxWidth),
+                      playheadMs: c.playheadMs,
+                      durationMs: c.durationMs,
+                      palette: MzPalette.of(context),
+                      ghosts: _ghosts,
+                    ),
                   ),
                 ),
               ),

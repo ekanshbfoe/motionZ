@@ -469,7 +469,7 @@ class ProjectsTabState extends State<ProjectsTab> {
           crossAxisCount: 2,
           crossAxisSpacing: 12,
           mainAxisSpacing: 20,
-          mainAxisExtent: 186,
+          mainAxisExtent: 176,
         ),
         itemCount: part.length,
         itemBuilder: (context, i) => ProjectCard(
@@ -866,7 +866,7 @@ class _ImportButton extends StatelessWidget {
         borderRadius: const BorderRadius.all(Radius.circular(14)),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 13, 14, 13),
+          padding: const EdgeInsets.fromLTRB(12, 14, 14, 14),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [

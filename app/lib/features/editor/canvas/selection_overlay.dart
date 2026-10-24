@@ -189,22 +189,26 @@ class _SelectionOverlayState extends State<CanvasSelection> {
           clipBehavior: Clip.none,
           children: [
             Positioned.fill(
-              child: GestureDetector(
-                key: const Key('canvasTouch'),
-                behavior: HitTestBehavior.opaque,
-                onTapUp: (d) => _tap(d.localPosition, size),
-                onPanStart: (d) {
-                  final scene = d.localPosition * k;
-                  if (q != null && quadContains(q, scene)) _dragStart();
-                },
-                onPanUpdate: (d) => _dragUpdate(d.delta, size),
-                onPanEnd: (_) => _dragEnd(),
-                child: CustomPaint(
-                  painter: _Frame(
-                    points: pts,
-                    accent: p.accent,
-                    guideX: _snapX ? size.width / 2 : null,
-                    guideY: _snapY ? size.height / 2 : null,
+              child: Semantics(
+                label: 'Canvas',
+                hint: 'Tap a layer to select it, drag to move it',
+                child: GestureDetector(
+                  key: const Key('canvasTouch'),
+                  behavior: HitTestBehavior.opaque,
+                  onTapUp: (d) => _tap(d.localPosition, size),
+                  onPanStart: (d) {
+                    final scene = d.localPosition * k;
+                    if (q != null && quadContains(q, scene)) _dragStart();
+                  },
+                  onPanUpdate: (d) => _dragUpdate(d.delta, size),
+                  onPanEnd: (_) => _dragEnd(),
+                  child: CustomPaint(
+                    painter: _Frame(
+                      points: pts,
+                      accent: p.accent,
+                      guideX: _snapX ? size.width / 2 : null,
+                      guideY: _snapY ? size.height / 2 : null,
+                    ),
                   ),
                 ),
               ),

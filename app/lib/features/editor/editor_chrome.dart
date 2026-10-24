@@ -53,7 +53,7 @@ class EditorTopBar extends StatelessWidget implements PreferredSizeWidget {
                   borderRadius: const BorderRadius.all(Radius.circular(14)),
                   onTap: onExport,
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(14, 12, 16, 12),
+                    padding: const EdgeInsets.fromLTRB(14, 14, 16, 14),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -93,10 +93,16 @@ class EditorTransport extends StatelessWidget {
         IconButton(
           key: key,
           tooltip: tip,
-          visualDensity: VisualDensity.compact,
+          constraints: const BoxConstraints.tightFor(
+            width: mzMinTouch,
+            height: mzMinTouch,
+          ),
+          padding: EdgeInsets.zero,
           onPressed: onTap,
           icon: Icon(icon, size: 22, color: onTap == null ? p.line : p.text),
         );
+    // Zoom buttons only where they fit; the timeline also pinches to zoom.
+    final roomy = MediaQuery.sizeOf(context).width >= 7 * mzMinTouch + 80;
     return Container(
       height: 52,
       color: p.surface,
@@ -124,8 +130,8 @@ class EditorTransport extends StatelessWidget {
               key: const Key('play'),
               onTap: c.togglePlay,
               child: Container(
-                width: 46,
-                height: 46,
+                width: mzMinTouch,
+                height: mzMinTouch,
                 decoration: BoxDecoration(
                   color: p.text,
                   shape: BoxShape.circle,
@@ -145,8 +151,11 @@ class EditorTransport extends StatelessWidget {
             key: const Key('timecode'),
             style: MzType.mono(size: 12, color: p.textMuted),
           ),
-          btn(Icons.zoom_out, 'Zoom out', () => c.zoom(1 / 1.4)),
-          btn(Icons.zoom_in, 'Zoom in', () => c.zoom(1.4)),
+          if (roomy) ...[
+            btn(Icons.zoom_out, 'Zoom out', () => c.zoom(1 / 1.4)),
+            btn(Icons.zoom_in, 'Zoom in', () => c.zoom(1.4)),
+          ] else
+            const SizedBox(width: 8),
         ],
       ),
     );

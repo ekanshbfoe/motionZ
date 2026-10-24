@@ -36,8 +36,9 @@ class MzSegmented<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = MzPalette.of(context);
+    // The vertical inset sits inside each pill's tap area, so the whole bar height is tappable.
     return Container(
-      padding: const EdgeInsets.all(4),
+      padding: const EdgeInsets.symmetric(horizontal: 4),
       decoration: BoxDecoration(
         color: p.card,
         borderRadius: const BorderRadius.all(MzRadius.pill),
@@ -87,56 +88,59 @@ class _Pill<T> extends StatelessWidget {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: AnimatedContainer(
-          duration: MzMotion.of(context, MzMotion.fast),
-          height: height,
-          constraints: BoxConstraints(minHeight: height),
-          decoration: BoxDecoration(
-            color: on ? p.accent : Colors.transparent,
-            borderRadius: const BorderRadius.all(MzRadius.pill),
-          ),
-          alignment: Alignment.center,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (segment.icon != null) ...[
-                Icon(segment.icon, size: 18, color: fg),
-                const SizedBox(width: 6),
-              ],
-              Flexible(
-                child: Text(
-                  segment.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: MzType.body(
-                    size: dense ? 12 : 13,
-                    color: fg,
-                    weight: on ? FontWeight.w900 : FontWeight.w700,
-                  ),
-                ),
-              ),
-              if (segment.count != null) ...[
-                const SizedBox(width: 6),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 7,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: on ? p.onAccent : p.raised,
-                    borderRadius: const BorderRadius.all(MzRadius.pill),
-                  ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: AnimatedContainer(
+            duration: MzMotion.of(context, MzMotion.fast),
+            height: height,
+            constraints: BoxConstraints(minHeight: height),
+            decoration: BoxDecoration(
+              color: on ? p.accent : Colors.transparent,
+              borderRadius: const BorderRadius.all(MzRadius.pill),
+            ),
+            alignment: Alignment.center,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (segment.icon != null) ...[
+                  Icon(segment.icon, size: 18, color: fg),
+                  const SizedBox(width: 6),
+                ],
+                Flexible(
                   child: Text(
-                    '${segment.count}',
+                    segment.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: MzType.body(
-                      size: 11,
-                      color: on ? p.accent : p.text,
-                      weight: FontWeight.w800,
+                      size: dense ? 12 : 13,
+                      color: fg,
+                      weight: on ? FontWeight.w900 : FontWeight.w700,
                     ),
                   ),
                 ),
+                if (segment.count != null) ...[
+                  const SizedBox(width: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: on ? p.onAccent : p.raised,
+                      borderRadius: const BorderRadius.all(MzRadius.pill),
+                    ),
+                    child: Text(
+                      '${segment.count}',
+                      style: MzType.body(
+                        size: 11,
+                        color: on ? p.accent : p.text,
+                        weight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),
