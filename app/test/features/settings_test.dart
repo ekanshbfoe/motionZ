@@ -58,10 +58,10 @@ void main() {
     expect(settings.preview, 'smooth');
     expect(applied, ['smooth']);
 
-    Future<void> reveal(Key k) async {
+    Future<void> reveal(Key k, {bool up = false}) async {
       await tester.scrollUntilVisible(
         find.byKey(k),
-        200,
+        up ? -200 : 200,
         scrollable: find.byType(Scrollable).first,
       );
       await tester.pumpAndSettle();
@@ -77,7 +77,7 @@ void main() {
     );
     expect(audioClear.onPressed, isNull, reason: 'nothing to clear');
 
-    await reveal(const Key('language'));
+    await reveal(const Key('language'), up: true);
     await tester.tap(find.byKey(const Key('language')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('lang-fr')));

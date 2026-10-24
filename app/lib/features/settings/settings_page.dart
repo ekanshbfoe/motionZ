@@ -205,6 +205,15 @@ class _SettingsPageState extends State<SettingsPage> {
                     toggle: s.reduceMotion,
                     onToggle: s.setReduceMotion,
                   ),
+                  MzRow(
+                    key: const Key('language'),
+                    icon: Icons.translate,
+                    title: l.language,
+                    value: s.language == null
+                        ? l.systemLanguage
+                        : languages[s.language] ?? s.language!,
+                    onTap: _pickLanguage,
+                  ),
                 ]),
                 MzSectionLabel(l.editorSection, caption: l.previewQuality),
                 Padding(
@@ -223,7 +232,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
                   child: Text(
-                    '${previews[s.preview]?.$2 ?? ''} ${l.previewNote}',
+                    '${previews[s.preview]?.$2 ?? ''}\n${l.previewNote}',
                     style: MzType.body(size: 12, color: p.textMuted),
                   ),
                 ),
@@ -244,18 +253,6 @@ class _SettingsPageState extends State<SettingsPage> {
                     subtitle: l.rememberLastUsedHint,
                     toggle: s.rememberLastUsed,
                     onToggle: s.setRememberLastUsed,
-                  ),
-                ]),
-                MzSectionLabel(l.language),
-                _group([
-                  MzRow(
-                    key: const Key('language'),
-                    icon: Icons.translate,
-                    title: l.language,
-                    value: s.language == null
-                        ? l.systemLanguage
-                        : languages[s.language] ?? s.language!,
-                    onTap: _pickLanguage,
                   ),
                 ]),
                 MzSectionLabel(
