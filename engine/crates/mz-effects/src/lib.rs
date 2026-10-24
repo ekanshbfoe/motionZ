@@ -10,6 +10,8 @@ use mz_model::effect::{EffectInstance, Param};
 use mz_model::{Color, EvalCtx, Id, Track, Vec2};
 use serde::Deserialize;
 
+pub mod cube;
+
 mod sources {
     include!(concat!(env!("OUT_DIR"), "/sources.rs"));
 }
@@ -60,6 +62,8 @@ pub enum ParamKind {
     },
     /// Another element, rendered alone (mattes, displacement sources).
     Layer,
+    /// A `.cube` colour table from the project's media.
+    Lut,
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]
@@ -172,6 +176,8 @@ pub enum Value {
     Vec4([f32; 4]),
     /// An element to render alone (None = not set).
     Layer(Option<Id>),
+    /// A LUT media item (None = not set).
+    Lut(Option<Id>),
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -323,6 +329,22 @@ impl EffectDef {
                     ));
                     continue;
                 }
+                ParamKind::Lut => {
+                    // Strip lookup with trilinear filtering (two 2D samples blended along blue). The strip is
+                    // an uploaded, top-down texture, so it is sampled without `mz_gl`.
+                    s.push_str(&format!(
+                        "uniform sampler2D p_{0};\nuniform bool p_{0}_set;\nuniform float p_{0}_size;\n\
+                         vec3 lut_{0}(vec3 c) {{\n\
+                         float n = p_{0}_size;\n\
+                         c = clamp(c, 0.0, 1.0) * (n - 1.0);\n\
+                         float b0 = floor(c.b), b1 = min(b0 + 1.0, n - 1.0);\n\
+                         vec2 uv0 = vec2((c.r + b0 * n + 0.5) / (n * n), (c.g + 0.5) / n);\n\
+                         vec2 uv1 = vec2((c.r + b1 * n + 0.5) / (n * n), (c.g + 0.5) / n);\n\
+                         return mix(texture(p_{0}, uv0).rgb, texture(p_{0}, uv1).rgb, c.b - b0);\n}}\n",
+                        p.name
+                    ));
+                    continue;
+                }
             };
             s.push_str(&format!("uniform {ty} p_{};\n", p.name));
         }
@@ -421,6 +443,10 @@ fn value(def: &ParamDef, p: Option<&Param>, ctx: EvalCtx, px_scale: f32) -> Valu
             Some(Param::Layer(id)) => *id,
             _ => None,
         }),
+        ParamKind::Lut => Value::Lut(match p {
+            Some(Param::Media(id)) => *id,
+            _ => None,
+        }),
     }
 }
 
@@ -477,6 +503,7 @@ pub fn default_instance(def: &EffectDef) -> EffectInstance {
             }
             ParamKind::Choice { options, default } => Param::Choice(options[*default].clone()),
             ParamKind::Layer => Param::Layer(None),
+            ParamKind::Lut => Param::Media(None),
         };
         inst.params.insert(p.name.clone(), v);
     }

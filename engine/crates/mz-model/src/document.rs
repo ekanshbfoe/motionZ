@@ -41,6 +41,8 @@ pub enum MediaKind {
     AnimatedImage,
     Audio,
     Font,
+    /// A colour lookup table (`.cube`) for the LUT effect.
+    Lut,
 }
 
 /// A media item referenced by the project, addressed by content hash (ADR-0010).
