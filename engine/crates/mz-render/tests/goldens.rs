@@ -834,3 +834,90 @@ fn decorations_match_across_output_resolutions() {
     let ssim = mz_testkit::ssim::mean_ssim(&small, &down);
     assert!(ssim > 0.97, "ssim {ssim}");
 }
+
+#[test]
+fn drawing_strokes_markers_and_eraser() {
+    use mz_model::content::{BrushPoint, BrushStroke, BrushTool, DrawingContent};
+    let ctx = EglContext::new(Target::Headless).unwrap();
+    let gpu = unsafe { Gpu::new(|n| ctx.get_proc_address(n)) }.unwrap();
+    let mut r = Renderer::new(gpu);
+    let mut doc = Document::new("draw", 480, 270, FrameRate::FPS_30, 2000, 0, "test");
+    doc.root.background = Color::rgba(0.95, 0.95, 0.93, 1.0);
+    let line = |tool: BrushTool, color: Color, width: f32, pts: Vec<(f32, f32, f32)>| BrushStroke {
+        tool,
+        color,
+        width,
+        points: pts
+            .into_iter()
+            .map(|(x, y, pressure)| BrushPoint { x, y, pressure })
+            .collect(),
+    };
+    let wave = |y0: f32, amp: f32, pressure: &dyn Fn(f32) -> f32| {
+        (0..=24)
+            .map(|i| {
+                let t = i as f32 / 24.0;
+                (-180.0 + 360.0 * t, y0 + amp * (t * 12.0).sin(), pressure(t))
+            })
+            .collect::<Vec<_>>()
+    };
+    let strokes = vec![
+        line(
+            BrushTool::Pen,
+            Color::rgba(0.1, 0.1, 0.15, 1.0),
+            4.0,
+            wave(-80.0, 12.0, &|_| 1.0),
+        ),
+        line(
+            BrushTool::Brush,
+            Color::rgba(0.48, 0.42, 0.95, 1.0),
+            16.0,
+            wave(-25.0, 16.0, &|t| (t * std::f32::consts::PI).sin()),
+        ),
+        // A marker that crosses itself: the crossing must not be darker.
+        line(
+            BrushTool::Marker,
+            Color::rgba(1.0, 0.75, 0.0, 1.0),
+            22.0,
+            vec![
+                (-150.0, 40.0, 1.0),
+                (0.0, 90.0, 1.0),
+                (150.0, 40.0, 1.0),
+                (0.0, 40.0, 1.0),
+                (-60.0, 90.0, 1.0),
+            ],
+        ),
+        line(
+            BrushTool::Pen,
+            Color::rgba(0.9, 0.2, 0.3, 1.0),
+            10.0,
+            vec![(-170.0, 65.0, 1.0), (170.0, 65.0, 1.0)],
+        ),
+        // The eraser cuts a gap through the red line only (the background stays).
+        line(
+            BrushTool::Eraser,
+            Color::WHITE,
+            18.0,
+            vec![(100.0, 30.0, 1.0), (100.0, 100.0, 1.0)],
+        ),
+    ];
+    let mut el = Element::new(
+        "drawing",
+        Lifespan::new(0, 2000),
+        Content::Drawing(DrawingContent { strokes }),
+    );
+    el.transform.position = Track::fixed(Vec3::new(240.0, 135.0, 0.0));
+    doc.root.elements = vec![Arc::new(el)];
+    let img = render_doc(&mut r, &doc, (480, 270));
+    let bg = img.get(5, 5);
+    // The eraser leaves the background, not a hole to transparent.
+    assert_eq!(img.get(340, 200), bg);
+    // The red line is intact away from the eraser.
+    assert!(img.get(200, 200)[0] > 200 && img.get(200, 200)[1] < 100);
+    assert_golden(
+        Path::new(env!("CARGO_MANIFEST_DIR")),
+        "host",
+        "drawing",
+        &img,
+        Tolerance::EXACT_ISH,
+    );
+}

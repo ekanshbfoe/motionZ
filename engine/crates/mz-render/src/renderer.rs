@@ -4,7 +4,7 @@ use mz_gpu::{
     BlendState, Format, Gpu, GpuError, GradientPaint, GradientShape, MeshPaint, MsaaTarget,
     RenderTarget, Texture,
 };
-use mz_model::content::{Content, TextContent};
+use mz_model::content::{BrushTool, Content, DrawingContent, TextContent};
 use mz_model::paint::{Border, Fill, Fit, Gradient, GradientKind, Stroke, StrokeAlign};
 use mz_model::{Affine2, Color, Document, Element, EvalCtx, Id, MediaKind, Scene, Vec2};
 use mz_vector::{strokeops, Mesh};
@@ -72,6 +72,8 @@ pub struct FrameStats {
 pub struct Renderer {
     pub gpu: Gpu,
     images: HashMap<Id, Texture>,
+    /// Tessellated drawing strokes per element, keyed by a hash of the strokes and tolerance.
+    drawings: HashMap<Id, (u64, Vec<Mesh>)>,
     /// Multisampling for the composite (0 = off). Export keeps the default; preview follows the device policy.
     msaa_samples: u32,
     msaa: Option<MsaaTarget>,
@@ -84,6 +86,7 @@ impl Renderer {
         Renderer {
             gpu,
             images: HashMap::new(),
+            drawings: HashMap::new(),
             msaa_samples: 4,
             msaa: None,
             fonts: mz_text::FontStore::with_bundled(),
@@ -179,6 +182,11 @@ impl Renderer {
             }
             self.gpu.bind_target(target, req.output);
         }
+        // Forget tessellated drawings of elements no longer in the scene.
+        if !self.drawings.is_empty() {
+            self.drawings
+                .retain(|id, _| scene.elements.iter().any(|e| e.id == *id));
+        }
         self.gpu.end_frame();
         Ok(stats)
     }
@@ -270,6 +278,44 @@ impl Renderer {
                     self.draw_stroke(&path, st, stroke_scale, ctx, opacity, m, tolerance);
                 }
             }
+            Content::Drawing(d) if pass.fills() => {
+                // Fine enough for a quarter pixel at the on-screen size; bucketed so the cache
+                // survives small scale changes.
+                let tolerance = (0.25 / screen_scale).log2().floor().exp2();
+                let key = drawing_key(d, tolerance);
+                if self.drawings.get(&el.id).is_none_or(|(k, _)| *k != key) {
+                    let meshes = d
+                        .strokes
+                        .iter()
+                        .map(|st| {
+                            mz_vector::fill(
+                                &mz_vector::brush::brush_path(st, tolerance),
+                                false,
+                                tolerance,
+                            )
+                        })
+                        .collect();
+                    self.drawings.insert(el.id, (key, meshes));
+                }
+                let (_, meshes) = &self.drawings[&el.id];
+                for (st, mesh) in d.strokes.iter().zip(meshes) {
+                    let (rgba, blend) = match st.tool {
+                        BrushTool::Eraser => ([0.0, 0.0, 0.0, 1.0], BlendState::DestinationOut),
+                        // A marker is translucent; its outline is one union, so it never
+                        // darkens where it crosses itself.
+                        BrushTool::Marker => {
+                            (premul(st.color, opacity * MARKER_ALPHA), BlendState::Over)
+                        }
+                        BrushTool::Pen | BrushTool::Brush => {
+                            (premul(st.color, opacity), BlendState::Over)
+                        }
+                    };
+                    let rgba = if pass == Pass::Mask { [1.0; 4] } else { rgba };
+                    self.gpu
+                        .draw_mesh(&mesh.positions, &mesh.indices, affine6(m), rgba, blend);
+                }
+                stats.layers_drawn += 1;
+            }
             Content::Media(media) if pass.fills() => {
                 let fill = Fill::Media {
                     media: media.media,
@@ -314,6 +360,7 @@ impl Renderer {
                 m.size.x / 2.0,
                 m.size.y / 2.0,
             ],
+            Content::Drawing(d) => mz_vector::brush::strokes_bounds(&d.strokes)?,
             _ => return None,
         };
         let pad = el.decorations.stroke.as_ref().map_or(0.0, |st| {
@@ -793,7 +840,11 @@ impl Pass {
 /// Whether an element needs an offscreen layer (decorations computed from its alpha).
 fn needs_layer(el: &Element) -> bool {
     let d = &el.decorations;
-    d.shadow.is_some()
+    // Erasers cut the drawing's own strokes, never what lies below it.
+    let erases = matches!(&el.content, Content::Drawing(dr)
+        if dr.strokes.iter().any(|s| s.tool == BrushTool::Eraser));
+    erases
+        || d.shadow.is_some()
         || d.glow.is_some()
         || !d.borders.is_empty()
         || d.stroke
@@ -891,6 +942,24 @@ fn layer_rect(
     }
     let round = |v: f32| ((v as u32).div_ceil(32) * 32).max(32);
     Some((x0 as i32, y0 as i32, round(x1 - x0), round(y1 - y0)))
+}
+
+/// How opaque a marker stroke is relative to its colour.
+const MARKER_ALPHA: f32 = 0.6;
+
+/// Identifies a drawing's strokes at a tolerance (for the mesh cache).
+fn drawing_key(d: &DrawingContent, tolerance: f32) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    tolerance.to_bits().hash(&mut h);
+    for s in &d.strokes {
+        (s.tool as u8).hash(&mut h);
+        s.width.to_bits().hash(&mut h);
+        for p in &s.points {
+            (p.x.to_bits(), p.y.to_bits(), p.pressure.to_bits()).hash(&mut h);
+        }
+    }
+    h.finish()
 }
 
 fn premul(c: Color, opacity: f32) -> [f32; 4] {
