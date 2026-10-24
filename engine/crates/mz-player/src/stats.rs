@@ -72,6 +72,10 @@ pub struct PlayerStats {
     pub gpu_half_float: bool,
     pub gpu_max_samples: u32,
     pub last_error: Option<String>,
+    /// Elements in the document the player last received (diagnostics).
+    pub document_elements: u32,
+    /// Revision of that document (diagnostics: tells which version is on screen).
+    pub document_revision: u64,
 }
 
 #[cfg(test)]

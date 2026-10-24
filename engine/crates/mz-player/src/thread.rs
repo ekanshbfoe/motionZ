@@ -319,6 +319,10 @@ impl Loop {
     fn handle(&mut self, cmd: Cmd) -> bool {
         match cmd {
             Cmd::Document(d) => {
+                if let Ok(mut s) = self.stats.lock() {
+                    s.document_elements = d.root.elements.len() as u32;
+                    s.document_revision = d.header.revision;
+                }
                 self.doc = Some(d);
                 self.dirty = true;
                 self.restart_audio();

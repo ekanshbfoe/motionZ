@@ -130,6 +130,45 @@ pub fn preview_probe(x: u32, y: u32) -> Option<Vec<u8>> {
     .map(|px| px.to_vec())
 }
 
+/// What the preview holds right now, as JSON (test reports and bug diagnostics): the document
+/// handed over from Dart and the one the player last received.
+#[flutter_rust_bridge::frb(sync)]
+pub fn preview_debug() -> String {
+    preview_state::with(|s| {
+        let doc = s.document.as_ref().map(|d| {
+            serde_json::json!({
+                "title": d.header.title,
+                "revision": d.header.revision,
+                "elements": d.root.elements.len(),
+                "size": [d.root.width, d.root.height],
+                "durationMs": d.root.duration,
+            })
+        });
+        let player = s.player.as_ref().map(|p| {
+            let st = p.stats();
+            serde_json::json!({
+                "documentElements": st.document_elements,
+                "documentRevision": st.document_revision,
+                "output": [st.output.0, st.output.1],
+                "framesRendered": st.frames_rendered,
+                "timeMs": st.time_ms,
+                "playing": st.playing,
+                "lastError": st.last_error,
+            })
+        });
+        serde_json::json!({
+            "document": doc,
+            "player": player,
+            "windowAttached": s.window != 0,
+            "mediaPaths": s.media_paths.len(),
+            "audioSources": s.audio_sources.len(),
+            "playing": s.playing,
+            "lastError": s.last_error,
+        })
+        .to_string()
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -140,5 +179,8 @@ mod tests {
         let s = preview_stats();
         assert!(!s.attached);
         assert_eq!(preview_probe(0, 0), None);
+        let d: serde_json::Value = serde_json::from_str(&preview_debug()).unwrap();
+        assert_eq!(d["player"], serde_json::Value::Null);
+        assert!(d["document"]["elements"].as_u64().unwrap() > 0);
     }
 }

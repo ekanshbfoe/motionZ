@@ -36,6 +36,10 @@ PreviewStats previewStats() =>
 Future<Uint8List?> previewProbe({required int x, required int y}) =>
     RustLib.instance.api.crateApiPreviewPreviewProbe(x: x, y: y);
 
+/// What the preview holds right now, as JSON (test reports and bug diagnostics): the document
+/// handed over from Dart and the one the player last received.
+String previewDebug() => RustLib.instance.api.crateApiPreviewPreviewDebug();
+
 /// Player state for the UI and test reports.
 class PreviewStats {
   final bool attached;
