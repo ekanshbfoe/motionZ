@@ -1,0 +1,103 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:motionz/data/platform/incoming_files.dart';
+import 'package:motionz/design/theme.dart';
+import 'package:motionz/features/home/home_page.dart';
+
+import '../support/fake_backend.dart';
+
+class _Incoming implements IncomingFiles {
+  final ctrl = StreamController<String>.broadcast();
+  String? first;
+
+  @override
+  Future<String?> initial() async => first;
+
+  @override
+  Stream<String> get files => ctrl.stream;
+}
+
+void main() {
+  Future<(FakeBackend, FakeExportPlatform, _Incoming)> home(
+    WidgetTester tester, {
+    String? launchedWith,
+    String? picked,
+  }) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    final backend = FakeBackend();
+    final platform = FakeExportPlatform();
+    final incoming = _Incoming()..first = launchedWith;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: motionZTheme(),
+        home: HomePage(
+          backend: backend,
+          playback: FakePlayback(),
+          previewEnabled: false,
+          exportPlatform: platform,
+          exportsDir: () async => Directory.systemTemp,
+          incoming: incoming,
+          pickPackage: () async => picked,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    return (backend, platform, incoming);
+  }
+
+  testWidgets('a template starts a new project in the editor', (tester) async {
+    final (backend, _, _) = await home(tester);
+    expect(find.byKey(const Key('noProjects')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('starter-story')));
+    await tester.pumpAndSettle();
+    expect(backend.calls, contains('createStarter story'));
+    expect(
+      find.byKey(const Key('tool-add')),
+      findsOneWidget,
+      reason: 'editor open',
+    );
+  });
+
+  testWidgets(
+    'packages import from the picker and from other apps, and share',
+    (tester) async {
+      final (backend, platform, incoming) = await home(
+        tester,
+        launchedWith: '/cache/incoming/1-trip.mzp',
+        picked: '/sdcard/Download/b.mzp',
+      );
+      // Launched with a package: imported and opened.
+      expect(
+        backend.calls,
+        contains('importPackage /cache/incoming/1-trip.mzp'),
+      );
+      expect(find.byKey(const Key('tool-add')), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('importPackage')));
+      await tester.pumpAndSettle();
+      expect(backend.calls, contains('importPackage /sdcard/Download/b.mzp'));
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      // Not a package: a message, no project.
+      incoming.ctrl.add('/cache/incoming/2-notes.txt');
+      await tester.pumpAndSettle();
+      expect(find.text('That file is not a motionZ package'), findsOneWidget);
+
+      // Share the first project as a package.
+      await tester.tap(find.byType(PopupMenuButton<String>).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Share as package'));
+      await tester.pumpAndSettle();
+      expect(backend.packages.values.single, endsWith('Imported.mzp'));
+      expect(platform.calls, contains('share application/x-motionz'));
+    },
+  );
+}

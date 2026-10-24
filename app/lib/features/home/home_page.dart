@@ -1,7 +1,13 @@
-import '../../data/fonts/font_manager.dart';
+import 'dart:async';
+import 'dart:io';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:path_provider/path_provider.dart';
 
+import '../../data/export/export_platform.dart';
+import '../../data/fonts/font_manager.dart';
+import '../../data/platform/incoming_files.dart';
 import '../../data/projects/editor_backend.dart';
 import '../../design/tokens.dart';
 import '../editor/editor_page.dart';
@@ -15,10 +21,24 @@ class HomePage extends StatefulWidget {
     this.playback = const EnginePlayback(),
     this.previewEnabled = true,
     this.fonts,
+    this.exportPlatform,
+    this.exportsDir,
+    this.incoming = const NoIncomingFiles(),
+    this.pickPackage,
   });
   final EditorBackend backend;
   final Playback playback;
   final FontManager? fonts;
+
+  /// Sharing packages (the platform channel by default).
+  final ExportPlatform? exportPlatform;
+  final Future<Directory> Function()? exportsDir;
+
+  /// Packages opened from other apps.
+  final IncomingFiles incoming;
+
+  /// Picks a package file to import (the system file picker by default).
+  final Future<String?> Function()? pickPackage;
 
   /// Widget tests run without the native preview.
   final bool previewEnabled;
@@ -30,11 +50,79 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   List<ProjectInfo>? _projects;
   String? _error;
+  StreamSubscription<String>? _incoming;
 
   @override
   void initState() {
     super.initState();
     _refresh();
+    widget.incoming.initial().then((p) {
+      if (p != null) _import(p);
+    });
+    _incoming = widget.incoming.files.listen(_import);
+  }
+
+  @override
+  void dispose() {
+    _incoming?.cancel();
+    super.dispose();
+  }
+
+  void _toast(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  Future<void> _import(String path) async {
+    try {
+      final id = await widget.backend.importPackage(path);
+      await _refresh();
+      if (mounted) await _openEditor(id);
+    } catch (e) {
+      _toast('That file is not a motionZ package');
+    }
+  }
+
+  Future<void> _pickAndImport() async {
+    final pick =
+        widget.pickPackage ??
+        () async {
+          final files = await FilePicker.pickFiles();
+          if (files.isEmpty) return null;
+          final f = files.single;
+          if (f.path != null) return f.path;
+          // A content URI: copy it somewhere the engine can read.
+          final tmp =
+              '${(await getTemporaryDirectory()).path}/import-${f.name}';
+          await f.xFile.saveTo(tmp);
+          return tmp;
+        };
+    final path = await pick();
+    if (path != null) await _import(path);
+  }
+
+  Future<void> _sharePackage(ProjectInfo p) async {
+    try {
+      final dir =
+          await (widget.exportsDir ??
+              () async =>
+                  Directory('${(await getTemporaryDirectory()).path}/exports')
+                      .create(recursive: true))();
+      final safe = p.title.replaceAll(RegExp(r'[^\w\- ]'), '').trim();
+      final path = '${dir.path}/${safe.isEmpty ? 'project' : safe}.mzp';
+      await widget.backend.exportPackage(p.id, path);
+      await (widget.exportPlatform ?? MethodChannelExportPlatform()).share(
+        path,
+        'application/x-motionz',
+      );
+    } catch (e) {
+      _toast('Could not package the project: $e');
+    }
+  }
+
+  Future<void> _fromStarter(StarterInfo s) async {
+    final id = await widget.backend.createStarter(s.id);
+    await _openEditor(id);
   }
 
   Future<void> _refresh() async {
@@ -79,6 +167,8 @@ class _HomePageState extends State<HomePage> {
     switch (action) {
       case 'duplicate':
         await widget.backend.duplicate(p.id, '${p.title} copy');
+      case 'package':
+        await _sharePackage(p);
       case 'delete':
         final ok = await showDialog<bool>(
           context: context,
@@ -106,7 +196,17 @@ class _HomePageState extends State<HomePage> {
   Widget build(BuildContext context) {
     final projects = _projects;
     return Scaffold(
-      appBar: AppBar(title: const Text('motionZ')),
+      appBar: AppBar(
+        title: const Text('motionZ'),
+        actions: [
+          IconButton(
+            key: const Key('importPackage'),
+            tooltip: 'Import a project package',
+            onPressed: _pickAndImport,
+            icon: const Icon(Icons.unarchive_outlined),
+          ),
+        ],
+      ),
       floatingActionButton: FloatingActionButton.extended(
         key: const Key('newProject'),
         onPressed: _create,
@@ -122,25 +222,106 @@ class _HomePageState extends State<HomePage> {
             )
           : projects == null
           ? const Center(child: CircularProgressIndicator())
-          : projects.isEmpty
-          ? const _Empty()
-          : GridView.builder(
-              padding: const EdgeInsets.all(MzSpace.l),
-              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                maxCrossAxisExtent: 220,
-                mainAxisSpacing: MzSpace.m,
-                crossAxisSpacing: MzSpace.m,
-                childAspectRatio: 0.8,
-              ),
-              itemCount: projects.length,
-              itemBuilder: (_, i) => _ProjectCard(
-                project: projects[i],
-                onOpen: () => _openEditor(projects[i].id),
-                onMenu: (a) => _menu(projects[i], a),
-              ),
+          : CustomScrollView(
+              slivers: [
+                SliverToBoxAdapter(
+                  child: _Starters(
+                    starters: widget.backend.starters(),
+                    onPick: _fromStarter,
+                  ),
+                ),
+                if (projects.isEmpty)
+                  const SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: _Empty(),
+                  )
+                else
+                  SliverPadding(
+                    padding: const EdgeInsets.all(MzSpace.l),
+                    sliver: SliverGrid.builder(
+                      gridDelegate:
+                          const SliverGridDelegateWithMaxCrossAxisExtent(
+                            maxCrossAxisExtent: 220,
+                            mainAxisSpacing: MzSpace.m,
+                            crossAxisSpacing: MzSpace.m,
+                            childAspectRatio: 0.8,
+                          ),
+                      itemCount: projects.length,
+                      itemBuilder: (_, i) => _ProjectCard(
+                        project: projects[i],
+                        onOpen: () => _openEditor(projects[i].id),
+                        onMenu: (a) => _menu(projects[i], a),
+                      ),
+                    ),
+                  ),
+              ],
             ),
     );
   }
+}
+
+/// "Start from a template": the starter projects, side by side.
+class _Starters extends StatelessWidget {
+  const _Starters({required this.starters, required this.onPick});
+  final List<StarterInfo> starters;
+  final ValueChanged<StarterInfo> onPick;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(
+          MzSpace.l,
+          MzSpace.l,
+          MzSpace.l,
+          MzSpace.s,
+        ),
+        child: Text(
+          'Start from a template',
+          style: Theme.of(context).textTheme.labelLarge,
+        ),
+      ),
+      SizedBox(
+        height: 96,
+        child: ListView.separated(
+          padding: const EdgeInsets.symmetric(horizontal: MzSpace.l),
+          scrollDirection: Axis.horizontal,
+          itemCount: starters.length,
+          separatorBuilder: (_, _) => const SizedBox(width: MzSpace.m),
+          itemBuilder: (_, i) {
+            final s = starters[i];
+            return InkWell(
+              key: Key('starter-${s.id}'),
+              borderRadius: const BorderRadius.all(MzRadius.m),
+              onTap: () => onPick(s),
+              child: Container(
+                width: 140,
+                padding: const EdgeInsets.all(MzSpace.m),
+                decoration: const BoxDecoration(
+                  color: MzColors.surfaceRaised,
+                  borderRadius: BorderRadius.all(MzRadius.m),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Icon(
+                      s.width >= s.height
+                          ? Icons.crop_landscape
+                          : Icons.crop_portrait,
+                      color: MzColors.accent,
+                    ),
+                    Text(s.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    ],
+  );
 }
 
 class _Empty extends StatelessWidget {
@@ -244,6 +425,10 @@ class _ProjectCard extends StatelessWidget {
                       PopupMenuItem(
                         value: 'duplicate',
                         child: Text('Duplicate'),
+                      ),
+                      PopupMenuItem(
+                        value: 'package',
+                        child: Text('Share as package'),
                       ),
                       PopupMenuItem(value: 'delete', child: Text('Delete')),
                     ],

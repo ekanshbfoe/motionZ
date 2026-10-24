@@ -11,13 +11,21 @@ import '../../src/rust/api/style.dart' as rust_style;
 
 export '../../src/rust/api/fonts.dart' show FontFamily;
 export '../../src/rust/api/project.dart'
-    show ElementInfo, ElementProps, ProjectInfo, ProjectView;
+    show ElementInfo, ElementProps, ProjectInfo, ProjectView, StarterInfo;
 export '../../src/rust/api/style.dart' show FontNeed, ShapeInfo, ShapeParamInfo;
 
 /// Everything the home screen and editor ask of the engine. The real implementation calls Rust;
 /// widget tests use a fake.
 abstract interface class EditorBackend {
   Future<List<rust.ProjectInfo>> list();
+
+  /// Starter projects for the home screen, and creating one.
+  List<rust.StarterInfo> starters();
+  Future<String> createStarter(String starterId);
+
+  /// `.mzp` packages: a project with its media, to share or to import as a new project.
+  Future<void> exportPackage(String projectId, String outPath);
+  Future<String> importPackage(String path);
   Future<String> create({
     required String title,
     required int width,
@@ -160,6 +168,21 @@ class EngineBackend implements EditorBackend {
 
   @override
   Future<List<rust.ProjectInfo>> list() => rust.projectsList();
+
+  @override
+  List<rust.StarterInfo> starters() => rust.projectsStarters();
+
+  @override
+  Future<String> createStarter(String starterId) =>
+      rust.projectsCreateStarter(starterId: starterId);
+
+  @override
+  Future<void> exportPackage(String projectId, String outPath) =>
+      rust.projectsExportPackage(projectId: projectId, outPath: outPath);
+
+  @override
+  Future<String> importPackage(String path) =>
+      rust.projectsImportPackage(path: path);
 
   @override
   Future<String> create({

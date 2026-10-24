@@ -104,6 +104,49 @@ class FakeBackend implements EditorBackend {
       ),
   ];
 
+  /// Packages written, by project id, and imports (each makes a project).
+  final packages = <String, String>{};
+
+  @override
+  List<StarterInfo> starters() => const [
+    StarterInfo(id: 'title', title: 'Title card', width: 1920, height: 1080),
+    StarterInfo(id: 'story', title: 'Story', width: 1080, height: 1920),
+  ];
+
+  @override
+  Future<String> createStarter(String starterId) async {
+    calls.add('createStarter $starterId');
+    final s = starters().firstWhere((s) => s.id == starterId);
+    return create(
+      title: s.title,
+      width: s.width,
+      height: s.height,
+      fps: 30,
+      durationMs: 6000,
+      backgroundRgba: 0,
+    );
+  }
+
+  @override
+  Future<void> exportPackage(String projectId, String outPath) async {
+    calls.add('exportPackage $projectId');
+    packages[projectId] = outPath;
+  }
+
+  @override
+  Future<String> importPackage(String path) async {
+    calls.add('importPackage $path');
+    if (!path.endsWith('.mzp')) throw Exception('not a package');
+    return create(
+      title: 'Imported',
+      width: 1080,
+      height: 1080,
+      fps: 30,
+      durationMs: 3000,
+      backgroundRgba: 0,
+    );
+  }
+
   @override
   Future<String> create({
     required String title,

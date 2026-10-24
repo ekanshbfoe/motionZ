@@ -1,3 +1,5 @@
+import 'data/platform/incoming_files.dart';
+
 import 'dart:async';
 import 'dart:io';
 import 'dart:math';
@@ -85,7 +87,13 @@ class MotionZApp extends StatelessWidget {
     return MaterialApp(
       title: 'motionZ',
       theme: motionZTheme(),
-      home: home ?? HomePage(backend: const EngineBackend(), fonts: fonts),
+      home:
+          home ??
+          HomePage(
+            backend: const EngineBackend(),
+            fonts: fonts,
+            incoming: MethodChannelIncomingFiles(),
+          ),
     );
   }
 }
