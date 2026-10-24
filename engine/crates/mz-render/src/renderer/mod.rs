@@ -96,6 +96,7 @@ pub struct Renderer {
     pub effect_lod: f32,
 }
 
+mod camera;
 mod content;
 mod effects;
 mod layers;
@@ -227,7 +228,38 @@ impl Renderer {
         let k = base.determinant().abs().sqrt();
         let world = world_matrices(scene, req.time);
         let t_ms = req.time.floor() as i64;
-        for (i, el) in scene.elements.iter().enumerate() {
+        // A camera (or any tilted layer) puts the scene in 3D: visual elements are then drawn
+        // through it, back to front between adjustment layers.
+        let tilted = scene
+            .elements
+            .iter()
+            .any(|e| e.is_active_at(t_ms) && camera::is_tilted(e, e.ctx_at(req.time)));
+        let cam = camera::Camera::for_scene(scene, t_ms, req.time, tilted);
+        let parent_of = |el: &Element| {
+            el.parent
+                .and_then(|p| world.get(&p))
+                .map_or(Affine2::IDENTITY, |w| w.matrix)
+        };
+        let mut order: Vec<usize> = (0..scene.elements.len()).collect();
+        if let Some(cam) = &cam {
+            let depth = |i: usize| {
+                let el = &scene.elements[i];
+                let ctx = el.ctx_at(req.time);
+                self.local_bounds(el, ctx)
+                    .map_or(0.0, |b| camera::depth(cam, el, ctx, parent_of(el), b))
+            };
+            for run in
+                order.split_mut(|&i| matches!(scene.elements[i].content, Content::Adjustment))
+            {
+                let mut keyed: Vec<(f32, usize)> = run.iter().map(|&i| (depth(i), i)).collect();
+                keyed.sort_by(|a, b| b.0.total_cmp(&a.0));
+                for (slot, (_, i)) in run.iter_mut().zip(keyed) {
+                    *slot = i;
+                }
+            }
+        }
+        for i in order {
+            let el = &scene.elements[i];
             if !el.is_active_at(t_ms) {
                 continue;
             }
@@ -257,6 +289,12 @@ impl Renderer {
             } else {
                 None
             };
+            if let Some(cam) = &cam {
+                if clip_base.is_none() {
+                    self.draw_3d(el, req, cam, parent_of(el), base, o, main, images, stats)?;
+                    continue;
+                }
+            }
             let m = base.then_after(w.matrix);
             if needs_layer(el) {
                 let frame = Frame { clip_base, ..frame };

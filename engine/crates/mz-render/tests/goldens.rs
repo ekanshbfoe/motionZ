@@ -1672,3 +1672,90 @@ fn text_animators_by_character_and_word() {
         Tolerance::EXACT_ISH,
     );
 }
+
+#[test]
+fn camera_perspective_fog_and_focus() {
+    use mz_model::content::{CameraSettings, Focus, Fog};
+    let ctx = EglContext::new(Target::Headless).unwrap();
+    let gpu = unsafe { Gpu::new(|n| ctx.get_proc_address(n)) }.unwrap();
+    let mut r = Renderer::new(gpu);
+    let mut doc = Document::new("camera", 480, 270, FrameRate::FPS_30, 2000, 0, "test");
+    doc.root.background = Color::rgba(0.1, 0.12, 0.16, 1.0);
+    let card = |name: &str, at: Vec3, tilt: Vec2, color: Color| {
+        let mut e = shape(
+            name,
+            Geometry::Rect {
+                size: Track::fixed(Vec2::new(120.0, 80.0)),
+                radius: Track::fixed(10.0),
+            },
+            (0.0, 0.0),
+            color,
+        );
+        e.transform.position = Track::fixed(at);
+        e.transform.tilt = Track::fixed(tilt);
+        e
+    };
+    // A floor tilted away, receding into fog.
+    let mut floor = shape(
+        "floor",
+        Geometry::Rect {
+            size: Track::fixed(Vec2::new(520.0, 900.0)),
+            radius: Track::fixed(0.0),
+        },
+        (0.0, 0.0),
+        Color::rgba(0.35, 0.55, 0.4, 1.0),
+    );
+    floor.transform.position = Track::fixed(Vec3::new(240.0, 220.0, 400.0));
+    floor.transform.tilt = Track::fixed(Vec2::new(-80.0, 0.0));
+    let mut camera = Element::new(
+        "camera",
+        Lifespan::new(0, 2000),
+        Content::Camera(CameraSettings {
+            fog: Some(Fog {
+                color: Track::fixed(Color::rgba(0.1, 0.12, 0.16, 1.0)),
+                near: Track::fixed(0.0),
+                far: Track::fixed(1400.0),
+            }),
+            focus: Some(Focus {
+                distance: Track::fixed(0.0),
+                depth: Track::fixed(100.0),
+                strength: Track::fixed(1.0),
+            }),
+            ..Default::default()
+        }),
+    );
+    camera.transform.position = Track::fixed(Vec3::new(240.0, 135.0, 0.0));
+    camera.transform.tilt = Track::fixed(Vec2::new(-6.0, 0.0));
+    // Listed nearest first: depth sorting must still draw the far cards behind.
+    doc.root.elements = vec![
+        Arc::new(camera),
+        Arc::new(card(
+            "near",
+            Vec3::new(150.0, 150.0, 0.0),
+            Vec2::new(0.0, 35.0),
+            Color::rgba(1.0, 0.8, 0.25, 1.0),
+        )),
+        Arc::new(card(
+            "mid",
+            Vec3::new(260.0, 130.0, 300.0),
+            Vec2::new(0.0, -30.0),
+            Color::rgba(0.3, 0.6, 1.0, 1.0),
+        )),
+        Arc::new(card(
+            "far",
+            Vec3::new(380.0, 110.0, 700.0),
+            Vec2::ZERO,
+            Color::rgba(0.9, 0.3, 0.4, 1.0),
+        )),
+        Arc::new(floor),
+    ];
+    let img = render_doc(&mut r, &doc, (480, 270));
+    r.gpu.check_error("camera").unwrap();
+    assert_golden(
+        Path::new(env!("CARGO_MANIFEST_DIR")),
+        "host",
+        "camera",
+        &img,
+        Tolerance::EXACT_ISH,
+    );
+}
