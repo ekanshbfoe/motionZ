@@ -121,6 +121,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<ShapeParamInfo> dco_decode_list_shape_param_info(dynamic raw);
 
   @protected
+  List<StarterInfo> dco_decode_list_starter_info(dynamic raw);
+
+  @protected
   String? dco_decode_opt_String(dynamic raw);
 
   @protected
@@ -155,6 +158,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ShapeParamInfo dco_decode_shape_param_info(dynamic raw);
+
+  @protected
+  StarterInfo dco_decode_starter_info(dynamic raw);
 
   @protected
   int dco_decode_u_16(dynamic raw);
@@ -271,6 +277,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<StarterInfo> sse_decode_list_starter_info(SseDeserializer deserializer);
+
+  @protected
   String? sse_decode_opt_String(SseDeserializer deserializer);
 
   @protected
@@ -309,6 +318,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ShapeParamInfo sse_decode_shape_param_info(SseDeserializer deserializer);
+
+  @protected
+  StarterInfo sse_decode_starter_info(SseDeserializer deserializer);
 
   @protected
   int sse_decode_u_16(SseDeserializer deserializer);
@@ -467,6 +479,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_starter_info(
+    List<StarterInfo> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_String(String? self, SseSerializer serializer);
 
   @protected
@@ -513,6 +531,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     ShapeParamInfo self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_starter_info(StarterInfo self, SseSerializer serializer);
 
   @protected
   void sse_encode_u_16(int self, SseSerializer serializer);

@@ -273,6 +273,61 @@ pub fn projects_duplicate(project_id: String, title: String) -> Result<String> {
     })
 }
 
+pub struct StarterInfo {
+    pub id: String,
+    pub title: String,
+    pub width: u32,
+    pub height: u32,
+}
+
+/// The starter projects offered on the home screen.
+#[flutter_rust_bridge::frb(sync)]
+pub fn projects_starters() -> Vec<StarterInfo> {
+    mz_project::starters::STARTERS
+        .iter()
+        .map(|s| StarterInfo {
+            id: s.id.into(),
+            title: s.title.into(),
+            width: s.width,
+            height: s.height,
+        })
+        .collect()
+}
+
+/// Creates a project from a starter; returns its id.
+pub fn projects_create_starter(starter_id: String) -> Result<String> {
+    with(|st| {
+        Ok(st
+            .store
+            .create_starter(&starter_id, now_ms())?
+            .header
+            .id
+            .to_string())
+    })
+}
+
+/// Writes a project and its media as an `.mzp` package (saving it first when it is open).
+pub fn projects_export_package(project_id: String, out_path: String) -> Result<()> {
+    with(|st| {
+        if let Some(s) = st.session.as_mut().filter(|s| s.id() == project_id) {
+            s.save()?;
+        }
+        Ok(st.store.export_package(&project_id, Path::new(&out_path))?)
+    })
+}
+
+/// Imports an `.mzp` package as a new project; returns its id.
+pub fn projects_import_package(path: String) -> Result<String> {
+    with(|st| {
+        Ok(st
+            .store
+            .import_package(Path::new(&path), now_ms())?
+            .header
+            .id
+            .to_string())
+    })
+}
+
 pub fn projects_rename(project_id: String, title: String) -> Result<()> {
     with(|st| Ok(st.store.rename(&project_id, &title, now_ms())?))
 }
@@ -857,5 +912,34 @@ pub(crate) mod tests {
         assert_eq!(st["drawingStrokes"], 1);
         project_close().unwrap();
         std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn packages_export_and_import() {
+        let _serial = SERIAL.lock().unwrap_or_else(|p| p.into_inner());
+        let root = std::env::temp_dir().join(format!("mz-ffi-pkg-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        projects_init(
+            root.join("users/local").to_string_lossy().into(),
+            root.join("cache").to_string_lossy().into(),
+            "dev".into(),
+        )
+        .unwrap();
+        let pid = projects_create("Pkg".into(), 320, 240, 30.0, 1000, 0xff).unwrap();
+        project_open(pid.clone(), 32).unwrap();
+        edit_add_text("Hello".into(), 0).unwrap();
+        let pkg = root.join("p.mzp");
+        projects_export_package(pid.clone(), pkg.to_string_lossy().into()).unwrap();
+        let id = projects_import_package(pkg.to_string_lossy().into()).unwrap();
+        assert_ne!(id, pid);
+        assert_eq!(projects_list().unwrap().len(), 2);
+        let v = project_open(id, 32).unwrap();
+        assert_eq!(
+            v.elements.len(),
+            1,
+            "the unsaved edit was saved into the package"
+        );
+        project_close().unwrap();
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

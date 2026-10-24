@@ -53,6 +53,29 @@ Future<String> projectsDuplicate({
   title: title,
 );
 
+/// The starter projects offered on the home screen.
+List<StarterInfo> projectsStarters() =>
+    RustLib.instance.api.crateApiProjectProjectsStarters();
+
+/// Creates a project from a starter; returns its id.
+Future<String> projectsCreateStarter({required String starterId}) => RustLib
+    .instance
+    .api
+    .crateApiProjectProjectsCreateStarter(starterId: starterId);
+
+/// Writes a project and its media as an `.mzp` package (saving it first when it is open).
+Future<void> projectsExportPackage({
+  required String projectId,
+  required String outPath,
+}) => RustLib.instance.api.crateApiProjectProjectsExportPackage(
+  projectId: projectId,
+  outPath: outPath,
+);
+
+/// Imports an `.mzp` package as a new project; returns its id.
+Future<String> projectsImportPackage({required String path}) =>
+    RustLib.instance.api.crateApiProjectProjectsImportPackage(path: path);
+
 Future<void> projectsRename({
   required String projectId,
   required String title,
@@ -515,4 +538,32 @@ class ProjectView {
           undoLabel == other.undoLabel &&
           redoLabel == other.redoLabel &&
           dirty == other.dirty;
+}
+
+class StarterInfo {
+  final String id;
+  final String title;
+  final int width;
+  final int height;
+
+  const StarterInfo({
+    required this.id,
+    required this.title,
+    required this.width,
+    required this.height,
+  });
+
+  @override
+  int get hashCode =>
+      id.hashCode ^ title.hashCode ^ width.hashCode ^ height.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is StarterInfo &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          title == other.title &&
+          width == other.width &&
+          height == other.height;
 }
