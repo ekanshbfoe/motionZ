@@ -235,6 +235,34 @@ pub fn duplicate(doc: &mut Document, ids: &[Id]) -> Result<Vec<Id>, EditError> {
     Ok(out)
 }
 
+/// Another document's root scene as a nested scene: a copy with fresh ids throughout, starting
+/// at `at`, centred in a `width`×`height` parent and scaled down to fit it (ADR-0020). Media keep
+/// their ids; the caller adds the source's media items to the target document.
+pub fn nested_copy(source: &Document, at: Ms, width: u32, height: u32) -> Element {
+    let scene = &source.root;
+    let mut g = Element::new(
+        &source.header.title,
+        Lifespan::new(at, at + scene.duration.max(MIN_DURATION)),
+        Content::Group(GroupContent {
+            scene: Arc::new(scene.clone()),
+            precompose: Precompose::Off,
+            retime: Retime::default(),
+            timing: ClipTiming::default(),
+            show_background: false,
+        }),
+    );
+    let fit = (width as f32 / scene.width.max(1) as f32)
+        .min(height as f32 / scene.height.max(1) as f32)
+        .min(1.0);
+    g.transform = Transform::at(Vec3::new(width as f32 / 2.0, height as f32 / 2.0, 0.0));
+    g.transform.anchor = Track::fixed(Vec2::new(
+        scene.width as f32 / 2.0,
+        scene.height as f32 / 2.0,
+    ));
+    g.transform.scale = Track::fixed(Vec2::new(fit, fit));
+    fresh_copy(&g, &mut HashMap::new())
+}
+
 /// Moves sibling elements into a new group that covers the same area and time, so nothing
 /// visibly changes. Returns the group's id.
 pub fn group(doc: &mut Document, ids: &BTreeSet<Id>, name: &str) -> Result<Id, EditError> {

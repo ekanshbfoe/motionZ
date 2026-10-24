@@ -741,6 +741,28 @@ impl Session {
         Ok(out.expect("group ran"))
     }
 
+    /// Inserts a copy of an element document at `at` as one nested layer; its media join this
+    /// project (they are already in the shared store). One undoable edit (ADR-0020).
+    pub fn insert_element(&mut self, element: &Document, at: Ms) -> Result<Id> {
+        let (w, h) = (self.document().root.width, self.document().root.height);
+        let el = ops::nested_copy(element, at, w, h);
+        let id = el.id;
+        let media: Vec<MediaItem> = element
+            .referenced_media()
+            .iter()
+            .filter_map(|m| element.media.get(m).cloned())
+            .collect();
+        self.editor.transact("Insert element", None, |d, sel| {
+            for m in media {
+                d.media.entry(m.id).or_insert(m);
+            }
+            ops::add_element(d, &[], None, el)?;
+            sel.elements = BTreeSet::from([id]);
+            Ok(())
+        })?;
+        Ok(id)
+    }
+
     /// Moves a group's contents back into its scene; returns their ids.
     pub fn ungroup(&mut self, id: Id) -> Result<Vec<Id>> {
         let mut out = Vec::new();
@@ -1390,6 +1412,43 @@ mod tests {
             )
             .unwrap();
         Session::open(store, &doc.header.id.to_string(), 1 << 20, || 7).unwrap()
+    }
+
+    #[test]
+    fn elements_insert_as_one_nested_layer_and_undo() {
+        let mut s = session("insert-el");
+        // An element: a 400×400 piece with one shape and some media.
+        let mut el = session("insert-el-src");
+        el.add_shape(ShapeKind::Ellipse, 0).unwrap();
+        let mut piece = (**el.document()).clone();
+        piece.root.width = 2000;
+        piece.root.height = 500;
+        piece.root.duration = 3000;
+        piece.header.title = "Logo sting".into();
+        piece.header.kind = mz_model::ProjectKind::Element;
+
+        let id = s.insert_element(&piece, 1000).unwrap();
+        let doc = s.document();
+        let g = doc.root.get(id).unwrap();
+        assert_eq!(g.name, "Logo sting");
+        assert_eq!((g.span.start, g.span.end), (1000, 4000));
+        let Content::Group(gc) = &g.content else {
+            panic!("not nested")
+        };
+        assert_eq!(gc.scene.elements.len(), 1);
+        assert_ne!(
+            gc.scene.elements[0].id, piece.root.elements[0].id,
+            "fresh ids"
+        );
+        // 2000 px wide into a 1000 px canvas: scaled to half.
+        assert_eq!(g.transform.scale.keyframed(0.0), Vec2::new(0.5, 0.5));
+        assert!(s.editor().selection().elements.contains(&id));
+
+        // Inserting twice gives independent copies.
+        let again = s.insert_element(&piece, 0).unwrap();
+        assert_ne!(again, id);
+        assert!(s.undo() && s.undo());
+        assert!(s.document().root.get(id).is_none());
     }
 
     #[test]
