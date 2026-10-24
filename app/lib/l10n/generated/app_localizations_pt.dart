@@ -586,4 +586,97 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get height => 'Height';
+
+  @override
+  String get add => 'Add';
+
+  @override
+  String get swipeForMore => 'swipe for more →';
+
+  @override
+  String get addMedia => 'Media';
+
+  @override
+  String get addText => 'Text';
+
+  @override
+  String get addShape => 'Shape';
+
+  @override
+  String get addAudio => 'Audio';
+
+  @override
+  String get addDraw => 'Draw';
+
+  @override
+  String get addPen => 'Pen';
+
+  @override
+  String get addElements => 'Elements';
+
+  @override
+  String get addCamera => 'Camera';
+
+  @override
+  String get addNull => 'Null';
+
+  @override
+  String get addAdjustment => 'Adjustment';
+
+  @override
+  String get split => 'Split';
+
+  @override
+  String get group => 'Group';
+
+  @override
+  String get ungroup => 'Ungroup';
+
+  @override
+  String get points => 'Points';
+
+  @override
+  String get deselect => 'Deselect';
+
+  @override
+  String layersSelected(int n) {
+    return '$n layers';
+  }
+
+  @override
+  String get propTransform => 'Transform & 3D';
+
+  @override
+  String get propFill => 'Fill & Colour';
+
+  @override
+  String get propOutline => 'Outline & Shadow';
+
+  @override
+  String get propText => 'Text';
+
+  @override
+  String get propSpeed => 'Speed & Volume';
+
+  @override
+  String get propVolume => 'Volume';
+
+  @override
+  String get propCamera => 'Camera';
+
+  @override
+  String get propBlend => 'Blend & Clip';
+
+  @override
+  String get propMotion => 'Motion';
+
+  @override
+  String get propEffects => 'Effects';
+
+  @override
+  String get autoKey => 'Auto-key';
+
+  @override
+  String get noElementsToInsert =>
+      'No elements yet. Make one from New project → Element.';
 }

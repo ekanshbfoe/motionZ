@@ -5,6 +5,7 @@ import 'package:motionz/features/editor/drawing/drawing_overlay.dart';
 import 'package:motionz/features/editor/editor_page.dart';
 import 'package:motionz/features/editor/pen/pen_overlay.dart';
 
+import '../support/editor_helpers.dart';
 import '../support/fake_backend.dart';
 
 void main() {
@@ -69,10 +70,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('tool-add')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('add-pen')));
-    await tester.pumpAndSettle();
+    await addFromDock(tester, 'add-pen');
     final overlay = find.byKey(const Key('penOverlay'));
     final box = tester.getRect(overlay);
     Offset at(double fx, double fy) =>

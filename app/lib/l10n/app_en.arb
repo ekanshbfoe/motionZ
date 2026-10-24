@@ -379,5 +379,42 @@
     }
   },
   "width": "Width",
-  "height": "Height"
+  "height": "Height",
+  "add": "Add",
+  "swipeForMore": "swipe for more →",
+  "addMedia": "Media",
+  "addText": "Text",
+  "addShape": "Shape",
+  "addAudio": "Audio",
+  "addDraw": "Draw",
+  "addPen": "Pen",
+  "addElements": "Elements",
+  "addCamera": "Camera",
+  "addNull": "Null",
+  "addAdjustment": "Adjustment",
+  "split": "Split",
+  "group": "Group",
+  "ungroup": "Ungroup",
+  "points": "Points",
+  "deselect": "Deselect",
+  "layersSelected": "{n} layers",
+  "@layersSelected": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "propTransform": "Transform & 3D",
+  "propFill": "Fill & Colour",
+  "propOutline": "Outline & Shadow",
+  "propText": "Text",
+  "propSpeed": "Speed & Volume",
+  "propVolume": "Volume",
+  "propCamera": "Camera",
+  "propBlend": "Blend & Clip",
+  "propMotion": "Motion",
+  "propEffects": "Effects",
+  "autoKey": "Auto-key",
+  "noElementsToInsert": "No elements yet. Make one from New project → Element."
 }

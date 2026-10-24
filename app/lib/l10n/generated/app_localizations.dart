@@ -1145,6 +1145,186 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Height'**
   String get height;
+
+  /// No description provided for @add.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get add;
+
+  /// No description provided for @swipeForMore.
+  ///
+  /// In en, this message translates to:
+  /// **'swipe for more →'**
+  String get swipeForMore;
+
+  /// No description provided for @addMedia.
+  ///
+  /// In en, this message translates to:
+  /// **'Media'**
+  String get addMedia;
+
+  /// No description provided for @addText.
+  ///
+  /// In en, this message translates to:
+  /// **'Text'**
+  String get addText;
+
+  /// No description provided for @addShape.
+  ///
+  /// In en, this message translates to:
+  /// **'Shape'**
+  String get addShape;
+
+  /// No description provided for @addAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio'**
+  String get addAudio;
+
+  /// No description provided for @addDraw.
+  ///
+  /// In en, this message translates to:
+  /// **'Draw'**
+  String get addDraw;
+
+  /// No description provided for @addPen.
+  ///
+  /// In en, this message translates to:
+  /// **'Pen'**
+  String get addPen;
+
+  /// No description provided for @addElements.
+  ///
+  /// In en, this message translates to:
+  /// **'Elements'**
+  String get addElements;
+
+  /// No description provided for @addCamera.
+  ///
+  /// In en, this message translates to:
+  /// **'Camera'**
+  String get addCamera;
+
+  /// No description provided for @addNull.
+  ///
+  /// In en, this message translates to:
+  /// **'Null'**
+  String get addNull;
+
+  /// No description provided for @addAdjustment.
+  ///
+  /// In en, this message translates to:
+  /// **'Adjustment'**
+  String get addAdjustment;
+
+  /// No description provided for @split.
+  ///
+  /// In en, this message translates to:
+  /// **'Split'**
+  String get split;
+
+  /// No description provided for @group.
+  ///
+  /// In en, this message translates to:
+  /// **'Group'**
+  String get group;
+
+  /// No description provided for @ungroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Ungroup'**
+  String get ungroup;
+
+  /// No description provided for @points.
+  ///
+  /// In en, this message translates to:
+  /// **'Points'**
+  String get points;
+
+  /// No description provided for @deselect.
+  ///
+  /// In en, this message translates to:
+  /// **'Deselect'**
+  String get deselect;
+
+  /// No description provided for @layersSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} layers'**
+  String layersSelected(int n);
+
+  /// No description provided for @propTransform.
+  ///
+  /// In en, this message translates to:
+  /// **'Transform & 3D'**
+  String get propTransform;
+
+  /// No description provided for @propFill.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill & Colour'**
+  String get propFill;
+
+  /// No description provided for @propOutline.
+  ///
+  /// In en, this message translates to:
+  /// **'Outline & Shadow'**
+  String get propOutline;
+
+  /// No description provided for @propText.
+  ///
+  /// In en, this message translates to:
+  /// **'Text'**
+  String get propText;
+
+  /// No description provided for @propSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Speed & Volume'**
+  String get propSpeed;
+
+  /// No description provided for @propVolume.
+  ///
+  /// In en, this message translates to:
+  /// **'Volume'**
+  String get propVolume;
+
+  /// No description provided for @propCamera.
+  ///
+  /// In en, this message translates to:
+  /// **'Camera'**
+  String get propCamera;
+
+  /// No description provided for @propBlend.
+  ///
+  /// In en, this message translates to:
+  /// **'Blend & Clip'**
+  String get propBlend;
+
+  /// No description provided for @propMotion.
+  ///
+  /// In en, this message translates to:
+  /// **'Motion'**
+  String get propMotion;
+
+  /// No description provided for @propEffects.
+  ///
+  /// In en, this message translates to:
+  /// **'Effects'**
+  String get propEffects;
+
+  /// No description provided for @autoKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-key'**
+  String get autoKey;
+
+  /// No description provided for @noElementsToInsert.
+  ///
+  /// In en, this message translates to:
+  /// **'No elements yet. Make one from New project → Element.'**
+  String get noElementsToInsert;
 }
 
 class _AppLocalizationsDelegate

@@ -6,6 +6,7 @@ import 'package:motionz/features/create/build_sheet.dart';
 import 'package:motionz/features/home/home_tab.dart';
 import 'package:motionz/features/shell/app_shell.dart';
 
+import '../support/editor_helpers.dart';
 import '../support/fake_backend.dart';
 import '../support/shell_host.dart';
 
@@ -80,12 +81,9 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Select a layer'), findsOneWidget);
+    expect(find.byKey(const Key('addDock')), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('tool-add')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('add-rectangle')));
-    await tester.pumpAndSettle();
+    await addFromDock(tester, 'add-rectangle');
     expect(backend.calls, contains('addShape rectangle 0'));
     expect(find.byKey(const Key('inspector')), findsOneWidget);
 
@@ -130,10 +128,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(backend.calls, contains('undo'));
 
-    await tester.tap(find.byKey(const Key('tool-delete')));
-    await tester.pumpAndSettle();
+    // Undoing the add leaves an empty project and the Add dock.
+    await backToDock(tester);
     expect(backend.p.elements, isEmpty);
-    expect(find.text('Select a layer'), findsOneWidget);
+    expect(find.byKey(const Key('addDock')), findsOneWidget);
   });
 
   test('canvas sizes are even and keep the aspect', () {

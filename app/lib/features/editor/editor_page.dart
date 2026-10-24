@@ -8,6 +8,7 @@ import '../../data/export/export_platform.dart';
 import '../../data/fonts/font_manager.dart';
 import '../../data/projects/editor_backend.dart';
 import '../../design/tokens.dart';
+import '../../l10n/l10n.dart';
 import '../export/export_page.dart';
 import '../fonts/font_browser_page.dart';
 import 'drawing/drawing_overlay.dart';
@@ -15,6 +16,7 @@ import 'effects/effect_browser_page.dart';
 import 'pen/pen_overlay.dart';
 import '../preview/engine_preview.dart';
 import 'editor_chrome.dart';
+import 'dock.dart';
 import 'editor_controller.dart';
 import 'inspector.dart';
 import 'playback.dart';
@@ -183,6 +185,26 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
           shrinkWrap: true,
           padding: const EdgeInsets.all(MzSpace.m),
           children: [
+            for (final (key, icon, label, kind) in const [
+              ('add-rectangle', Icons.crop_square, 'Rectangle', 'rectangle'),
+              ('add-rounded', Icons.rounded_corner, 'Rounded', 'rounded'),
+              ('add-ellipse', Icons.circle_outlined, 'Ellipse', 'ellipse'),
+            ])
+              InkWell(
+                key: Key(key),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  c.addShape(kind);
+                },
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(icon),
+                    const SizedBox(height: MzSpace.xs),
+                    Text(label, style: const TextStyle(fontSize: 11)),
+                  ],
+                ),
+              ),
             for (final sh in shapes)
               InkWell(
                 key: Key('shape-${sh.id}'),
@@ -281,116 +303,134 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
     }
   }
 
-  void _addMenu() {
-    showModalBottomSheet<void>(
+  Future<void> _addAudio() async {
+    final files = await FilePicker.pickFiles(type: FileType.audio);
+    if (files.isEmpty) return;
+    final f = files.first;
+    var path = f.path;
+    if (path == null) {
+      final dir = await getTemporaryDirectory();
+      path =
+          '${dir.path}/import-${DateTime.now().microsecondsSinceEpoch}-${f.name}';
+      await f.xFile.saveTo(path);
+    }
+    await c.importMedia(path, f.name);
+  }
+
+  Future<void> _addElement() async {
+    final all = await widget.backend.list();
+    final elements = [
+      for (final p in all)
+        if (p.kind == 'element' && p.id != widget.projectId) p,
+    ];
+    if (!mounted) return;
+    final pick = await showModalBottomSheet<String>(
       context: context,
-      isScrollControlled: true,
+      showDragHandle: true,
       builder: (ctx) => SafeArea(
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ListTile(
-                key: const Key('add-media'),
-                leading: const Icon(Icons.perm_media_outlined),
-                title: const Text('Photo or video'),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _addMedia();
-                },
+        child: elements.isEmpty
+            ? Padding(
+                padding: const EdgeInsets.all(MzSpace.xl),
+                child: Text(ctx.l10n.noElementsToInsert),
+              )
+            : ListView(
+                shrinkWrap: true,
+                children: [
+                  for (final e in elements)
+                    ListTile(
+                      key: Key('element-${e.id}'),
+                      leading: const Icon(Icons.widgets_outlined),
+                      title: Text(e.title),
+                      onTap: () => Navigator.pop(ctx, e.id),
+                    ),
+                ],
               ),
-              ListTile(
-                key: const Key('add-text'),
-                leading: const Icon(Icons.title),
-                title: const Text('Text'),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  c.addText();
-                },
-              ),
-              ListTile(
-                key: const Key('add-rectangle'),
-                leading: const Icon(Icons.crop_square),
-                title: const Text('Rectangle'),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  c.addShape('rectangle');
-                },
-              ),
-              ListTile(
-                key: const Key('add-rounded'),
-                leading: const Icon(Icons.rounded_corner),
-                title: const Text('Rounded rectangle'),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  c.addShape('rounded');
-                },
-              ),
-              ListTile(
-                key: const Key('add-ellipse'),
-                leading: const Icon(Icons.circle_outlined),
-                title: const Text('Ellipse'),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  c.addShape('ellipse');
-                },
-              ),
-              ListTile(
-                key: const Key('add-shapes'),
-                leading: const Icon(Icons.category_outlined),
-                title: const Text('More shapes'),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _shapePicker();
-                },
-              ),
-              ListTile(
-                key: const Key('add-adjustment'),
-                leading: const Icon(Icons.tune),
-                title: const Text('Adjustment layer'),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  c.addAdjustment();
-                },
-              ),
-              ListTile(
-                key: const Key('add-pen'),
-                leading: const Icon(Icons.gesture),
-                title: const Text('Pen'),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _startPen();
-                },
-              ),
-              ListTile(
-                key: const Key('add-drawing'),
-                leading: const Icon(Icons.brush_outlined),
-                title: const Text('Drawing'),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _startDrawing();
-                },
-              ),
-              ListTile(
-                key: const Key('add-camera'),
-                leading: const Icon(Icons.videocam_outlined),
-                title: const Text('Camera (3D)'),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  c.addCamera();
-                },
-              ),
-              ListTile(
-                key: const Key('add-null'),
-                leading: const Icon(Icons.control_camera),
-                title: const Text('Null object'),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  c.addNull();
-                },
-              ),
-            ],
+      ),
+    );
+    if (pick != null) await c.insertElement(pick);
+  }
+
+  /// The open inspector page (by tile id), or null for the dock's tiles.
+  String? _page;
+
+  Widget _dock(BuildContext context, double pageHeight) {
+    final e = c.single;
+    final page = e == null ? null : _page;
+    if (_pen != null) {
+      return SizedBox(
+        height: 210,
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: PenToolbar(
+            editing: _penEditing != null,
+            onUndoPoint: (_pen?.isEmpty ?? true)
+                ? null
+                : () => setState(() {
+                    _pen!.removeLast();
+                    _penClosed = false;
+                  }),
+            onDone: _penDone,
+            onCancel: () => setState(() => _pen = null),
           ),
+        ),
+      );
+    }
+    if (_drawingId != null) {
+      return SizedBox(
+        height: 210,
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: DrawingToolbar(
+            settings: _brush,
+            onDone: () => setState(() => _drawingId = null),
+          ),
+        ),
+      );
+    }
+    if (page != null && e != null) {
+      final title = pagesFor(context, e)
+          .firstWhere(
+            (x) => x.$1 == page,
+            orElse: () => (page, Icons.tune, page),
+          )
+          .$3;
+      return SizedBox(
+        height: pageHeight,
+        child: InspectorPanel(
+          c: c,
+          title: title,
+          onBack: () => setState(() => _page = null),
+          child: Inspector(
+            controller: c,
+            showHeader: false,
+            onPickFont: widget.fonts == null ? null : _pickFont,
+            onAddEffect: _addEffect,
+          ),
+        ),
+      );
+    }
+    if (c.selected.isNotEmpty) {
+      return SizedBox(
+        height: 236,
+        child: EditDock(
+          c: c,
+          onOpenPage: (id) => setState(() => _page = id),
+          onDraw: c.single?.kind == 'drawing' ? _startDrawing : null,
+          onEditPath: _isPath(c.single) ? _editPath : null,
+        ),
+      );
+    }
+    return SizedBox(
+      height: 220,
+      child: AddDock(
+        c: c,
+        actions: AddActions(
+          media: _addMedia,
+          audio: _addAudio,
+          shape: _shapePicker,
+          draw: _startDrawing,
+          pen: _startPen,
+          elements: _addElement,
         ),
       ),
     );
@@ -493,151 +533,35 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
                       ),
                     ),
                     EditorTransport(c: c),
-                    Expanded(flex: 4, child: TimelineView(controller: c)),
-                    SizedBox(
-                      height: 210,
-                      child: _pen != null
-                          ? Align(
-                              alignment: Alignment.topCenter,
-                              child: PenToolbar(
-                                editing: _penEditing != null,
-                                onUndoPoint: (_pen?.isEmpty ?? true)
-                                    ? null
-                                    : () => setState(() {
-                                        _pen!.removeLast();
-                                        _penClosed = false;
-                                      }),
-                                onDone: _penDone,
-                                onCancel: () => setState(() => _pen = null),
-                              ),
-                            )
-                          : _drawingId != null
-                          ? Align(
-                              alignment: Alignment.topCenter,
-                              child: DrawingToolbar(
-                                settings: _brush,
-                                onDone: () => setState(() => _drawingId = null),
-                              ),
-                            )
-                          : Inspector(
-                              controller: c,
-                              onPickFont: widget.fonts == null
-                                  ? null
-                                  : _pickFont,
-                              onAddEffect: _addEffect,
-                            ),
-                    ),
-                    _ToolRail(
-                      c: c,
-                      onAdd: _addMenu,
-                      onDraw: c.single?.kind == 'drawing' && _drawingId == null
-                          ? _startDrawing
-                          : null,
-                      onEditPath: _pen == null && _isPath(c.single)
-                          ? _editPath
-                          : null,
+                    Expanded(flex: 3, child: TimelineView(controller: c)),
+                    Container(
+                      decoration: BoxDecoration(
+                        color: MzPalette.of(context).surface,
+                        borderRadius: const BorderRadius.vertical(
+                          top: Radius.circular(26),
+                        ),
+                        border: Border(
+                          top: BorderSide(color: MzPalette.of(context).line),
+                        ),
+                      ),
+                      padding: const EdgeInsets.only(top: 12),
+                      child: SafeArea(
+                        top: false,
+                        child: AnimatedSize(
+                          duration: MzMotion.of(context, MzMotion.medium),
+                          curve: MzMotion.standard,
+                          alignment: Alignment.topCenter,
+                          child: _dock(
+                            context,
+                            MediaQuery.sizeOf(context).height * 0.42,
+                          ),
+                        ),
+                      ),
                     ),
                   ],
                 ),
         );
       },
-    );
-  }
-}
-
-class _ToolRail extends StatelessWidget {
-  const _ToolRail({
-    required this.c,
-    required this.onAdd,
-    this.onDraw,
-    this.onEditPath,
-  });
-  final EditorController c;
-  final VoidCallback onAdd;
-
-  /// Edits the selected path's points with the pen tool.
-  final VoidCallback? onEditPath;
-
-  /// Enters draw mode on the selected drawing layer.
-  final VoidCallback? onDraw;
-
-  @override
-  Widget build(BuildContext context) {
-    final has = c.selected.isNotEmpty;
-    Widget tool(String key, IconData icon, String label, VoidCallback? onTap) =>
-        Expanded(
-          child: InkWell(
-            key: Key(key),
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: MzSpace.s),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    icon,
-                    color: onTap == null ? MzColors.outline : MzColors.text,
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    label,
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: onTap == null
-                          ? MzColors.outline
-                          : MzColors.textMuted,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-    return SafeArea(
-      top: false,
-      child: Container(
-        color: MzColors.surface,
-        child: Row(
-          children: [
-            tool('tool-add', Icons.add_circle_outline, 'Add', onAdd),
-            if (onDraw != null) tool('tool-draw', Icons.brush, 'Draw', onDraw),
-            if (onEditPath != null)
-              tool('tool-path', Icons.gesture, 'Points', onEditPath),
-            tool(
-              'tool-split',
-              Icons.content_cut,
-              'Split',
-              c.single == null ? null : c.splitSelected,
-            ),
-            if (c.selected.length > 1)
-              tool(
-                'tool-group',
-                Icons.layers_outlined,
-                'Group',
-                c.groupSelected,
-              )
-            else if (c.single?.kind == 'group')
-              tool(
-                'tool-ungroup',
-                Icons.layers_clear_outlined,
-                'Ungroup',
-                () => c.ungroup(c.single!.id),
-              ),
-            tool(
-              'tool-duplicate',
-              Icons.copy_all_outlined,
-              'Duplicate',
-              has ? c.duplicateSelected : null,
-            ),
-            tool(
-              'tool-delete',
-              Icons.delete_outline,
-              'Delete',
-              has ? c.deleteSelected : null,
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

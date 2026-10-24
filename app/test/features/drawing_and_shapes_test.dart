@@ -4,6 +4,7 @@ import 'package:motionz/design/theme.dart';
 import 'package:motionz/features/editor/drawing/drawing_overlay.dart';
 import 'package:motionz/features/editor/editor_page.dart';
 
+import '../support/editor_helpers.dart';
 import '../support/fake_backend.dart';
 
 Future<FakeBackend> _editor(WidgetTester tester) async {
@@ -51,12 +52,7 @@ void main() {
 
   testWidgets('drawing mode adds strokes with the chosen tool', (tester) async {
     final backend = await _editor(tester);
-    await tester.tap(find.byKey(const Key('tool-add')));
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.byKey(const Key('add-drawing')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('add-drawing')));
-    await tester.pumpAndSettle();
+    await addFromDock(tester, 'add-drawing');
     expect(backend.calls, contains('addDrawing'));
     expect(find.byKey(const Key('drawingOverlay')), findsOneWidget);
     expect(find.byKey(const Key('inspector')), findsNothing);
@@ -88,14 +84,12 @@ void main() {
     tester,
   ) async {
     final backend = await _editor(tester);
-    await tester.tap(find.byKey(const Key('tool-add')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('add-shapes')));
-    await tester.pumpAndSettle();
+    await addFromDock(tester, 'add-shapes');
     expect(find.byKey(const Key('shapePicker')), findsOneWidget);
     await tester.tap(find.byKey(const Key('shape-star')));
     await tester.pumpAndSettle();
     expect(backend.calls, contains('addLibraryShape star'));
+    await openPage(tester);
 
     final scroll = find
         .descendant(

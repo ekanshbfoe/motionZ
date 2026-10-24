@@ -57,7 +57,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(backend.calls, contains('createStarter story'));
     expect(
-      find.byKey(const Key('tool-add')),
+      find.byKey(const Key('addDock')),
       findsOneWidget,
       reason: 'editor open',
     );
@@ -76,7 +76,7 @@ void main() {
         backend.calls,
         contains('importPackage /cache/incoming/1-trip.mzp'),
       );
-      expect(find.byKey(const Key('tool-add')), findsOneWidget);
+      expect(find.byKey(const Key('addDock')), findsOneWidget);
       await tester.tap(find.byKey(const Key('closeEditor')));
       await tester.pumpAndSettle();
 

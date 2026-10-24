@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:motionz/design/theme.dart';
 import 'package:motionz/features/editor/editor_page.dart';
 
+import '../support/editor_helpers.dart';
 import '../support/fake_backend.dart';
 
 void main() {
@@ -34,10 +35,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     Future<void> add(String key) async {
-      await tester.tap(find.byKey(const Key('tool-add')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(Key(key)));
-      await tester.pumpAndSettle();
+      await addFromDock(tester, key);
     }
 
     await add('add-ellipse');

@@ -14,8 +14,12 @@ class Inspector extends StatelessWidget {
     required this.controller,
     this.onPickFont,
     this.onAddEffect,
+    this.showHeader = true,
   });
   final EditorController controller;
+
+  /// The layer name and Auto-key row (the dock's page header shows them instead).
+  final bool showHeader;
 
   /// Opens the effect browser for the selected layer.
   final VoidCallback? onAddEffect;
@@ -48,25 +52,26 @@ class Inspector extends StatelessWidget {
             vertical: MzSpace.s,
           ),
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    e.name,
-                    style: Theme.of(context).textTheme.titleSmall,
+            if (showHeader)
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      e.name,
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
                   ),
-                ),
-                const Text(
-                  'Auto-key',
-                  style: TextStyle(color: MzColors.textMuted, fontSize: 12),
-                ),
-                Switch(
-                  key: const Key('autoKey'),
-                  value: controller.autoKey,
-                  onChanged: controller.setAutoKey,
-                ),
-              ],
-            ),
+                  const Text(
+                    'Auto-key',
+                    style: TextStyle(color: MzColors.textMuted, fontSize: 12),
+                  ),
+                  Switch(
+                    key: const Key('autoKey'),
+                    value: controller.autoKey,
+                    onChanged: controller.setAutoKey,
+                  ),
+                ],
+              ),
             if (e.kind == 'text')
               _TextField(
                 key: ValueKey('text-${e.id}'),

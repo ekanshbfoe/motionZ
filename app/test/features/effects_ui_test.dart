@@ -4,6 +4,7 @@ import 'package:motionz/design/theme.dart';
 import 'package:motionz/features/editor/editor_page.dart';
 import 'package:motionz/features/editor/effects/effects_section.dart';
 
+import '../support/editor_helpers.dart';
 import '../support/fake_backend.dart';
 
 void main() {
@@ -40,10 +41,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('tool-add')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('add-rectangle')));
-      await tester.pumpAndSettle();
+      await addFromDock(tester, 'add-rectangle');
       final scroll = find
           .descendant(
             of: find.byKey(const Key('inspector')),
@@ -100,10 +98,7 @@ void main() {
       expect(find.byKey(const Key('effect-0')), findsNothing);
 
       // An adjustment layer from the add menu.
-      await tester.tap(find.byKey(const Key('tool-add')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('add-adjustment')));
-      await tester.pumpAndSettle();
+      await addFromDock(tester, 'add-adjustment');
       expect(backend.calls, contains('addAdjustment'));
     },
   );

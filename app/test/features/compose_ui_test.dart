@@ -4,6 +4,7 @@ import 'package:motionz/design/theme.dart';
 import 'package:motionz/features/editor/editor_page.dart';
 import 'package:motionz/features/editor/timeline/timeline_layout.dart';
 
+import '../support/editor_helpers.dart';
 import '../support/fake_backend.dart';
 
 void main() {
@@ -35,12 +36,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     Future<void> add(String key) async {
-      await tester.tap(find.byKey(const Key('tool-add')));
-      await tester.pumpAndSettle();
-      await tester.ensureVisible(find.byKey(Key(key)));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(Key(key)));
-      await tester.pumpAndSettle();
+      await addFromDock(tester, key);
     }
 
     final scroll = find
@@ -82,7 +78,9 @@ void main() {
     await tester.tap(find.byKey(const Key('clipFreeze')));
     await tester.pumpAndSettle();
     expect((backend.patches.last['timing'] as Map)['hold'], 0);
+    await backToDock(tester);
     expect(find.byKey(const Key('tool-ungroup')), findsOneWidget);
+    await openPage(tester);
 
     // A camera with fog.
     await add('add-camera');

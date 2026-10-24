@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:motionz/design/theme.dart';
 import 'package:motionz/features/editor/editor_page.dart';
 
+import '../support/editor_helpers.dart';
 import '../support/fake_backend.dart';
 
 Widget _app(Widget home) => MaterialApp(theme: motionZTheme(), home: home);
@@ -34,10 +35,7 @@ Future<(FakeBackend, Finder)> _editorWith(
     ),
   );
   await tester.pumpAndSettle();
-  await tester.tap(find.byKey(const Key('tool-add')));
-  await tester.pumpAndSettle();
-  await tester.tap(find.byKey(Key(addKey)));
-  await tester.pumpAndSettle();
+  await addFromDock(tester, addKey);
   // The inspector's list (text fields inside it have their own scrollables).
   final scroll = find
       .descendant(

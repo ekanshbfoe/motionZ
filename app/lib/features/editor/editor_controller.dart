@@ -320,6 +320,10 @@ class EditorController extends ChangeNotifier {
 
   Future<void> ungroup(String id) => _run(() => backend.ungroup(id));
 
+  /// Inserts a copy of an element project at the playhead.
+  Future<void> insertElement(String elementId) =>
+      _run(() => backend.insertElement(elementId, playheadMs));
+
   Future<void> addCamera() => _run(() => backend.addCamera(playheadMs));
 
   Future<void> addNull() => _run(() => backend.addNull(playheadMs));
