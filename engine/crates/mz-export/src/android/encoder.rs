@@ -24,8 +24,9 @@ const AAC_LC: i32 = 2;
 /// AAC consumes 1024 frames per access unit; feed exactly that much per input buffer.
 const AUDIO_CHUNK: usize = 1024;
 /// Samples of encoder plus decoder delay ("priming") of Android's AAC-LC encoders, measured on
-/// devices: the decoded track starts this late. Export pre-rolls this much audio, drops the
-/// access units that hold it, and shifts the rest back, so decoded audio lines up with video.
+/// devices: decoded audio is the input delayed by this much. Export drops the access units that
+/// hold the priming and shifts the rest back, so decoded audio lines up with video (MediaMuxer
+/// cannot write the edit list that would otherwise tell players to skip it).
 const AAC_PRIMING: i64 = 2048;
 /// Keep audio this far ahead of video so the muxer interleaves tightly.
 const AUDIO_LEAD_US: i64 = 200_000;
@@ -157,9 +158,9 @@ struct AudioFeed {
 }
 
 impl AudioFeed {
-    /// Encoder input time of the next frame: the pre-roll starts at 0.
+    /// Encoder input time of the next frame.
     fn input_us(&self) -> i64 {
-        (self.fed + AAC_PRIMING) * 1_000_000 / RATE as i64
+        self.fed * 1_000_000 / RATE as i64
     }
 
     fn feed(&mut self, doc: &Document, until_us: i64) -> Result<(), ExportError> {
@@ -258,7 +259,7 @@ pub fn export_mp4(
             codec: audio_encoder(settings.audio_bitrate)?,
             mixer: Mixer::new(),
             sources,
-            fed: -AAC_PRIMING,
+            fed: 0,
             total: settings.audio_frames(RATE),
             start_frame: settings.start * RATE as i64 / 1000,
             eos_sent: false,
