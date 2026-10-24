@@ -93,6 +93,17 @@ Future<ProjectView> projectOpen({
   undoBudgetMb: undoBudgetMb,
 );
 
+/// A cover image for the project's card: a PNG of the frame at the project's thumbnail time (a
+/// third of the way in when unset), at most `max_side` px. Cached per revision under
+/// `<cache>/thumbnails/projects/`; returns the file's path (ADR-0020).
+Future<String> projectThumbnail({
+  required String projectId,
+  required int maxSide,
+}) => RustLib.instance.api.crateApiProjectProjectThumbnail(
+  projectId: projectId,
+  maxSide: maxSide,
+);
+
 /// Saves and closes the open project.
 Future<void> projectClose() =>
     RustLib.instance.api.crateApiProjectProjectClose();

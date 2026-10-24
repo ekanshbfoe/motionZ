@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -665019447;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 717959997;
 
 // Section: executor
 
@@ -3188,6 +3188,43 @@ fn wire__crate__api__project__project_save_impl(
         },
     )
 }
+fn wire__crate__api__project__project_thumbnail_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "project_thumbnail",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_project_id = <String>::sse_decode(&mut deserializer);
+            let api_max_side = <u32>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
+                    (move || {
+                        let output_ok =
+                            crate::api::project::project_thumbnail(api_project_id, api_max_side)?;
+                        std::result::Result::Ok(output_ok)
+                    })(),
+                )
+            }
+        },
+    )
+}
 fn wire__crate__api__project__project_view_impl(
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
@@ -4519,31 +4556,32 @@ fn pde_ffi_dispatcher_primary_impl(
         83 => wire__crate__api__project__project_export_mp4_impl(port, ptr, rust_vec_len, data_len),
         86 => wire__crate__api__project__project_open_impl(port, ptr, rust_vec_len, data_len),
         87 => wire__crate__api__project__project_save_impl(port, ptr, rust_vec_len, data_len),
-        89 => wire__crate__api__project__projects_create_impl(port, ptr, rust_vec_len, data_len),
-        90 => wire__crate__api__project__projects_create_starter_impl(
+        88 => wire__crate__api__project__project_thumbnail_impl(port, ptr, rust_vec_len, data_len),
+        90 => wire__crate__api__project__projects_create_impl(port, ptr, rust_vec_len, data_len),
+        91 => wire__crate__api__project__projects_create_starter_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        91 => wire__crate__api__project__projects_delete_impl(port, ptr, rust_vec_len, data_len),
-        92 => wire__crate__api__project__projects_duplicate_impl(port, ptr, rust_vec_len, data_len),
-        93 => wire__crate__api__project__projects_export_package_impl(
+        92 => wire__crate__api__project__projects_delete_impl(port, ptr, rust_vec_len, data_len),
+        93 => wire__crate__api__project__projects_duplicate_impl(port, ptr, rust_vec_len, data_len),
+        94 => wire__crate__api__project__projects_export_package_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        94 => wire__crate__api__project__projects_import_package_impl(
+        95 => wire__crate__api__project__projects_import_package_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        95 => wire__crate__api__project__projects_init_impl(port, ptr, rust_vec_len, data_len),
-        96 => wire__crate__api__project__projects_list_impl(port, ptr, rust_vec_len, data_len),
-        97 => wire__crate__api__project__projects_rename_impl(port, ptr, rust_vec_len, data_len),
-        99 => wire__crate__api__script__script_benchmark_impl(port, ptr, rust_vec_len, data_len),
+        96 => wire__crate__api__project__projects_init_impl(port, ptr, rust_vec_len, data_len),
+        97 => wire__crate__api__project__projects_list_impl(port, ptr, rust_vec_len, data_len),
+        98 => wire__crate__api__project__projects_rename_impl(port, ptr, rust_vec_len, data_len),
+        100 => wire__crate__api__script__script_benchmark_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -4582,10 +4620,10 @@ fn pde_ffi_dispatcher_sync_impl(
         82 => wire__crate__api__style__project_element_style_impl(ptr, rust_vec_len, data_len),
         84 => wire__crate__api__script__project_expression_impl(ptr, rust_vec_len, data_len),
         85 => wire__crate__api__style__project_fonts_needed_impl(ptr, rust_vec_len, data_len),
-        88 => wire__crate__api__project__project_view_impl(ptr, rust_vec_len, data_len),
-        98 => wire__crate__api__project__projects_starters_impl(ptr, rust_vec_len, data_len),
-        100 => wire__crate__api__script__script_check_impl(ptr, rust_vec_len, data_len),
-        101 => wire__crate__api__style__shapes_library_impl(ptr, rust_vec_len, data_len),
+        89 => wire__crate__api__project__project_view_impl(ptr, rust_vec_len, data_len),
+        99 => wire__crate__api__project__projects_starters_impl(ptr, rust_vec_len, data_len),
+        101 => wire__crate__api__script__script_check_impl(ptr, rust_vec_len, data_len),
+        102 => wire__crate__api__style__shapes_library_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }

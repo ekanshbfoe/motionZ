@@ -432,7 +432,7 @@ fn run(
 }
 
 #[cfg(target_os = "android")]
-fn run_images(
+pub(crate) fn run_images(
     s: &ExportSettings,
     inputs: Inputs,
     out: &Path,
@@ -455,7 +455,7 @@ fn run_images(
 }
 
 #[cfg(not(target_os = "android"))]
-fn run_images(
+pub(crate) fn run_images(
     s: &ExportSettings,
     inputs: Inputs,
     out: &Path,

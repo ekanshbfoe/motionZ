@@ -366,6 +366,65 @@ pub fn project_open(project_id: String, undo_budget_mb: u32) -> Result<ProjectVi
     })
 }
 
+/// A cover image for the project's card: a PNG of the frame at the project's thumbnail time (a
+/// third of the way in when unset), at most `max_side` px. Cached per revision under
+/// `<cache>/thumbnails/projects/`; returns the file's path (ADR-0020).
+pub fn project_thumbnail(project_id: String, max_side: u32) -> Result<String> {
+    let (store, cache) = with(|st| Ok((st.store.clone(), st.cache_dir.clone())))?;
+    let (doc, _) = store.open(&project_id)?;
+    let dir = cache.join("thumbnails/projects");
+    let max_side = max_side.clamp(32, 1024);
+    let stem = format!(
+        "{project_id}-{}-{}",
+        doc.header.revision, doc.header.modified_at
+    );
+    let out = dir.join(format!("{stem}-{max_side}.png"));
+    if out.exists() {
+        return Ok(out.to_string_lossy().into_owned());
+    }
+    std::fs::create_dir_all(&dir)?;
+    // Older covers of this project are stale.
+    if let Ok(entries) = std::fs::read_dir(&dir) {
+        for e in entries.flatten() {
+            let name = e.file_name().to_string_lossy().into_owned();
+            if name.starts_with(&format!("{project_id}-")) && !name.starts_with(&stem) {
+                let _ = std::fs::remove_file(e.path());
+            }
+        }
+    }
+    let (w, h) = (doc.root.width.max(1), doc.root.height.max(1));
+    let scale = (max_side as f64 / w.max(h) as f64).min(1.0);
+    let size = |v: u32| (((v as f64 * scale).round() as u32) & !1).max(2);
+    let at_ms = doc.header.thumbnail_at.unwrap_or(doc.root.duration / 3);
+    let mut settings = mz_export::plan::ExportSettings::new(
+        size(w),
+        size(h),
+        doc.root.frame_rate,
+        at_ms,
+        at_ms + 1,
+    );
+    settings.format = mz_export::format::ExportFormat::Still {
+        format: mz_export::format::StillFormat::Png,
+        at_ms,
+    };
+    let video = doc
+        .media
+        .values()
+        .map(|m| (m.id, store.media_path(m)))
+        .filter(|(_, p)| p.exists())
+        .collect();
+    let inputs = crate::api::export::Inputs {
+        doc: std::sync::Arc::new(doc),
+        video,
+        audio_pcm: HashMap::new(),
+    };
+    // Written beside the final name, then renamed, so a half-written cover is never shown.
+    let tmp = dir.join(format!("{stem}-{max_side}.tmp.png"));
+    crate::api::export::run_images(&settings, inputs, &tmp, |_, _| true)?;
+    std::fs::rename(&tmp, &out)?;
+    Ok(out.to_string_lossy().into_owned())
+}
+
 /// Saves and closes the open project.
 pub fn project_close() -> Result<()> {
     with(|st| {
@@ -788,6 +847,35 @@ pub(crate) mod tests {
 
     /// The project API is process-global: tests that open projects take turns.
     pub(crate) static SERIAL: Mutex<()> = Mutex::new(());
+
+    #[test]
+    fn thumbnails_render_once_per_revision() {
+        let _serial = SERIAL.lock().unwrap_or_else(|p| p.into_inner());
+        let root = std::env::temp_dir().join(format!("mz-ffi-thumb-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        projects_init(
+            root.join("users/local").to_string_lossy().into(),
+            root.join("cache").to_string_lossy().into(),
+            "dev".into(),
+        )
+        .unwrap();
+        let pid = projects_create("Red".into(), 1080, 1920, 30.0, 3000, 0xff0000ff).unwrap();
+        let a = project_thumbnail(pid.clone(), 256).unwrap();
+        let bytes = std::fs::read(&a).unwrap();
+        assert_eq!(&bytes[1..4], b"PNG");
+        let modified = std::fs::metadata(&a).unwrap().modified().unwrap();
+        assert_eq!(project_thumbnail(pid.clone(), 256).unwrap(), a, "cached");
+        assert_eq!(std::fs::metadata(&a).unwrap().modified().unwrap(), modified);
+
+        // An edit makes a new cover and removes the stale one.
+        project_open(pid.clone(), 8).unwrap();
+        edit_add_shape("ellipse".into(), 0).unwrap();
+        project_close().unwrap();
+        let b = project_thumbnail(pid, 256).unwrap();
+        assert_ne!(a, b);
+        assert!(!Path::new(&a).exists());
+        let _ = std::fs::remove_dir_all(&root);
+    }
 
     #[test]
     fn create_open_edit_undo_close() {
