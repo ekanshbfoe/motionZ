@@ -97,6 +97,55 @@ void main() {
     );
   });
 
+  testWidgets('the picker sheet: title, search, tabs, body, footer, close', (
+    tester,
+  ) async {
+    var tab = 0;
+    String? query;
+    await tester.pumpWidget(
+      _host(
+        Builder(
+          builder: (context) => TextButton(
+            onPressed: () => showMzSheet<void>(
+              context: context,
+              builder: (context, scroll) => StatefulBuilder(
+                builder: (context, set) => MzSheet(
+                  title: 'Effects',
+                  search: MzSearchField(
+                    hint: 'Search effects',
+                    onChanged: (v) => query = v,
+                  ),
+                  tabs: MzCategoryTabs(
+                    labels: const ['All', 'Blur', 'Colour'],
+                    selected: tab,
+                    onSelected: (i) => set(() => tab = i),
+                  ),
+                  body: ListView(
+                    controller: scroll,
+                    children: const [ListTile(title: Text('Gaussian blur'))],
+                  ),
+                  footer: const MzSlabButton(label: 'Add'),
+                ),
+              ),
+            ),
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(find.text('EFFECTS'), findsOneWidget);
+    expect(find.text('Gaussian blur'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'glow');
+    await tester.tap(find.byKey(const Key('tab-Blur')));
+    await tester.pump();
+    expect((query, tab), ('glow', 1));
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pumpAndSettle();
+    expect(find.text('EFFECTS'), findsNothing);
+  });
+
   testWidgets('toggles, rows, swatches and icon buttons', (tester) async {
     var on = false;
     int? swatch;
