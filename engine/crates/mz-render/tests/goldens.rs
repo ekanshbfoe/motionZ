@@ -1149,3 +1149,139 @@ fn text_alignment_options() {
         Tolerance::EXACT_ISH,
     );
 }
+
+fn blend_backdrop(w: f32, h: f32) -> Element {
+    use mz_model::paint::{Gradient, GradientKind, GradientStop};
+    let mut bg = shape(
+        "backdrop",
+        Geometry::Rect {
+            size: Track::fixed(Vec2::new(w, h)),
+            radius: Track::fixed(0.0),
+        },
+        (w / 2.0, h / 2.0),
+        Color::WHITE,
+    );
+    if let Content::Shape(s) = &mut bg.content {
+        s.fill = Fill::Gradient(Gradient {
+            kind: GradientKind::Linear,
+            stops: vec![
+                GradientStop {
+                    at: 0.0,
+                    color: Track::fixed(Color::rgba(0.05, 0.2, 0.6, 1.0)),
+                },
+                GradientStop {
+                    at: 0.5,
+                    color: Track::fixed(Color::rgba(0.9, 0.85, 0.3, 1.0)),
+                },
+                GradientStop {
+                    at: 1.0,
+                    color: Track::fixed(Color::rgba(0.85, 0.2, 0.3, 1.0)),
+                },
+            ],
+            start: Track::fixed(Vec2::new(0.0, 0.0)),
+            end: Track::fixed(Vec2::new(1.0, 1.0)),
+        });
+    }
+    bg
+}
+
+#[test]
+fn every_blend_mode() {
+    use mz_model::paint::BlendMode;
+    let ctx = EglContext::new(Target::Headless).unwrap();
+    let gpu = unsafe { Gpu::new(|n| ctx.get_proc_address(n)) }.unwrap();
+    let mut r = Renderer::new(gpu);
+    let (cols, cw, ch) = (6usize, 80.0f32, 60.0f32);
+    let modes: Vec<BlendMode> = BlendMode::ALL
+        .iter()
+        .copied()
+        .filter(|m| !matches!(m, BlendMode::Mask | BlendMode::Intersect))
+        .collect();
+    let rows = modes.len().div_ceil(cols);
+    let (w, h) = (cols as f32 * cw, rows as f32 * ch);
+    let mut doc = Document::new(
+        "blend",
+        w as u32,
+        h as u32,
+        FrameRate::FPS_30,
+        2000,
+        0,
+        "test",
+    );
+    let mut els = vec![Arc::new(blend_backdrop(w, h))];
+    for (i, mode) in modes.iter().enumerate() {
+        let (cx, cy) = (
+            (i % cols) as f32 * cw + cw / 2.0,
+            (i / cols) as f32 * ch + ch / 2.0,
+        );
+        let mut e = shape(
+            "blob",
+            Geometry::Ellipse {
+                size: Track::fixed(Vec2::new(46.0, 46.0)),
+            },
+            (cx, cy),
+            Color::rgba(0.6, 0.3, 0.9, 1.0),
+        );
+        e.blend = *mode;
+        els.push(Arc::new(e));
+    }
+    doc.root.elements = els;
+    let img = render_doc(&mut r, &doc, (w as u32, h as u32));
+    r.gpu.check_error("blend frame").unwrap();
+    // Normal draws the colour as is; Difference against a dark-blue backdrop differs from it.
+    let centre = |i: usize| {
+        img.get(
+            ((i % cols) as f32 * cw + cw / 2.0) as u32,
+            ((i / cols) as f32 * ch + ch / 2.0) as u32,
+        )
+    };
+    let normal = centre(0);
+    assert!(
+        (normal[0] as i32 - 153).abs() <= 2 && (normal[2] as i32 - 230).abs() <= 2,
+        "{normal:?}"
+    );
+    let diff = modes
+        .iter()
+        .position(|m| *m == BlendMode::Difference)
+        .unwrap();
+    assert_ne!(centre(diff), normal);
+    assert_golden(
+        Path::new(env!("CARGO_MANIFEST_DIR")),
+        "host",
+        "blend_modes",
+        &img,
+        Tolerance::EXACT_ISH,
+    );
+}
+
+#[test]
+fn mask_and_intersect_clear_outside_the_layer() {
+    use mz_model::paint::BlendMode;
+    let ctx = EglContext::new(Target::Headless).unwrap();
+    let gpu = unsafe { Gpu::new(|n| ctx.get_proc_address(n)) }.unwrap();
+    let mut r = Renderer::new(gpu);
+    for mode in [BlendMode::Mask, BlendMode::Intersect] {
+        let mut doc = Document::new("mask", 200, 100, FrameRate::FPS_30, 2000, 0, "test");
+        doc.root.background = Color::TRANSPARENT;
+        let mut m = shape(
+            "m",
+            Geometry::Ellipse {
+                size: Track::fixed(Vec2::new(60.0, 60.0)),
+            },
+            (100.0, 50.0),
+            Color::rgba(1.0, 0.0, 0.0, 1.0),
+        );
+        m.blend = mode;
+        doc.root.elements = vec![Arc::new(blend_backdrop(200.0, 100.0)), Arc::new(m)];
+        let img = render_doc(&mut r, &doc, (200, 100));
+        assert_eq!(img.get(10, 10)[3], 0, "{mode:?} clears outside");
+        let inside = img.get(100, 50);
+        assert_eq!(inside[3], 255, "{mode:?} keeps inside");
+        // Mask keeps the backdrop's colour; intersect keeps the layer's (red).
+        if mode == BlendMode::Mask {
+            assert!(inside[0] < 250 || inside[1] > 10, "{inside:?}");
+        } else {
+            assert!(inside[0] > 240 && inside[1] < 10, "{inside:?}");
+        }
+    }
+}

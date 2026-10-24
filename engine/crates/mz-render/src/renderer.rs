@@ -5,7 +5,7 @@ use mz_gpu::{
     RenderTarget, Texture,
 };
 use mz_model::content::{BrushTool, Content, DrawingContent, TextContent};
-use mz_model::paint::{Border, Fill, Fit, Gradient, GradientKind, Stroke, StrokeAlign};
+use mz_model::paint::{BlendMode, Border, Fill, Fit, Gradient, GradientKind, Stroke, StrokeAlign};
 use mz_model::{Affine2, Color, Document, Element, EvalCtx, Id, MediaKind, Scene, Vec2};
 use mz_vector::{strokeops, Mesh};
 
@@ -579,12 +579,13 @@ impl Renderer {
             self.gpu
                 .draw_alpha_tint(&t.texture, place(0.0, 0.0), c, g.intensity)?;
         }
-        self.gpu.draw_quad(mz_gpu::QuadDraw {
-            texture: &layer.texture,
-            transform: place(0.0, 0.0),
-            tint: [opacity; 4],
-            blend: BlendState::Over,
-        });
+        let area = LayerArea {
+            x0,
+            y0,
+            w: lw,
+            h: lh,
+        };
+        self.composite(el.blend, &layer.texture, area, opacity, main)?;
         if let Some(seeds) = &seeds {
             for (color, band) in &bands {
                 let c = premul(*color, opacity);
@@ -599,6 +600,98 @@ impl Renderer {
             self.gpu.release_seed_maps(seeds);
         }
         self.gpu.release_target(layer);
+        Ok(())
+    }
+
+    /// Draws a finished layer onto the main target with a blend mode.
+    fn composite(
+        &mut self,
+        blend: BlendMode,
+        layer: &Texture,
+        area: LayerArea,
+        opacity: f32,
+        main: &MainTarget<'_>,
+    ) -> Result<(), RenderError> {
+        let place = [
+            area.w as f32,
+            0.0,
+            0.0,
+            area.h as f32,
+            area.x0 as f32,
+            area.y0 as f32,
+        ];
+        let fixed = match blend {
+            BlendMode::Normal => Some(BlendState::Over),
+            BlendMode::Multiply => Some(BlendState::Multiply),
+            BlendMode::Screen => Some(BlendState::Screen),
+            BlendMode::LinearDodge => Some(BlendState::Add),
+            BlendMode::Cutout => Some(BlendState::DestinationOut),
+            _ => None,
+        };
+        if let Some(state) = fixed {
+            self.gpu.draw_quad(mz_gpu::QuadDraw {
+                texture: layer,
+                transform: place,
+                tint: [opacity; 4],
+                blend: state,
+            });
+            return Ok(());
+        }
+        if let BlendMode::Mask | BlendMode::Intersect = blend {
+            // These also clear everything outside the layer, so they cover the whole output;
+            // the texture paint is transparent beyond the layer.
+            let (ow, oh) = (main.size.0 as f32, main.size.1 as f32);
+            let mesh = Mesh {
+                positions: vec![0.0, 0.0, ow, 0.0, ow, oh, 0.0, oh],
+                indices: vec![0, 1, 2, 0, 2, 3],
+            };
+            let (w, h) = (area.w as f32, area.h as f32);
+            let uv = [
+                1.0 / w,
+                0.0,
+                0.0,
+                1.0 / h,
+                -(area.x0 as f32) / w,
+                -(area.y0 as f32) / h,
+            ];
+            self.gpu.draw_mesh_paint(
+                &mesh.positions,
+                &mesh.indices,
+                [1.0, 0.0, 0.0, 1.0, 0.0, 0.0],
+                MeshPaint::Texture {
+                    texture: layer,
+                    uv,
+                    tint: [opacity; 4],
+                },
+                if blend == BlendMode::Mask {
+                    BlendState::DestinationIn
+                } else {
+                    BlendState::SourceIn
+                },
+            );
+            return Ok(());
+        }
+        let mode = shader_blend(blend);
+        let surface = match (main.multisampled, self.msaa.as_ref(), main.target) {
+            (true, Some(m), _) => mz_gpu::fx::Surface::Msaa(m),
+            (_, _, Some(t)) => mz_gpu::fx::Surface::Target(t),
+            _ => mz_gpu::fx::Surface::Window,
+        };
+        let back = self
+            .gpu
+            .copy_region(surface, main.size, (area.x0, area.y0, area.w, area.h))?;
+        let out = self
+            .gpu
+            .blend_with_backdrop(layer, &back.texture, mode, opacity)?;
+        self.bind_main(main);
+        self.gpu.draw_quad(mz_gpu::QuadDraw {
+            texture: &out.texture,
+            transform: place,
+            tint: [1.0; 4],
+            blend: BlendState::Replace,
+        });
+        self.gpu.release_target(back);
+        self.gpu.release_target(out);
         Ok(())
     }
 
@@ -1093,6 +1186,7 @@ fn needs_layer(el: &Element) -> bool {
     let erases = matches!(&el.content, Content::Drawing(dr)
         if dr.strokes.iter().any(|s| s.tool == BrushTool::Eraser));
     erases
+        || el.blend != BlendMode::Normal
         || el.effects.iter().any(|e| e.enabled)
         || d.shadow.is_some()
         || d.glow.is_some()
@@ -1263,6 +1357,38 @@ fn glyph_paint(p: &mz_text::GlyphPaint, opacity: f32) -> Paint {
             toward,
             stops,
         } => grad(GradientShape::Sweep, *center, *toward, stops),
+    }
+}
+
+/// The shader for blend modes the fixed-function blender cannot do.
+fn shader_blend(b: BlendMode) -> mz_gpu::fx::ShaderBlend {
+    use mz_gpu::fx::ShaderBlend as S;
+    match b {
+        BlendMode::ColorBurn => S::ColorBurn,
+        BlendMode::LinearBurn => S::LinearBurn,
+        BlendMode::DarkerColor => S::DarkerColor,
+        BlendMode::ColorDodge => S::ColorDodge,
+        BlendMode::LighterColor => S::LighterColor,
+        BlendMode::Overlay => S::Overlay,
+        BlendMode::SoftLight => S::SoftLight,
+        BlendMode::HardLight => S::HardLight,
+        BlendMode::VividLight => S::VividLight,
+        BlendMode::LinearLight => S::LinearLight,
+        BlendMode::PinLight => S::PinLight,
+        BlendMode::HardMix => S::HardMix,
+        BlendMode::Difference => S::Difference,
+        BlendMode::Exclusion => S::Exclusion,
+        BlendMode::Subtract => S::Subtract,
+        BlendMode::Divide => S::Divide,
+        BlendMode::Hue => S::Hue,
+        BlendMode::Saturation => S::Saturation,
+        BlendMode::Color => S::Color,
+        // The fixed-function MIN/MAX equations would also compare alpha, turning the backdrop
+        // around the layer transparent.
+        BlendMode::Darken => S::Darken,
+        BlendMode::Lighten => S::Lighten,
+        // Luminosity, and the fixed-function modes never reach here.
+        _ => S::Luminosity,
     }
 }
 
