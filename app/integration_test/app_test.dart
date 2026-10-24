@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:motionz/features/preview/preview_demo_page.dart';
 import 'package:motionz/main.dart' as app;
+import 'package:motionz/src/rust/api/effects.dart' as effects;
 import 'package:motionz/src/rust/api/engine.dart' as engine;
 import 'package:motionz/src/rust/api/media.dart' as media;
 import 'package:motionz/src/rust/api/perf.dart' as perf;
@@ -423,170 +424,212 @@ void main() {
     },
   );
 
-  testWidgets(
-    'styles, colour emoji and drawings render in preview and export',
-    (tester) async {
-      final report = <String, Object?>{};
-      Future<void> settle([int ms = 800]) async {
-        for (var i = 0; i < ms ~/ 100; i++) {
-          await tester.pump(const Duration(milliseconds: 100));
-        }
+  testWidgets('styles, colour emoji and drawings render in preview and export', (
+    tester,
+  ) async {
+    final report = <String, Object?>{};
+    Future<void> settle([int ms = 800]) async {
+      for (var i = 0; i < ms ~/ 100; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
       }
+    }
 
-      try {
-        await app.start();
-        await settle();
-        await tester.tap(find.byKey(const Key('newProject')));
-        await settle();
-        await tester.tap(find.byKey(const Key('aspect-16:9')));
-        await settle(300);
-        await tester.tap(find.byKey(const Key('createProject')));
-        await settle(2000);
-        preview.previewPause();
+    try {
+      await app.start();
+      await settle();
+      await tester.tap(find.byKey(const Key('newProject')));
+      await settle();
+      await tester.tap(find.byKey(const Key('aspect-16:9')));
+      await settle(300);
+      await tester.tap(find.byKey(const Key('createProject')));
+      await settle(2000);
+      preview.previewPause();
 
-        // A shape with every decoration (layers, blur and distance fields on this GPU).
-        var view = await style.editAddLibraryShape(shapeId: 'star', atMs: 0);
-        final star = view.elements.last.id;
-        await style.editSetStyle(
-          elementId: star,
-          patchJson: jsonEncode({
-            'fill': {
-              'type': 'gradient',
-              'kind': 'radial',
-              'stops': [
-                {
-                  'at': 0,
-                  'color': {
-                    'value': {'r': 1, 'g': 0.8, 'b': 0.2, 'a': 1},
-                  },
-                },
-                {
-                  'at': 1,
-                  'color': {
-                    'value': {'r': 1, 'g': 0.2, 'b': 0.4, 'a': 1},
-                  },
-                },
-              ],
-              'start': {
-                'value': {'x': 0.5, 'y': 0.5},
-              },
-              'end': {
-                'value': {'x': 1, 'y': 0.5},
-              },
-            },
-            'stroke': {
-              'color': {
-                'value': {'r': 1, 'g': 1, 'b': 1, 'a': 1},
-              },
-              'width': {'value': 12},
-              'align': 'inside',
-            },
-            'shadow': {
-              'color': {
-                'value': {'r': 0, 'g': 0, 'b': 0, 'a': 0.8},
-              },
-              'offset': {
-                'value': {'x': 30, 'y': 30},
-              },
-              'blur': {'value': 24},
-              'spread': {'value': 6},
-            },
-            'glow': {
-              'color': {
-                'value': {'r': 0.2, 'g': 0.9, 'b': 1, 'a': 1},
-              },
-              'radius': {'value': 20},
-              'intensity': {'value': 1.5},
-            },
-            'borders': [
+      // A shape with every decoration (layers, blur and distance fields on this GPU).
+      var view = await style.editAddLibraryShape(shapeId: 'star', atMs: 0);
+      final star = view.elements.last.id;
+      await style.editSetStyle(
+        elementId: star,
+        patchJson: jsonEncode({
+          'fill': {
+            'type': 'gradient',
+            'kind': 'radial',
+            'stops': [
               {
+                'at': 0,
                 'color': {
-                  'value': {'r': 0.5, 'g': 0.4, 'b': 1, 'a': 1},
+                  'value': {'r': 1, 'g': 0.8, 'b': 0.2, 'a': 1},
                 },
-                'width': {'value': 8},
-                'align': 'outside',
-                'softness': {'value': 0},
+              },
+              {
+                'at': 1,
+                'color': {
+                  'value': {'r': 1, 'g': 0.2, 'b': 0.4, 'a': 1},
+                },
               },
             ],
+            'start': {
+              'value': {'x': 0.5, 'y': 0.5},
+            },
+            'end': {
+              'value': {'x': 1, 'y': 0.5},
+            },
+          },
+          'stroke': {
+            'color': {
+              'value': {'r': 1, 'g': 1, 'b': 1, 'a': 1},
+            },
+            'width': {'value': 12},
+            'align': 'inside',
+          },
+          'shadow': {
+            'color': {
+              'value': {'r': 0, 'g': 0, 'b': 0, 'a': 0.8},
+            },
+            'offset': {
+              'value': {'x': 30, 'y': 30},
+            },
+            'blur': {'value': 24},
+            'spread': {'value': 6},
+          },
+          'glow': {
+            'color': {
+              'value': {'r': 0.2, 'g': 0.9, 'b': 1, 'a': 1},
+            },
+            'radius': {'value': 20},
+            'intensity': {'value': 1.5},
+          },
+          'borders': [
+            {
+              'color': {
+                'value': {'r': 0.5, 'g': 0.4, 'b': 1, 'a': 1},
+              },
+              'width': {'value': 8},
+              'align': 'outside',
+              'softness': {'value': 0},
+            },
+          ],
+        }),
+        gesture: false,
+      );
+      view = await projects.editAddText(text: 'Hi 👋🏽 🎉', atMs: 0);
+      final text = view.elements.last.id;
+      await projects.editSetProperty(
+        elementId: text,
+        name: 'position',
+        values: [view.width * 0.5, view.height * 0.85],
+        atMs: 0,
+        animate: false,
+        gesture: false,
+      );
+      view = await style.editAddDrawing(atMs: 0);
+      final drawing = view.elements.last.id;
+      for (final tool in ['brush', 'marker', 'eraser']) {
+        await style.editAddBrushStroke(
+          elementId: drawing,
+          strokeJson: jsonEncode({
+            'tool': tool,
+            'color': {'r': 0.2, 'g': 1, 'b': 0.5, 'a': 1},
+            'width': 30,
+            'points': [
+              for (var i = 0; i <= 20; i++)
+                {
+                  'x': -700 + i * 30.0,
+                  'y': -350.0 + (tool == 'eraser' ? 0 : i * 4),
+                  'pressure': i / 20,
+                },
+            ],
           }),
-          gesture: false,
         );
-        view = await projects.editAddText(text: 'Hi 👋🏽 🎉', atMs: 0);
-        final text = view.elements.last.id;
-        await projects.editSetProperty(
-          elementId: text,
-          name: 'position',
-          values: [view.width * 0.5, view.height * 0.85],
-          atMs: 0,
-          animate: false,
-          gesture: false,
-        );
-        view = await style.editAddDrawing(atMs: 0);
-        final drawing = view.elements.last.id;
-        for (final tool in ['brush', 'marker', 'eraser']) {
-          await style.editAddBrushStroke(
-            elementId: drawing,
-            strokeJson: jsonEncode({
-              'tool': tool,
-              'color': {'r': 0.2, 'g': 1, 'b': 0.5, 'a': 1},
-              'width': 30,
-              'points': [
-                for (var i = 0; i <= 20; i++)
-                  {
-                    'x': -700 + i * 30.0,
-                    'y': -350.0 + (tool == 'eraser' ? 0 : i * 4),
-                    'pressure': i / 20,
-                  },
-              ],
-            }),
-          );
-        }
-        preview.previewSeek(ms: 0);
-        await settle(1500);
-
-        final s = preview.previewStats();
-        report['previewDebug'] = jsonDecode(preview.previewDebug());
-        final centre = await preview.previewProbe(
-          x: s.width ~/ 2,
-          y: s.height ~/ 2,
-        );
-        report['starCentre'] = centre;
-        report['lastError'] = s.lastError;
-        expect(s.lastError, isNull);
-        // The gradient's warm centre, not the black background.
-        expect(centre![0], greaterThan(150), reason: 'decorated star renders');
-
-        final dir = await getTemporaryDirectory();
-        final out = '${dir.path}/styles.mp4';
-        final e = await projects.projectExportMp4(outPath: out);
-        report['export'] = {
-          'frames': e.frames,
-          'ms': e.elapsedMs,
-          'bytes': e.bytes,
-        };
-        expect(e.frames, greaterThan(0));
-        final frames = await media.decodeFramesRgba(
-          path: out,
-          timesMs: [0],
-          width: 160,
-          height: 90,
-        );
-        final px = frames.single;
-        int at(int x, int y) => (y * 160 + x) * 4;
-        final c = at(80, 45);
-        report['exportCentre'] = [px[c], px[c + 1], px[c + 2]];
-        expect(
-          px[c],
-          greaterThan(150),
-          reason: 'export renders the decorated star',
-        );
-        File(out).deleteSync();
-      } catch (err) {
-        report['error'] = err.toString();
-        rethrow;
-      } finally {
-        await Report.write(binding, 'styles', report);
       }
-    },
-  );
+      // A shader blend mode (backdrop copy) and an adjustment layer at the top.
+      await effects.editSetBlend(elementId: text, mode: 'overlay');
+      view = await effects.editAddAdjustment(atMs: 0);
+      await effects.editAddEffect(
+        elementId: view.elements.last.id,
+        effectId: 'stylize.vignette',
+      );
+      preview.previewSeek(ms: 0);
+      await settle(1500);
+
+      final s = preview.previewStats();
+      report['previewDebug'] = jsonDecode(preview.previewDebug());
+      final centre = await preview.previewProbe(
+        x: s.width ~/ 2,
+        y: s.height ~/ 2,
+      );
+      report['starCentre'] = centre;
+      report['lastError'] = s.lastError;
+      expect(s.lastError, isNull);
+      // The gradient's warm centre, not the black background.
+      expect(centre![0], greaterThan(150), reason: 'decorated star renders');
+
+      final dir = await getTemporaryDirectory();
+      final out = '${dir.path}/styles.mp4';
+      final e = await projects.projectExportMp4(outPath: out);
+      report['export'] = {
+        'frames': e.frames,
+        'ms': e.elapsedMs,
+        'bytes': e.bytes,
+      };
+      expect(e.frames, greaterThan(0));
+      final frames = await media.decodeFramesRgba(
+        path: out,
+        timesMs: [0],
+        width: 160,
+        height: 90,
+      );
+      final px = frames.single;
+      int at(int x, int y) => (y * 160 + x) * 4;
+      final c = at(80, 45);
+      report['exportCentre'] = [px[c], px[c + 1], px[c + 2]];
+      expect(
+        px[c],
+        greaterThan(150),
+        reason: 'export renders the decorated star',
+      );
+      File(out).deleteSync();
+    } catch (err) {
+      report['error'] = err.toString();
+      rethrow;
+    } finally {
+      await Report.write(binding, 'styles', report);
+    }
+  });
+
+  testWidgets('every effect compiles and renders on this GPU', (tester) async {
+    await app.start(home: const PreviewDemoPage());
+    await tester.pump(const Duration(milliseconds: 300));
+    final report = <String, Object?>{};
+    final failures = <String, String>{};
+    final lib = (jsonDecode(effects.effectsLibrary()) as List).cast<Map>();
+    final sw = Stopwatch()..start();
+    for (final e in lib) {
+      final id = e['id'] as String;
+      try {
+        final px = await effects.effectThumbnail(
+          effectId: id,
+          width: 96,
+          height: 54,
+        );
+        // Something visible: not all transparent.
+        var lit = false;
+        for (var i = 3; i < px.length; i += 4) {
+          if (px[i] > 0) {
+            lit = true;
+            break;
+          }
+        }
+        if (!lit) failures[id] = 'blank';
+      } catch (err) {
+        failures[id] = err.toString();
+      }
+    }
+    report['effects'] = lib.length;
+    report['ms'] = sw.elapsedMilliseconds;
+    report['failures'] = failures;
+    await Report.write(binding, 'effects', report);
+    expect(lib.length, greaterThanOrEqualTo(60));
+    expect(failures, isEmpty);
+  });
 }
