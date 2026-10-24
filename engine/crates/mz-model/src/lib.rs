@@ -25,7 +25,7 @@ pub mod transform;
 pub mod visit;
 
 pub use content::Content;
-pub use document::{Document, Header, MediaItem, MediaKind, FORMAT_VERSION};
+pub use document::{Document, Header, MediaItem, MediaKind, ProjectKind, FORMAT_VERSION};
 pub use easing::Easing;
 pub use effect::{EffectInstance, Param};
 pub use element::{Element, Label, PathFollow};

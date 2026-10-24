@@ -30,6 +30,25 @@ pub struct Header {
     /// Timeline position used for the project thumbnail.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub thumbnail_at: Option<Ms>,
+    /// A project, or an element kept to be inserted into projects (ADR-0020).
+    #[serde(default, skip_serializing_if = "ProjectKind::is_project")]
+    pub kind: ProjectKind,
+}
+
+/// What a document is for. Older documents have no kind and are projects.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ProjectKind {
+    #[default]
+    Project,
+    /// A reusable piece (a logo sting, a lower third) inserted into projects as a nested scene.
+    Element,
+}
+
+impl ProjectKind {
+    pub fn is_project(&self) -> bool {
+        *self == ProjectKind::Project
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -101,6 +120,7 @@ impl Document {
                 device_id: device_id.into(),
                 owner_id: None,
                 thumbnail_at: None,
+                kind: ProjectKind::Project,
             },
             root: Scene::new(width, height, frame_rate, duration),
             media: BTreeMap::new(),

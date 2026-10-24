@@ -35,6 +35,7 @@ pub fn decode(bytes: &[u8]) -> Result<Document, FormatError> {
 mod tests {
     use super::*;
     use mz_model::fixtures::sample_document;
+    use mz_model::ProjectKind;
     use proptest::prelude::*;
 
     #[test]
@@ -65,6 +66,23 @@ mod tests {
             decode(b"{\"header\":{\"format\":99}}"),
             Err(FormatError::TooNew { .. })
         ));
+    }
+
+    #[test]
+    fn kind_defaults_to_project_and_elements_round_trip() {
+        let doc = sample_document();
+        let bytes = encode(&doc);
+        let v: Value = serde_json::from_slice(&bytes).unwrap();
+        assert!(
+            v["header"].get("kind").is_none(),
+            "projects keep the old bytes"
+        );
+        assert_eq!(decode(&bytes).unwrap().header.kind, ProjectKind::Project);
+
+        let mut el = doc;
+        el.header.kind = ProjectKind::Element;
+        let back = decode(&encode(&el)).unwrap();
+        assert_eq!(back.header.kind, ProjectKind::Element);
     }
 
     #[test]
