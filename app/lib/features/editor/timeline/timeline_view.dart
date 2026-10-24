@@ -54,6 +54,14 @@ class _TimelineViewState extends State<TimelineView> {
     }
   }
 
+  /// A long press adds a clip to the selection (or takes it out), for grouping.
+  void _onLongPress(LongPressStartDetails d, double width) {
+    final hit = _layout(width).hit(d.localPosition.dx, d.localPosition.dy);
+    if (hit.element == null) return;
+    c.toggleSelected(hit.element!.id);
+    HapticFeedback.mediumImpact();
+  }
+
   void _onStart(ScaleStartDetails d, double width) {
     if (d.pointerCount >= 2) {
       _mode = _Mode.zoom;
@@ -166,6 +174,7 @@ class _TimelineViewState extends State<TimelineView> {
                 key: const Key('timeline'),
                 behavior: HitTestBehavior.opaque,
                 onTapUp: (d) => _onTapUp(d, box.maxWidth),
+                onLongPressStart: (d) => _onLongPress(d, box.maxWidth),
                 onScaleStart: (d) => _onStart(d, box.maxWidth),
                 onScaleUpdate: (d) => _onUpdate(d, box.maxWidth),
                 onScaleEnd: _onEnd,

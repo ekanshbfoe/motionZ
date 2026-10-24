@@ -592,6 +592,56 @@ class FakeBackend implements EditorBackend {
   }
 
   @override
+  Future<ProjectView> group(List<String> ids) async {
+    calls.add('group ${ids.length}');
+    _snapshot();
+    p.elements.removeWhere((e) => ids.contains(e.id));
+    _add('Group', 'group', 0).style.addAll({
+      'precompose': 'dynamic',
+      'retime': {'method': 'off'},
+      'showBackground': false,
+      'timing': {
+        'in_point': 0,
+        'speed': 1.0,
+        'looped': false,
+        'reversed': false,
+      },
+    });
+    return _view();
+  }
+
+  @override
+  Future<ProjectView> ungroup(String id) async {
+    calls.add('ungroup');
+    p.elements.removeWhere((e) => e.id == id);
+    return _view();
+  }
+
+  @override
+  Future<ProjectView> addCamera(int atMs) async {
+    calls.add('addCamera');
+    _add('Camera', 'camera', atMs).style['camera'] = {
+      'projection': 'perspective',
+      'fov': {'value': 60.0},
+    };
+    return _view();
+  }
+
+  @override
+  Future<ProjectView> addNull(int atMs) async {
+    calls.add('addNull');
+    _add('Null', 'null', atMs);
+    return _view();
+  }
+
+  @override
+  Future<ProjectView> setParent(String id, String? parent) async {
+    calls.add('setParent $parent');
+    p.elements.firstWhere((e) => e.id == id).style['parent'] = parent;
+    return _view();
+  }
+
+  @override
   Future<ProjectView> addAdjustment(int atMs) async {
     calls.add('addAdjustment');
     _add('Adjustment', 'adjustment', atMs);

@@ -53,6 +53,8 @@ void main() {
     final backend = await _editor(tester);
     await tester.tap(find.byKey(const Key('tool-add')));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('add-drawing')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('add-drawing')));
     await tester.pumpAndSettle();
     expect(backend.calls, contains('addDrawing'));

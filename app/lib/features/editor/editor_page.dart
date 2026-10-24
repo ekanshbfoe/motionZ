@@ -270,91 +270,113 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
   void _addMenu() {
     showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       builder: (ctx) => SafeArea(
-        child: Wrap(
-          children: [
-            ListTile(
-              key: const Key('add-media'),
-              leading: const Icon(Icons.perm_media_outlined),
-              title: const Text('Photo or video'),
-              onTap: () {
-                Navigator.pop(ctx);
-                _addMedia();
-              },
-            ),
-            ListTile(
-              key: const Key('add-text'),
-              leading: const Icon(Icons.title),
-              title: const Text('Text'),
-              onTap: () {
-                Navigator.pop(ctx);
-                c.addText();
-              },
-            ),
-            ListTile(
-              key: const Key('add-rectangle'),
-              leading: const Icon(Icons.crop_square),
-              title: const Text('Rectangle'),
-              onTap: () {
-                Navigator.pop(ctx);
-                c.addShape('rectangle');
-              },
-            ),
-            ListTile(
-              key: const Key('add-rounded'),
-              leading: const Icon(Icons.rounded_corner),
-              title: const Text('Rounded rectangle'),
-              onTap: () {
-                Navigator.pop(ctx);
-                c.addShape('rounded');
-              },
-            ),
-            ListTile(
-              key: const Key('add-ellipse'),
-              leading: const Icon(Icons.circle_outlined),
-              title: const Text('Ellipse'),
-              onTap: () {
-                Navigator.pop(ctx);
-                c.addShape('ellipse');
-              },
-            ),
-            ListTile(
-              key: const Key('add-shapes'),
-              leading: const Icon(Icons.category_outlined),
-              title: const Text('More shapes'),
-              onTap: () {
-                Navigator.pop(ctx);
-                _shapePicker();
-              },
-            ),
-            ListTile(
-              key: const Key('add-adjustment'),
-              leading: const Icon(Icons.tune),
-              title: const Text('Adjustment layer'),
-              onTap: () {
-                Navigator.pop(ctx);
-                c.addAdjustment();
-              },
-            ),
-            ListTile(
-              key: const Key('add-pen'),
-              leading: const Icon(Icons.gesture),
-              title: const Text('Pen'),
-              onTap: () {
-                Navigator.pop(ctx);
-                _startPen();
-              },
-            ),
-            ListTile(
-              key: const Key('add-drawing'),
-              leading: const Icon(Icons.brush_outlined),
-              title: const Text('Drawing'),
-              onTap: () {
-                Navigator.pop(ctx);
-                _startDrawing();
-              },
-            ),
-          ],
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                key: const Key('add-media'),
+                leading: const Icon(Icons.perm_media_outlined),
+                title: const Text('Photo or video'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _addMedia();
+                },
+              ),
+              ListTile(
+                key: const Key('add-text'),
+                leading: const Icon(Icons.title),
+                title: const Text('Text'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  c.addText();
+                },
+              ),
+              ListTile(
+                key: const Key('add-rectangle'),
+                leading: const Icon(Icons.crop_square),
+                title: const Text('Rectangle'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  c.addShape('rectangle');
+                },
+              ),
+              ListTile(
+                key: const Key('add-rounded'),
+                leading: const Icon(Icons.rounded_corner),
+                title: const Text('Rounded rectangle'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  c.addShape('rounded');
+                },
+              ),
+              ListTile(
+                key: const Key('add-ellipse'),
+                leading: const Icon(Icons.circle_outlined),
+                title: const Text('Ellipse'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  c.addShape('ellipse');
+                },
+              ),
+              ListTile(
+                key: const Key('add-shapes'),
+                leading: const Icon(Icons.category_outlined),
+                title: const Text('More shapes'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _shapePicker();
+                },
+              ),
+              ListTile(
+                key: const Key('add-adjustment'),
+                leading: const Icon(Icons.tune),
+                title: const Text('Adjustment layer'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  c.addAdjustment();
+                },
+              ),
+              ListTile(
+                key: const Key('add-pen'),
+                leading: const Icon(Icons.gesture),
+                title: const Text('Pen'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _startPen();
+                },
+              ),
+              ListTile(
+                key: const Key('add-drawing'),
+                leading: const Icon(Icons.brush_outlined),
+                title: const Text('Drawing'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _startDrawing();
+                },
+              ),
+              ListTile(
+                key: const Key('add-camera'),
+                leading: const Icon(Icons.videocam_outlined),
+                title: const Text('Camera (3D)'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  c.addCamera();
+                },
+              ),
+              ListTile(
+                key: const Key('add-null'),
+                leading: const Icon(Icons.control_camera),
+                title: const Text('Null object'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  c.addNull();
+                },
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -605,6 +627,20 @@ class _ToolRail extends StatelessWidget {
               'Split',
               c.single == null ? null : c.splitSelected,
             ),
+            if (c.selected.length > 1)
+              tool(
+                'tool-group',
+                Icons.layers_outlined,
+                'Group',
+                c.groupSelected,
+              )
+            else if (c.single?.kind == 'group')
+              tool(
+                'tool-ungroup',
+                Icons.layers_clear_outlined,
+                'Ungroup',
+                () => c.ungroup(c.single!.id),
+              ),
             tool(
               'tool-duplicate',
               Icons.copy_all_outlined,

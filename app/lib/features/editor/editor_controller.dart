@@ -289,6 +289,25 @@ class EditorController extends ChangeNotifier {
 
   Future<void> addAdjustment() => _run(() => backend.addAdjustment(playheadMs));
 
+  /// Adds `id` to the selection, or takes it out.
+  void toggleSelected(String id) {
+    final ids = selected.map((e) => e.id).toList();
+    ids.contains(id) ? ids.remove(id) : ids.add(id);
+    select(ids);
+  }
+
+  Future<void> groupSelected() =>
+      _run(() => backend.group(selected.map((e) => e.id).toList()));
+
+  Future<void> ungroup(String id) => _run(() => backend.ungroup(id));
+
+  Future<void> addCamera() => _run(() => backend.addCamera(playheadMs));
+
+  Future<void> addNull() => _run(() => backend.addNull(playheadMs));
+
+  Future<void> setParent(String id, String? parent) =>
+      _run(() => backend.setParent(id, parent));
+
   void setAutoKey(bool on) {
     autoKey = on;
     notifyListeners();

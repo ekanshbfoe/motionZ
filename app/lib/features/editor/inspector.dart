@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../design/tokens.dart';
 import 'editor_controller.dart';
+import 'compose/compose_sections.dart';
 import 'effects/effects_section.dart';
 import 'inspector_widgets.dart';
 import 'style/style_sections.dart';
@@ -162,6 +163,8 @@ class Inspector extends StatelessWidget {
                 style: style,
                 onPickFont: onPickFont,
               ),
+            if (style != null)
+              ComposeSections(c: controller, id: e.id, props: p, style: style),
             if (e.kind != 'audio')
               EffectsSection(c: controller, id: e.id, onAddEffect: onAddEffect),
           ],

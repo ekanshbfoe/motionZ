@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'dart:typed_data';
 
+import '../../src/rust/api/compose.dart' as rust_compose;
 import '../../src/rust/api/effects.dart' as rust_fx;
 import '../../src/rust/api/fonts.dart' as rust_fonts;
 import '../../src/rust/api/project.dart' as rust;
@@ -124,6 +125,15 @@ abstract interface class EditorBackend {
   Future<rust.ProjectView> setBlend(String id, String mode);
   Future<rust.ProjectView> setClip(String id, bool clip);
   Future<rust.ProjectView> addAdjustment(int atMs);
+
+  /// Groups layers of one scene into a nested scene.
+  Future<rust.ProjectView> group(List<String> ids);
+  Future<rust.ProjectView> ungroup(String id);
+  Future<rust.ProjectView> addCamera(int atMs);
+  Future<rust.ProjectView> addNull(int atMs);
+
+  /// Makes `id` follow `parent` (null detaches).
+  Future<rust.ProjectView> setParent(String id, String? parent);
 
   /// Imports a `.cube` colour table; returns its media id for a LUT parameter.
   Future<String> importLut(String path, String name);
@@ -395,6 +405,26 @@ class EngineBackend implements EditorBackend {
   @override
   Future<rust.ProjectView> addAdjustment(int atMs) =>
       rust_fx.editAddAdjustment(atMs: atMs);
+
+  @override
+  Future<rust.ProjectView> group(List<String> ids) =>
+      rust_compose.editGroup(elementIds: ids);
+
+  @override
+  Future<rust.ProjectView> ungroup(String id) =>
+      rust_compose.editUngroup(elementId: id);
+
+  @override
+  Future<rust.ProjectView> addCamera(int atMs) =>
+      rust_compose.editAddCamera(atMs: atMs);
+
+  @override
+  Future<rust.ProjectView> addNull(int atMs) =>
+      rust_compose.editAddNull(atMs: atMs);
+
+  @override
+  Future<rust.ProjectView> setParent(String id, String? parent) =>
+      rust_compose.editSetParent(elementId: id, parentId: parent ?? '');
 
   @override
   Future<String> importLut(String path, String name) =>
