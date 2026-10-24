@@ -4,6 +4,7 @@
 //! export and the editor all evaluate the same model the same way. Elements are shared with
 //! `Arc`, so an edit copies only the path from the root to the changed element.
 
+pub mod components;
 pub mod content;
 pub mod document;
 pub mod easing;
@@ -21,6 +22,7 @@ pub mod text_animator;
 pub mod timing;
 pub mod track;
 pub mod transform;
+pub mod visit;
 
 pub use content::Content;
 pub use document::{Document, Header, MediaItem, MediaKind, FORMAT_VERSION};
