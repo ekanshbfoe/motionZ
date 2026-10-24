@@ -109,6 +109,39 @@ fn set_track<T: mz_model::Interpolate + mz_model::track::Modulate>(
 
 /// Sets a parameter at lifespan fraction `p` (`tol` is half a frame). With `animate`, a
 /// keyframe is written for keyframeable kinds.
+/// Sets (or with `None` removes) the expression driving a keyframeable parameter.
+pub fn set_effect_expression(
+    e: &mut Element,
+    fx: Id,
+    name: &str,
+    source: Option<String>,
+) -> Result<(), String> {
+    let inst = instance_mut(e, fx)?;
+    let def = def_of(&inst.effect)?;
+    let pdef = def
+        .param(name)
+        .ok_or_else(|| format!("{} has no parameter {name}", def.id))?;
+    let mut done = false;
+    mz_model::visit::param_tracks(track_param(inst, name, &pdef.kind), &mut |t| {
+        t.set_expression(source.clone());
+        done = true;
+    });
+    if done {
+        Ok(())
+    } else {
+        Err(format!("{name} cannot take an expression"))
+    }
+}
+
+/// A parameter's expression, if it has one.
+pub fn effect_expression(e: &Element, fx: Id, name: &str) -> Option<String> {
+    let inst = e.effects.iter().find(|f| f.id == fx)?;
+    let mut p = inst.params.get(name)?.clone();
+    let mut out = None;
+    mz_model::visit::param_tracks(&mut p, &mut |t| out = t.expression().map(str::to_owned));
+    out
+}
+
 pub fn set_effect_param(
     e: &mut Element,
     fx: Id,
@@ -215,6 +248,8 @@ pub struct ParamView {
     pub keyframeable: bool,
     pub keyed_here: bool,
     pub animated: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub expression: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -291,6 +326,12 @@ fn param_view(
         keyframeable: false,
         keyed_here,
         animated,
+        expression: stored.and_then(|p| {
+            let mut p = p.clone();
+            let mut out = None;
+            mz_model::visit::param_tracks(&mut p, &mut |t| out = t.expression().map(str::to_owned));
+            out
+        }),
     };
     match &p.kind {
         ParamKind::Float {

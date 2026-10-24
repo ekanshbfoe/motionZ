@@ -800,6 +800,60 @@ impl Session {
         self.add("Add adjustment layer", &[], el)
     }
 
+    /// Sets (or with `None` removes) the expression that computes a property each frame.
+    pub fn set_expression(&mut self, id: Id, prop: Property, source: Option<String>) -> Result<()> {
+        let label = if source.is_some() {
+            "Set expression"
+        } else {
+            "Remove expression"
+        };
+        self.editor.transact(label, None, |d, _| {
+            let e = ops::element_mut(d, id)?;
+            let mut src = source.clone();
+            with_track(e, prop, &mut |t| t.set_expression(src.take()))
+        })?;
+        Ok(())
+    }
+
+    /// A property's expression, if it has one.
+    pub fn expression(&self, id: Id, prop: Property) -> Result<Option<String>> {
+        let doc = self.document();
+        let (_, e) = doc.root.find_deep(id).ok_or(EditError::NotFound(id))?;
+        let mut e = (**e).clone();
+        let mut out = None;
+        with_track(&mut e, prop, &mut |t| out = t.expression())?;
+        Ok(out)
+    }
+
+    /// Names of the properties with an expression (edit-API names).
+    pub fn expression_names(&self, id: Id) -> Vec<&'static str> {
+        Property::ALL
+            .iter()
+            .filter(|(p, _)| self.expression(id, *p).ok().flatten().is_some())
+            .map(|(_, n)| *n)
+            .collect()
+    }
+
+    /// Sets (or removes) the expression of an effect parameter.
+    pub fn set_effect_expression(
+        &mut self,
+        id: Id,
+        fx: Id,
+        name: &str,
+        source: Option<String>,
+    ) -> Result<()> {
+        self.editor.transact("Effect expression", None, |d, _| {
+            crate::effects::set_effect_expression(
+                ops::element_mut(d, id)?,
+                fx,
+                name,
+                source.clone(),
+            )
+            .map_err(EditError::Invalid)
+        })?;
+        Ok(())
+    }
+
     /// Lifespan fraction and half-frame tolerance for a timeline time on element `id`.
     fn local(&self, id: Id, at: Ms) -> Result<(f64, f64)> {
         let doc = self.document();
@@ -870,6 +924,8 @@ impl Session {
 trait KeyOps {
     fn add(&mut self, p: f64, tol: f64);
     fn remove(&mut self, p: f64, tol: f64);
+    fn expression(&self) -> Option<String>;
+    fn set_expression(&mut self, e: Option<String>);
 }
 
 impl<T: mz_model::Interpolate + mz_model::track::Modulate> KeyOps for Track<T> {
@@ -878,6 +934,12 @@ impl<T: mz_model::Interpolate + mz_model::track::Modulate> KeyOps for Track<T> {
     }
     fn remove(&mut self, p: f64, tol: f64) {
         self.remove_key(p, tol);
+    }
+    fn expression(&self) -> Option<String> {
+        self.expression.clone()
+    }
+    fn set_expression(&mut self, e: Option<String>) {
+        self.expression = e.filter(|e| !e.trim().is_empty());
     }
 }
 
@@ -1548,6 +1610,34 @@ mod tests {
         let sh = s.add_shape(ShapeKind::Ellipse, 0).unwrap();
         let timing: StylePatch = serde_json::from_str(r#"{"timing":{"hold":500}}"#).unwrap();
         assert!(s.set_style(sh, &timing, false).is_err());
+        std::fs::remove_dir_all(s.store.root()).unwrap();
+    }
+
+    #[test]
+    fn expressions_on_properties_and_effect_parameters() {
+        let mut s = session("expr");
+        let id = s.add_shape(ShapeKind::Ellipse, 0).unwrap();
+        s.set_expression(id, Property::Rotation, Some("time * 90".into()))
+            .unwrap();
+        assert_eq!(
+            s.expression(id, Property::Rotation).unwrap().as_deref(),
+            Some("time * 90")
+        );
+        assert_eq!(s.expression_names(id), ["rotation"]);
+        s.undo();
+        assert!(s.expression(id, Property::Rotation).unwrap().is_none());
+        s.redo();
+        s.set_expression(id, Property::Rotation, Some("  ".into()))
+            .unwrap();
+        assert!(s.expression_names(id).is_empty(), "blank removes");
+        let fx = s.add_effect(id, "blur.gaussian").unwrap();
+        s.set_effect_expression(id, fx, "radius", Some("wiggle(1, 5)".into()))
+            .unwrap();
+        let e = s.document().root.get(id).unwrap().clone();
+        assert_eq!(
+            crate::effects::effect_expression(&e, fx, "radius").as_deref(),
+            Some("wiggle(1, 5)")
+        );
         std::fs::remove_dir_all(s.store.root()).unwrap();
     }
 
