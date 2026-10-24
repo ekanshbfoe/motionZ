@@ -146,6 +146,87 @@ void main() {
     expect(find.text('EFFECTS'), findsNothing);
   });
 
+  testWidgets('property rows: slider, keyframe, expression and keypad', (
+    tester,
+  ) async {
+    var v = 1.0;
+    var keyframes = 0;
+    final previews = <double>[];
+    double? typed;
+    await tester.pumpWidget(
+      _host(
+        StatefulBuilder(
+          builder: (context, set) => Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              MzPropertyRow(
+                label: 'Scale',
+                value: v,
+                min: 0,
+                max: 4,
+                keyed: true,
+                onChanged: (x) => set(() => v = x),
+                onKeyframe: () => keyframes++,
+                onExpression: () {},
+                onValueTap: () async {
+                  typed = await showMzKeypad(
+                    context,
+                    label: 'Scale',
+                    initial: v,
+                    decimals: 2,
+                    max: 4,
+                    reset: 1,
+                    onPreview: previews.add,
+                  );
+                },
+                valueKey: const Key('scale-value'),
+              ),
+              MzPropertyRow(
+                label: 'Rotation',
+                value: -6,
+                min: -180,
+                max: 180,
+                unit: '°',
+                expression: 'wiggle(2, 8)',
+                onChanged: (_) {},
+                onExpression: () {},
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    expect(find.text('1.00'), findsOneWidget);
+    expect(find.text('ƒ wiggle(2, 8)'), findsOneWidget);
+    expect(find.text('-6°'), findsOneWidget);
+    await tester.tap(find.byTooltip('Remove keyframe'));
+    expect(keyframes, 1);
+
+    await tester.tap(find.byKey(const Key('scale-value')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('step-×2')));
+    await tester.pump();
+    expect(find.text('2.00'), findsWidgets);
+    await tester.tap(find.byKey(const Key('keypad-⌫')));
+    await tester.tap(find.byKey(const Key('keypad-5')));
+    await tester.pump();
+    expect(previews.last, 2.05);
+    await tester.tap(find.byKey(const Key('keypad-9')));
+    await tester.tap(find.byKey(const Key('step-×2')));
+    await tester.pump();
+    expect(find.byKey(const Key('keypad-value')), findsOneWidget);
+    expect(
+      find.text('4.00'),
+      findsOneWidget,
+      reason: '4.118 clamps to the maximum',
+    );
+    await tester.ensureVisible(find.byKey(const Key('keypad-✓')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('keypad-✓')));
+    await tester.pumpAndSettle();
+    expect(typed, 4);
+  });
+
   testWidgets('toggles, rows, swatches and icon buttons', (tester) async {
     var on = false;
     int? swatch;

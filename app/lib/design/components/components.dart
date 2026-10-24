@@ -3,5 +3,6 @@ library;
 
 export 'controls.dart';
 export 'pills.dart';
+export 'property.dart';
 export 'sheet.dart';
 export 'tiles.dart';
