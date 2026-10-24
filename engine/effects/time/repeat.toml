@@ -1,0 +1,62 @@
+id = "time.repeat"
+name = "Repeat"
+category = "Time"
+
+[[param]]
+name = "count"
+label = "Copies"
+type = "int"
+default = 3
+min = 1
+max = 20
+
+[[param]]
+name = "offset_x"
+label = "Step X"
+type = "float"
+default = 80
+min = -1000
+max = 1000
+
+[[param]]
+name = "offset_y"
+label = "Step Y"
+type = "float"
+default = 0
+min = -1000
+max = 1000
+
+[[param]]
+name = "scale"
+label = "Step scale"
+type = "float"
+default = 0.9
+min = 0.1
+max = 2
+
+[[param]]
+name = "rotation"
+label = "Step rotation"
+type = "float"
+default = 0
+min = -180
+max = 180
+
+[[param]]
+name = "fade"
+label = "Fade"
+type = "float"
+default = 0.3
+min = 0
+max = 1
+
+[[param]]
+name = "delay"
+label = "Delay (ms)"
+type = "float"
+default = 0
+min = 0
+max = 1000
+
+[[pass]]
+time = "repeat"

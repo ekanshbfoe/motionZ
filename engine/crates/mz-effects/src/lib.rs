@@ -106,6 +106,9 @@ pub enum TimeOp {
     Echo,
     /// Holds frames at `fps` frames per second.
     Posterize,
+    /// `count` extra copies, each stepped by (`offset_x`, `offset_y`) scene px, `scale`,
+    /// `rotation` degrees and `delay` ms from the one before, faded by `fade` per step.
+    Repeat,
 }
 
 impl TimeOp {
@@ -113,6 +116,9 @@ impl TimeOp {
         match self {
             TimeOp::Echo => &["count", "delay", "decay"],
             TimeOp::Posterize => &["fps"],
+            TimeOp::Repeat => &[
+                "count", "offset_x", "offset_y", "scale", "rotation", "fade", "delay",
+            ],
         }
     }
 }

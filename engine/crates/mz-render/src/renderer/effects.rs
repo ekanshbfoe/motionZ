@@ -71,12 +71,14 @@ impl Renderer {
                                 let start = sel.span.start as f64;
                                 // The element moves over time: place each copy with its
                                 // transform at that time.
-                                let place_at = |t: f64| {
+                                let world_at = |t: f64| {
                                     let w = crate::layout::world_matrices(req.scene, t);
-                                    let m = w.get(&sel.id).map_or(Affine2::IDENTITY, |w| w.matrix);
-                                    Affine2::translate(-(area.x0 as f32), -(area.y0 as f32))
-                                        .then_after(frame.viewport.then_after(m))
+                                    w.get(&sel.id).map_or(Affine2::IDENTITY, |w| w.matrix)
                                 };
+                                let to_layer =
+                                    Affine2::translate(-(area.x0 as f32), -(area.y0 as f32))
+                                        .then_after(frame.viewport);
+                                let place_at = |t: f64| to_layer.then_after(world_at(t));
                                 let at = |t: f64| RenderRequest {
                                     document: req.document,
                                     scene: req.scene,
@@ -126,6 +128,52 @@ impl Renderer {
                                                 )
                                             })?;
                                             let a = decay.powi(i as i32);
+                                            self.gpu.bind_target(Some(&out), (w, h));
+                                            self.gpu.draw_quad(mz_gpu::QuadDraw {
+                                                texture: &copy.texture,
+                                                transform: [w as f32, 0.0, 0.0, h as f32, 0.0, 0.0],
+                                                tint: [a; 4],
+                                                blend: BlendState::Over,
+                                            });
+                                            self.gpu.release_target(copy);
+                                        }
+                                        out
+                                    }
+                                    TimeOp::Repeat => {
+                                        let count = float("count").max(0.0) as usize;
+                                        let (ox, oy) = (float("offset_x"), float("offset_y"));
+                                        let (scale, rot) = (float("scale"), float("rotation"));
+                                        let (fade, delay) = (float("fade"), float("delay"));
+                                        let out = self.gpu.acquire_target(w, h, Format::Rgba8)?;
+                                        self.gpu.bind_target(Some(&out), (w, h));
+                                        self.gpu.clear([0.0; 4]);
+                                        // The last copy first, so the original lands on top.
+                                        for i in (0..=count).rev() {
+                                            let t = (req.time - i as f64 * delay as f64).max(start);
+                                            let m = world_at(t);
+                                            let (px, py, k) = (m.e, m.f, i as f32);
+                                            // Step around the element's own position.
+                                            let step = Affine2::translate(px + ox * k, py + oy * k)
+                                                .then_after(Affine2::rotate_deg(rot * k))
+                                                .then_after(Affine2::scale(
+                                                    scale.powi(i as i32),
+                                                    scale.powi(i as i32),
+                                                ))
+                                                .then_after(Affine2::translate(-px, -py));
+                                            let place = to_layer.then_after(step.then_after(m));
+                                            let copy = self.render_layer(w, h, |r, lm| {
+                                                r.draw_element(
+                                                    sel,
+                                                    &at(t),
+                                                    place,
+                                                    1.0,
+                                                    Pass::All,
+                                                    lm,
+                                                    images,
+                                                    stats,
+                                                )
+                                            })?;
+                                            let a = (1.0 - fade.clamp(0.0, 1.0)).powi(i as i32);
                                             self.gpu.bind_target(Some(&out), (w, h));
                                             self.gpu.draw_quad(mz_gpu::QuadDraw {
                                                 texture: &copy.texture,
