@@ -57,7 +57,12 @@ pub struct MediaFiles {
     pub fonts: Option<mz_render::FontStore>,
 }
 
-fn drain(codec: &Codec, kind: Kind, mux: &mut Mux, wait: Duration) -> Result<(), ExportError> {
+pub(super) fn drain(
+    codec: &Codec,
+    kind: Kind,
+    mux: &mut Mux,
+    wait: Duration,
+) -> Result<(), ExportError> {
     loop {
         match codec.dequeue_output(wait).map_err(err("dequeue output"))? {
             Output::TryAgain => return Ok(()),
@@ -91,11 +96,11 @@ fn drain(codec: &Codec, kind: Kind, mux: &mut Mux, wait: Duration) -> Result<(),
 }
 
 /// Mixes and feeds audio to the AAC encoder up to `until_us`, then end-of-stream when done.
-struct AudioFeed {
-    codec: Codec,
+pub(super) struct AudioFeed {
+    pub(super) codec: Codec,
     mixer: Mixer,
     sources: PcmFileProvider,
-    fed: i64,
+    pub(super) fed: i64,
     total: i64,
     start_frame: i64,
     eos_sent: bool,
@@ -108,7 +113,7 @@ impl AudioFeed {
         self.fed * 1_000_000 / RATE as i64
     }
 
-    fn feed(&mut self, doc: &Document, until_us: i64) -> Result<(), ExportError> {
+    pub(super) fn feed(&mut self, doc: &Document, until_us: i64) -> Result<(), ExportError> {
         while !self.eos_sent && self.input_us() <= until_us {
             let Some(idx) = self.codec.dequeue_input(Duration::from_millis(2)) else {
                 return Ok(());
@@ -171,7 +176,7 @@ fn audio_encoder(mime: &str, bitrate: u32) -> Result<Codec, ExportError> {
 }
 
 const AAC: &str = "audio/mp4a-latm";
-const OPUS: &str = "audio/opus";
+pub(super) const OPUS: &str = "audio/opus";
 
 /// One encoded audio frame: 1024 samples for AAC, 20 ms for Opus.
 fn audio_frame_us(mime: &str) -> i64 {
@@ -182,7 +187,7 @@ fn audio_frame_us(mime: &str) -> i64 {
     }
 }
 
-fn audio_feed(
+pub(super) fn audio_feed(
     settings: &ExportSettings,
     media: &MediaFiles,
     mime: &str,

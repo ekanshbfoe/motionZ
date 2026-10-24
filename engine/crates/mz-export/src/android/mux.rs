@@ -2,6 +2,7 @@
 //! Matroska/WebM writers otherwise. Every container starts once each expected track has its
 //! format; samples produced before that wait.
 
+use std::collections::BTreeMap;
 use std::fs::File;
 use std::io::{BufWriter, Write};
 use std::path::Path;
@@ -120,6 +121,20 @@ impl Fmt {
     }
 }
 
+struct Sample {
+    kind: Kind,
+    data: Vec<u8>,
+    pts: i64,
+    flags: u32,
+    alpha: Option<Vec<u8>>,
+}
+
+#[derive(Default)]
+struct Pairs {
+    color: BTreeMap<i64, (Vec<u8>, u32)>,
+    alpha: BTreeMap<i64, Vec<u8>>,
+}
+
 fn no_config() -> ExportError {
     ExportError("encoder gave no codec configuration".into())
 }
@@ -144,7 +159,9 @@ pub(crate) struct Mux {
     index: [Option<usize>; 2],
     needed: [bool; 2],
     started: bool,
-    pending: Vec<(Kind, Vec<u8>, i64, u32)>,
+    pending: Vec<Sample>,
+    /// Transparent video: colour and alpha frames waiting for their partner (by pts).
+    alpha: Option<Pairs>,
     pub(crate) eos: [bool; 2],
     /// Leading audio access units still to drop (AAC priming), and the shift for the rest.
     pub(crate) audio_skip: u32,
@@ -181,12 +198,19 @@ impl Mux {
             needed,
             started: false,
             pending: Vec::new(),
+            alpha: None,
             eos: [!needed[0], !needed[1]],
             audio_skip: 0,
             audio_shift_us: 0,
             frame_us,
             mimes: mimes.map(str::to_owned),
         })
+    }
+
+    /// Video frames get an alpha frame each ([`write_alpha`](Self::write_alpha)); Matroska only.
+    pub(crate) fn with_alpha(mut self) -> Self {
+        self.alpha = Some(Pairs::default());
+        self
     }
 
     pub(crate) fn add(&mut self, kind: Kind, f: &MediaFormat) -> Result<(), ExportError> {
@@ -225,6 +249,18 @@ impl Mux {
                 for (i, (k, _)) in present.iter().enumerate() {
                     self.index[*k] = Some(i);
                 }
+                let mkv_tracks = |alpha: bool| -> Result<Vec<Track>, ExportError> {
+                    let mut tracks: Vec<Track> = present
+                        .iter()
+                        .map(|(_, f)| f.mkv_track())
+                        .collect::<Result<_, _>>()?;
+                    for t in &mut tracks {
+                        if let TrackKind::Video { alpha: a, .. } = &mut t.kind {
+                            *a = alpha;
+                        }
+                    }
+                    Ok(tracks)
+                };
                 self.backend = match self.container {
                     Container::Mov => Backend::Mov(MovWriter::new(
                         file,
@@ -237,17 +273,14 @@ impl Mux {
                     c => Backend::Mkv(MkvWriter::new(
                         file,
                         c == Container::Webm,
-                        present
-                            .iter()
-                            .map(|(_, f)| f.mkv_track())
-                            .collect::<Result<_, _>>()?,
+                        mkv_tracks(self.alpha.is_some())?,
                     )?),
                 };
             }
         }
         self.started = true;
-        for (k, data, pts, flags) in std::mem::take(&mut self.pending) {
-            self.write(k, &data, pts, flags)?;
+        for p in std::mem::take(&mut self.pending) {
+            self.put(p)?;
         }
         Ok(())
     }
@@ -259,10 +292,63 @@ impl Mux {
         pts: i64,
         flags: u32,
     ) -> Result<(), ExportError> {
+        if let (Kind::Video, Some(p)) = (kind, &mut self.alpha) {
+            p.color.insert(pts, (data.to_vec(), flags));
+            return self.pair(false);
+        }
+        self.put(Sample {
+            kind,
+            data: data.to_vec(),
+            pts,
+            flags,
+            alpha: None,
+        })
+    }
+
+    /// The alpha frame for the video frame at `pts`.
+    pub(crate) fn write_alpha(&mut self, data: &[u8], pts: i64) -> Result<(), ExportError> {
+        if let Some(p) = &mut self.alpha {
+            p.alpha.insert(pts, data.to_vec());
+        }
+        self.pair(false)
+    }
+
+    /// Writes colour frames whose alpha has arrived; `flush` also writes the rest without one.
+    fn pair(&mut self, flush: bool) -> Result<(), ExportError> {
+        loop {
+            let Some(p) = &mut self.alpha else {
+                return Ok(());
+            };
+            let Some((&ct, _)) = p.color.first_key_value() else {
+                return Ok(());
+            };
+            let alpha = match p.alpha.first_key_value() {
+                Some((&at, _)) if at == ct => p.alpha.pop_first().map(|x| x.1),
+                // An alpha frame without a colour partner (should not happen): drop it.
+                Some((&at, _)) if at < ct => {
+                    p.alpha.pop_first();
+                    continue;
+                }
+                _ if flush => None,
+                _ => return Ok(()),
+            };
+            let (data, flags) = p.color.pop_first().unwrap().1;
+            self.put(Sample {
+                kind: Kind::Video,
+                data,
+                pts: ct,
+                flags,
+                alpha,
+            })?;
+        }
+    }
+
+    fn put(&mut self, s: Sample) -> Result<(), ExportError> {
         if !self.started {
-            self.pending.push((kind, data.to_vec(), pts, flags));
+            self.pending.push(s);
             return Ok(());
         }
+        let (kind, data, pts, flags) = (s.kind, &s.data[..], s.pts, s.flags);
         let k = kind as usize;
         let key = kind == Kind::Audio || flags & BUFFER_FLAG_KEY_FRAME != 0;
         let dur = self.frame_us[k];
@@ -279,12 +365,20 @@ impl Mux {
                 .write(tracks[k].unwrap(), data, pts, flags)
                 .map_err(err("write sample")),
             Backend::Mov(w) => Ok(w.write(self.index[k].unwrap(), pts, dur, key, sample)?),
-            Backend::Mkv(w) => Ok(w.write(self.index[k].unwrap(), pts, dur, key, sample, None)?),
+            Backend::Mkv(w) => Ok(w.write(
+                self.index[k].unwrap(),
+                pts,
+                dur,
+                key,
+                sample,
+                s.alpha.as_deref(),
+            )?),
             Backend::Waiting => Err(ExportError("container not started".into())),
         }
     }
 
-    pub(crate) fn finish(self) -> Result<(), ExportError> {
+    pub(crate) fn finish(mut self) -> Result<(), ExportError> {
+        self.pair(true)?;
         match self.backend {
             Backend::Media { mut muxer, .. } => muxer.stop().map_err(err("muxer stop")),
             Backend::Mov(w) => Ok(w.finish()?.flush()?),
