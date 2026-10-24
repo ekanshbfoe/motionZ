@@ -23,6 +23,10 @@ const COLOR_FORMAT_SURFACE: i32 = 0x7F00_0789;
 const AAC_LC: i32 = 2;
 /// AAC consumes 1024 frames per access unit; feed exactly that much per input buffer.
 const AUDIO_CHUNK: usize = 1024;
+/// Samples of encoder plus decoder delay ("priming") of Android's AAC-LC encoders, measured on
+/// devices: the decoded track starts this late. Export pre-rolls this much audio, drops the
+/// access units that hold it, and shifts the rest back, so decoded audio lines up with video.
+const AAC_PRIMING: i64 = 2048;
 /// Keep audio this far ahead of video so the muxer interleaves tightly.
 const AUDIO_LEAD_US: i64 = 200_000;
 
@@ -75,6 +79,9 @@ struct Mux {
     started: bool,
     pending: Vec<(Kind, Vec<u8>, i64, u32)>,
     eos: [bool; 2],
+    /// Leading audio access units still to drop (the priming), and the shift for the rest.
+    audio_skip: u32,
+    audio_shift_us: i64,
 }
 
 impl Mux {
@@ -117,7 +124,15 @@ fn drain(codec: &Codec, kind: Kind, mux: &mut Mux, wait: Duration) -> Result<(),
             }
             Output::Buffer(info) => {
                 if info.flags & BUFFER_FLAG_CODEC_CONFIG == 0 && info.size > 0 {
-                    mux.write(kind, codec.output_buffer(&info), info.pts_us, info.flags)?;
+                    if kind == Kind::Audio && mux.audio_skip > 0 {
+                        mux.audio_skip -= 1;
+                    } else {
+                        let pts = match kind {
+                            Kind::Audio => info.pts_us - mux.audio_shift_us,
+                            Kind::Video => info.pts_us,
+                        };
+                        mux.write(kind, codec.output_buffer(&info), pts, info.flags)?;
+                    }
                 }
                 codec.release_output(info.index, false);
                 if info.flags & BUFFER_FLAG_END_OF_STREAM != 0 {
@@ -142,19 +157,19 @@ struct AudioFeed {
 }
 
 impl AudioFeed {
+    /// Encoder input time of the next frame: the pre-roll starts at 0.
+    fn input_us(&self) -> i64 {
+        (self.fed + AAC_PRIMING) * 1_000_000 / RATE as i64
+    }
+
     fn feed(&mut self, doc: &Document, until_us: i64) -> Result<(), ExportError> {
-        while !self.eos_sent && self.fed * 1_000_000 / RATE as i64 <= until_us {
+        while !self.eos_sent && self.input_us() <= until_us {
             let Some(idx) = self.codec.dequeue_input(Duration::from_millis(2)) else {
                 return Ok(());
             };
             if self.fed >= self.total {
                 self.codec
-                    .queue_input(
-                        idx,
-                        0,
-                        self.fed * 1_000_000 / RATE as i64,
-                        BUFFER_FLAG_END_OF_STREAM,
-                    )
+                    .queue_input(idx, 0, self.input_us(), BUFFER_FLAG_END_OF_STREAM)
                     .map_err(err("audio eos"))?;
                 self.eos_sent = true;
                 return Ok(());
@@ -181,7 +196,7 @@ impl AudioFeed {
                 input[i * 2..i * 2 + 2].copy_from_slice(&v.to_le_bytes());
             }
             self.buf = buf;
-            let pts = self.fed * 1_000_000 / RATE as i64;
+            let pts = self.input_us();
             self.codec
                 .queue_input(idx, bytes, pts, 0)
                 .map_err(err("audio input"))?;
@@ -243,7 +258,7 @@ pub fn export_mp4(
             codec: audio_encoder(settings.audio_bitrate)?,
             mixer: Mixer::new(),
             sources,
-            fed: 0,
+            fed: -AAC_PRIMING,
             total: settings.audio_frames(RATE),
             start_frame: settings.start * RATE as i64 / 1000,
             eos_sent: false,
@@ -259,6 +274,8 @@ pub fn export_mp4(
         started: false,
         pending: Vec::new(),
         eos: [false, audio.is_none()],
+        audio_skip: (AAC_PRIMING / AUDIO_CHUNK as i64) as u32,
+        audio_shift_us: AAC_PRIMING * 1_000_000 / RATE as i64,
     };
 
     let ctx = EglContext::new(Target::Window {
