@@ -178,7 +178,7 @@ class MzChip extends StatelessWidget {
         // The chip is 40 tall; the tap area keeps the 48 dp minimum.
         child: SizedBox(
           height: mzMinTouch,
-          child: Center(child: _chip(context, p, fg)),
+          child: Center(widthFactor: 1, child: _chip(context, p, fg)),
         ),
       ),
     );
