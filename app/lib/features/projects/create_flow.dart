@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../../app/settings_scope.dart';
 import '../../data/settings/app_settings.dart';
-import '../home/create_project_sheet.dart';
+import '../create/build_sheet.dart';
 import '../shell/app_shell.dart';
 
-/// Asks for a new project's settings, creates it (in `groupId` when given; an element when
-/// `kind` says so), remembers its format and opens it in the editor.
+/// Opens the Build Sheet, creates the project or element it describes (in its group, making a
+/// new group first when asked), remembers the format and opens it in the editor.
 Future<void> createProjectFlow(
   BuildContext context, {
   String? groupId,
@@ -14,29 +14,31 @@ Future<void> createProjectFlow(
 }) async {
   final shell = ShellScope.of(context);
   final settings = SettingsScope.maybeOf(context);
-  final spec = await CreateProjectSheet.show(context);
-  if (spec == null || !context.mounted) return;
-  final backend = shell.library.backend;
-  final id = await backend.create(
-    title: spec.title,
-    width: spec.width,
-    height: spec.height,
-    fps: spec.fps,
-    durationMs: spec.durationMs,
-    backgroundRgba: spec.backgroundRgba,
+  final library = shell.library;
+  final r = await BuildSheet.show(
+    context,
+    initial: settings?.nextFormat ?? const ProjectFormat(),
     kind: kind,
+    groups: library.groups,
+    groupId: groupId,
+    elementCount: library.elements.length,
   );
-  if (groupId != null) await backend.assignGroup(id, groupId);
-  if (kind == 'project') {
-    await settings?.usedFormat(
-      ProjectFormat(
-        width: spec.width,
-        height: spec.height,
-        fps: spec.fps,
-        backgroundRgba: spec.backgroundRgba,
-      ),
-    );
-  }
-  await shell.library.refresh();
+  if (r == null || !context.mounted) return;
+  final backend = library.backend;
+  final id = await backend.create(
+    title: r.title,
+    width: r.width,
+    height: r.height,
+    fps: r.fps,
+    durationMs: r.durationMs,
+    backgroundRgba: r.backgroundRgba,
+    kind: r.kind,
+  );
+  final group = r.newGroup != null
+      ? (await backend.createGroup(r.newGroup!)).id
+      : r.groupId;
+  if (group != null) await backend.assignGroup(id, group);
+  if (r.kind == 'project') await settings?.usedFormat(r.format);
+  await library.refresh();
   await shell.openEditor(id);
 }

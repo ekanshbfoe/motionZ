@@ -282,5 +282,102 @@
     }
   },
   "newElement": "New element",
-  "templatesHint": "Start from a ready-made project and make it yours."
+  "templatesHint": "Start from a ready-made project and make it yours.",
+  "modeProject": "Project",
+  "modeElement": "Element",
+  "frame": "Frame",
+  "resolution": "Resolution",
+  "background": "Background",
+  "saveToGroup": "Save to group",
+  "createProjectButton": "Create project",
+  "createElementButton": "Create element",
+  "frameStory": "Story",
+  "frameVideo": "Video",
+  "frameFeed": "Feed",
+  "frameSquare": "Square",
+  "frameClassic": "Classic",
+  "frameCinema": "Cinema",
+  "frameCustom": "Custom",
+  "untitledOn": "Untitled · {date}",
+  "@untitledOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "elementN": "Element {n}",
+  "@elementN": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "elementWhere": "Saved to Projects → Elements and the editor’s Add → My elements. Starts at 5 s.",
+  "ratioLocked": "Ratio locked · {ratio}",
+  "@ratioLocked": {
+    "placeholders": {
+      "ratio": {
+        "type": "String"
+      }
+    }
+  },
+  "ratioFree": "Free ratio",
+  "evenMax": "Even numbers · max {max}",
+  "@evenMax": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "colorBlack": "Black",
+  "colorWhite": "White",
+  "colorGrey": "Grey",
+  "colorOrange": "Orange",
+  "colorTransparent": "Transparent",
+  "colorCustom": "Custom colour",
+  "customSize": "Custom · {width} × {height} px",
+  "@customSize": {
+    "placeholders": {
+      "width": {
+        "type": "int"
+      },
+      "height": {
+        "type": "int"
+      }
+    }
+  },
+  "pixels": "{width} × {height} px",
+  "@pixels": {
+    "placeholders": {
+      "width": {
+        "type": "int"
+      },
+      "height": {
+        "type": "int"
+      }
+    }
+  },
+  "lockRatio": "Lock the ratio",
+  "swapOrientation": "Swap portrait and landscape",
+  "toGroup": "→ {group}",
+  "@toGroup": {
+    "placeholders": {
+      "group": {
+        "type": "String"
+      }
+    }
+  },
+  "newGroupNamed": "→ {group} (new)",
+  "@newGroupNamed": {
+    "placeholders": {
+      "group": {
+        "type": "String"
+      }
+    }
+  },
+  "width": "Width",
+  "height": "Height"
 }

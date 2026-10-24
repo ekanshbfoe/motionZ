@@ -464,4 +464,126 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String get templatesHint =>
       'Start from a ready-made project and make it yours.';
+
+  @override
+  String get modeProject => 'Project';
+
+  @override
+  String get modeElement => 'Element';
+
+  @override
+  String get frame => 'Frame';
+
+  @override
+  String get resolution => 'Resolution';
+
+  @override
+  String get background => 'Background';
+
+  @override
+  String get saveToGroup => 'Save to group';
+
+  @override
+  String get createProjectButton => 'Create project';
+
+  @override
+  String get createElementButton => 'Create element';
+
+  @override
+  String get frameStory => 'Story';
+
+  @override
+  String get frameVideo => 'Video';
+
+  @override
+  String get frameFeed => 'Feed';
+
+  @override
+  String get frameSquare => 'Square';
+
+  @override
+  String get frameClassic => 'Classic';
+
+  @override
+  String get frameCinema => 'Cinema';
+
+  @override
+  String get frameCustom => 'Custom';
+
+  @override
+  String untitledOn(String date) {
+    return 'Untitled · $date';
+  }
+
+  @override
+  String elementN(int n) {
+    return 'Element $n';
+  }
+
+  @override
+  String get elementWhere =>
+      'Saved to Projects → Elements and the editor’s Add → My elements. Starts at 5 s.';
+
+  @override
+  String ratioLocked(String ratio) {
+    return 'Ratio locked · $ratio';
+  }
+
+  @override
+  String get ratioFree => 'Free ratio';
+
+  @override
+  String evenMax(int max) {
+    return 'Even numbers · max $max';
+  }
+
+  @override
+  String get colorBlack => 'Black';
+
+  @override
+  String get colorWhite => 'White';
+
+  @override
+  String get colorGrey => 'Grey';
+
+  @override
+  String get colorOrange => 'Orange';
+
+  @override
+  String get colorTransparent => 'Transparent';
+
+  @override
+  String get colorCustom => 'Custom colour';
+
+  @override
+  String customSize(int width, int height) {
+    return 'Custom · $width × $height px';
+  }
+
+  @override
+  String pixels(int width, int height) {
+    return '$width × $height px';
+  }
+
+  @override
+  String get lockRatio => 'Lock the ratio';
+
+  @override
+  String get swapOrientation => 'Swap portrait and landscape';
+
+  @override
+  String toGroup(String group) {
+    return '→ $group';
+  }
+
+  @override
+  String newGroupNamed(String group) {
+    return '→ $group (new)';
+  }
+
+  @override
+  String get width => 'Width';
+
+  @override
+  String get height => 'Height';
 }

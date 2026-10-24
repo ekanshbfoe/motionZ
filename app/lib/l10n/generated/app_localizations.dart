@@ -935,6 +935,216 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Start from a ready-made project and make it yours.'**
   String get templatesHint;
+
+  /// No description provided for @modeProject.
+  ///
+  /// In en, this message translates to:
+  /// **'Project'**
+  String get modeProject;
+
+  /// No description provided for @modeElement.
+  ///
+  /// In en, this message translates to:
+  /// **'Element'**
+  String get modeElement;
+
+  /// No description provided for @frame.
+  ///
+  /// In en, this message translates to:
+  /// **'Frame'**
+  String get frame;
+
+  /// No description provided for @resolution.
+  ///
+  /// In en, this message translates to:
+  /// **'Resolution'**
+  String get resolution;
+
+  /// No description provided for @background.
+  ///
+  /// In en, this message translates to:
+  /// **'Background'**
+  String get background;
+
+  /// No description provided for @saveToGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Save to group'**
+  String get saveToGroup;
+
+  /// No description provided for @createProjectButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Create project'**
+  String get createProjectButton;
+
+  /// No description provided for @createElementButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Create element'**
+  String get createElementButton;
+
+  /// No description provided for @frameStory.
+  ///
+  /// In en, this message translates to:
+  /// **'Story'**
+  String get frameStory;
+
+  /// No description provided for @frameVideo.
+  ///
+  /// In en, this message translates to:
+  /// **'Video'**
+  String get frameVideo;
+
+  /// No description provided for @frameFeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Feed'**
+  String get frameFeed;
+
+  /// No description provided for @frameSquare.
+  ///
+  /// In en, this message translates to:
+  /// **'Square'**
+  String get frameSquare;
+
+  /// No description provided for @frameClassic.
+  ///
+  /// In en, this message translates to:
+  /// **'Classic'**
+  String get frameClassic;
+
+  /// No description provided for @frameCinema.
+  ///
+  /// In en, this message translates to:
+  /// **'Cinema'**
+  String get frameCinema;
+
+  /// No description provided for @frameCustom.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom'**
+  String get frameCustom;
+
+  /// No description provided for @untitledOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Untitled · {date}'**
+  String untitledOn(String date);
+
+  /// No description provided for @elementN.
+  ///
+  /// In en, this message translates to:
+  /// **'Element {n}'**
+  String elementN(int n);
+
+  /// No description provided for @elementWhere.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved to Projects → Elements and the editor’s Add → My elements. Starts at 5 s.'**
+  String get elementWhere;
+
+  /// No description provided for @ratioLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Ratio locked · {ratio}'**
+  String ratioLocked(String ratio);
+
+  /// No description provided for @ratioFree.
+  ///
+  /// In en, this message translates to:
+  /// **'Free ratio'**
+  String get ratioFree;
+
+  /// No description provided for @evenMax.
+  ///
+  /// In en, this message translates to:
+  /// **'Even numbers · max {max}'**
+  String evenMax(int max);
+
+  /// No description provided for @colorBlack.
+  ///
+  /// In en, this message translates to:
+  /// **'Black'**
+  String get colorBlack;
+
+  /// No description provided for @colorWhite.
+  ///
+  /// In en, this message translates to:
+  /// **'White'**
+  String get colorWhite;
+
+  /// No description provided for @colorGrey.
+  ///
+  /// In en, this message translates to:
+  /// **'Grey'**
+  String get colorGrey;
+
+  /// No description provided for @colorOrange.
+  ///
+  /// In en, this message translates to:
+  /// **'Orange'**
+  String get colorOrange;
+
+  /// No description provided for @colorTransparent.
+  ///
+  /// In en, this message translates to:
+  /// **'Transparent'**
+  String get colorTransparent;
+
+  /// No description provided for @colorCustom.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom colour'**
+  String get colorCustom;
+
+  /// No description provided for @customSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom · {width} × {height} px'**
+  String customSize(int width, int height);
+
+  /// No description provided for @pixels.
+  ///
+  /// In en, this message translates to:
+  /// **'{width} × {height} px'**
+  String pixels(int width, int height);
+
+  /// No description provided for @lockRatio.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock the ratio'**
+  String get lockRatio;
+
+  /// No description provided for @swapOrientation.
+  ///
+  /// In en, this message translates to:
+  /// **'Swap portrait and landscape'**
+  String get swapOrientation;
+
+  /// No description provided for @toGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'→ {group}'**
+  String toGroup(String group);
+
+  /// No description provided for @newGroupNamed.
+  ///
+  /// In en, this message translates to:
+  /// **'→ {group} (new)'**
+  String newGroupNamed(String group);
+
+  /// No description provided for @width.
+  ///
+  /// In en, this message translates to:
+  /// **'Width'**
+  String get width;
+
+  /// No description provided for @height.
+  ///
+  /// In en, this message translates to:
+  /// **'Height'**
+  String get height;
 }
 
 class _AppLocalizationsDelegate

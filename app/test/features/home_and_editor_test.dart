@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:motionz/design/theme.dart';
 import 'package:motionz/features/editor/editor_page.dart';
-import 'package:motionz/features/home/create_project_sheet.dart';
+import 'package:motionz/features/create/build_sheet.dart';
 import 'package:motionz/features/home/home_tab.dart';
 import 'package:motionz/features/shell/app_shell.dart';
 
@@ -28,7 +28,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('aspect-16:9')));
     await tester.pump();
-    expect(find.text('1920 × 1080 · 30 fps · 10s'), findsOneWidget);
+    expect(
+      find.text('1920 × 1080 · 30 fps · black · no group'),
+      findsOneWidget,
+    );
     await tester.enterText(find.byKey(const Key('newProjectTitle')), 'Trailer');
     await tester.tap(find.byKey(const Key('createProject')));
     await tester.pumpAndSettle();
