@@ -173,18 +173,38 @@ impl Renderer {
 
         let world = world_matrices(scene, req.time);
         let t_ms = req.time.floor() as i64;
-        for el in &scene.elements {
-            if !el.is_active_at(t_ms) || !el.content.is_visual() {
+        for (i, el) in scene.elements.iter().enumerate() {
+            if !el.is_active_at(t_ms) {
                 continue;
             }
             let w = world[&el.id];
+            let frame = Frame {
+                k,
+                viewport,
+                world: &world,
+                clip_base: None,
+            };
+            if matches!(el.content, Content::Adjustment) {
+                self.draw_adjustment(el, req, w.opacity, &frame, &main, images, &mut stats)?;
+                continue;
+            }
+            if !el.content.is_visual() {
+                continue;
+            }
+            // A clipping mask shows only where its base (the nearest unclipped element below)
+            // is; with the base off screen there is nothing to show.
+            let clip_base = if el.clip_to_below {
+                let base = scene.elements[..i].iter().rev().find(|b| !b.clip_to_below);
+                match base {
+                    Some(b) if b.is_active_at(t_ms) => Some(b.id),
+                    _ => continue,
+                }
+            } else {
+                None
+            };
             let m = viewport.then_after(w.matrix);
             if needs_layer(el) {
-                let frame = Frame {
-                    k,
-                    viewport,
-                    world: &world,
-                };
+                let frame = Frame { clip_base, ..frame };
                 self.draw_layered(el, req, m, w.opacity, &frame, &main, images, &mut stats)?;
             } else {
                 self.draw_element(el, req, m, w.opacity, Pass::All, images, &mut stats)?;
@@ -516,6 +536,28 @@ impl Renderer {
             self.gpu.release_target(stroke);
             self.gpu.release_target(mask);
         }
+        let layer = match frame.clip_base {
+            Some(base) => {
+                let area = LayerArea {
+                    x0,
+                    y0,
+                    w: lw,
+                    h: lh,
+                };
+                if let Some(b) = self.render_alone(base, req, frame, area, images, stats)? {
+                    self.gpu.bind_target(Some(&layer), (lw, lh));
+                    self.gpu.draw_quad(mz_gpu::QuadDraw {
+                        texture: &b.texture,
+                        transform: [lw as f32, 0.0, 0.0, lh as f32, 0.0, 0.0],
+                        tint: [1.0; 4],
+                        blend: BlendState::DestinationIn,
+                    });
+                    self.gpu.release_target(b);
+                }
+                layer
+            }
+            None => layer,
+        };
         let layer = if fx.is_empty() {
             layer
         } else {
@@ -600,6 +642,75 @@ impl Renderer {
             self.gpu.release_seed_maps(seeds);
         }
         self.gpu.release_target(layer);
+        Ok(())
+    }
+
+    /// Runs an adjustment layer's effects on everything composited below it.
+    #[allow(clippy::too_many_arguments)]
+    fn draw_adjustment(
+        &mut self,
+        el: &Element,
+        req: &RenderRequest<'_>,
+        opacity: f32,
+        frame: &Frame<'_>,
+        main: &MainTarget<'_>,
+        images: &mut dyn ImageProvider,
+        stats: &mut FrameStats,
+    ) -> Result<(), RenderError> {
+        let ctx = el.ctx_at(req.time);
+        let fx: Vec<ActiveEffect<'_>> = el
+            .effects
+            .iter()
+            .filter(|e| e.enabled)
+            .filter_map(|e| {
+                let def = mz_effects::registry().get(&e.effect)?;
+                Some(ActiveEffect {
+                    def,
+                    values: def.values(e, ctx, frame.k),
+                })
+            })
+            .collect();
+        if fx.is_empty() || opacity <= 0.0 {
+            return Ok(());
+        }
+        let area = LayerArea {
+            x0: 0,
+            y0: 0,
+            w: main.size.0,
+            h: main.size.1,
+        };
+        let surface = match (main.multisampled, self.msaa.as_ref(), main.target) {
+            (true, Some(m), _) => mz_gpu::fx::Surface::Msaa(m),
+            (_, _, Some(t)) => mz_gpu::fx::Surface::Target(t),
+            _ => mz_gpu::fx::Surface::Window,
+        };
+        let below = self
+            .gpu
+            .copy_region(surface, main.size, (0, 0, area.w, area.h))?;
+        let out = self.apply_effects(
+            below,
+            &fx,
+            ctx.seconds as f32,
+            frame,
+            req,
+            area,
+            images,
+            stats,
+        )?;
+        self.bind_main(main);
+        // Normal at full opacity replaces what was below (effects may make it transparent).
+        if el.blend == BlendMode::Normal && opacity >= 1.0 {
+            self.gpu.draw_quad(mz_gpu::QuadDraw {
+                texture: &out.texture,
+                transform: [area.w as f32, 0.0, 0.0, area.h as f32, 0.0, 0.0],
+                tint: [1.0; 4],
+                blend: BlendState::Replace,
+            });
+        } else {
+            self.composite(el.blend, &out.texture, area, opacity, main)?;
+        }
+        self.gpu.release_target(out);
+        stats.layers_drawn += 1;
         Ok(())
     }
 
@@ -1124,6 +1235,8 @@ struct Frame<'a> {
     k: f32,
     viewport: Affine2,
     world: &'a HashMap<Id, crate::layout::WorldTransform>,
+    /// For a clipping mask: the element whose alpha it is clipped to.
+    clip_base: Option<Id>,
 }
 
 /// An effect instance resolved for this frame.
@@ -1186,6 +1299,7 @@ fn needs_layer(el: &Element) -> bool {
     let erases = matches!(&el.content, Content::Drawing(dr)
         if dr.strokes.iter().any(|s| s.tool == BrushTool::Eraser));
     erases
+        || el.clip_to_below
         || el.blend != BlendMode::Normal
         || el.effects.iter().any(|e| e.enabled)
         || d.shadow.is_some()

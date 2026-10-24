@@ -1285,3 +1285,98 @@ fn mask_and_intersect_clear_outside_the_layer() {
         }
     }
 }
+
+#[test]
+fn clipping_masks_and_adjustment_layers() {
+    use mz_model::content::{TextAlign, TextContent, TextStyle};
+    use mz_model::effect::{EffectInstance, Param};
+    let ctx = EglContext::new(Target::Headless).unwrap();
+    let gpu = unsafe { Gpu::new(|n| ctx.get_proc_address(n)) }.unwrap();
+    let mut r = Renderer::new(gpu);
+    let mut doc = Document::new("clip", 320, 180, FrameRate::FPS_30, 2000, 0, "test");
+    doc.root.background = Color::rgba(0.15, 0.15, 0.2, 1.0);
+    // Base circle on the left; stripes clipped to it; a second clipped layer stacks on the base.
+    let base = shape(
+        "base",
+        Geometry::Ellipse {
+            size: Track::fixed(Vec2::new(110.0, 110.0)),
+        },
+        (90.0, 90.0),
+        Color::rgba(0.2, 0.5, 1.0, 1.0),
+    );
+    let mut stripes = shape(
+        "stripes",
+        Geometry::Rect {
+            size: Track::fixed(Vec2::new(200.0, 30.0)),
+            radius: Track::fixed(0.0),
+        },
+        (90.0, 70.0),
+        Color::rgba(1.0, 0.85, 0.2, 1.0),
+    );
+    stripes.clip_to_below = true;
+    let mut dot = shape(
+        "dot",
+        Geometry::Ellipse {
+            size: Track::fixed(Vec2::new(60.0, 60.0)),
+        },
+        (140.0, 130.0),
+        Color::rgba(1.0, 0.3, 0.4, 1.0),
+    );
+    dot.clip_to_below = true;
+    // Right side: a square, then an adjustment layer inverting everything below it, then text
+    // above the adjustment that stays untouched.
+    let square = shape(
+        "square",
+        Geometry::Rect {
+            size: Track::fixed(Vec2::new(90.0, 90.0)),
+            radius: Track::fixed(10.0),
+        },
+        (240.0, 90.0),
+        Color::rgba(0.2, 0.8, 0.4, 1.0),
+    );
+    let mut adjust = Element::new("invert", Lifespan::new(0, 2000), Content::Adjustment);
+    adjust.effects =
+        vec![EffectInstance::new("color.invert").with("amount", Param::Float(Track::fixed(1.0)))];
+    let mut label = Element::new(
+        "label",
+        Lifespan::new(0, 2000),
+        Content::Text(TextContent {
+            text: "above".into(),
+            style: TextStyle {
+                size: Track::fixed(20.0),
+                align: TextAlign::Center,
+                ..Default::default()
+            },
+            fill: Fill::solid(Color::WHITE),
+        }),
+    );
+    label.transform.position = Track::fixed(Vec3::new(240.0, 160.0, 0.0));
+    doc.root.elements = vec![
+        Arc::new(base),
+        Arc::new(stripes),
+        Arc::new(dot),
+        Arc::new(square),
+        Arc::new(adjust),
+        Arc::new(label),
+    ];
+    let img = render_doc(&mut r, &doc, (320, 180));
+    // Everything below the adjustment is inverted: the yellow stripe reads blue inside the
+    // circle it is clipped to.
+    let inside = img.get(90, 70);
+    let outside = img.get(180, 70); // the stripe would reach here without the clip
+    assert!(inside[2] > 150 && inside[0] < 100, "{inside:?}");
+    // Outside the circle: the inverted background (light), not an inverted stripe (blue).
+    assert!(outside[0] > 180 && outside[1] > 180, "{outside:?}");
+    // The text above the adjustment stays white.
+    assert!(img
+        .pixels
+        .chunks_exact(4)
+        .any(|p| p == [255, 255, 255, 255]));
+    assert_golden(
+        Path::new(env!("CARGO_MANIFEST_DIR")),
+        "host",
+        "clip_and_adjust",
+        &img,
+        Tolerance::EXACT_ISH,
+    );
+}
