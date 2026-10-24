@@ -8,13 +8,19 @@ import 'package:path_provider/path_provider.dart';
 /// the integration_test report data.
 class Report {
   static Object? _jsonable(Object? v) => switch (v) {
-        BigInt b => b.toInt(),
-        List<Object?> l => l.map(_jsonable).toList(),
-        Map<Object?, Object?> m => {for (final e in m.entries) '${e.key}': _jsonable(e.value)},
-        _ => v,
-      };
+    BigInt b => b.toInt(),
+    List<Object?> l => l.map(_jsonable).toList(),
+    Map<Object?, Object?> m => {
+      for (final e in m.entries) '${e.key}': _jsonable(e.value),
+    },
+    _ => v,
+  };
 
-  static Future<void> write(IntegrationTestWidgetsFlutterBinding binding, String name, Map<String, Object?> data) async {
+  static Future<void> write(
+    IntegrationTestWidgetsFlutterBinding binding,
+    String name,
+    Map<String, Object?> data,
+  ) async {
     final payload = {
       'test': name,
       'at': DateTime.now().toUtc().toIso8601String(),
@@ -25,6 +31,7 @@ class Report {
     if (base == null) return;
     final dir = Directory('${base.path}/ftl');
     await dir.create(recursive: true);
-    await File('${dir.path}/$name.json').writeAsString(const JsonEncoder.withIndent('  ').convert(payload));
+    await File('${dir.path}/$name.json')
+        .writeAsString(const JsonEncoder.withIndent('  ').convert(payload));
   }
 }

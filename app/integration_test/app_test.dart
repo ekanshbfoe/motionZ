@@ -18,7 +18,9 @@ import 'support/report.dart';
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('app boots, engine answers, preview renders the animated demo', (tester) async {
+  testWidgets('app boots, engine answers, preview renders the animated demo', (
+    tester,
+  ) async {
     final started = DateTime.now();
     await app.start(home: const PreviewDemoPage());
     await tester.pump(const Duration(milliseconds: 500));
@@ -32,7 +34,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
     final s = preview.previewStats();
-    final centre = await preview.previewProbe(x: s.width ~/ 2, y: s.height ~/ 2);
+    final centre = await preview.previewProbe(
+      x: s.width ~/ 2,
+      y: s.height ~/ 2,
+    );
     final corner = await preview.previewProbe(x: 2, y: 2);
 
     final fill = await perf.perfRunGpuBenchmark();
@@ -48,7 +53,12 @@ void main() {
       'hwVideoDecoders': p.hwVideoDecoders,
       'hwVideoEncoders': p.hwVideoEncoders,
       'gpuFillMpixS': fill,
-      'scores': {'gpu': p.scoreGpu, 'decode': p.scoreDecode, 'cpu': p.scoreCpu, 'memory': p.scoreMemory},
+      'scores': {
+        'gpu': p.scoreGpu,
+        'decode': p.scoreDecode,
+        'cpu': p.scoreCpu,
+        'memory': p.scoreMemory,
+      },
       'knobs': {
         'previewScale': p.previewScale,
         'minPreviewScale': p.minPreviewScale,
@@ -63,7 +73,11 @@ void main() {
       'thermal': p.thermal,
       'memoryPressure': p.memoryPressure,
     });
-    expect(p.hasProfile, isTrue, reason: 'Kotlin DeviceProbe should have sent a profile');
+    expect(
+      p.hasProfile,
+      isTrue,
+      reason: 'Kotlin DeviceProbe should have sent a profile',
+    );
     expect(p.sdk, greaterThanOrEqualTo(26));
 
     await Report.write(binding, 'preview', {
@@ -86,84 +100,179 @@ void main() {
 
     expect(s.lastError, isNull);
     expect(s.attached, isTrue);
-    expect(s.framesRendered, greaterThan(60), reason: 'at least ~20 fps over 3 s');
+    expect(
+      s.framesRendered,
+      greaterThan(60),
+      reason: 'at least ~20 fps over 3 s',
+    );
     expect(centre, isNotNull);
     expect(centre![3], 255, reason: 'scene is opaque');
     expect(corner, isNotNull);
   });
 
-  testWidgets('exports the demo to MP4 with exact frames, decodes it back, re-exports a video project', (tester) async {
-    final dir = await getTemporaryDirectory();
-    final demo = '${dir.path}/demo.mp4';
-    final copy = '${dir.path}/copy.mp4';
-    final proxy = '${dir.path}/proxy.mp4';
-    final timesMs = [0.0, 1000.0, 2000.0, 2966.0];
-    final report = <String, Object?>{};
-    try {
-      final e1 = await media.exportDemoMp4(outPath: demo, width: 1280, height: 720, fps: 30, durationMs: 3000);
-      report['demoExport'] = {'frames': e1.frames, 'encoder': e1.encoder, 'ms': e1.elapsedMs, 'bytes': e1.bytes, 'bitrate': e1.bitrate};
-      final p1 = await media.checkExportPts(path: demo, fps: 30, durationMs: 3000);
-      report['demoPts'] = {'frames': p1.frames, 'expected': p1.expectedFrames, 'maxErrorUs': p1.maxErrorUs, 'monotonic': p1.monotonic, 'ok': p1.ok};
-      final psnr = await media.compareDemoExport(path: demo, width: 640, height: 360, timesMs: timesMs);
-      report['decodePsnrDb'] = {for (var i = 0; i < timesMs.length; i++) '${timesMs[i].toInt()}ms': psnr[i].isFinite ? double.parse(psnr[i].toStringAsFixed(2)) : 'inf'};
-      final e2 = await media.exportVideoCopy(srcPath: demo, outPath: copy, durationMs: 3000);
-      report['copyExport'] = {'frames': e2.frames, 'encoder': e2.encoder, 'ms': e2.elapsedMs, 'bytes': e2.bytes, 'mediaErrors': e2.mediaErrors};
-      final p2 = await media.checkExportPts(path: copy, fps: 30, durationMs: 3000);
-      report['copyPts'] = {'frames': p2.frames, 'expected': p2.expectedFrames, 'maxErrorUs': p2.maxErrorUs, 'monotonic': p2.monotonic, 'ok': p2.ok};
-      final e3 = await media.makeProxy(srcPath: demo, dstPath: proxy, shortSide: 360);
-      final pv = await media.probeVideo(path: proxy);
-      final p3 = await media.checkExportPts(path: proxy, fps: 30, durationMs: 3000);
-      report['proxy'] = {'frames': e3.frames, 'ms': e3.elapsedMs, 'bytes': e3.bytes, 'size': '${pv.width}x${pv.height}', 'ptsOk': p3.ok};
+  testWidgets(
+    'exports the demo to MP4 with exact frames, decodes it back, re-exports a video project',
+    (tester) async {
+      final dir = await getTemporaryDirectory();
+      final demo = '${dir.path}/demo.mp4';
+      final copy = '${dir.path}/copy.mp4';
+      final proxy = '${dir.path}/proxy.mp4';
+      final timesMs = [0.0, 1000.0, 2000.0, 2966.0];
+      final report = <String, Object?>{};
+      try {
+        final e1 = await media.exportDemoMp4(
+          outPath: demo,
+          width: 1280,
+          height: 720,
+          fps: 30,
+          durationMs: 3000,
+        );
+        report['demoExport'] = {
+          'frames': e1.frames,
+          'encoder': e1.encoder,
+          'ms': e1.elapsedMs,
+          'bytes': e1.bytes,
+          'bitrate': e1.bitrate,
+        };
+        final p1 = await media.checkExportPts(
+          path: demo,
+          fps: 30,
+          durationMs: 3000,
+        );
+        report['demoPts'] = {
+          'frames': p1.frames,
+          'expected': p1.expectedFrames,
+          'maxErrorUs': p1.maxErrorUs,
+          'monotonic': p1.monotonic,
+          'ok': p1.ok,
+        };
+        final psnr = await media.compareDemoExport(
+          path: demo,
+          width: 640,
+          height: 360,
+          timesMs: timesMs,
+        );
+        report['decodePsnrDb'] = {
+          for (var i = 0; i < timesMs.length; i++)
+            '${timesMs[i].toInt()}ms': psnr[i].isFinite
+                ? double.parse(psnr[i].toStringAsFixed(2))
+                : 'inf',
+        };
+        final e2 = await media.exportVideoCopy(
+          srcPath: demo,
+          outPath: copy,
+          durationMs: 3000,
+        );
+        report['copyExport'] = {
+          'frames': e2.frames,
+          'encoder': e2.encoder,
+          'ms': e2.elapsedMs,
+          'bytes': e2.bytes,
+          'mediaErrors': e2.mediaErrors,
+        };
+        final p2 = await media.checkExportPts(
+          path: copy,
+          fps: 30,
+          durationMs: 3000,
+        );
+        report['copyPts'] = {
+          'frames': p2.frames,
+          'expected': p2.expectedFrames,
+          'maxErrorUs': p2.maxErrorUs,
+          'monotonic': p2.monotonic,
+          'ok': p2.ok,
+        };
+        final e3 = await media.makeProxy(
+          srcPath: demo,
+          dstPath: proxy,
+          shortSide: 360,
+        );
+        final pv = await media.probeVideo(path: proxy);
+        final p3 = await media.checkExportPts(
+          path: proxy,
+          fps: 30,
+          durationMs: 3000,
+        );
+        report['proxy'] = {
+          'frames': e3.frames,
+          'ms': e3.elapsedMs,
+          'bytes': e3.bytes,
+          'size': '${pv.width}x${pv.height}',
+          'ptsOk': p3.ok,
+        };
 
-      expect(e1.frames, 90);
-      expect(p1.ok, isTrue);
-      for (final p in psnr) {
-        expect(p, greaterThan(30), reason: 'decoded frames should match direct renders (lossy H.264)');
+        expect(e1.frames, 90);
+        expect(p1.ok, isTrue);
+        for (final p in psnr) {
+          expect(
+            p,
+            greaterThan(30),
+            reason: 'decoded frames should match direct renders (lossy H.264)',
+          );
+        }
+        expect(e2.frames, 90);
+        expect(e2.mediaErrors, isEmpty);
+        expect(p2.ok, isTrue);
+        expect([pv.width, pv.height], [640, 360]);
+        expect(p3.ok, isTrue);
+      } catch (e) {
+        report['error'] = e.toString();
+        rethrow;
+      } finally {
+        await Report.write(binding, 'export', report);
+        for (final f in [demo, copy, proxy]) {
+          final file = File(f);
+          if (file.existsSync()) file.deleteSync();
+        }
       }
-      expect(e2.frames, 90);
-      expect(e2.mediaErrors, isEmpty);
-      expect(p2.ok, isTrue);
-      expect([pv.width, pv.height], [640, 360]);
-      expect(p3.ok, isTrue);
-    } catch (e) {
-      report['error'] = e.toString();
-      rethrow;
-    } finally {
-      await Report.write(binding, 'export', report);
-      for (final f in [demo, copy, proxy]) {
-        final file = File(f);
-        if (file.existsSync()) file.deleteSync();
+    },
+  );
+
+  testWidgets(
+    'exported audio stays in sync with video (flash + beep every second)',
+    (tester) async {
+      final dir = await getTemporaryDirectory();
+      final path = '${dir.path}/avsync.mp4';
+      final report = <String, Object?>{};
+      try {
+        final e = await media.exportAvSync(outPath: path, fps: 30, seconds: 5);
+        report['export'] = {
+          'frames': e.frames,
+          'audioFrames': e.audioFrames,
+          'ms': e.elapsedMs,
+          'bytes': e.bytes,
+        };
+        final a = await media.analyzeAvSync(path: path, fps: 30, seconds: 5);
+        report['flashesMs'] = a.flashesMs;
+        report['onsetsMs'] = a.onsetsMs
+            .map((v) => double.parse(v.toStringAsFixed(2)))
+            .toList();
+        report['offsetsMs'] = a.offsetsMs
+            .map((v) => double.parse(v.toStringAsFixed(2)))
+            .toList();
+        report['maxAbsOffsetMs'] = a.maxAbsOffsetMs;
+        expect(e.audioFrames, greaterThanOrEqualTo(5 * 48000));
+        expect(a.flashesMs.length, 4);
+        expect(a.onsetsMs.length, greaterThanOrEqualTo(4));
+        expect(
+          a.maxAbsOffsetMs,
+          lessThanOrEqualTo(1000 / 30 / 2),
+          reason: 'export A/V sync within half a frame',
+        );
+      } catch (err) {
+        report['error'] = err.toString();
+        rethrow;
+      } finally {
+        await Report.write(binding, 'avsync', report);
+        final f = File(path);
+        if (f.existsSync()) f.deleteSync();
       }
-    }
-  });
+    },
+  );
 
-  testWidgets('exported audio stays in sync with video (flash + beep every second)', (tester) async {
-    final dir = await getTemporaryDirectory();
-    final path = '${dir.path}/avsync.mp4';
-    final report = <String, Object?>{};
-    try {
-      final e = await media.exportAvSync(outPath: path, fps: 30, seconds: 5);
-      report['export'] = {'frames': e.frames, 'audioFrames': e.audioFrames, 'ms': e.elapsedMs, 'bytes': e.bytes};
-      final a = await media.analyzeAvSync(path: path, fps: 30, seconds: 5);
-      report['flashesMs'] = a.flashesMs;
-      report['onsetsMs'] = a.onsetsMs.map((v) => double.parse(v.toStringAsFixed(2))).toList();
-      report['offsetsMs'] = a.offsetsMs.map((v) => double.parse(v.toStringAsFixed(2))).toList();
-      report['maxAbsOffsetMs'] = a.maxAbsOffsetMs;
-      expect(e.audioFrames, greaterThanOrEqualTo(5 * 48000));
-      expect(a.flashesMs.length, 4);
-      expect(a.onsetsMs.length, greaterThanOrEqualTo(4));
-      expect(a.maxAbsOffsetMs, lessThanOrEqualTo(1000 / 30 / 2), reason: 'export A/V sync within half a frame');
-    } catch (err) {
-      report['error'] = err.toString();
-      rethrow;
-    } finally {
-      await Report.write(binding, 'avsync', report);
-      final f = File(path);
-      if (f.existsSync()) f.deleteSync();
-    }
-  });
-
-  testWidgets('preview plays audio clocked by the audio device', (tester) async {
+  testWidgets('preview plays audio clocked by the audio device', (
+    tester,
+  ) async {
     final dir = await getTemporaryDirectory();
     await app.start(home: const PreviewDemoPage());
     await tester.pump(const Duration(milliseconds: 500));
@@ -184,65 +293,105 @@ void main() {
     });
     expect(s.attached, isTrue);
     expect(s.audioActive, isTrue, reason: s.lastError ?? 'audio did not start');
-    expect(s.avOffsetMsP95, lessThan(50), reason: 'video follows the audio clock');
+    expect(
+      s.avOffsetMsP95,
+      lessThan(50),
+      reason: 'video follows the audio clock',
+    );
   });
 
-  testWidgets('end to end: create a project in the UI, add and animate a shape, preview it, export it', (tester) async {
-    final report = <String, Object?>{};
-    Future<void> settle([int ms = 800]) async {
-      for (var i = 0; i < ms ~/ 100; i++) {
-        await tester.pump(const Duration(milliseconds: 100));
+  testWidgets(
+    'end to end: create a project in the UI, add and animate a shape, preview it, export it',
+    (tester) async {
+      final report = <String, Object?>{};
+      Future<void> settle([int ms = 800]) async {
+        for (var i = 0; i < ms ~/ 100; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
       }
-    }
 
-    try {
-      await app.start();
-      await settle();
-      await tester.tap(find.byKey(const Key('newProject')));
-      await settle();
-      await tester.tap(find.byKey(const Key('aspect-16:9')));
-      await settle(300);
-      await tester.tap(find.byKey(const Key('createProject')));
-      await settle(2000);
-      expect(find.byKey(const Key('enginePreview')), findsOneWidget);
+      try {
+        await app.start();
+        await settle();
+        await tester.tap(find.byKey(const Key('newProject')));
+        await settle();
+        await tester.tap(find.byKey(const Key('aspect-16:9')));
+        await settle(300);
+        await tester.tap(find.byKey(const Key('createProject')));
+        await settle(2000);
+        expect(find.byKey(const Key('enginePreview')), findsOneWidget);
 
-      await tester.tap(find.byKey(const Key('tool-add')));
-      await settle();
-      await tester.tap(find.byKey(const Key('add-rectangle')));
-      await settle(1500);
-      final view = projects.projectView();
-      report['elements'] = view.elements.length;
-      expect(view.elements.single.kind, 'shape');
-      final id = view.elements.single.id;
+        await tester.tap(find.byKey(const Key('tool-add')));
+        await settle();
+        await tester.tap(find.byKey(const Key('add-rectangle')));
+        await settle(1500);
+        final view = projects.projectView();
+        report['elements'] = view.elements.length;
+        expect(view.elements.single.kind, 'shape');
+        final id = view.elements.single.id;
 
-      // Keyframe the position: centre at 0 ms, moved right at 2 s.
-      await projects.editSetProperty(elementId: id, name: 'position', values: [view.width / 2, view.height / 2], atMs: 0, animate: true, gesture: false);
-      await projects.editSetProperty(elementId: id, name: 'position', values: [view.width * 0.8, view.height / 2], atMs: 2000, animate: true, gesture: false);
-      final v2 = projects.projectView();
-      report['keyframesMs'] = v2.elements.single.keyframesMs.map((b) => b.toInt()).toList();
-      expect(v2.elements.single.keyframesMs.length, 2);
+        // Keyframe the position: centre at 0 ms, moved right at 2 s.
+        await projects.editSetProperty(
+          elementId: id,
+          name: 'position',
+          values: [view.width / 2, view.height / 2],
+          atMs: 0,
+          animate: true,
+          gesture: false,
+        );
+        await projects.editSetProperty(
+          elementId: id,
+          name: 'position',
+          values: [view.width * 0.8, view.height / 2],
+          atMs: 2000,
+          animate: true,
+          gesture: false,
+        );
+        final v2 = projects.projectView();
+        report['keyframesMs'] = v2.elements.single.keyframesMs
+            .map((b) => b.toInt())
+            .toList();
+        expect(v2.elements.single.keyframesMs.length, 2);
 
-      preview.previewSeek(ms: 0);
-      await settle(1000);
-      final s = preview.previewStats();
-      final centre = await preview.previewProbe(x: s.width ~/ 2, y: s.height ~/ 2);
-      report['previewCentre'] = centre;
-      expect(centre, isNotNull);
-      // The default shape fill is #6B5CE8-ish; the black background would read near 0.
-      expect(centre![2], greaterThan(150), reason: 'the shape is drawn at the canvas centre');
+        preview.previewSeek(ms: 0);
+        await settle(1000);
+        final s = preview.previewStats();
+        final centre = await preview.previewProbe(
+          x: s.width ~/ 2,
+          y: s.height ~/ 2,
+        );
+        report['previewCentre'] = centre;
+        expect(centre, isNotNull);
+        // The default shape fill is #6B5CE8-ish; the black background would read near 0.
+        expect(
+          centre![2],
+          greaterThan(150),
+          reason: 'the shape is drawn at the canvas centre',
+        );
 
-      final dir = await getTemporaryDirectory();
-      final out = '${dir.path}/e2e.mp4';
-      final e = await projects.projectExportMp4(outPath: out);
-      final pts = await media.checkExportPts(path: out, fps: 30, durationMs: view.durationMs);
-      report['export'] = {'frames': e.frames, 'ms': e.elapsedMs, 'bytes': e.bytes, 'ptsOk': pts.ok, 'maxPtsErrorUs': pts.maxErrorUs};
-      expect(pts.ok, isTrue);
-      File(out).deleteSync();
-    } catch (err) {
-      report['error'] = err.toString();
-      rethrow;
-    } finally {
-      await Report.write(binding, 'e2e', report);
-    }
-  });
+        final dir = await getTemporaryDirectory();
+        final out = '${dir.path}/e2e.mp4';
+        final e = await projects.projectExportMp4(outPath: out);
+        final pts = await media.checkExportPts(
+          path: out,
+          fps: 30,
+          durationMs: view.durationMs,
+        );
+        report['export'] = {
+          'frames': e.frames,
+          'ms': e.elapsedMs,
+          'bytes': e.bytes,
+          'ptsOk': pts.ok,
+          'maxPtsErrorUs': pts.maxErrorUs,
+        };
+        expect(pts.ok, isTrue);
+        File(out).deleteSync();
+      } catch (err) {
+        report['error'] = err.toString();
+        rethrow;
+      } finally {
+        await Report.write(binding, 'e2e', report);
+      }
+    },
+  );
 }
