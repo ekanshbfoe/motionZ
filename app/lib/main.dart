@@ -26,6 +26,7 @@ import 'features/projects/library.dart';
 import 'features/projects/projects_tab.dart';
 import 'features/settings/settings_page.dart';
 import 'features/shell/app_shell.dart';
+import 'features/templates/templates_tab.dart';
 import 'l10n/l10n.dart';
 import 'src/rust/api/perf.dart' as perf;
 import 'src/rust/api/project.dart' as projects;
@@ -171,8 +172,7 @@ class MotionZApp extends StatelessWidget {
               ShellTab.home: (_) =>
                   HomeTab(incoming: MethodChannelIncomingFiles()),
               ShellTab.projects: (_) => const ProjectsTab(),
-              ShellTab.templates: (c) =>
-                  ComingSoonTab(title: c.l10n.navTemplates),
+              ShellTab.templates: (_) => const TemplatesTab(),
               ShellTab.settings: (c) => s == null
                   ? ComingSoonTab(title: c.l10n.settings)
                   : _settingsPage(c),

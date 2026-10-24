@@ -929,6 +929,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'New element'**
   String get newElement;
+
+  /// No description provided for @templatesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Start from a ready-made project and make it yours.'**
+  String get templatesHint;
 }
 
 class _AppLocalizationsDelegate

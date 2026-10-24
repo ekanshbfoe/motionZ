@@ -281,5 +281,6 @@
       }
     }
   },
-  "newElement": "New element"
+  "newElement": "New element",
+  "templatesHint": "Start from a ready-made project and make it yours."
 }

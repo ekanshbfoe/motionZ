@@ -461,4 +461,8 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get newElement => 'New element';
+
+  @override
+  String get templatesHint =>
+      'Start from a ready-made project and make it yours.';
 }
