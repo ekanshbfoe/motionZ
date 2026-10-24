@@ -353,6 +353,7 @@ pub fn project_open(project_id: String, undo_budget_mb: u32) -> Result<ProjectVi
             }
         });
         push_preview(&s, &st.cache_dir);
+        rebuild_missing_audio(&s, &st.cache_dir);
         let v = view(&s);
         st.session = Some(s);
         Ok(v)
@@ -522,6 +523,54 @@ fn decode_audio(s: &Session, cache: &Path, media: Id) -> Result<()> {
 fn decode_audio(_s: &Session, _cache: &Path, _media: Id) -> Result<()> {
     Ok(())
 }
+
+/// Decoded audio lives in the cache, which Android (or the user, in Settings) may clear: when a
+/// project opens, missing decodes are redone in the background and handed to the preview as
+/// they finish.
+#[cfg(target_os = "android")]
+fn rebuild_missing_audio(s: &Session, cache: &Path) {
+    let missing: Vec<(Id, PathBuf, PathBuf)> = s
+        .document()
+        .media
+        .iter()
+        .filter(|(_, m)| m.has_audio)
+        .filter_map(|(id, m)| {
+            let dst = pcm_cache(cache, &m.sha256);
+            let src = s.media_path(*id)?;
+            (!dst.exists() && src.exists()).then_some((*id, src, dst))
+        })
+        .collect();
+    if missing.is_empty() {
+        return;
+    }
+    let _ = std::thread::Builder::new()
+        .name("mz-pcm-rebuild".into())
+        .spawn(move || {
+            for (id, src, dst) in missing {
+                let Some(dir) = dst.parent() else { continue };
+                let tmp = dst.with_extension("part");
+                if std::fs::create_dir_all(dir).is_err()
+                    || mz_media::android::decode_audio_to_pcm(&src, &tmp).is_err()
+                    || std::fs::rename(&tmp, &dst).is_err()
+                {
+                    let _ = std::fs::remove_file(&tmp);
+                    continue;
+                }
+                preview_state::with(|p| {
+                    if p.document
+                        .as_ref()
+                        .is_some_and(|d| d.media.contains_key(&id))
+                    {
+                        p.audio_sources.insert(id, dst.clone());
+                        preview_state::sync_player(p);
+                    }
+                });
+            }
+        });
+}
+
+#[cfg(not(target_os = "android"))]
+fn rebuild_missing_audio(_s: &Session, _cache: &Path) {}
 
 pub fn edit_add_shape(kind: String, at_ms: i64) -> Result<ProjectView> {
     let k = match kind.as_str() {
