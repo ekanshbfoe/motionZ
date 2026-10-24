@@ -26,6 +26,9 @@ class FakeElement {
 
   /// Style in document JSON, as the engine reports it.
   final style = <String, Object?>{};
+
+  /// Expressions by property name.
+  final expressions = <String, String>{};
   int strokes = 0;
 }
 
@@ -380,6 +383,7 @@ class FakeBackend implements EditorBackend {
       fov: e.kind == 'camera' ? 60 : null,
       timeRemap: (e.style['timing'] as Map?)?['remap'] == null ? null : 0,
       keyedHere: e.keyframes.contains(atMs) ? ['position'] : [],
+      expressions: [for (final MapEntry(:key) in e.expressions.entries) key],
       animated: e.keyframes.isEmpty ? [] : ['position'],
     );
   }
@@ -754,6 +758,46 @@ class FakeBackend implements EditorBackend {
   void exportCancel() {
     calls.add('exportCancel');
     if (_exportState == 'running') _exportState = 'cancelled';
+  }
+
+  @override
+  Future<ProjectView> setExpression(
+    String id,
+    String prop,
+    String source,
+  ) async {
+    calls.add('setExpression $prop $source');
+    final e = p.elements.firstWhere((e) => e.id == id);
+    source.trim().isEmpty
+        ? e.expressions.remove(prop)
+        : e.expressions[prop] = source;
+    return _view();
+  }
+
+  @override
+  String? expression(String id, String prop) =>
+      p.elements.firstWhere((e) => e.id == id).expressions[prop];
+
+  @override
+  Future<ProjectView> setEffectExpression(
+    String id,
+    String fx,
+    String name,
+    String source,
+  ) async {
+    calls.add('setEffectExpression $name $source');
+    return _view();
+  }
+
+  @override
+  (List<double>?, String?) checkExpression(String source, List<double> value) {
+    if (source.contains('(') && !source.contains(')')) {
+      return (null, 'unexpected end of input');
+    }
+    if (source.trim() == 'value * 2') {
+      return ([for (final v in value) v * 2], null);
+    }
+    return (value, null);
   }
 
   @override

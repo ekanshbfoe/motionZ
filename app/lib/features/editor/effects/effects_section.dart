@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../../data/projects/editor_backend.dart';
 import '../../../design/tokens.dart';
 import '../editor_controller.dart';
+import '../expressions/expression_sheet.dart';
 
 typedef Json = Map<String, Object?>;
 
@@ -263,9 +264,20 @@ class _ParamEditor extends StatelessWidget {
         'v': value,
       }, gesture: gesture);
 
+  /// The parameter's value as numbers, for checking an expression.
+  List<double> get _sample => switch (v) {
+    final num n => [n.toDouble()],
+    final List<Object?> l => [for (final x in l) (x as num? ?? 0).toDouble()],
+    final Map<String, Object?> m => [
+      for (final x in m.values) (x as num? ?? 0).toDouble(),
+    ],
+    _ => [0],
+  };
+
   Widget _labelled(Widget child, {bool keyframeable = false}) {
     final keyed = p['keyedHere'] == true;
     final animated = p['animated'] == true;
+    final expression = p['expression'] as String?;
     return Row(
       children: [
         SizedBox(
@@ -273,6 +285,35 @@ class _ParamEditor extends StatelessWidget {
           child: Text(label, style: const TextStyle(fontSize: 12)),
         ),
         Expanded(child: child),
+        if (keyframeable)
+          Builder(
+            builder: (context) => IconButton(
+              key: Key('fxExpr-$fxId-$name'),
+              tooltip: expression == null
+                  ? 'Add expression'
+                  : 'Edit expression',
+              visualDensity: VisualDensity.compact,
+              icon: Icon(
+                Icons.functions,
+                size: 18,
+                color: expression == null
+                    ? MzColors.textMuted
+                    : MzColors.accent,
+              ),
+              onPressed: () async {
+                final src = await ExpressionSheet.show(
+                  context,
+                  label: label,
+                  initial: expression,
+                  sample: _sample,
+                  check: c.backend.checkExpression,
+                );
+                if (src != null) {
+                  await c.setEffectExpression(id, fxId, name, src);
+                }
+              },
+            ),
+          ),
         if (keyframeable)
           IconButton(
             key: Key('fxKey-$fxId-$name'),

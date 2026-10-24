@@ -7,6 +7,7 @@ import '../../src/rust/api/effects.dart' as rust_fx;
 import '../../src/rust/api/export.dart' as rust_export;
 import '../../src/rust/api/fonts.dart' as rust_fonts;
 import '../../src/rust/api/project.dart' as rust;
+import '../../src/rust/api/script.dart' as rust_script;
 import '../../src/rust/api/style.dart' as rust_style;
 
 export '../../src/rust/api/fonts.dart' show FontFamily;
@@ -160,6 +161,19 @@ abstract interface class EditorBackend {
 
   /// Same project and options → same key (names the file, for reuse and resuming).
   String exportKey(Map<String, Object?> options);
+
+  /// Expressions: computed values for a property or an effect parameter (empty removes).
+  Future<rust.ProjectView> setExpression(String id, String prop, String source);
+  String? expression(String id, String prop);
+  Future<rust.ProjectView> setEffectExpression(
+    String id,
+    String fx,
+    String name,
+    String source,
+  );
+
+  /// Runs an expression once on `value`: the result, or the error message.
+  (List<double>?, String?) checkExpression(String source, List<double> value);
 }
 
 /// The engine-backed implementation.
@@ -486,4 +500,46 @@ class EngineBackend implements EditorBackend {
   @override
   String exportKey(Map<String, Object?> options) =>
       rust_export.exportKey(optionsJson: jsonEncode(options));
+
+  @override
+  Future<rust.ProjectView> setExpression(
+    String id,
+    String prop,
+    String source,
+  ) => rust_script.editSetExpression(
+    elementId: id,
+    propertyName: prop,
+    sourceCode: source,
+  );
+
+  @override
+  String? expression(String id, String prop) =>
+      rust_script.projectExpression(elementId: id, propertyName: prop);
+
+  @override
+  Future<rust.ProjectView> setEffectExpression(
+    String id,
+    String fx,
+    String name,
+    String source,
+  ) => rust_script.editSetEffectExpression(
+    elementId: id,
+    effectInstance: fx,
+    name: name,
+    sourceCode: source,
+  );
+
+  @override
+  (List<double>?, String?) checkExpression(String source, List<double> value) {
+    try {
+      return (
+        rust_script
+            .scriptCheck(sourceCode: source, value: Float64List.fromList(value))
+            .toList(),
+        null,
+      );
+    } catch (e) {
+      return (null, e is String ? e : '$e');
+    }
+  }
 }

@@ -289,6 +289,25 @@ class EditorController extends ChangeNotifier {
 
   Future<void> addAdjustment() => _run(() => backend.addAdjustment(playheadMs));
 
+  /// A property's expression (`null` when it has none).
+  String? expressionOf(String id, String prop) {
+    try {
+      return backend.expression(id, prop);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> setExpression(String id, String prop, String source) =>
+      _run(() => backend.setExpression(id, prop, source));
+
+  Future<void> setEffectExpression(
+    String id,
+    String fx,
+    String name,
+    String source,
+  ) => _run(() => backend.setEffectExpression(id, fx, name, source));
+
   /// Adds `id` to the selection, or takes it out.
   void toggleSelected(String id) {
     final ids = selected.map((e) => e.id).toList();

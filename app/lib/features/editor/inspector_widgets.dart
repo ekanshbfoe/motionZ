@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../data/projects/editor_backend.dart';
 import '../../design/tokens.dart';
 import 'editor_controller.dart';
+import 'expressions/expression_sheet.dart';
 
 /// A keyframeable property slider: label, slider, value and keyframe toggle.
 class PropSlider extends StatelessWidget {
@@ -31,10 +32,22 @@ class PropSlider extends StatelessWidget {
   final List<double> Function(double) pack;
   final bool showKey;
 
+  Future<void> _editExpression(BuildContext context) async {
+    final src = await ExpressionSheet.show(
+      context,
+      label: label,
+      initial: c.expressionOf(id, prop),
+      sample: pack(value),
+      check: c.backend.checkExpression,
+    );
+    if (src != null) await c.setExpression(id, prop, src);
+  }
+
   @override
   Widget build(BuildContext context) {
     final keyed = props.keyedHere.contains(prop);
     final animated = props.animated.contains(prop);
+    final scripted = props.expressions.contains(prop);
     return Row(
       children: [
         SizedBox(
@@ -47,7 +60,10 @@ class PropSlider extends StatelessWidget {
             value: value.clamp(min, max).toDouble(),
             min: min,
             max: max,
-            onChanged: (x) => c.setProperty(id, prop, pack(x)),
+            // A scripted property is computed each frame; its slider would have no effect.
+            onChanged: scripted
+                ? null
+                : (x) => c.setProperty(id, prop, pack(x)),
             onChangeEnd: (_) => c.endGesture(),
           ),
         ),
@@ -61,6 +77,18 @@ class PropSlider extends StatelessWidget {
         ),
         if (showKey)
           IconButton(
+            key: Key('expr-$prop'),
+            tooltip: scripted ? 'Edit expression' : 'Add expression',
+            visualDensity: VisualDensity.compact,
+            icon: Icon(
+              Icons.functions,
+              size: 18,
+              color: scripted ? MzColors.accent : MzColors.textMuted,
+            ),
+            onPressed: () => _editExpression(context),
+          ),
+        if (showKey)
+          IconButton(
             key: Key('key-$prop'),
             tooltip: keyed ? 'Remove keyframe' : 'Add keyframe',
             icon: Icon(
@@ -71,7 +99,7 @@ class PropSlider extends StatelessWidget {
             onPressed: () => c.toggleKeyframe(id, prop, keyed),
           )
         else
-          const SizedBox(width: 48),
+          const SizedBox(width: 96),
       ],
     );
   }
