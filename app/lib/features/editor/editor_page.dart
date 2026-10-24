@@ -17,6 +17,8 @@ import 'pen/pen_overlay.dart';
 import '../preview/engine_preview.dart';
 import 'editor_chrome.dart';
 import 'canvas/selection_overlay.dart';
+import 'pickers/elements_sheet.dart';
+import 'pickers/media_sheet.dart';
 import 'pickers/shape_sheet.dart';
 import 'dock.dart';
 import 'editor_controller.dart';
@@ -241,7 +243,11 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
   }
 
   Future<void> _addMedia() async {
-    final files = await FilePicker.pickFiles(type: FileType.media);
+    final source = await MediaSheet.show(context);
+    if (source == null) return;
+    final files = await FilePicker.pickFiles(
+      type: source == 'photos' ? FileType.media : FileType.any,
+    );
     if (files.isEmpty) return;
     final f = files.first;
     var path = f.path;
@@ -277,34 +283,10 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
   }
 
   Future<void> _addElement() async {
-    final all = await widget.backend.list();
-    final elements = [
-      for (final p in all)
-        if (p.kind == 'element' && p.id != widget.projectId) p,
-    ];
-    if (!mounted) return;
-    final pick = await showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      builder: (ctx) => SafeArea(
-        child: elements.isEmpty
-            ? Padding(
-                padding: const EdgeInsets.all(MzSpace.xl),
-                child: Text(ctx.l10n.noElementsToInsert),
-              )
-            : ListView(
-                shrinkWrap: true,
-                children: [
-                  for (final e in elements)
-                    ListTile(
-                      key: Key('element-${e.id}'),
-                      leading: const Icon(Icons.widgets_outlined),
-                      title: Text(e.title),
-                      onTap: () => Navigator.pop(ctx, e.id),
-                    ),
-                ],
-              ),
-      ),
+    final pick = await ElementsSheet.show(
+      context,
+      backend: widget.backend,
+      except: widget.projectId,
     );
     if (pick != null) await c.insertElement(pick);
   }

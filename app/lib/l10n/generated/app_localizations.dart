@@ -1433,6 +1433,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Alignment'**
   String get alignment;
+
+  /// No description provided for @photosVideos.
+  ///
+  /// In en, this message translates to:
+  /// **'Photos & videos'**
+  String get photosVideos;
+
+  /// No description provided for @photosVideosHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Your gallery, no extra permission'**
+  String get photosVideosHint;
+
+  /// No description provided for @filesSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Files'**
+  String get filesSource;
+
+  /// No description provided for @filesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'ProRes, GIF, PNG sequences and other apps’ folders'**
+  String get filesHint;
+
+  /// No description provided for @mediaNote.
+  ///
+  /// In en, this message translates to:
+  /// **'New media lands on its own track at the playhead.'**
+  String get mediaNote;
+
+  /// No description provided for @myElements.
+  ///
+  /// In en, this message translates to:
+  /// **'My elements'**
+  String get myElements;
+
+  /// No description provided for @newElementHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Make one from New project → Element.'**
+  String get newElementHint;
 }
 
 class _AppLocalizationsDelegate

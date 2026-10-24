@@ -735,4 +735,25 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get alignment => 'Alignment';
+
+  @override
+  String get photosVideos => 'Photos & videos';
+
+  @override
+  String get photosVideosHint => 'Your gallery, no extra permission';
+
+  @override
+  String get filesSource => 'Files';
+
+  @override
+  String get filesHint => 'ProRes, GIF, PNG sequences and other apps’ folders';
+
+  @override
+  String get mediaNote => 'New media lands on its own track at the playhead.';
+
+  @override
+  String get myElements => 'My elements';
+
+  @override
+  String get newElementHint => 'Make one from New project → Element.';
 }

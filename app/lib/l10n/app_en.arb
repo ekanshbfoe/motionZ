@@ -434,5 +434,12 @@
   "defaultFont": "Default",
   "textSize": "Size",
   "textColour": "Text colour",
-  "alignment": "Alignment"
+  "alignment": "Alignment",
+  "photosVideos": "Photos & videos",
+  "photosVideosHint": "Your gallery, no extra permission",
+  "filesSource": "Files",
+  "filesHint": "ProRes, GIF, PNG sequences and other apps’ folders",
+  "mediaNote": "New media lands on its own track at the playhead.",
+  "myElements": "My elements",
+  "newElementHint": "Make one from New project → Element."
 }
