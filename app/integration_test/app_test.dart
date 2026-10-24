@@ -15,6 +15,7 @@ import 'package:motionz/src/rust/api/media.dart' as media;
 import 'package:motionz/src/rust/api/perf.dart' as perf;
 import 'package:motionz/src/rust/api/preview.dart' as preview;
 import 'package:motionz/src/rust/api/project.dart' as projects;
+import 'package:motionz/src/rust/api/script.dart' as script;
 import 'package:motionz/src/rust/api/style.dart' as style;
 
 import 'package:path_provider/path_provider.dart';
@@ -1011,6 +1012,32 @@ void main() {
       rethrow;
     } finally {
       await Report.write(binding, 'packages', report);
+    }
+  });
+
+  testWidgets('scripting engines benchmark (ADR-0019)', (tester) async {
+    final report = <String, Object?>{};
+    try {
+      await app.start();
+      await tester.pump(const Duration(milliseconds: 300));
+      final results = jsonDecode(await script.scriptBenchmark()) as List;
+      report['results'] = results;
+      expect(results, isNotEmpty);
+      final q = results.first as Map;
+      expect(q['engine'], 'quickjs');
+      expect((q['frameUsMean'] as num) > 0, isTrue);
+      if (results.length > 1) {
+        expect(
+          (results[1] as Map)['checksum'],
+          q['checksum'],
+          reason: 'engines agree',
+        );
+      }
+    } catch (err) {
+      report['error'] = err.toString();
+      rethrow;
+    } finally {
+      await Report.write(binding, 'script-bench', report);
     }
   });
 
