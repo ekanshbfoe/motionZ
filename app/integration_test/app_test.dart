@@ -22,6 +22,16 @@ import 'package:path_provider/path_provider.dart';
 
 import 'support/report.dart';
 
+/// A fresh install opens on the intro; tap through it to the app.
+Future<void> skipIntro(WidgetTester tester) async {
+  final skip = find.byKey(const Key('introSkip'));
+  if (skip.evaluate().isEmpty) return;
+  await tester.tap(skip);
+  for (var i = 0; i < 10; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}
+
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -322,6 +332,7 @@ void main() {
       try {
         await app.start();
         await settle();
+        await skipIntro(tester);
         await tester.tap(find.byKey(const Key('newProject')));
         await settle();
         await tester.tap(find.byKey(const Key('aspect-16:9')));
@@ -330,7 +341,7 @@ void main() {
         await settle(2000);
         expect(find.byKey(const Key('enginePreview')), findsOneWidget);
 
-        await tester.tap(find.byKey(const Key('tool-add')));
+        await tester.tap(find.byKey(const Key('add-shape')));
         await settle();
         await tester.tap(find.byKey(const Key('add-rectangle')));
         await settle(1500);
@@ -441,6 +452,7 @@ void main() {
     try {
       await app.start();
       await settle();
+      await skipIntro(tester);
       await tester.tap(find.byKey(const Key('newProject')));
       await settle();
       await tester.tap(find.byKey(const Key('aspect-16:9')));
@@ -614,6 +626,7 @@ void main() {
       try {
         await app.start();
         await settle();
+        await skipIntro(tester);
         await tester.tap(find.byKey(const Key('newProject')));
         await settle();
         await tester.tap(find.byKey(const Key('aspect-16:9')));
@@ -782,6 +795,7 @@ void main() {
       try {
         await app.start();
         await settle();
+        await skipIntro(tester);
         await tester.tap(find.byKey(const Key('newProject')));
         await settle();
         await tester.tap(find.byKey(const Key('aspect-16:9')));
