@@ -270,7 +270,7 @@ class EditDock extends StatelessWidget {
               crossAxisCount: 3,
               mainAxisSpacing: 8,
               crossAxisSpacing: 8,
-              childAspectRatio: 1.9,
+              childAspectRatio: 2.1,
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
               children: [
                 for (final (id, icon, label) in pages)

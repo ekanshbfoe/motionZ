@@ -423,7 +423,7 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
     }
     if (c.selected.isNotEmpty) {
       return SizedBox(
-        height: 236,
+        height: 292,
         child: EditDock(
           c: c,
           onOpenPage: (id) => setState(() => _page = id),
