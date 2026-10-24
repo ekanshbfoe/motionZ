@@ -6,7 +6,9 @@
 
 pub mod geometry;
 pub mod shapes;
+pub mod strokeops;
 pub mod tess;
 
 pub use geometry::geometry_path;
+pub use lyon::path::Path;
 pub use tess::{fill, stroke, Mesh, StrokeStyle};
