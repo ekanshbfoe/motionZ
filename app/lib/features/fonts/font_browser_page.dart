@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../data/fonts/font_catalog.dart';
 import '../../data/fonts/font_manager.dart';
 import '../../data/projects/editor_backend.dart';
+import '../../design/components/components.dart';
 import '../../design/tokens.dart';
 import '../editor/style/style_json.dart' as sj;
 
@@ -16,7 +17,11 @@ class FontBrowserPage extends StatefulWidget {
     required this.backend,
     this.catalog,
     this.current,
+    this.scroll,
   });
+
+  /// Set when shown in a sheet, so dragging the list resizes it.
+  final ScrollController? scroll;
 
   final FontManager manager;
   final EditorBackend backend;
@@ -96,108 +101,122 @@ class _FontBrowserPageState extends State<FontBrowserPage> {
           in _catalog?.search(_query, category: _category) ?? <CatalogFont>[])
         if (!localNames.contains(f.family.toLowerCase())) f,
     ];
+    final p = MzPalette.of(context);
+    final categories = [null, ...?_catalog?.categories];
+    Widget row(
+      Key key,
+      String name,
+      String sub,
+      Widget? trailing,
+      VoidCallback? onTap,
+    ) => ListTile(
+      key: key,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+      title: Text(
+        name,
+        style: MzType.body(size: 16, color: p.text, weight: FontWeight.w700),
+      ),
+      subtitle: Text(sub, style: MzType.body(size: 12, color: p.textMuted)),
+      trailing: trailing,
+      onTap: onTap,
+    );
     return Scaffold(
-      appBar: AppBar(
-        title: TextField(
-          key: const Key('fontSearch'),
-          autofocus: false,
-          decoration: const InputDecoration(
-            hintText: 'Search fonts',
-            border: InputBorder.none,
-          ),
-          onChanged: (v) => setState(() => _query = v),
-        ),
+      backgroundColor: Colors.transparent,
+      body: MzSheet(
+        title: 'Fonts',
         actions: [
-          IconButton(
+          MzIconButton(
             key: const Key('importFont'),
+            icon: Icons.upload_file,
             tooltip: 'Import a font file',
-            icon: const Icon(Icons.file_open_outlined),
+            size: 40,
             onPressed: _importFile,
           ),
+          const SizedBox(width: 4),
         ],
-      ),
-      body: Column(
-        children: [
-          SizedBox(
-            height: 48,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: MzSpace.m),
-              children: [
-                for (final c in [null, ...?_catalog?.categories])
-                  Padding(
-                    padding: const EdgeInsets.only(right: MzSpace.s),
-                    child: ChoiceChip(
-                      key: Key('category-${c ?? 'all'}'),
-                      label: Text(c ?? 'All'),
-                      selected: _category == c,
-                      onSelected: (_) => setState(() => _category = c),
-                    ),
+        search: MzSearchField(
+          key: const Key('fontSearch'),
+          hint: 'Search fonts',
+          onChanged: (v) => setState(() => _query = v),
+        ),
+        tabs: SizedBox(
+          height: mzMinTouch,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            children: [
+              for (final c in categories)
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: MzChip(
+                    key: Key('category-${c ?? 'all'}'),
+                    label: c ?? 'All',
+                    selected: _category == c,
+                    onTap: () => setState(() => _category = c),
                   ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: CustomScrollView(
-              key: const Key('fontList'),
-              slivers: [
-                if (local.isNotEmpty && _category == null) ...[
-                  const _SectionTitle('On this device'),
-                  SliverList.builder(
-                    itemCount: local.length,
-                    itemBuilder: (_, i) {
-                      final f = local[i];
-                      return ListTile(
-                        key: Key('font-${f.name}'),
-                        title: Text(f.name),
-                        subtitle: Text(_sourceLabel(f.source)),
-                        trailing: f.name == widget.current
-                            ? const Icon(Icons.check)
-                            : null,
-                        onTap: () => _pick(
-                          f.name,
-                          400.clamp(f.minWeight, f.maxWeight),
-                          f.source,
-                        ),
-                      );
-                    },
-                  ),
-                ],
-                const _SectionTitle('Google Fonts'),
-                if (_catalog == null)
-                  const SliverToBoxAdapter(
-                    child: Padding(
-                      padding: EdgeInsets.all(MzSpace.l),
-                      child: Center(child: CircularProgressIndicator()),
-                    ),
-                  ),
-                SliverList.builder(
-                  itemCount: remote.length,
-                  itemBuilder: (_, i) {
-                    final f = remote[i];
-                    return ListTile(
-                      key: Key('font-${f.family}'),
-                      title: Text(f.family),
-                      subtitle: Text(f.category),
-                      trailing: _busy == f.family
-                          ? const SizedBox.square(
-                              dimension: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : widget.manager.isDownloaded(
-                              f.family,
-                              f.nearestWeight(400),
-                            )
-                          ? const Icon(Icons.download_done, size: 18)
-                          : const Icon(Icons.cloud_download_outlined, size: 18),
-                      onTap: _busy == null ? () => _download(f) : null,
-                    );
-                  },
                 ),
-              ],
-            ),
+            ],
           ),
-        ],
+        ),
+        body: CustomScrollView(
+          key: const Key('fontList'),
+          controller: widget.scroll,
+          slivers: [
+            if (local.isNotEmpty && _category == null) ...[
+              const _SectionTitle('On this device'),
+              SliverList.builder(
+                itemCount: local.length,
+                itemBuilder: (_, i) {
+                  final f = local[i];
+                  return row(
+                    Key('font-${f.name}'),
+                    f.name,
+                    _sourceLabel(f.source),
+                    f.name == widget.current
+                        ? Icon(Icons.check_circle, color: p.accent)
+                        : null,
+                    () => _pick(
+                      f.name,
+                      400.clamp(f.minWeight, f.maxWeight),
+                      f.source,
+                    ),
+                  );
+                },
+              ),
+            ],
+            const _SectionTitle('Google Fonts'),
+            if (_catalog == null)
+              const SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.all(MzSpace.l),
+                  child: Center(child: CircularProgressIndicator()),
+                ),
+              ),
+            SliverList.builder(
+              itemCount: remote.length,
+              itemBuilder: (_, i) {
+                final f = remote[i];
+                return row(
+                  Key('font-${f.family}'),
+                  f.family,
+                  f.category,
+                  _busy == f.family
+                      ? const SizedBox.square(
+                          dimension: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : widget.manager.isDownloaded(
+                          f.family,
+                          f.nearestWeight(400),
+                        )
+                      ? Icon(Icons.download_done, size: 20, color: p.accent)
+                      : Icon(Icons.download, size: 20, color: p.textMuted),
+                  _busy == null ? () => _download(f) : null,
+                );
+              },
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -224,9 +243,8 @@ class _SectionTitle extends StatelessWidget {
         MzSpace.xs,
       ),
       child: Text(
-        title,
-        style: Theme.of(context).textTheme.labelLarge
-            ?.copyWith(color: MzColors.textMuted),
+        title.toUpperCase(),
+        style: MzType.label(color: MzPalette.of(context).textMuted),
       ),
     ),
   );

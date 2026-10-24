@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import '../../data/export/export_platform.dart';
 import '../../data/fonts/font_manager.dart';
 import '../../data/projects/editor_backend.dart';
+import '../../design/components/components.dart';
 import '../../design/tokens.dart';
 import '../../l10n/l10n.dart';
 import '../export/export_page.dart';
@@ -214,13 +215,14 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
     final e = c.single;
     if (fonts == null || e == null) return;
     final current = (c.styleOf(e.id)?['font'] as Map?)?['family'] as String?;
-    final font = await Navigator.of(context).push<Map<String, Object?>>(
-      MaterialPageRoute(
-        builder: (_) => FontBrowserPage(
-          manager: fonts,
-          backend: widget.backend,
-          current: current,
-        ),
+    final font = await showMzSheet<Map<String, Object?>>(
+      context: context,
+      initial: 0.8,
+      builder: (_, scroll) => FontBrowserPage(
+        manager: fonts,
+        backend: widget.backend,
+        current: current,
+        scroll: scroll,
       ),
     );
     if (font != null) await c.setStyle(e.id, {'font': font});
