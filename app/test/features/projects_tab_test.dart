@@ -216,4 +216,29 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('cancelSearch')), findsOneWidget);
   });
+
+  testWidgets('empty states offer New and Import; elements get created', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    final backend = FakeBackend();
+    await tester.pumpWidget(
+      shellApp(
+        {ShellTab.projects: (_) => const ProjectsTab()},
+        backend: backend,
+        initial: ShellTab.projects,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('emptyImport')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('filter-elements')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('emptyNewElement')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('createProject')));
+    await tester.pumpAndSettle();
+    expect(backend.calls.last, contains('element'));
+  });
 }

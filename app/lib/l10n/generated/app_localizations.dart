@@ -923,6 +923,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Nothing matches “{query}”'**
   String noMatches(String query);
+
+  /// No description provided for @newElement.
+  ///
+  /// In en, this message translates to:
+  /// **'New element'**
+  String get newElement;
 }
 
 class _AppLocalizationsDelegate

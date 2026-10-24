@@ -222,7 +222,23 @@ class ProjectsTabState extends State<ProjectsTab> {
                 ),
                 ...switch (_filter) {
                   'groups' => _groupSlivers(context, library, groups),
-                  'elements' => _feed(context, library, elements, dated: false),
+                  'elements' => [
+                    ..._feed(context, library, elements, dated: false),
+                    if (elements.isNotEmpty)
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
+                          child: _DashedTile(
+                            key: const Key('newElement'),
+                            icon: Icons.widgets_outlined,
+                            label: l.newElement,
+                            height: 64,
+                            onTap: () =>
+                                createProjectFlow(context, kind: 'element'),
+                          ),
+                        ),
+                      ),
+                  ],
                   _ => _feed(
                     context,
                     library,
@@ -416,13 +432,32 @@ class ProjectsTabState extends State<ProjectsTab> {
   }) {
     final l = context.l10n;
     final p = MzPalette.of(context);
+    final elementsView = _filter == 'elements';
     if (items.isEmpty) {
       return [
         SliverToBoxAdapter(
           child: _EmptyNote(
             key: const Key('feedEmpty'),
-            title: _filter == 'elements' ? l.noElements : l.noProjects,
-            hint: _filter == 'elements' ? l.noElementsHint : l.noProjectsHint,
+            title: elementsView ? l.noElements : l.noProjects,
+            hint: elementsView ? l.noElementsHint : l.noProjectsHint,
+            actions: [
+              FilledButton.icon(
+                key: Key(elementsView ? 'emptyNewElement' : 'emptyNewProject'),
+                onPressed: () => createProjectFlow(
+                  context,
+                  kind: elementsView ? 'element' : 'project',
+                ),
+                icon: const Icon(Icons.add),
+                label: Text(elementsView ? l.newElement : l.newProject),
+              ),
+              if (!elementsView)
+                OutlinedButton.icon(
+                  key: const Key('emptyImport'),
+                  onPressed: _import,
+                  icon: const Icon(Icons.download),
+                  label: Text(l.importProject),
+                ),
+            ],
           ),
         ),
       ];
@@ -854,9 +889,15 @@ class _ImportButton extends StatelessWidget {
 }
 
 class _EmptyNote extends StatelessWidget {
-  const _EmptyNote({super.key, required this.title, required this.hint});
+  const _EmptyNote({
+    super.key,
+    required this.title,
+    required this.hint,
+    this.actions = const [],
+  });
   final String title;
   final String hint;
+  final List<Widget> actions;
 
   @override
   Widget build(BuildContext context) {
@@ -876,6 +917,15 @@ class _EmptyNote extends StatelessWidget {
             textAlign: TextAlign.center,
             style: MzType.body(color: p.textMuted),
           ),
+          if (actions.isNotEmpty) ...[
+            const SizedBox(height: 18),
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              alignment: WrapAlignment.center,
+              children: actions,
+            ),
+          ],
         ],
       ),
     );

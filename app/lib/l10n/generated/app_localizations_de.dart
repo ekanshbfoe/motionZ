@@ -457,4 +457,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String noMatches(String query) {
     return 'Nothing matches “$query”';
   }
+
+  @override
+  String get newElement => 'New element';
 }
