@@ -43,6 +43,7 @@ class ComposeSections extends StatelessWidget {
         if (kind == 'group') _Group(this),
         if (style['timing'] is Map) _Timing(this),
         if (kind == 'text') _Animators(this),
+        if (visual) _Motion(this),
         if (kind != 'camera') _Parent(this),
       ],
     );
@@ -599,6 +600,168 @@ class _Parent extends StatelessWidget {
           onChanged: (p) =>
               s.c.setParent(s.id, p == null || p.isEmpty ? null : p),
         ),
+      ],
+    );
+  }
+}
+
+// ---------------------------------------------------------------- built-in motion
+
+/// Shake, follow a path, morph into another shape.
+class _Motion extends StatefulWidget {
+  const _Motion(this.s);
+  final ComposeSections s;
+
+  @override
+  State<_Motion> createState() => _MotionState();
+}
+
+class _MotionState extends State<_Motion> {
+  ComposeSections get s => widget.s;
+
+  Json? get shake => s.style['shake'] as Json?;
+
+  double _shake(String k, double d) => (shake?[k] as num?)?.toDouble() ?? d;
+
+  void _setShake({
+    double? strength,
+    double? twist,
+    double? speed,
+    double? settle,
+  }) => s.c.setShake(
+    s.id,
+    strength ?? _shake('strength', 20),
+    twist ?? _shake('twist', 0),
+    speed ?? _shake('speed', 12),
+    settle ?? _shake('settle', 0.6),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final follow = s.style['follow'] as Json?;
+    final paths = s.c.elements
+        .where((e) => e.id != s.id && e.kind == 'shape')
+        .toList();
+    final morphTo = s.style['morphTo'] as String?;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const _Title('Motion'),
+        _Toggle(
+          'Shake',
+          shake != null,
+          (on) => on ? _setShake() : s.c.setShake(s.id, 0, 0, 12, 0),
+          k: 'shake',
+        ),
+        if (shake != null) ...[
+          _PlainSlider(
+            k: 'shakeStrength',
+            label: 'Strength',
+            value: _shake('strength', 20),
+            min: 0,
+            max: 150,
+            onChanged: (v) => _setShake(strength: v),
+          ),
+          _PlainSlider(
+            k: 'shakeTwist',
+            label: 'Twist',
+            value: _shake('twist', 0),
+            min: 0,
+            max: 45,
+            onChanged: (v) => _setShake(twist: v),
+          ),
+          _PlainSlider(
+            k: 'shakeSpeed',
+            label: 'Speed',
+            value: _shake('speed', 12),
+            min: 1,
+            max: 30,
+            onChanged: (v) => _setShake(speed: v),
+          ),
+          _PlainSlider(
+            k: 'shakeSettle',
+            label: 'Settle (s)',
+            value: _shake('settle', 0.6),
+            min: 0,
+            max: 5,
+            onChanged: (v) => _setShake(settle: v),
+          ),
+        ],
+        Row(
+          children: [
+            const Expanded(
+              child: Text('Follow path', style: TextStyle(fontSize: 12)),
+            ),
+            DropdownButton<String>(
+              key: const Key('followPath'),
+              value: paths.any((e) => e.id == follow?['path'])
+                  ? follow!['path'] as String
+                  : '',
+              items: [
+                const DropdownMenuItem(value: '', child: Text('None')),
+                for (final e in paths)
+                  DropdownMenuItem(value: e.id, child: Text(e.name)),
+              ],
+              onChanged: (p) => s.c.setFollow(
+                s.id,
+                p == null || p.isEmpty ? null : p,
+                orient: follow?['orient'] as bool? ?? true,
+              ),
+            ),
+          ],
+        ),
+        if (follow != null) ...[
+          _Toggle(
+            'Turn with the path',
+            follow['orient'] as bool? ?? true,
+            (on) => s.c.setFollow(s.id, follow['path'] as String, orient: on),
+            k: 'followOrient',
+          ),
+          if (s.props.follow != null)
+            PropSlider(
+              c: s.c,
+              id: s.id,
+              prop: 'follow',
+              label: 'Along',
+              value: s.props.follow!,
+              min: 0,
+              max: 1,
+              props: s.props,
+              pack: (v) => [v],
+            ),
+        ],
+        if (s.kind == 'shape') ...[
+          Row(
+            children: [
+              const Expanded(
+                child: Text('Morph into', style: TextStyle(fontSize: 12)),
+              ),
+              DropdownButton<String>(
+                key: const Key('morphInto'),
+                value: morphTo ?? '',
+                items: [
+                  const DropdownMenuItem(value: '', child: Text('None')),
+                  for (final sh in s.c.shapeLibrary)
+                    DropdownMenuItem(value: sh.id, child: Text(sh.label)),
+                ],
+                onChanged: (v) =>
+                    s.c.morphInto(s.id, v == null || v.isEmpty ? null : v),
+              ),
+            ],
+          ),
+          if (morphTo != null && s.props.morph != null)
+            PropSlider(
+              c: s.c,
+              id: s.id,
+              prop: 'morph',
+              label: 'Morph',
+              value: s.props.morph!,
+              min: 0,
+              max: 1,
+              props: s.props,
+              pack: (v) => [v],
+            ),
+        ],
       ],
     );
   }

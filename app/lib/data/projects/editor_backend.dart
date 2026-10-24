@@ -145,6 +145,22 @@ abstract interface class EditorBackend {
   /// Makes `id` follow `parent` (null detaches).
   Future<rust.ProjectView> setParent(String id, String? parent);
 
+  /// Built-in motion: a settling shake, riding along a shape's outline, morphing into a
+  /// library shape (null / zero strength turns each off).
+  Future<rust.ProjectView> setShake(
+    String id,
+    double strength,
+    double twist,
+    double speed,
+    double settle,
+  );
+  Future<rust.ProjectView> setFollow(
+    String id,
+    String? path, {
+    bool orient = true,
+  });
+  Future<rust.ProjectView> morphInto(String id, String? shape);
+
   /// Imports a `.cube` colour table; returns its media id for a LUT parameter.
   Future<String> importLut(String path, String name);
 
@@ -474,6 +490,36 @@ class EngineBackend implements EditorBackend {
   @override
   Future<rust.ProjectView> setParent(String id, String? parent) =>
       rust_compose.editSetParent(elementId: id, parentId: parent ?? '');
+
+  @override
+  Future<rust.ProjectView> setShake(
+    String id,
+    double strength,
+    double twist,
+    double speed,
+    double settle,
+  ) => rust_compose.editSetShake(
+    elementId: id,
+    strength: strength,
+    twist: twist,
+    speed: speed,
+    settle: settle,
+  );
+
+  @override
+  Future<rust.ProjectView> setFollow(
+    String id,
+    String? path, {
+    bool orient = true,
+  }) => rust_compose.editSetFollow(
+    elementId: id,
+    pathId: path ?? '',
+    orient: orient,
+  );
+
+  @override
+  Future<rust.ProjectView> morphInto(String id, String? shape) =>
+      rust_compose.editMorphInto(elementId: id, shapeId: shape ?? '');
 
   @override
   Future<String> importLut(String path, String name) =>

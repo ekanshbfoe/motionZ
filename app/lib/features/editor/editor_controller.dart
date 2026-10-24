@@ -327,6 +327,20 @@ class EditorController extends ChangeNotifier {
   Future<void> setParent(String id, String? parent) =>
       _run(() => backend.setParent(id, parent));
 
+  Future<void> setShake(
+    String id,
+    double strength,
+    double twist,
+    double speed,
+    double settle,
+  ) => _run(() => backend.setShake(id, strength, twist, speed, settle));
+
+  Future<void> setFollow(String id, String? path, {bool orient = true}) =>
+      _run(() => backend.setFollow(id, path, orient: orient));
+
+  Future<void> morphInto(String id, String? shape) =>
+      _run(() => backend.morphInto(id, shape));
+
   void setAutoKey(bool on) {
     autoKey = on;
     notifyListeners();

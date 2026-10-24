@@ -382,6 +382,8 @@ class FakeBackend implements EditorBackend {
       tilt: Float32List.fromList([0, 0]),
       fov: e.kind == 'camera' ? 60 : null,
       timeRemap: (e.style['timing'] as Map?)?['remap'] == null ? null : 0,
+      morph: e.style['morphTo'] == null ? null : 0,
+      follow: e.style['follow'] == null ? null : 0,
       keyedHere: e.keyframes.contains(atMs) ? ['position'] : [],
       expressions: [for (final MapEntry(:key) in e.expressions.entries) key],
       animated: e.keyframes.isEmpty ? [] : ['position'],
@@ -798,6 +800,51 @@ class FakeBackend implements EditorBackend {
       return ([for (final v in value) v * 2], null);
     }
     return (value, null);
+  }
+
+  @override
+  Future<ProjectView> setShake(
+    String id,
+    double strength,
+    double twist,
+    double speed,
+    double settle,
+  ) async {
+    calls.add('setShake $strength $twist $speed $settle');
+    final e = p.elements.firstWhere((e) => e.id == id);
+    if (strength == 0 && twist == 0) {
+      e.style.remove('shake');
+    } else {
+      e.style['shake'] = {
+        'strength': strength,
+        'twist': twist,
+        'speed': speed,
+        'settle': settle,
+      };
+    }
+    return _view();
+  }
+
+  @override
+  Future<ProjectView> setFollow(
+    String id,
+    String? path, {
+    bool orient = true,
+  }) async {
+    calls.add('setFollow $path $orient');
+    final e = p.elements.firstWhere((e) => e.id == id);
+    path == null
+        ? e.style.remove('follow')
+        : e.style['follow'] = {'path': path, 'orient': orient};
+    return _view();
+  }
+
+  @override
+  Future<ProjectView> morphInto(String id, String? shape) async {
+    calls.add('morphInto $shape');
+    final e = p.elements.firstWhere((e) => e.id == id);
+    shape == null ? e.style.remove('morphTo') : e.style['morphTo'] = shape;
+    return _view();
   }
 
   @override
