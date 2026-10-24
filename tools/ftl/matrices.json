@@ -57,5 +57,15 @@
       "model": "MediumPhone.arm",
       "version": "35"
     }
+  ],
+  "script-bench": [
+    {
+      "model": "a10",
+      "version": "29"
+    },
+    {
+      "model": "SC-51E",
+      "version": "36"
+    }
   ]
 }

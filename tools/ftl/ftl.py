@@ -10,6 +10,7 @@ Builds must already exist (tools/ftl/build.sh). Quota days follow Pacific time, 
 import argparse
 import datetime as dt
 import json
+import os
 import pathlib
 import re
 import subprocess
@@ -162,23 +163,40 @@ def cmd_run(args) -> int:
     now, later = split_by_budget(devices, forms)
     if later:
         queue = read_jsonl(QUEUE)
-        queue.append({"queued": today(), "matrix": args.matrix, "devices": later, "note": args.note,
-                      "priority": args.priority})
+        entry = {"queued": today(), "matrix": args.matrix, "devices": later, "note": args.note,
+                 "priority": args.priority}
+        if args.features:
+            entry["features"] = args.features
+        queue.append(entry)
         write_jsonl(QUEUE, queue)
         print(f"quota: queued {len(later)} device run(s) for the next quota day")
     if not now:
         return 0
+    if args.features:
+        build(args.features)
     result = run_devices(now, args.matrix, args.note)
     record(now, forms, args.matrix, result)
     return result["exit"]
 
 
+def build(features: str) -> None:
+    """Rebuilds the APKs with extra engine features (MZ_FEATURES, see engine_native)."""
+    env = {**os.environ, "MZ_FEATURES": features}
+    subprocess.run([str(pathlib.Path(__file__).with_name("build.sh"))], env=env, check=True)
+
+
 def cmd_drain(_args) -> int:
     forms = device_forms()
-    queue = sorted(read_jsonl(QUEUE), key=lambda e: (-e.get("priority", 0), e["queued"]))
+    # Entries needing a special build run last, after one rebuild per feature set.
+    queue = sorted(read_jsonl(QUEUE),
+                   key=lambda e: (e.get("features", ""), -e.get("priority", 0), e["queued"]))
     remaining, worst = [], 0
+    built = ""
     for entry in queue:
         now, later = split_by_budget(entry["devices"], forms)
+        if now and entry.get("features", "") != built:
+            build(entry.get("features", ""))
+            built = entry.get("features", "")
         if now:
             result = run_devices(now, entry["matrix"], f"(from queue {entry['queued']}) {entry.get('note') or ''}")
             record(now, forms, entry["matrix"], result)
@@ -220,6 +238,7 @@ def main() -> int:
     r.add_argument("matrix")
     r.add_argument("--note", default="")
     r.add_argument("--priority", type=int, default=0)
+    r.add_argument("--features", default="", help="engine features for a special build (e.g. v8-bench)")
     r.set_defaults(fn=cmd_run)
     sub.add_parser("drain").set_defaults(fn=cmd_drain)
     sub.add_parser("status").set_defaults(fn=cmd_status)
