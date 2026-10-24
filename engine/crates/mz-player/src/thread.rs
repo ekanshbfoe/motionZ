@@ -207,6 +207,9 @@ struct Loop {
     #[cfg(target_os = "android")]
     android_media: Option<mz_media::android::AndroidMediaProvider>,
     av_offsets: FrameTimes,
+    /// Runs expressions each frame (created when first needed; scripts stay on this thread).
+    scripts: Option<mz_script::resolve::FrameResolver>,
+    expression_errors: Vec<String>,
 }
 
 impl Loop {
@@ -273,6 +276,8 @@ impl Loop {
                 1.0,
             ),
             work: None,
+            scripts: None,
+            expression_errors: Vec::new(),
             scale_changes: 0,
             audio_sources: HashMap::new(),
             #[cfg(target_os = "android")]
@@ -463,6 +468,7 @@ impl Loop {
         if let Ok(mut s) = self.stats.lock() {
             s.frames_rendered = self.frames;
             s.playing = self.playing;
+            s.expression_errors.clone_from(&self.expression_errors);
             s.time_ms = t;
             s.render_ms_mean = self.render_times.mean();
             s.render_ms_p95 = self.render_times.percentile(95.0);
@@ -547,6 +553,26 @@ impl Loop {
 
     /// Renders at `scale` of the output size, upscaling into the output when below 1.
     fn render_scaled(&mut self, doc: &Document, t: f64, scale: f32) -> Result<(), String> {
+        // Expressions become plain values for this frame.
+        if self.scripts.is_none() {
+            self.scripts = mz_script::resolve::FrameResolver::new(Default::default()).ok();
+        }
+        let resolved = self.scripts.as_mut().map(|r| r.resolve(doc, t));
+        self.expression_errors = resolved
+            .as_ref()
+            .map(|r| {
+                r.errors
+                    .iter()
+                    .map(|(id, m)| format!("{id}: {m}"))
+                    .collect()
+            })
+            .unwrap_or_default();
+        let doc = match &resolved {
+            Some(mz_script::resolve::Resolved {
+                document: Some(d), ..
+            }) => d,
+            _ => doc,
+        };
         let (fw, fh) = self.size;
         let full = scale >= 0.999;
         if full {

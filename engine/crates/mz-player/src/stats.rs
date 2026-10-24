@@ -76,6 +76,8 @@ pub struct PlayerStats {
     pub document_elements: u32,
     /// Revision of that document (diagnostics: tells which version is on screen).
     pub document_revision: u64,
+    /// Expressions that failed on the last frame: `<element id>: <message>`.
+    pub expression_errors: Vec<String>,
 }
 
 #[cfg(test)]
