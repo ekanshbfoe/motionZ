@@ -51,5 +51,11 @@
       "model": "SC-51E",
       "version": "36"
     }
+  ],
+  "smoke-latest": [
+    {
+      "model": "MediumPhone.arm",
+      "version": "35"
+    }
   ]
 }
