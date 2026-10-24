@@ -14,13 +14,18 @@ Updated at the end of every work session (PLAN.md §0).
 | P6 Dynamic performance | ◐ host ✓ (tiling, segment resume, foreground service moved to P12) | pending (physical pair running) | mz-perf scores/policy/governor; Kotlin DeviceProbe + thermal/trim; scaled preview with refine-on-idle; GPU benchmark; proxy policy, LRU index and transcoding |
 | P7 Player and audio | ◐ host ✓ | queued | mz-audio mixer (sinc, ramps, fades, limiter, block-size independent), PCM caches, Android audio decode, AAC export track, AAudio output as master clock, A/V sync fixture + analysis |
 | P8 Editor UI | ◐ host ✓ (gizmos, colour wheel, easing editor, relink: next) | queued (e2e test) | mz-project store/session/view model; FFI projects + edit commands; home grid + create sheet; editor with custom timeline (select, scrub, move, trim, pinch zoom), inspector with keyframes and auto-key, autosave; 12 widget tests + timeline golden |
-| P9 Vector, shapes, text | ◐ host ✓ (drawing layers, gradients, media fills, dashes/trim, borders/shadow/glow: next) | — | mz-vector (lyon, 16 parametric shapes), MSAA composite, mz-text (rustybuzz, wrapping, justify, outlines), bundled Inter |
+| P9 Vector, shapes, text | ◐ host ✓ (drawing layers, font browser, P9 UI panels: next) | — | mz-vector (lyon, 16 parametric shapes, trim, dashes, line ends), MSAA composite, mz-text (rustybuzz, wrapping, justify, outlines), bundled Inter; gradient (linear, radial, sweep) and media fills; shadows, glows, stacked borders and inside/outside strokes through pooled layers (blur, jump-flood distance fields) |
 
 ## Usability notes (for P15)
 Collected from your phone tests; acted on in the P15 UI redesign, apart from real bugs, which are fixed straight away.
 - 2026-10-24 (first sideloaded build, `ed45ed3`): the app installs and runs. The UI is hard for a non-expert user to use. There is no way to render an edited project to a video from the UI yet (the engine export exists; the export screen is P12).
 
 ## Device findings
+- 2026-10-24 (physical S24, A10): the launch deadlock is fixed; both run every test. Preview audio on the S24: A/V offset 0.96 ms mean, no underruns; preview 60 fps at full scale (16.6 ms).
+- 2026-10-24: Exported audio was 2048 samples (42.7 ms) late on every device: AAC priming that MediaMuxer cannot mark with an edit list. Export now drops the priming access units and shifts the rest.
+- 2026-10-24: API 26 aborted when an `AImageReader` was deleted with an image still open (field drop order). Fixed.
+- 2026-10-24: The API 35 emulator's software H.264 decoder never outputs into `PRIVATE` image readers; the decoder now falls back to YUV buffers after 2 s without a first frame.
+- 2026-10-24: The e2e probe saw a black centre because the preview was still playing from the previous test; opening a project now always starts paused at 0.
 - 2026-10-23 (physical S24, A10): ANR / timeout at launch. `nativeAttach` held the preview lock and computed quality knobs, which re-locked it to read GPU facts: a main-thread deadlock. Fixed by pushing the policy after releasing the lock; `preview_state::with` now detects re-entry and fails loudly instead of hanging.
 - 2026-10-23: `AMediaCodec_getName` is API 28+; a strong import made `libmz_ffi.so` fail to load on API 26. Now resolved at runtime, and `tools/check-android-symbols.sh` blocks such imports at build time.
 - 2026-10-23: The API 26 emulator rejects `AImageReader_newWithUsage(PRIVATE, GPU_SAMPLED_IMAGE)`; the decoder now falls back to YUV_420_888 + CPU conversion.
@@ -32,9 +37,16 @@ Collected from your phone tests; acted on in the P15 UI redesign, apart from rea
 | Date (Pacific) | Virtual | Physical | Notes |
 |---|---|---|---|
 | 2026-10-22 | 2 | 0 | smoke: boot + ping passed on API 26 and 35 |
+| 2026-10-24 | 6 | 4 | Queue drained (physical pair: deadlock fixed, 3 test failures each; API 26 crash on reader close). Two smoke reruns after fixes; physical pair rerun on the fixed build |
 | 2026-10-23 | 9 | 4 | P4 preview: timed out, failed (report JSON), then passed. P5: failed (API 28 symbol), export passed on API 26 / decode failed. Physical pair ×2: deadlock at launch (fixed). Quota reached; smoke, smoke-min and physical-pair queued; a daily session job drains the queue at ~07:43 UTC |
 
 ## Session log
+### 2026-10-24
+- First sideloaded build tested on your phone: installs and runs; usability notes recorded for P15.
+- Added the P15 UI redesign phase (later phases renumbered); autonomous work runs through P14.
+- P9: gradient and media fills (media elements now crop to their frame), trim paths, dashes (zero-length dashes draw dots), line-end decorations, shadows, glows, stacked borders, inside/outside strokes. A half-resolution render matches the full one (SSIM > 0.97), the preview-vs-export rule for decorations.
+- `mz-gpu` gained a render-target pool, separable Gaussian blur with downsampling, and exact RGBA8-packed jump-flood distance fields (identical on every GPU).
+- Host gate lints Android-only code (`cargo ndk clippy`).
 ### 2026-10-23
 - Phase 0 verified: gcloud signed in, project `motionz-01`, Testing and Tool Results APIs enabled. Test Lab virtual devices are ARM images.
 - Toolchain: Flutter 3.47.7, Android SDK 36, NDK 28.2, Rust 1.99 with Android targets, cargo-ndk, FRB 2.13, cargo-deny, Mesa EGL/GLES.
