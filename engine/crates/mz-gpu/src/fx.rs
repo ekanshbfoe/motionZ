@@ -15,6 +15,7 @@ use crate::texture::{Format, RenderTarget, Texture};
 const MAX_PASS_SIGMA: f32 = 4.0;
 
 /// Full-target pass: the unit square covers the target, `v_uv` follows GL orientation.
+pub const FULLSCREEN_VS: &str = FX_VS;
 const FX_VS: &str = r#"#version 300 es
 layout(location = 0) in vec2 a_pos;
 out vec2 v_uv;
@@ -191,6 +192,16 @@ fn fs(body: &str, libs: &[&str]) -> String {
     s
 }
 
+/// A uniform value for [`Gpu::effect_pass`].
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Uniform {
+    F(f32),
+    I(i32),
+    B(bool),
+    V2([f32; 2]),
+    V4([f32; 4]),
+}
+
 /// Nearest inside and outside texel for every texel of a shape's alpha (jump flooding).
 pub struct SeedMaps {
     pub inside: RenderTarget,
@@ -239,7 +250,7 @@ impl Gpu {
     }
 
     /// Copies `src` into a new target of `w`×`h` with bilinear filtering.
-    fn resample(&mut self, src: &Texture, w: u32, h: u32) -> Result<RenderTarget, GpuError> {
+    pub fn resample(&mut self, src: &Texture, w: u32, h: u32) -> Result<RenderTarget, GpuError> {
         let pid = self.fx_program("mz.fx.copy", FX_VS, COPY_FS)?;
         let dst = self.acquire_target(w, h, Format::Rgba8)?;
         self.run_pass(pid, &dst, &[("u_tex", src)], |_, _| {});
@@ -327,6 +338,32 @@ impl Gpu {
         let outside = maps.pop().unwrap();
         let inside = maps.pop().unwrap();
         Ok(SeedMaps { inside, outside })
+    }
+
+    /// Runs a custom fragment shader (`fs`, compiled once per `key` with [`FULLSCREEN_VS`]) over
+    /// all of `dst`, with the named textures bound and uniforms set. Blending is off.
+    pub fn effect_pass(
+        &mut self,
+        key: &str,
+        fs_src: &str,
+        dst: &RenderTarget,
+        textures: &[(&str, &Texture)],
+        uniforms: &[(&str, Uniform)],
+    ) -> Result<(), GpuError> {
+        let pid = self.fx_program(key, FX_VS, fs_src)?;
+        self.run_pass(pid, dst, textures, |gl, loc| unsafe {
+            for (name, u) in uniforms {
+                let l = loc(name);
+                match *u {
+                    Uniform::F(v) => gl.uniform_1_f32(l.as_ref(), v),
+                    Uniform::I(v) => gl.uniform_1_i32(l.as_ref(), v),
+                    Uniform::B(v) => gl.uniform_1_i32(l.as_ref(), v as i32),
+                    Uniform::V2(v) => gl.uniform_2_f32_slice(l.as_ref(), &v),
+                    Uniform::V4(v) => gl.uniform_4_f32_slice(l.as_ref(), &v),
+                }
+            }
+        });
+        self.check_error(key)
     }
 
     pub fn release_seed_maps(&mut self, m: SeedMaps) {
