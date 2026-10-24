@@ -12,6 +12,7 @@ use crate::paint::{Fill, Fit};
 use crate::scene::Scene;
 use crate::timing::ClipTiming;
 use crate::track::Track;
+use mz_time::Lifespan;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
@@ -345,6 +346,63 @@ pub struct GroupContent {
     pub show_background: bool,
 }
 
+impl GroupContent {
+    /// The nested scene's time (ms) shown at parent time `t` for a clip spanning `span`, or
+    /// `None` when nothing shows (`Blank` after the scene ends). Times are clamped inside the
+    /// nested scene (spec 06 §9).
+    pub fn time_at(&self, span: Lifespan, t: f64) -> Option<f64> {
+        let dur = self.scene.duration.max(1) as f64;
+        let last = dur - 1.0;
+        let local = (t - span.start as f64).max(0.0);
+        let clip = span.duration().max(1) as f64;
+        let in_m = (self.retime.in_mark.unwrap_or(0) as f64).clamp(0.0, last);
+        let out_m = (self.retime.out_mark.map_or(dur, |m| m as f64)).clamp(in_m + 1.0, dur);
+        let mid = out_m - in_m;
+        let tail = dur - out_m;
+        Some(
+            match self.retime.method {
+                RetimeMethod::Off => self.timing.media_time(span, Some(self.scene.duration), t),
+                RetimeMethod::Freeze => local.min(out_m - 1.0),
+                RetimeMethod::Blank => {
+                    if local > last {
+                        return None;
+                    }
+                    local
+                }
+                RetimeMethod::Stretch => {
+                    // Head and tail play at normal speed; the middle fills the rest of the clip.
+                    let room = (clip - in_m - tail).max(1.0);
+                    if local < in_m {
+                        local
+                    } else if local < in_m + room {
+                        in_m + (local - in_m) / room * mid
+                    } else {
+                        out_m + (local - in_m - room)
+                    }
+                }
+                RetimeMethod::Loop => {
+                    if local < in_m {
+                        local
+                    } else {
+                        in_m + (local - in_m).rem_euclid(mid)
+                    }
+                }
+                RetimeMethod::LoopStretch => {
+                    if local < in_m {
+                        local
+                    } else {
+                        let room = (clip - in_m).max(1.0);
+                        let n = (room / mid).round().max(1.0);
+                        let len = room / n;
+                        in_m + ((local - in_m).rem_euclid(len)) / len * mid
+                    }
+                }
+            }
+            .clamp(0.0, last),
+        )
+    }
+}
+
 // ---------------------------------------------------------------- camera
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -398,6 +456,53 @@ impl Default for CameraSettings {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn group(method: RetimeMethod, in_m: Option<i64>, out_m: Option<i64>) -> GroupContent {
+        let scene = Scene::new(100, 100, mz_time::FrameRate::FPS_30, 1000);
+        GroupContent {
+            scene: Arc::new(scene),
+            precompose: Precompose::Dynamic,
+            retime: Retime {
+                method,
+                in_mark: in_m,
+                out_mark: out_m,
+            },
+            timing: ClipTiming::default(),
+            show_background: false,
+        }
+    }
+
+    #[test]
+    fn retime_methods_map_clip_time_to_scene_time() {
+        // A 2 s clip of a 1 s scene, starting at 500 ms.
+        let span = Lifespan::new(500, 2500);
+        let at = |g: &GroupContent, t: f64| g.time_at(span, t);
+        let off = group(RetimeMethod::Off, None, None);
+        assert_eq!(at(&off, 500.0), Some(0.0));
+        assert_eq!(at(&off, 900.0), Some(400.0));
+        assert_eq!(at(&off, 2000.0), Some(999.0), "holds the last frame");
+        let freeze = group(RetimeMethod::Freeze, None, Some(600));
+        assert_eq!(at(&freeze, 1500.0), Some(599.0));
+        let blank = group(RetimeMethod::Blank, None, None);
+        assert_eq!(at(&blank, 1200.0), Some(700.0));
+        assert_eq!(at(&blank, 1600.0), None);
+        // Loop 200..800 after a 200 ms head.
+        let lp = group(RetimeMethod::Loop, Some(200), Some(800));
+        assert_eq!(at(&lp, 600.0), Some(100.0));
+        assert_eq!(at(&lp, 500.0 + 200.0 + 650.0), Some(250.0));
+        // Stretch: the 600 ms middle fills 2000 - 200 - 200 = 1600 ms of clip.
+        let st = group(RetimeMethod::Stretch, Some(200), Some(800));
+        assert_eq!(at(&st, 500.0 + 200.0 + 800.0), Some(500.0));
+        assert_eq!(
+            at(&st, 500.0 + 1900.0),
+            Some(900.0),
+            "the tail plays at normal speed"
+        );
+        // Loop-stretch: 1800 ms of room → 3 loops of 600 ms, each exactly the middle.
+        let ls = group(RetimeMethod::LoopStretch, Some(200), Some(800));
+        assert_eq!(at(&ls, 500.0 + 200.0 + 300.0), Some(500.0));
+        assert_eq!(at(&ls, 500.0 + 200.0 + 900.0), Some(500.0));
+    }
 
     #[test]
     fn capability_matrix() {
