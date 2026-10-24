@@ -5,7 +5,9 @@
 
 use std::sync::Mutex;
 
-use mz_perf::{DeviceProfile, Knobs, LiveState, MemoryPressure, QualityPolicy, Thermal};
+use mz_perf::{
+    DeviceProfile, Knobs, LiveState, MemoryPressure, PreviewPreference, QualityPolicy, Thermal,
+};
 
 use crate::preview_state;
 
@@ -13,6 +15,7 @@ use crate::preview_state;
 pub struct PerfState {
     pub profile: Option<DeviceProfile>,
     pub live: LiveState,
+    pub preference: PreviewPreference,
 }
 
 static STATE: Mutex<Option<PerfState>> = Mutex::new(None);
@@ -39,9 +42,9 @@ pub fn effective_profile() -> Option<DeviceProfile> {
 }
 
 pub fn current_knobs() -> Knobs {
-    let live = with(|s| s.live);
+    let (live, pref) = with(|s| (s.live, s.preference));
     match effective_profile() {
-        Some(p) => QualityPolicy::preview(&p, live),
+        Some(p) => QualityPolicy::preview_with(&p, live, pref),
         None => Knobs::untuned(),
     }
 }

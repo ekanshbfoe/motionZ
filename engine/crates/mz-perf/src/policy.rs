@@ -79,11 +79,56 @@ fn lerp(a: f32, b: f32, t: f32) -> f32 {
     a + (b - a) * t.clamp(0.0, 1.0)
 }
 
+/// The user's preview choice in Settings: the device decides, or a fixed lean.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum PreviewPreference {
+    #[default]
+    Auto,
+    /// Lighter preview for smooth playback.
+    Smooth,
+    Balanced,
+    /// Full resolution and detail, even if playback stutters.
+    Sharp,
+}
+
+impl PreviewPreference {
+    pub fn name(self) -> &'static str {
+        match self {
+            PreviewPreference::Auto => "auto",
+            PreviewPreference::Smooth => "smooth",
+            PreviewPreference::Balanced => "balanced",
+            PreviewPreference::Sharp => "sharp",
+        }
+    }
+
+    pub fn from_name(s: &str) -> Option<Self> {
+        [Self::Auto, Self::Smooth, Self::Balanced, Self::Sharp]
+            .into_iter()
+            .find(|p| p.name() == s)
+    }
+}
+
 impl QualityPolicy {
     /// Preview knobs for this device right now.
     pub fn preview(profile: &DeviceProfile, live: LiveState) -> Knobs {
+        Self::preview_with(profile, live, PreviewPreference::Auto)
+    }
+
+    /// Preview knobs with the user's preference applied to the device's score. Heat and memory
+    /// limits still apply on top.
+    pub fn preview_with(
+        profile: &DeviceProfile,
+        live: LiveState,
+        pref: PreviewPreference,
+    ) -> Knobs {
         let s: Scores = profile.scores();
-        let overall = s.gpu * 0.45 + s.decode * 0.25 + s.cpu * 0.2 + s.memory * 0.1;
+        let device = s.gpu * 0.45 + s.decode * 0.25 + s.cpu * 0.2 + s.memory * 0.1;
+        let overall = match pref {
+            PreviewPreference::Auto => device,
+            PreviewPreference::Smooth => device.min(0.2),
+            PreviewPreference::Balanced => 0.45,
+            PreviewPreference::Sharp => device.max(0.8),
+        };
         let mut k = Knobs {
             preview_scale: lerp(0.5, 1.0, overall * 1.4),
             min_preview_scale: if overall < 0.3 { 0.33 } else { 0.5 },
@@ -181,6 +226,33 @@ mod tests {
         assert!(lo.effect_lod < 1.0 && hi.effect_lod == 1.0);
         assert_eq!(hi.msaa_samples, 4);
         assert!(!lo.half_float && hi.half_float);
+    }
+
+    #[test]
+    fn preferences_lean_the_preview() {
+        let p = high_end();
+        let auto = QualityPolicy::preview(&p, LiveState::default());
+        let smooth =
+            QualityPolicy::preview_with(&p, LiveState::default(), PreviewPreference::Smooth);
+        assert!(smooth.preview_scale < auto.preview_scale);
+        let sharp =
+            QualityPolicy::preview_with(&low_end(), LiveState::default(), PreviewPreference::Sharp);
+        let lo = QualityPolicy::preview(&low_end(), LiveState::default());
+        assert!(sharp.preview_scale > lo.preview_scale);
+        // Heat still wins over a preference.
+        let hot = QualityPolicy::preview_with(
+            &p,
+            LiveState {
+                thermal: Thermal::Severe,
+                ..Default::default()
+            },
+            PreviewPreference::Sharp,
+        );
+        assert!(hot.preview_fps_cap <= 24.0);
+        assert_eq!(
+            PreviewPreference::from_name("balanced"),
+            Some(PreviewPreference::Balanced)
+        );
     }
 
     #[test]

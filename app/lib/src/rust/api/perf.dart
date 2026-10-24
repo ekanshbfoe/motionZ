@@ -14,6 +14,15 @@ PerfSnapshot perfSnapshot() => RustLib.instance.api.crateApiPerfPerfSnapshot();
 Future<double> perfRunGpuBenchmark() =>
     RustLib.instance.api.crateApiPerfPerfRunGpuBenchmark();
 
+/// The preview preference from Settings: `auto`, `smooth`, `balanced` or `sharp`.
+void perfSetPreviewPreference({required String preference}) => RustLib
+    .instance
+    .api
+    .crateApiPerfPerfSetPreviewPreference(preference: preference);
+
+String perfPreviewPreference() =>
+    RustLib.instance.api.crateApiPerfPerfPreviewPreference();
+
 class PerfSnapshot {
   /// Measured GPU fill rate (Mpix/s); 0 until the benchmark has run.
   final double gpuFillMpixS;

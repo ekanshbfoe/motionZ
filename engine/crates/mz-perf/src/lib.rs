@@ -11,5 +11,5 @@ mod policy;
 mod profile;
 
 pub use governor::{Governor, GovernorConfig, GovernorEvent};
-pub use policy::{Knobs, LiveState, MemoryPressure, QualityPolicy, Thermal};
+pub use policy::{Knobs, LiveState, MemoryPressure, PreviewPreference, QualityPolicy, Thermal};
 pub use profile::{Benchmark, CodecCaps, CpuInfo, DeviceProfile, GpuInfo, Scores};

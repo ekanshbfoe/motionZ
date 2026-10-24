@@ -89,3 +89,18 @@ pub fn perf_run_gpu_benchmark() -> anyhow::Result<f32> {
     perf_state::set_benchmark_gpu(mpix);
     Ok(mpix)
 }
+
+/// The preview preference from Settings: `auto`, `smooth`, `balanced` or `sharp`.
+#[flutter_rust_bridge::frb(sync)]
+pub fn perf_set_preview_preference(preference: String) -> anyhow::Result<()> {
+    let p = mz_perf::PreviewPreference::from_name(&preference)
+        .ok_or_else(|| anyhow::anyhow!("unknown preference {preference}"))?;
+    crate::perf_state::with(|s| s.preference = p);
+    crate::perf_state::push_to_player();
+    Ok(())
+}
+
+#[flutter_rust_bridge::frb(sync)]
+pub fn perf_preview_preference() -> String {
+    crate::perf_state::with(|s| s.preference.name().to_owned())
+}
