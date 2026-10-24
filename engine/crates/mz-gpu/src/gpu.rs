@@ -61,6 +61,8 @@ pub enum BlendState {
     DestinationIn,
     /// Cut the source's shape out of the destination.
     DestinationOut,
+    /// Keep the source only where the destination is opaque, dropping the destination (intersect).
+    SourceIn,
     Darken,
     Lighten,
 }
@@ -652,6 +654,7 @@ impl Gpu {
                 BlendState::Screen => (glow::ONE, glow::ONE_MINUS_SRC_COLOR),
                 BlendState::DestinationIn => (glow::ZERO, glow::SRC_ALPHA),
                 BlendState::DestinationOut => (glow::ZERO, glow::ONE_MINUS_SRC_ALPHA),
+                BlendState::SourceIn => (glow::DST_ALPHA, glow::ZERO),
                 BlendState::Darken | BlendState::Lighten | BlendState::Replace => {
                     (glow::ONE, glow::ONE)
                 }

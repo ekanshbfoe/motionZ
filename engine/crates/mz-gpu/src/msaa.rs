@@ -7,7 +7,7 @@ use crate::gpu::{Gpu, GpuError};
 use crate::texture::{Format, RenderTarget};
 
 pub struct MsaaTarget {
-    fbo: glow::Framebuffer,
+    pub(crate) fbo: glow::Framebuffer,
     rbo: glow::Renderbuffer,
     pub width: u32,
     pub height: u32,

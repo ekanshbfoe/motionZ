@@ -202,6 +202,114 @@ pub enum Uniform {
     V4([f32; 4]),
 }
 
+/// A framebuffer to copy from.
+#[derive(Clone, Copy)]
+pub enum Surface<'a> {
+    Msaa(&'a crate::MsaaTarget),
+    Target(&'a RenderTarget),
+    /// The window's default framebuffer.
+    Window,
+}
+
+/// Blend modes that need the backdrop, numbered for [`Gpu::blend_with_backdrop`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(i32)]
+pub enum ShaderBlend {
+    ColorBurn = 1,
+    LinearBurn = 2,
+    DarkerColor = 3,
+    ColorDodge = 4,
+    LighterColor = 5,
+    Overlay = 6,
+    SoftLight = 7,
+    HardLight = 8,
+    VividLight = 9,
+    LinearLight = 10,
+    PinLight = 11,
+    HardMix = 12,
+    Difference = 13,
+    Exclusion = 14,
+    Subtract = 15,
+    Divide = 16,
+    Hue = 17,
+    Saturation = 18,
+    Color = 19,
+    Luminosity = 20,
+    Darken = 21,
+    Lighten = 22,
+}
+
+/// Blends a premultiplied layer over a backdrop with W3C compositing formulas: the mode mixes
+/// colours where both are present, source-over everywhere else.
+const BLEND_FS: &str = r#"#version 300 es
+precision highp float;
+uniform sampler2D u_layer;
+uniform sampler2D u_back;
+uniform int u_mode;
+uniform float u_opacity;
+in vec2 v_uv;
+out vec4 o_color;
+float lum(vec3 c) { return dot(c, vec3(0.3, 0.59, 0.11)); }
+vec3 clip_color(vec3 c) {
+    float l = lum(c), n = min(c.r, min(c.g, c.b)), x = max(c.r, max(c.g, c.b));
+    if (n < 0.0) c = l + (c - l) * l / max(l - n, 1e-6);
+    if (x > 1.0) c = l + (c - l) * (1.0 - l) / max(x - l, 1e-6);
+    return c;
+}
+vec3 set_lum(vec3 c, float l) { return clip_color(c + (l - lum(c))); }
+float sat(vec3 c) { return max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b)); }
+vec3 set_sat(vec3 c, float s) {
+    float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b));
+    return mx > mn ? (c - mn) * s / (mx - mn) : vec3(0.0);
+}
+float burn(float b, float s) { return b >= 1.0 ? 1.0 : s <= 0.0 ? 0.0 : 1.0 - min(1.0, (1.0 - b) / s); }
+float dodge(float b, float s) { return b <= 0.0 ? 0.0 : s >= 1.0 ? 1.0 : min(1.0, b / (1.0 - s)); }
+float soft(float b, float s) {
+    if (s <= 0.5) return b - (1.0 - 2.0 * s) * b * (1.0 - b);
+    float d = b <= 0.25 ? ((16.0 * b - 12.0) * b + 4.0) * b : sqrt(b);
+    return b + (2.0 * s - 1.0) * (d - b);
+}
+float hard(float b, float s) { return s <= 0.5 ? b * 2.0 * s : 1.0 - (1.0 - b) * (1.0 - (2.0 * s - 1.0)); }
+float vivid(float b, float s) { return s <= 0.5 ? burn(b, 2.0 * s) : dodge(b, 2.0 * s - 1.0); }
+float pin(float b, float s) { return s <= 0.5 ? min(b, 2.0 * s) : max(b, 2.0 * s - 1.0); }
+vec3 mixfn(vec3 b, vec3 s) {
+    if (u_mode == 1) return vec3(burn(b.r, s.r), burn(b.g, s.g), burn(b.b, s.b));
+    if (u_mode == 2) return max(b + s - 1.0, 0.0);
+    if (u_mode == 3) return lum(s) < lum(b) ? s : b;
+    if (u_mode == 4) return vec3(dodge(b.r, s.r), dodge(b.g, s.g), dodge(b.b, s.b));
+    if (u_mode == 5) return lum(s) > lum(b) ? s : b;
+    if (u_mode == 6) return vec3(hard(s.r, b.r), hard(s.g, b.g), hard(s.b, b.b));
+    if (u_mode == 7) return vec3(soft(b.r, s.r), soft(b.g, s.g), soft(b.b, s.b));
+    if (u_mode == 8) return vec3(hard(b.r, s.r), hard(b.g, s.g), hard(b.b, s.b));
+    if (u_mode == 9) return vec3(vivid(b.r, s.r), vivid(b.g, s.g), vivid(b.b, s.b));
+    if (u_mode == 10) return clamp(b + 2.0 * s - 1.0, 0.0, 1.0);
+    if (u_mode == 11) return vec3(pin(b.r, s.r), pin(b.g, s.g), pin(b.b, s.b));
+    if (u_mode == 12) return step(1.0, b + s);
+    if (u_mode == 13) return abs(b - s);
+    if (u_mode == 14) return b + s - 2.0 * b * s;
+    if (u_mode == 15) return max(b - s, 0.0);
+    if (u_mode == 16) return vec3(s.r > 0.0 ? min(b.r / s.r, 1.0) : 1.0, s.g > 0.0 ? min(b.g / s.g, 1.0) : 1.0, s.b > 0.0 ? min(b.b / s.b, 1.0) : 1.0);
+    if (u_mode == 17) return set_lum(set_sat(s, sat(b)), lum(b));
+    if (u_mode == 18) return set_lum(set_sat(b, sat(s)), lum(b));
+    if (u_mode == 19) return set_lum(s, lum(b));
+    if (u_mode == 20) return set_lum(b, lum(s));
+    if (u_mode == 21) return min(b, s);
+    if (u_mode == 22) return max(b, s);
+    return s;
+}
+void main() {
+    vec4 s = texture(u_layer, v_uv) * u_opacity;
+    vec4 b = texture(u_back, v_uv);
+    vec3 sc = s.a > 0.0 ? s.rgb / s.a : vec3(0.0);
+    vec3 bc = b.a > 0.0 ? b.rgb / b.a : vec3(0.0);
+    vec3 m = clamp(mixfn(bc, sc), 0.0, 1.0);
+    // Porter-Duff source-over with the blended colour where both overlap.
+    float a = s.a + b.a * (1.0 - s.a);
+    vec3 rgb = s.rgb * (1.0 - b.a) + b.rgb * (1.0 - s.a) + s.a * b.a * m;
+    o_color = vec4(rgb, a);
+}
+"#;
+
 /// Nearest inside and outside texel for every texel of a shape's alpha (jump flooding).
 pub struct SeedMaps {
     pub inside: RenderTarget,
@@ -364,6 +472,110 @@ impl Gpu {
             }
         });
         self.check_error(key)
+    }
+
+    /// Copies the region `rect` (`x, y, w, h` in top-down pixels of `from`, whose size is
+    /// `from_size`) into a new target, resolving multisampling. Parts outside `from` are left
+    /// transparent.
+    pub fn copy_region(
+        &mut self,
+        from: Surface<'_>,
+        from_size: (u32, u32),
+        rect: (i32, i32, u32, u32),
+    ) -> Result<RenderTarget, GpuError> {
+        let (x, y, w, h) = rect;
+        let dst = self.acquire_target(w, h, Format::Rgba8)?;
+        self.bind_target(Some(&dst), (w, h));
+        self.clear([0.0; 4]);
+        // Intersect with the source, in GL's bottom-up coordinates.
+        let (fw, fh) = (from_size.0 as i32, from_size.1 as i32);
+        let sx0 = x.max(0);
+        let sx1 = (x + w as i32).min(fw);
+        let sy0 = y.max(0);
+        let sy1 = (y + h as i32).min(fh);
+        if sx1 > sx0 && sy1 > sy0 {
+            let (gy0, gy1) = (fh - sy1, fh - sy0);
+            // GLES 3 resolves multisampling only between identical rectangles: resolve the region
+            // in place into a full-size target first, then copy it out like any other surface.
+            let resolved = match from {
+                Surface::Msaa(m) => {
+                    let full = self.acquire_target(from_size.0, from_size.1, Format::Rgba8)?;
+                    let gl = self.gl();
+                    unsafe {
+                        gl.bind_framebuffer(glow::READ_FRAMEBUFFER, Some(m.fbo));
+                        gl.bind_framebuffer(glow::DRAW_FRAMEBUFFER, Some(full.fbo));
+                        gl.blit_framebuffer(
+                            sx0,
+                            gy0,
+                            sx1,
+                            gy1,
+                            sx0,
+                            gy0,
+                            sx1,
+                            gy1,
+                            glow::COLOR_BUFFER_BIT,
+                            glow::NEAREST,
+                        );
+                    }
+                    Some(full)
+                }
+                _ => None,
+            };
+            let read = match (&resolved, from) {
+                (Some(full), _) => Some(full.fbo),
+                (None, Surface::Target(t)) => Some(t.fbo),
+                _ => None,
+            };
+            let gl = self.gl();
+            unsafe {
+                gl.bind_framebuffer(glow::READ_FRAMEBUFFER, read);
+                gl.bind_framebuffer(glow::DRAW_FRAMEBUFFER, Some(dst.fbo));
+                // Source rows flip (top-down rect → GL), destination rows too (dst is bottom-up).
+                let (dx0, dx1) = (sx0 - x, sx1 - x);
+                let (dy0, dy1) = (h as i32 - (sy1 - y), h as i32 - (sy0 - y));
+                gl.blit_framebuffer(
+                    sx0,
+                    gy0,
+                    sx1,
+                    gy1,
+                    dx0,
+                    dy0,
+                    dx1,
+                    dy1,
+                    glow::COLOR_BUFFER_BIT,
+                    glow::NEAREST,
+                );
+                gl.bind_framebuffer(glow::FRAMEBUFFER, Some(dst.fbo));
+            }
+            if let Some(full) = resolved {
+                self.release_target(full);
+            }
+        }
+        self.check_error("copy_region")?;
+        Ok(dst)
+    }
+
+    /// `layer` (premultiplied, scaled by `opacity`) blended over `backdrop` (same size) with a
+    /// shader blend mode, as a new target.
+    pub fn blend_with_backdrop(
+        &mut self,
+        layer: &Texture,
+        backdrop: &Texture,
+        mode: ShaderBlend,
+        opacity: f32,
+    ) -> Result<RenderTarget, GpuError> {
+        let dst = self.acquire_target(layer.width, layer.height, Format::Rgba8)?;
+        self.effect_pass(
+            "mz.fx.blend",
+            BLEND_FS,
+            &dst,
+            &[("u_layer", layer), ("u_back", backdrop)],
+            &[
+                ("u_mode", Uniform::I(mode as i32)),
+                ("u_opacity", Uniform::F(opacity)),
+            ],
+        )?;
+        Ok(dst)
     }
 
     pub fn release_seed_maps(&mut self, m: SeedMaps) {
