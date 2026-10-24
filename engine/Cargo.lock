@@ -978,14 +978,21 @@ dependencies = [
 name = "mz-export"
 version = "0.1.0"
 dependencies = [
+ "claxon",
+ "gif",
+ "image-webp",
  "mz-audio",
+ "mz-encode",
  "mz-gpu",
  "mz-media",
  "mz-model",
  "mz-render",
+ "mz-testkit",
  "mz-time",
  "ndk",
+ "png 0.18.1",
  "proptest",
+ "zip",
 ]
 
 [[package]]

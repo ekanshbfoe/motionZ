@@ -3,5 +3,6 @@
 mod encoder;
 mod inspect;
 
-pub use encoder::{export_mp4, make_proxy, ExportError, ExportReport, MediaFiles};
+pub use crate::ExportError;
+pub use encoder::{export_mp4, make_proxy, ExportReport, MediaFiles};
 pub use inspect::{decode_frames_rgba, sample_times_us, video_document};

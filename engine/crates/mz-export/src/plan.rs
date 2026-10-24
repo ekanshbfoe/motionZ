@@ -1,19 +1,6 @@
 use mz_time::{FrameRate, Ms};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum VideoCodec {
-    Avc,
-    Hevc,
-}
-
-impl VideoCodec {
-    pub fn mime(self) -> &'static str {
-        match self {
-            VideoCodec::Avc => "video/avc",
-            VideoCodec::Hevc => "video/hevc",
-        }
-    }
-}
+use crate::format::{ExportFormat, VideoCodec};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ExportSettings {
@@ -23,7 +10,9 @@ pub struct ExportSettings {
     /// Timeline range `[start, end)` in ms.
     pub start: Ms,
     pub end: Ms,
-    pub codec: VideoCodec,
+    pub format: ExportFormat,
+    /// Leaves the scene background out (formats with alpha only).
+    pub transparent: bool,
     /// Bits per second; `None` picks [`ExportSettings::default_bitrate`].
     pub bitrate: Option<u32>,
     /// Seconds between key frames.
@@ -50,7 +39,8 @@ impl ExportSettings {
             frame_rate,
             start,
             end,
-            codec: VideoCodec::Avc,
+            format: ExportFormat::default(),
+            transparent: false,
             bitrate: None,
             key_frame_interval: 1.0,
             audio_bitrate: 192_000,
@@ -66,13 +56,18 @@ impl ExportSettings {
         self.frame_rate.frame_count(self.end - self.start)
     }
 
+    /// The video codec (AVC for formats without one).
+    pub fn codec(&self) -> VideoCodec {
+        match self.format {
+            ExportFormat::Video { codec, .. } => codec,
+            _ => VideoCodec::Avc,
+        }
+    }
+
     /// About 0.12 bits per pixel per frame for AVC (HEVC needs ~40% less), clamped to 1–100 Mbit/s.
     pub fn default_bitrate(&self) -> u32 {
         let (w, h) = self.encoded_size();
-        let bpp = match self.codec {
-            VideoCodec::Avc => 0.12,
-            VideoCodec::Hevc => 0.075,
-        };
+        let bpp = self.codec().bits_per_pixel();
         let bits = w as f64 * h as f64 * self.frame_rate.as_f64() * bpp;
         bits.clamp(1e6, 100e6) as u32
     }
@@ -123,7 +118,12 @@ mod tests {
         let b = s.default_bitrate();
         assert!((6_000_000..10_000_000).contains(&b), "{b}");
         let hevc = ExportSettings {
-            codec: VideoCodec::Hevc,
+            format: ExportFormat::Video {
+                container: crate::format::Container::Mp4,
+                codec: VideoCodec::Hevc,
+                ten_bit: false,
+                alpha: false,
+            },
             ..s
         };
         assert!(hevc.default_bitrate() < b);

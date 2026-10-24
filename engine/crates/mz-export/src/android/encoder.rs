@@ -31,20 +31,7 @@ const AAC_PRIMING: i64 = 2048;
 /// Keep audio this far ahead of video so the muxer interleaves tightly.
 const AUDIO_LEAD_US: i64 = 200_000;
 
-#[derive(Debug)]
-pub struct ExportError(pub String);
-
-impl std::fmt::Display for ExportError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(&self.0)
-    }
-}
-
-impl std::error::Error for ExportError {}
-
-fn err<E: std::fmt::Display>(what: &str) -> impl Fn(E) -> ExportError + '_ {
-    move |e| ExportError(format!("{what}: {e}"))
-}
+use crate::{err, ExportError};
 
 #[derive(Clone, Debug, Default)]
 pub struct ExportReport {
@@ -235,7 +222,7 @@ pub fn export_mp4(
     let started = Instant::now();
     let (w, h) = settings.encoded_size();
     let mut format = MediaFormat::new();
-    format.set_str("mime", settings.codec.mime());
+    format.set_str("mime", settings.codec().mime());
     format.set_i32("width", w as i32);
     format.set_i32("height", h as i32);
     format.set_i32("bitrate", settings.bitrate() as i32);
@@ -243,7 +230,7 @@ pub fn export_mp4(
     format.set_f32("i-frame-interval", settings.key_frame_interval);
     format.set_i32("color-format", COLOR_FORMAT_SURFACE);
 
-    let mut codec = Codec::encoder(settings.codec.mime()).map_err(err("encoder"))?;
+    let mut codec = Codec::encoder(settings.codec().mime()).map_err(err("encoder"))?;
     codec
         .configure(&format, None, true)
         .map_err(err("configure encoder"))?;

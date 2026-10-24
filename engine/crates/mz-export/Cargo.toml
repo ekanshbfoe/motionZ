@@ -9,6 +9,7 @@ publish.workspace = true
 
 [dependencies]
 mz-audio = { path = "../mz-audio" }
+mz-encode = { path = "../mz-encode" }
 mz-gpu = { path = "../mz-gpu" }
 mz-model = { path = "../mz-model" }
 mz-render = { path = "../mz-render" }
@@ -20,3 +21,9 @@ ndk = { version = "0.9", features = ["media", "api-level-26"] }
 
 [dev-dependencies]
 proptest = "1"
+mz-testkit = { path = "../mz-testkit" }
+claxon = "0.4"
+gif = "0.14"
+image-webp = "0.2"
+png = "0.18"
+zip = { version = "2", default-features = false }
