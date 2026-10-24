@@ -422,6 +422,9 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
           pending:
               widget.pendingExports ??
               FilePendingExports(widget.exportsDir ?? _defaultExportsDir),
+          projectId: widget.projectId,
+          clips: c.elements,
+          durationMs: c.durationMs,
         ),
       ),
     );

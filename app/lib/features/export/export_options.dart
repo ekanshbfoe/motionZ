@@ -52,6 +52,7 @@ class ExportChoice {
     this.still = 'png',
     this.jpegQuality = 92,
     this.audio = 'aac',
+    this.encoder,
   });
 
   final ExportKind kind;
@@ -71,6 +72,10 @@ class ExportChoice {
   final int jpegQuality;
   final String audio;
 
+  /// A specific video encoder by name (a software one after a failure); null lets the
+  /// platform choose.
+  final String? encoder;
+
   ExportChoice copyWith({
     ExportKind? kind,
     String? container,
@@ -87,6 +92,8 @@ class ExportChoice {
     String? still,
     int? jpegQuality,
     String? audio,
+    String? encoder,
+    bool clearEncoder = false,
   }) => ExportChoice(
     kind: kind ?? this.kind,
     container: container ?? this.container,
@@ -102,6 +109,7 @@ class ExportChoice {
     still: still ?? this.still,
     jpegQuality: jpegQuality ?? this.jpegQuality,
     audio: audio ?? this.audio,
+    encoder: clearEncoder ? null : encoder ?? this.encoder,
   );
 
   /// Whether the background can be left out.
@@ -133,6 +141,7 @@ class ExportChoice {
         o['codec'] = codec;
         o['tenBit'] = tenBit && codec == 'hevc';
         o['quality'] = quality;
+        if (encoder != null) o['encoder'] = encoder;
       case ExportKind.gif:
         o['format'] = 'gif';
         o['gifGlobalPalette'] = gifGlobalPalette;

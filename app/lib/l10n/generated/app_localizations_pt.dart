@@ -755,4 +755,167 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get newElementHint => 'Make one from New project → Element.';
+
+  @override
+  String get kindFrame => 'Frame';
+
+  @override
+  String get kindPackage => 'Package';
+
+  @override
+  String get advanced => 'Advanced';
+
+  @override
+  String get container => 'Container';
+
+  @override
+  String get encoder => 'Encoder';
+
+  @override
+  String get encoderAuto => 'Automatic';
+
+  @override
+  String get encoderHardware => 'Hardware';
+
+  @override
+  String get encoderSoftware => 'Software';
+
+  @override
+  String get needsWebm => 'Needs WebM · VP9';
+
+  @override
+  String get notOnThisPhone => 'Not on this phone';
+
+  @override
+  String aboutSize(String size) {
+    return '≈ $size';
+  }
+
+  @override
+  String aboutTime(String time) {
+    return '≈ $time to export';
+  }
+
+  @override
+  String freeSpace(String size) {
+    return '$size free';
+  }
+
+  @override
+  String get presets => 'Presets';
+
+  @override
+  String get lastUsed => 'Last used';
+
+  @override
+  String get saveCurrent => 'Save current';
+
+  @override
+  String get presetName => 'Preset name';
+
+  @override
+  String exportKind(String kind) {
+    return 'Export $kind';
+  }
+
+  @override
+  String get exporting => 'Exporting';
+
+  @override
+  String get frames => 'frames';
+
+  @override
+  String get speed => 'speed';
+
+  @override
+  String get timeLeft => 'left';
+
+  @override
+  String get soFar => 'so far';
+
+  @override
+  String get stageRender => 'Render';
+
+  @override
+  String get stageEncode => 'Encode';
+
+  @override
+  String get stageAudio => 'Audio';
+
+  @override
+  String get stagePackage => 'Package';
+
+  @override
+  String get stageVerify => 'Verify';
+
+  @override
+  String get leaveHint =>
+      'You can leave motionZ — it keeps going and tells you when it’s done.';
+
+  @override
+  String get holdToCancel => 'Hold to cancel';
+
+  @override
+  String get turbo => 'Turbo';
+
+  @override
+  String get turboHint => 'Hides the live preview for the fastest export';
+
+  @override
+  String get doneTitle => 'Done';
+
+  @override
+  String exportedIn(String time) {
+    return 'Exported in $time';
+  }
+
+  @override
+  String get exportAgainAs => 'Export again as';
+
+  @override
+  String get backToEditor => 'Back to editor';
+
+  @override
+  String failedAt(int percent) {
+    return 'Stopped at $percent%';
+  }
+
+  @override
+  String get projectSafe => 'Your project is safe — nothing was changed.';
+
+  @override
+  String get fixSoftware => 'Try the software encoder';
+
+  @override
+  String get fixSoftwareHint => 'Slower, but works on every phone';
+
+  @override
+  String get fixLower => 'Lower to 1080p';
+
+  @override
+  String get fixLowerHint => 'The same codec, fewer pixels';
+
+  @override
+  String get fixH264 => 'Switch to H.264';
+
+  @override
+  String get fixH264Hint => 'The most compatible codec';
+
+  @override
+  String get fixFreeSpace => 'Free up space';
+
+  @override
+  String get fixFreeSpaceHint => 'Clear caches in Settings, then try again';
+
+  @override
+  String get fixTryAgain => 'Try again';
+
+  @override
+  String get fixTryAgainHint => 'Same settings';
+
+  @override
+  String get whyFailed => 'Why it stopped';
+
+  @override
+  String get tryThese => 'Try one of these';
 }

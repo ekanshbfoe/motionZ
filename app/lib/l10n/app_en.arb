@@ -441,5 +441,97 @@
   "filesHint": "ProRes, GIF, PNG sequences and other apps’ folders",
   "mediaNote": "New media lands on its own track at the playhead.",
   "myElements": "My elements",
-  "newElementHint": "Make one from New project → Element."
+  "newElementHint": "Make one from New project → Element.",
+  "kindFrame": "Frame",
+  "kindPackage": "Package",
+  "advanced": "Advanced",
+  "container": "Container",
+  "encoder": "Encoder",
+  "encoderAuto": "Automatic",
+  "encoderHardware": "Hardware",
+  "encoderSoftware": "Software",
+  "needsWebm": "Needs WebM · VP9",
+  "notOnThisPhone": "Not on this phone",
+  "aboutSize": "≈ {size}",
+  "@aboutSize": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "aboutTime": "≈ {time} to export",
+  "@aboutTime": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "freeSpace": "{size} free",
+  "@freeSpace": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "presets": "Presets",
+  "lastUsed": "Last used",
+  "saveCurrent": "Save current",
+  "presetName": "Preset name",
+  "exportKind": "Export {kind}",
+  "@exportKind": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "exporting": "Exporting",
+  "frames": "frames",
+  "speed": "speed",
+  "timeLeft": "left",
+  "soFar": "so far",
+  "stageRender": "Render",
+  "stageEncode": "Encode",
+  "stageAudio": "Audio",
+  "stagePackage": "Package",
+  "stageVerify": "Verify",
+  "leaveHint": "You can leave motionZ — it keeps going and tells you when it’s done.",
+  "holdToCancel": "Hold to cancel",
+  "turbo": "Turbo",
+  "turboHint": "Hides the live preview for the fastest export",
+  "doneTitle": "Done",
+  "exportedIn": "Exported in {time}",
+  "@exportedIn": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "exportAgainAs": "Export again as",
+  "backToEditor": "Back to editor",
+  "failedAt": "Stopped at {percent}%",
+  "@failedAt": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "projectSafe": "Your project is safe — nothing was changed.",
+  "fixSoftware": "Try the software encoder",
+  "fixSoftwareHint": "Slower, but works on every phone",
+  "fixLower": "Lower to 1080p",
+  "fixLowerHint": "The same codec, fewer pixels",
+  "fixH264": "Switch to H.264",
+  "fixH264Hint": "The most compatible codec",
+  "fixFreeSpace": "Free up space",
+  "fixFreeSpaceHint": "Clear caches in Settings, then try again",
+  "fixTryAgain": "Try again",
+  "fixTryAgainHint": "Same settings",
+  "whyFailed": "Why it stopped",
+  "tryThese": "Try one of these"
 }

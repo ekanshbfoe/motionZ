@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:motionz/design/components/components.dart';
 import 'package:motionz/design/theme.dart';
 import 'package:motionz/features/editor/editor_page.dart';
 import 'package:motionz/features/export/export_options.dart';
@@ -9,6 +10,20 @@ import 'package:motionz/features/export/export_options.dart';
 import 'package:motionz/data/export/export_platform.dart';
 
 import '../support/fake_backend.dart';
+
+/// Scrolls the export options until `f` is built and visible.
+Future<void> reveal(WidgetTester tester, Finder f, {bool up = false}) async {
+  final list = find.descendant(
+    of: find.byKey(const Key('exportOptions')),
+    matching: find.byType(Scrollable),
+  );
+  if (list.evaluate().isNotEmpty) {
+    await tester.scrollUntilVisible(f, up ? -120 : 120, scrollable: list.first);
+  } else {
+    await tester.ensureVisible(f);
+  }
+  await tester.pumpAndSettle();
+}
 
 void main() {
   test('options follow the choices and sizes keep the aspect', () {
@@ -85,27 +100,49 @@ void main() {
     final (backend, platform) = await open(tester);
     expect(find.byKey(const Key('exportOptions')), findsOneWidget);
     // Video by default: AV1 is not offered on this device, 10-bit only with HEVC.
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('advanced')),
+      120,
+      scrollable: find
+          .descendant(
+            of: find.byKey(const Key('exportOptions')),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('advanced')));
+    await tester.pumpAndSettle();
+    await reveal(tester, find.byKey(const Key('container-mkv')));
     await tester.tap(find.byKey(const Key('container-mkv')));
     await tester.pumpAndSettle();
-    final av1 = tester.widget<ChoiceChip>(find.byKey(const Key('codec-av1')));
-    expect(av1.onSelected, isNull);
+    final av1 = tester.widget<MzChip>(find.byKey(const Key('codec-av1')));
+    expect(av1.onTap, isNull);
     expect(find.byKey(const Key('tenBit')), findsNothing);
+    await reveal(tester, find.byKey(const Key('codec-hevc')));
     await tester.tap(find.byKey(const Key('codec-hevc')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('tenBit')), findsOneWidget);
     // 4K needs the HEVC encoder; it is offered.
+    await reveal(tester, find.byKey(const Key('size-1080')), up: true);
     expect(find.byKey(const Key('size-2160')), findsOneWidget);
+    await reveal(tester, find.byKey(const Key('codec-avc')));
     await tester.tap(find.byKey(const Key('codec-avc')));
     await tester.pumpAndSettle();
+    await reveal(tester, find.byKey(const Key('size-1080')), up: true);
     expect(
       find.byKey(const Key('size-2160')),
       findsNothing,
       reason: 'H.264 tops out at 1080p here',
     );
 
+    await reveal(tester, find.byKey(const Key('kind-gif')), up: true);
     await tester.tap(find.byKey(const Key('kind-gif')));
     await tester.pumpAndSettle();
-    expect(find.text('About 3.0 MB · about 42 s'), findsOneWidget);
+    await reveal(tester, find.byKey(const Key('exportEstimate')));
+    expect(find.text('≈ 3.0 MB'), findsOneWidget);
+    expect(find.text('≈ 42 s to export'), findsOneWidget);
+    await reveal(tester, find.byKey(const Key('gifDither')));
     await tester.tap(find.byKey(const Key('gifDither')));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.byKey(const Key('startExport')));
@@ -158,6 +195,18 @@ void main() {
     }
     await tester.pumpAndSettle();
     expect(find.text('encoder exploded'), findsOneWidget);
+
+    // A fix restarts the export with the change applied.
+    backend.exportFails = false;
+    await tester.tap(find.byKey(const Key('fix-lowerTo1080p')));
+    await tester.pump();
+    await tester.pump();
+    expect(backend.exports.last['width'], 1080);
+    for (var i = 0; i < 3; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('exportDone')), findsOneWidget);
   });
 
   testWidgets('an interrupted export resumes with its file and options', (

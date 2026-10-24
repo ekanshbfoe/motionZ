@@ -1475,6 +1475,306 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Make one from New project → Element.'**
   String get newElementHint;
+
+  /// No description provided for @kindFrame.
+  ///
+  /// In en, this message translates to:
+  /// **'Frame'**
+  String get kindFrame;
+
+  /// No description provided for @kindPackage.
+  ///
+  /// In en, this message translates to:
+  /// **'Package'**
+  String get kindPackage;
+
+  /// No description provided for @advanced.
+  ///
+  /// In en, this message translates to:
+  /// **'Advanced'**
+  String get advanced;
+
+  /// No description provided for @container.
+  ///
+  /// In en, this message translates to:
+  /// **'Container'**
+  String get container;
+
+  /// No description provided for @encoder.
+  ///
+  /// In en, this message translates to:
+  /// **'Encoder'**
+  String get encoder;
+
+  /// No description provided for @encoderAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic'**
+  String get encoderAuto;
+
+  /// No description provided for @encoderHardware.
+  ///
+  /// In en, this message translates to:
+  /// **'Hardware'**
+  String get encoderHardware;
+
+  /// No description provided for @encoderSoftware.
+  ///
+  /// In en, this message translates to:
+  /// **'Software'**
+  String get encoderSoftware;
+
+  /// No description provided for @needsWebm.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs WebM · VP9'**
+  String get needsWebm;
+
+  /// No description provided for @notOnThisPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Not on this phone'**
+  String get notOnThisPhone;
+
+  /// No description provided for @aboutSize.
+  ///
+  /// In en, this message translates to:
+  /// **'≈ {size}'**
+  String aboutSize(String size);
+
+  /// No description provided for @aboutTime.
+  ///
+  /// In en, this message translates to:
+  /// **'≈ {time} to export'**
+  String aboutTime(String time);
+
+  /// No description provided for @freeSpace.
+  ///
+  /// In en, this message translates to:
+  /// **'{size} free'**
+  String freeSpace(String size);
+
+  /// No description provided for @presets.
+  ///
+  /// In en, this message translates to:
+  /// **'Presets'**
+  String get presets;
+
+  /// No description provided for @lastUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'Last used'**
+  String get lastUsed;
+
+  /// No description provided for @saveCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'Save current'**
+  String get saveCurrent;
+
+  /// No description provided for @presetName.
+  ///
+  /// In en, this message translates to:
+  /// **'Preset name'**
+  String get presetName;
+
+  /// No description provided for @exportKind.
+  ///
+  /// In en, this message translates to:
+  /// **'Export {kind}'**
+  String exportKind(String kind);
+
+  /// No description provided for @exporting.
+  ///
+  /// In en, this message translates to:
+  /// **'Exporting'**
+  String get exporting;
+
+  /// No description provided for @frames.
+  ///
+  /// In en, this message translates to:
+  /// **'frames'**
+  String get frames;
+
+  /// No description provided for @speed.
+  ///
+  /// In en, this message translates to:
+  /// **'speed'**
+  String get speed;
+
+  /// No description provided for @timeLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'left'**
+  String get timeLeft;
+
+  /// No description provided for @soFar.
+  ///
+  /// In en, this message translates to:
+  /// **'so far'**
+  String get soFar;
+
+  /// No description provided for @stageRender.
+  ///
+  /// In en, this message translates to:
+  /// **'Render'**
+  String get stageRender;
+
+  /// No description provided for @stageEncode.
+  ///
+  /// In en, this message translates to:
+  /// **'Encode'**
+  String get stageEncode;
+
+  /// No description provided for @stageAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio'**
+  String get stageAudio;
+
+  /// No description provided for @stagePackage.
+  ///
+  /// In en, this message translates to:
+  /// **'Package'**
+  String get stagePackage;
+
+  /// No description provided for @stageVerify.
+  ///
+  /// In en, this message translates to:
+  /// **'Verify'**
+  String get stageVerify;
+
+  /// No description provided for @leaveHint.
+  ///
+  /// In en, this message translates to:
+  /// **'You can leave motionZ — it keeps going and tells you when it’s done.'**
+  String get leaveHint;
+
+  /// No description provided for @holdToCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold to cancel'**
+  String get holdToCancel;
+
+  /// No description provided for @turbo.
+  ///
+  /// In en, this message translates to:
+  /// **'Turbo'**
+  String get turbo;
+
+  /// No description provided for @turboHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Hides the live preview for the fastest export'**
+  String get turboHint;
+
+  /// No description provided for @doneTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get doneTitle;
+
+  /// No description provided for @exportedIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Exported in {time}'**
+  String exportedIn(String time);
+
+  /// No description provided for @exportAgainAs.
+  ///
+  /// In en, this message translates to:
+  /// **'Export again as'**
+  String get exportAgainAs;
+
+  /// No description provided for @backToEditor.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to editor'**
+  String get backToEditor;
+
+  /// No description provided for @failedAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopped at {percent}%'**
+  String failedAt(int percent);
+
+  /// No description provided for @projectSafe.
+  ///
+  /// In en, this message translates to:
+  /// **'Your project is safe — nothing was changed.'**
+  String get projectSafe;
+
+  /// No description provided for @fixSoftware.
+  ///
+  /// In en, this message translates to:
+  /// **'Try the software encoder'**
+  String get fixSoftware;
+
+  /// No description provided for @fixSoftwareHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Slower, but works on every phone'**
+  String get fixSoftwareHint;
+
+  /// No description provided for @fixLower.
+  ///
+  /// In en, this message translates to:
+  /// **'Lower to 1080p'**
+  String get fixLower;
+
+  /// No description provided for @fixLowerHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The same codec, fewer pixels'**
+  String get fixLowerHint;
+
+  /// No description provided for @fixH264.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch to H.264'**
+  String get fixH264;
+
+  /// No description provided for @fixH264Hint.
+  ///
+  /// In en, this message translates to:
+  /// **'The most compatible codec'**
+  String get fixH264Hint;
+
+  /// No description provided for @fixFreeSpace.
+  ///
+  /// In en, this message translates to:
+  /// **'Free up space'**
+  String get fixFreeSpace;
+
+  /// No description provided for @fixFreeSpaceHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear caches in Settings, then try again'**
+  String get fixFreeSpaceHint;
+
+  /// No description provided for @fixTryAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get fixTryAgain;
+
+  /// No description provided for @fixTryAgainHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Same settings'**
+  String get fixTryAgainHint;
+
+  /// No description provided for @whyFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Why it stopped'**
+  String get whyFailed;
+
+  /// No description provided for @tryThese.
+  ///
+  /// In en, this message translates to:
+  /// **'Try one of these'**
+  String get tryThese;
 }
 
 class _AppLocalizationsDelegate
