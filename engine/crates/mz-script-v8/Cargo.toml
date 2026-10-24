@@ -1,0 +1,17 @@
+[package]
+name = "mz-script-v8"
+description = "Benchmark only (ADR-0019): the expression workload on V8, to compare with QuickJS."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+mz-model = { path = "../mz-model" }
+mz-script = { path = "../mz-script" }
+# The last rusty_v8 release with a prebuilt Android (arm64) library.
+v8 = "=0.92.0"
+
+[dev-dependencies]
+serde_json = "1"
