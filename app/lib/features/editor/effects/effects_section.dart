@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../../data/projects/editor_backend.dart';
 import '../../../design/tokens.dart';
 import '../editor_controller.dart';
+import '../inspector_widgets.dart';
 import '../expressions/expression_sheet.dart';
 
 typedef Json = Map<String, Object?>;
@@ -232,16 +233,6 @@ class _EffectCard extends StatelessWidget {
   }
 }
 
-const _swatches = [
-  Color(0xFFFFFFFF),
-  Color(0xFF000000),
-  Color(0xFF7C6CF2),
-  Color(0xFFFF4D6D),
-  Color(0xFFFFC857),
-  Color(0xFF27AE8F),
-  Color(0xFF3A7BD5),
-];
-
 class _ParamEditor extends StatelessWidget {
   const _ParamEditor({
     required this.c,
@@ -406,24 +397,9 @@ class _ParamEditor extends StatelessWidget {
         );
       case 'color':
         return _labelled(
-          Wrap(
-            spacing: MzSpace.s,
-            children: [
-              for (final (i, s) in _swatches.indexed)
-                GestureDetector(
-                  key: Key('fxColour-$fxId-$name-$i'),
-                  onTap: () => _set('color', [s.r, s.g, s.b, s.a]),
-                  child: Container(
-                    width: 24,
-                    height: 24,
-                    decoration: BoxDecoration(
-                      color: s,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: MzColors.outline),
-                    ),
-                  ),
-                ),
-            ],
+          ColourRow(
+            rowKey: 'fxColour-$fxId-$name',
+            onPick: (s) => _set('color', [s.r, s.g, s.b, s.a]),
           ),
           keyframeable: true,
         );

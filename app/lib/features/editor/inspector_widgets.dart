@@ -86,7 +86,126 @@ class PropSlider extends StatelessWidget {
   }
 }
 
-/// Colour swatches for a keyframeable colour property (fill, stroke, shadow, glow).
+/// The colours offered first in every colour row (the picker has the rest).
+const mzSwatchColours = [
+  Color(0xFFFFFFFF),
+  Color(0xFF000000),
+  MzColors.accent,
+  Color(0xFFFFC857),
+  Color(0xFFFF4D6D),
+  Color(0xFF27AE8F),
+  Color(0xFF3A7BD5),
+];
+
+/// A colour row: label, swatches (keys `rowKey-i`), and a last circle that opens the shared
+/// colour picker. `trailing` holds a keyframe button where the colour can animate.
+class ColourRow extends StatelessWidget {
+  const ColourRow({
+    super.key,
+    this.label,
+    required this.onPick,
+    required this.rowKey,
+    this.current,
+    this.trailing,
+  });
+
+  /// Shown on the left; none when the row sits inside another labelled row.
+  final String? label;
+  final ValueChanged<Color> onPick;
+  final String rowKey;
+  final Color? current;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = MzPalette.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: MzSpace.xs),
+      child: Row(
+        children: [
+          if (label != null)
+            SizedBox(
+              width: 72,
+              child: Text(
+                label!,
+                style: MzType.body(
+                  size: 13,
+                  color: p.textMuted,
+                  weight: FontWeight.w700,
+                ),
+              ),
+            ),
+          Expanded(
+            child: Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final (i, s) in mzSwatchColours.indexed)
+                  Semantics(
+                    button: true,
+                    label: hexOf(s),
+                    child: GestureDetector(
+                      key: Key('$rowKey-$i'),
+                      onTap: () => onPick(s),
+                      child: Container(
+                        width: 28,
+                        height: 28,
+                        decoration: BoxDecoration(
+                          color: s,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: p.line),
+                          boxShadow:
+                              current != null &&
+                                  current!.toARGB32() == s.toARGB32()
+                              ? [
+                                  BoxShadow(color: p.surface, spreadRadius: 2),
+                                  BoxShadow(color: p.accent, spreadRadius: 4),
+                                ]
+                              : null,
+                        ),
+                      ),
+                    ),
+                  ),
+                GestureDetector(
+                  key: Key('$rowKey-custom'),
+                  onTap: () async {
+                    final c = await showMzColorPicker(
+                      context,
+                      initial: current ?? p.text,
+                      title: label ?? 'Colour',
+                    );
+                    if (c != null) onPick(c);
+                  },
+                  child: Container(
+                    width: 28,
+                    height: 28,
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: SweepGradient(
+                        colors: [
+                          Color(0xFFFF0000),
+                          Color(0xFFFFFF00),
+                          Color(0xFF00FF00),
+                          Color(0xFF00FFFF),
+                          Color(0xFF0000FF),
+                          Color(0xFFFF00FF),
+                          Color(0xFFFF0000),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          ?trailing,
+        ],
+      ),
+    );
+  }
+}
+
+/// A keyframeable colour property (fill, stroke, shadow, glow).
 class ColorPropRow extends StatelessWidget {
   const ColorPropRow({
     super.key,
@@ -104,60 +223,27 @@ class ColorPropRow extends StatelessWidget {
   final String prop;
   final String label;
 
-  static const swatches = [
-    Color(0xFFFFFFFF),
-    Color(0xFF000000),
-    Color(0xFF7C6CF2),
-    Color(0xFFFF4D6D),
-    Color(0xFFFFC857),
-    Color(0xFF27AE8F),
-    Color(0xFF3A7BD5),
-  ];
-
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: MzSpace.s),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 64,
-            child: Text(label, style: const TextStyle(fontSize: 12)),
-          ),
-          Expanded(
-            child: Wrap(
-              spacing: MzSpace.s,
-              children: [
-                for (final s in swatches)
-                  GestureDetector(
-                    onTap: () => c.setProperty(id, prop, [
-                      s.r,
-                      s.g,
-                      s.b,
-                      rgba[3],
-                    ], gesture: false),
-                    child: Container(
-                      width: 26,
-                      height: 26,
-                      decoration: BoxDecoration(
-                        color: s,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: MzColors.outline),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          IconButton(
-            icon: Icon(
-              keyed ? Icons.diamond : Icons.diamond_outlined,
-              size: 18,
-              color: keyed ? MzColors.keyframe : MzColors.textMuted,
-            ),
-            onPressed: () => c.toggleKeyframe(id, prop, keyed),
-          ),
-        ],
+    final p = MzPalette.of(context);
+    return ColourRow(
+      label: label,
+      rowKey: 'colour-$prop',
+      current: Color.from(
+        alpha: 1,
+        red: rgba[0],
+        green: rgba[1],
+        blue: rgba[2],
+      ),
+      onPick: (s) =>
+          c.setProperty(id, prop, [s.r, s.g, s.b, rgba[3]], gesture: false),
+      trailing: IconButton(
+        icon: Icon(
+          keyed ? Icons.diamond : Icons.diamond_outlined,
+          size: 18,
+          color: keyed ? p.accent : p.textMuted,
+        ),
+        onPressed: () => c.toggleKeyframe(id, prop, keyed),
       ),
     );
   }

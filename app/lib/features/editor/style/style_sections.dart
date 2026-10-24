@@ -6,16 +6,6 @@ import '../editor_controller.dart';
 import '../inspector_widgets.dart';
 import 'style_json.dart';
 
-const _swatches = [
-  Color(0xFFFFFFFF),
-  Color(0xFF000000),
-  Color(0xFF7C6CF2),
-  Color(0xFFFF4D6D),
-  Color(0xFFFFC857),
-  Color(0xFF27AE8F),
-  Color(0xFF3A7BD5),
-];
-
 /// Style controls for the selected layer: text, fill, shape, stroke and effects. Numbers that
 /// can animate go through keyframeable properties; structural choices go through style patches.
 class StyleSections extends StatelessWidget {
@@ -133,38 +123,8 @@ class _Swatches extends StatelessWidget {
   final String rowKey;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: MzSpace.xs),
-    child: Row(
-      children: [
-        SizedBox(
-          width: 64,
-          child: Text(label, style: const TextStyle(fontSize: 12)),
-        ),
-        Expanded(
-          child: Wrap(
-            spacing: MzSpace.s,
-            children: [
-              for (final (i, s) in _swatches.indexed)
-                GestureDetector(
-                  key: Key('$rowKey-$i'),
-                  onTap: () => onPick(s),
-                  child: Container(
-                    width: 26,
-                    height: 26,
-                    decoration: BoxDecoration(
-                      color: s,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: MzColors.outline),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ],
-    ),
-  );
+  Widget build(BuildContext context) =>
+      ColourRow(label: label, onPick: onPick, rowKey: rowKey);
 }
 
 // ------------------------------------------------------------------ text
