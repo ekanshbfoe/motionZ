@@ -105,11 +105,19 @@ pub enum Property {
     GlowRadius,
     GlowIntensity,
     GlowColor,
+    /// Position along z (px, away from the viewer).
+    Depth,
+    /// 3D tilt about x and y (degrees).
+    Tilt,
+    /// A camera's field of view (degrees).
+    Fov,
+    /// Media time shown (ms) for a clip with a time remap.
+    TimeRemap,
 }
 
 impl Property {
     /// Every property with its edit-API name.
-    pub const ALL: [(Property, &'static str); 22] = [
+    pub const ALL: [(Property, &'static str); 26] = [
         (Property::Position, "position"),
         (Property::Anchor, "anchor"),
         (Property::Scale, "scale"),
@@ -132,6 +140,10 @@ impl Property {
         (Property::GlowRadius, "glowRadius"),
         (Property::GlowIntensity, "glowIntensity"),
         (Property::GlowColor, "glowColor"),
+        (Property::Depth, "depth"),
+        (Property::Tilt, "tilt"),
+        (Property::Fov, "fov"),
+        (Property::TimeRemap, "timeRemap"),
     ];
 
     pub fn name(self) -> &'static str {
@@ -716,6 +728,77 @@ impl Session {
         Ok(())
     }
 
+    /// Groups elements of one scene into a nested scene in their place.
+    pub fn group(&mut self, ids: &[Id]) -> Result<Id> {
+        let ids: BTreeSet<Id> = ids.iter().copied().collect();
+        let mut out = None;
+        self.editor.transact("Group", None, |d, sel| {
+            let g = ops::group(d, &ids, "Group")?;
+            sel.elements = BTreeSet::from([g]);
+            out = Some(g);
+            Ok(())
+        })?;
+        Ok(out.expect("group ran"))
+    }
+
+    /// Moves a group's contents back into its scene; returns their ids.
+    pub fn ungroup(&mut self, id: Id) -> Result<Vec<Id>> {
+        let mut out = Vec::new();
+        self.editor.transact("Ungroup", None, |d, sel| {
+            out = ops::ungroup(d, id)?;
+            sel.elements = out.iter().copied().collect();
+            Ok(())
+        })?;
+        Ok(out)
+    }
+
+    /// Adds a camera: the scene is then seen through it in 3D.
+    pub fn add_camera(&mut self, at: Ms) -> Result<Id> {
+        let doc = self.document().clone();
+        let el = self.centred(
+            "Camera",
+            at,
+            doc.root.duration.max(1000) - at.min(doc.root.duration - 1),
+            Content::Camera(mz_model::content::CameraSettings::default()),
+        );
+        self.add("Add camera", &[], el)
+    }
+
+    /// Adds an invisible null object to parent other layers to.
+    pub fn add_null(&mut self, at: Ms) -> Result<Id> {
+        let doc = self.document().clone();
+        let el = self.centred("Null", at, default_len(&doc), Content::Null);
+        self.add("Add null object", &[], el)
+    }
+
+    /// Makes `id` follow `parent`'s transform (`None` detaches). The parent must be in the
+    /// same scene and must not already follow `id`.
+    pub fn set_parent(&mut self, id: Id, parent: Option<Id>) -> Result<()> {
+        self.editor.transact("Set parent", None, |d, _| {
+            if let Some(p) = parent {
+                let scope = ops::scope_of(d, id)?;
+                if ops::scope_of(d, p)? != scope {
+                    return Err(EditError::Invalid(
+                        "parent must be in the same scene".into(),
+                    ));
+                }
+                let scene = ops::scene_mut(d, &scope)?;
+                let mut at = Some(p);
+                while let Some(a) = at {
+                    if a == id {
+                        return Err(EditError::Invalid(
+                            "that would make a parenting loop".into(),
+                        ));
+                    }
+                    at = scene.get(a).and_then(|e| e.parent);
+                }
+            }
+            ops::element_mut(d, id)?.parent = parent;
+            Ok(())
+        })?;
+        Ok(())
+    }
+
     /// Adds an adjustment layer: its effects apply to everything below it.
     pub fn add_adjustment(&mut self, at: Ms) -> Result<Id> {
         let doc = self.document().clone();
@@ -849,11 +932,39 @@ fn with_track(
         Property::GlowRadius => f(&mut glow_mut(e)?.radius),
         Property::GlowIntensity => f(&mut glow_mut(e)?.intensity),
         Property::GlowColor => f(&mut glow_mut(e)?.color),
+        Property::Depth => f(&mut e.transform.position),
+        Property::Tilt => f(&mut e.transform.tilt),
+        Property::Fov => f(&mut camera_mut(e)?.fov),
+        Property::TimeRemap => f(remap_mut(e)?),
     }
     Ok(())
 }
 
 type EditResult<T> = std::result::Result<T, EditError>;
+
+fn camera_mut(e: &mut Element) -> EditResult<&mut mz_model::content::CameraSettings> {
+    match &mut e.content {
+        Content::Camera(c) => Ok(c),
+        _ => Err(EditError::Invalid("not a camera".into())),
+    }
+}
+
+/// The clip timing of a media, audio or group layer.
+fn timing_mut(e: &mut Element) -> EditResult<&mut mz_model::timing::ClipTiming> {
+    match &mut e.content {
+        Content::Media(m) => Ok(&mut m.timing),
+        Content::Audio(a) => Ok(&mut a.timing),
+        Content::Group(g) => Ok(&mut g.timing),
+        _ => Err(EditError::Invalid("layer has no clip timing".into())),
+    }
+}
+
+/// The time remap track, created on first use starting at the clip's in-point.
+fn remap_mut(e: &mut Element) -> EditResult<&mut Track<f32>> {
+    let t = timing_mut(e)?;
+    let start = t.in_point as f32;
+    Ok(t.remap.get_or_insert_with(|| Track::fixed(start)))
+}
 
 fn stroke_mut(e: &mut Element) -> EditResult<&mut mz_model::paint::Stroke> {
     e.decorations
@@ -1010,6 +1121,25 @@ fn apply(
             set(&mut glow_mut(e)?.intensity, p, tol, s.max(0.0), animate)
         }
         (Property::GlowColor, Value::Color(c)) => set(&mut glow_mut(e)?.color, p, tol, *c, animate),
+        (Property::Depth, Value::Scalar(z)) => {
+            let at = e.transform.position.keyframed(p);
+            set(
+                &mut e.transform.position,
+                p,
+                tol,
+                Vec3::new(at.x, at.y, *z),
+                animate,
+            )
+        }
+        (Property::Tilt, Value::Vec2(v)) => set(&mut e.transform.tilt, p, tol, *v, animate),
+        (Property::Fov, Value::Scalar(s)) => set(
+            &mut camera_mut(e)?.fov,
+            p,
+            tol,
+            s.clamp(1.0, 170.0),
+            animate,
+        ),
+        (Property::TimeRemap, Value::Scalar(s)) => set(remap_mut(e)?, p, tol, s.max(0.0), animate),
         _ => return Err(bad()),
     }
     Ok(())
@@ -1345,6 +1475,85 @@ mod tests {
                 0
             )
             .is_err());
+        std::fs::remove_dir_all(s.store.root()).unwrap();
+    }
+
+    #[test]
+    fn groups_cameras_nulls_and_parenting() {
+        use crate::style::{style_view, StylePatch};
+        use mz_model::content::{Precompose, RetimeMethod};
+        let mut s = session("comp");
+        let a = s.add_shape(ShapeKind::Ellipse, 0).unwrap();
+        let b = s.add_shape(ShapeKind::Rectangle, 0).unwrap();
+        let g = s.group(&[a, b]).unwrap();
+        assert_eq!(s.document().root.elements.len(), 1);
+        // Children stay editable inside the group.
+        s.set_property(g, Property::Opacity, Value::Scalar(0.5), 0, false, false)
+            .unwrap();
+        s.set_property(a, Property::Rotation, Value::Scalar(30.0), 0, false, false)
+            .unwrap();
+        let patch: StylePatch = serde_json::from_str(
+            r#"{"precompose":"fixed","retime":{"method":"loop"},"showBackground":true}"#,
+        )
+        .unwrap();
+        s.set_style(g, &patch, false).unwrap();
+        let v = style_view(s.document().root.get(g).unwrap());
+        assert_eq!(v.precompose, Some(Precompose::Fixed));
+        assert_eq!(v.retime.unwrap().method, RetimeMethod::Loop);
+        assert!(s.ungroup(g).is_err());
+        let plain: StylePatch =
+            serde_json::from_str(r#"{"precompose":"off","retime":{"method":"off"}}"#).unwrap();
+        s.set_style(g, &plain, false).unwrap();
+        s.set_property(g, Property::Opacity, Value::Scalar(1.0), 0, false, false)
+            .unwrap();
+        assert_eq!(s.ungroup(g).unwrap().len(), 2);
+        assert_eq!(s.document().root.elements.len(), 2);
+
+        let cam = s.add_camera(0).unwrap();
+        s.set_property(cam, Property::Fov, Value::Scalar(35.0), 0, false, false)
+            .unwrap();
+        s.set_property(
+            a,
+            Property::Tilt,
+            Value::Vec2(Vec2::new(20.0, 0.0)),
+            0,
+            false,
+            false,
+        )
+        .unwrap();
+        s.set_property(a, Property::Depth, Value::Scalar(300.0), 0, false, false)
+            .unwrap();
+        let ae = s.document().root.get(a).unwrap().clone();
+        assert_eq!(ae.transform.position.value.z, 300.0);
+        assert_eq!(ae.transform.tilt.value, Vec2::new(20.0, 0.0));
+
+        let null = s.add_null(0).unwrap();
+        s.set_parent(a, Some(null)).unwrap();
+        assert!(s.set_parent(null, Some(a)).is_err());
+        assert_eq!(
+            style_view(s.document().root.get(a).unwrap()).parent,
+            Some(null)
+        );
+        s.set_parent(a, None).unwrap();
+        std::fs::remove_dir_all(s.store.root()).unwrap();
+    }
+
+    #[test]
+    fn text_animators_and_clip_timing_through_style() {
+        use crate::style::{style_view, StylePatch};
+        let mut s = session("anim");
+        let t = s.add_text("Hello", 0).unwrap();
+        let patch: StylePatch = serde_json::from_str(
+            r#"{"animators":[{"name":"Fade","selector":{"end":{"value":0.5}},"props":{"opacity":{"value":0.0}}}]}"#,
+        )
+        .unwrap();
+        s.set_style(t, &patch, false).unwrap();
+        let v = style_view(s.document().root.get(t).unwrap());
+        assert_eq!(v.animators.unwrap()[0].name, "Fade");
+        // A shape has no clip timing.
+        let sh = s.add_shape(ShapeKind::Ellipse, 0).unwrap();
+        let timing: StylePatch = serde_json::from_str(r#"{"timing":{"hold":500}}"#).unwrap();
+        assert!(s.set_style(sh, &timing, false).is_err());
         std::fs::remove_dir_all(s.store.root()).unwrap();
     }
 

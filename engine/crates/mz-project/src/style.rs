@@ -3,8 +3,12 @@
 //! project file uses; animatable numbers inside them are set as static values here and keyframed
 //! through [`Property`](crate::session::Property).
 
-use mz_model::content::{BrushStroke, Content, FontRef, Geometry, TextAlign};
+use mz_model::content::{
+    BrushStroke, CameraSettings, Content, FontRef, Geometry, Precompose, Retime, TextAlign,
+};
 use mz_model::paint::{Border, Fill, Glow, Shadow, Stroke};
+use mz_model::text_animator::TextAnimator;
+use mz_model::timing::ClipTiming;
 use mz_model::{Element, Track};
 use serde::{Deserialize, Serialize};
 
@@ -58,6 +62,20 @@ pub struct StylePatch {
     pub wrap_width: Option<Option<f32>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub geometry: Option<Geometry>,
+    /// Text animators, replacing the current list.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub animators: Option<Vec<TextAnimator>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub camera: Option<CameraSettings>,
+    /// Trim, speed, loop, reverse, freeze and remap of a media, audio or group clip.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub timing: Option<ClipTiming>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub precompose: Option<Precompose>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub retime: Option<Retime>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub show_background: Option<bool>,
 }
 
 /// The style of one element as the inspector shows it.
@@ -87,6 +105,23 @@ pub struct StyleView {
     pub drawing_strokes: Option<usize>,
     pub blend: mz_model::paint::BlendMode,
     pub clip_to_below: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub parent: Option<mz_model::Id>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub animators: Option<Vec<TextAnimator>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub camera: Option<CameraSettings>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub timing: Option<ClipTiming>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub precompose: Option<Precompose>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub retime: Option<Retime>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub show_background: Option<bool>,
+    /// Size of a group's scene, px.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub group_size: Option<(u32, u32)>,
 }
 
 pub fn style_view(e: &Element) -> StyleView {
@@ -105,6 +140,14 @@ pub fn style_view(e: &Element) -> StyleView {
         drawing_strokes: None,
         blend: e.blend,
         clip_to_below: e.clip_to_below,
+        parent: e.parent,
+        animators: None,
+        camera: None,
+        timing: None,
+        precompose: None,
+        retime: None,
+        show_background: None,
+        group_size: None,
     };
     match &e.content {
         Content::Shape(s) => {
@@ -116,8 +159,19 @@ pub fn style_view(e: &Element) -> StyleView {
             v.font = Some(t.style.font.clone());
             v.align = Some(t.style.align);
             v.wrap_width = t.style.wrap_width;
+            v.animators = Some(t.animators.clone());
         }
         Content::Drawing(dr) => v.drawing_strokes = Some(dr.strokes.len()),
+        Content::Camera(c) => v.camera = Some(c.clone()),
+        Content::Media(m) => v.timing = Some(m.timing.clone()),
+        Content::Audio(a) => v.timing = Some(a.timing.clone()),
+        Content::Group(g) => {
+            v.timing = Some(g.timing.clone());
+            v.precompose = Some(g.precompose);
+            v.retime = Some(g.retime.clone());
+            v.show_background = Some(g.show_background);
+            v.group_size = Some((g.scene.width, g.scene.height));
+        }
         _ => {}
     }
     v
@@ -163,6 +217,47 @@ pub fn apply_style(e: &mut Element, p: &StylePatch) -> Result<(), String> {
             return Err("not a shape layer".into());
         };
         s.geometry = g.clone();
+    }
+    if let Some(a) = &p.animators {
+        let Content::Text(t) = &mut e.content else {
+            return Err("not a text layer".into());
+        };
+        t.animators = a.clone();
+    }
+    if let Some(c) = &p.camera {
+        let Content::Camera(cam) = &mut e.content else {
+            return Err("not a camera".into());
+        };
+        *cam = c.clone();
+    }
+    if let Some(t) = &p.timing {
+        let mut t = t.clone();
+        if let Some(sp) = match &t.speed {
+            mz_model::timing::Speed::Constant(v) => Some(*v),
+            _ => None,
+        } {
+            t.speed = mz_model::timing::Speed::Constant(sp.clamp(0.01, 100.0));
+        }
+        match &mut e.content {
+            Content::Media(m) => m.timing = t,
+            Content::Audio(a) => a.timing = t,
+            Content::Group(g) => g.timing = t,
+            _ => return Err("layer has no clip timing".into()),
+        }
+    }
+    if p.precompose.is_some() || p.retime.is_some() || p.show_background.is_some() {
+        let Content::Group(g) = &mut e.content else {
+            return Err("not a group".into());
+        };
+        if let Some(pc) = p.precompose {
+            g.precompose = pc;
+        }
+        if let Some(r) = &p.retime {
+            g.retime = r.clone();
+        }
+        if let Some(b) = p.show_background {
+            g.show_background = b;
+        }
     }
     Ok(())
 }
