@@ -5,6 +5,7 @@
 //! renders each planned frame into a MediaCodec input surface and muxes the result to MP4.
 
 pub mod audio;
+pub mod failure;
 pub mod format;
 pub mod images;
 pub mod journal;
