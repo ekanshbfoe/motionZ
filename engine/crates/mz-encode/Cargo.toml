@@ -13,3 +13,6 @@ image-webp = "0.2"
 png = "0.18"
 image = { version = "0.25", default-features = false, features = ["jpeg"] }
 zip = { version = "2", default-features = false }
+
+[dev-dependencies]
+claxon = "0.4"

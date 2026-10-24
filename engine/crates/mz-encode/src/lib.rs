@@ -2,6 +2,7 @@
 //! WebP, PNG/JPEG stills, zipped PNG sequences, WAV and FLAC audio, and the Matroska/WebM and
 //! MOV containers that carry MediaCodec output.
 
+pub mod flac;
 pub mod gif;
 pub mod palette;
 pub mod sequence;
