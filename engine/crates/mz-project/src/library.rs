@@ -128,7 +128,7 @@ mod tests {
 
     #[test]
     fn groups_hold_projects_and_survive_restarts() {
-        let s = temp_store("lib");
+        let s = temp_store("groups");
         assert_eq!(s.library(), Library::default());
         let a = s
             .create(&new_project("A"), 1)
@@ -166,7 +166,7 @@ mod tests {
 
     #[test]
     fn deleting_a_group_ungroups_its_projects_and_bad_ids_are_rejected() {
-        let s = temp_store("lib-del");
+        let s = temp_store("groups-del");
         let a = s
             .create(&new_project("A"), 1)
             .unwrap()
