@@ -597,5 +597,15 @@
   "includeDiagnosticsHint": "Android version, GPU and memory — no projects or media",
   "send": "Send",
   "noEmailApp": "No email app found",
-  "privacySummary": "motionZ works offline. No account, no ads, no tracking. Your projects, media and exports stay on this device unless you share them."
+  "privacySummary": "motionZ works offline. No account, no ads, no tracking. Your projects, media and exports stay on this device unless you share them.",
+  "introTitle": "Motion, made on your phone",
+  "introBody": "Keyframes, effects, text and 4K export — a whole motion studio in your pocket. Flick the tools around.",
+  "introStart": "Start creating",
+  "introSkip": "Skip",
+  "toolKeyframes": "Keyframes",
+  "toolEffects": "Effects",
+  "toolMasks": "Masks",
+  "toolExport4k": "4K export",
+  "toolCurves": "Curves",
+  "toolScripting": "Scripting"
 }

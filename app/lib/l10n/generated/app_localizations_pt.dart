@@ -1047,4 +1047,35 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get privacySummary =>
       'motionZ works offline. No account, no ads, no tracking. Your projects, media and exports stay on this device unless you share them.';
+
+  @override
+  String get introTitle => 'Motion, made on your phone';
+
+  @override
+  String get introBody =>
+      'Keyframes, effects, text and 4K export — a whole motion studio in your pocket. Flick the tools around.';
+
+  @override
+  String get introStart => 'Start creating';
+
+  @override
+  String get introSkip => 'Skip';
+
+  @override
+  String get toolKeyframes => 'Keyframes';
+
+  @override
+  String get toolEffects => 'Effects';
+
+  @override
+  String get toolMasks => 'Masks';
+
+  @override
+  String get toolExport4k => '4K export';
+
+  @override
+  String get toolCurves => 'Curves';
+
+  @override
+  String get toolScripting => 'Scripting';
 }

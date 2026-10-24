@@ -2015,6 +2015,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'motionZ works offline. No account, no ads, no tracking. Your projects, media and exports stay on this device unless you share them.'**
   String get privacySummary;
+
+  /// No description provided for @introTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Motion, made on your phone'**
+  String get introTitle;
+
+  /// No description provided for @introBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Keyframes, effects, text and 4K export — a whole motion studio in your pocket. Flick the tools around.'**
+  String get introBody;
+
+  /// No description provided for @introStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start creating'**
+  String get introStart;
+
+  /// No description provided for @introSkip.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip'**
+  String get introSkip;
+
+  /// No description provided for @toolKeyframes.
+  ///
+  /// In en, this message translates to:
+  /// **'Keyframes'**
+  String get toolKeyframes;
+
+  /// No description provided for @toolEffects.
+  ///
+  /// In en, this message translates to:
+  /// **'Effects'**
+  String get toolEffects;
+
+  /// No description provided for @toolMasks.
+  ///
+  /// In en, this message translates to:
+  /// **'Masks'**
+  String get toolMasks;
+
+  /// No description provided for @toolExport4k.
+  ///
+  /// In en, this message translates to:
+  /// **'4K export'**
+  String get toolExport4k;
+
+  /// No description provided for @toolCurves.
+  ///
+  /// In en, this message translates to:
+  /// **'Curves'**
+  String get toolCurves;
+
+  /// No description provided for @toolScripting.
+  ///
+  /// In en, this message translates to:
+  /// **'Scripting'**
+  String get toolScripting;
 }
 
 class _AppLocalizationsDelegate
