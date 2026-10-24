@@ -11,7 +11,7 @@ mod outline;
 
 pub use fonts::{Face, FaceId, Family, FontError, FontStore, EMOJI, INTER};
 pub use layout::{layout, Layout, Line, PositionedGlyph, TextParams};
-pub use outline::{text_geometry, ColorLayer, GlyphPaint, Rgba, TextGeometry};
+pub use outline::{glyph_geometries, text_geometry, ColorLayer, GlyphPaint, Rgba, TextGeometry};
 
 /// The UI and default text font (SIL Open Font License; see `assets/fonts/OFL-Inter.txt`).
 pub const BUNDLED_INTER: &[u8] = include_bytes!("../../../assets/fonts/Inter.ttf");

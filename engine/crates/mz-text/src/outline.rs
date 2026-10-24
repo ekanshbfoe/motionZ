@@ -258,6 +258,72 @@ impl<'a> colr::Painter<'a> for Painter<'a, '_> {
     }
 }
 
+fn foreground_color(foreground: Rgba) -> RgbaColor {
+    RgbaColor::new(
+        (foreground[0] * 255.0).round() as u8,
+        (foreground[1] * 255.0).round() as u8,
+        (foreground[2] * 255.0).round() as u8,
+        (foreground[3] * 255.0).round() as u8,
+    )
+}
+
+/// Visits every glyph with its parsed face (weight applied) and its font-unit → layout matrix.
+fn each_glyph<'s>(
+    store: &'s FontStore,
+    l: &Layout,
+    weight: u16,
+    dx: f32,
+    dy: f32,
+    mut f: impl FnMut(&crate::layout::PositionedGlyph, &ttf_parser::Face<'s>, Affine),
+) {
+    let mut faces: HashMap<FaceId, Option<ttf_parser::Face<'s>>> = HashMap::new();
+    for line in &l.lines {
+        for g in &line.glyphs {
+            let face = faces.entry(g.face).or_insert_with(|| {
+                let fc = store.face(g.face);
+                let mut face = ttf_parser::Face::parse(fc.data(), fc.index()).ok()?;
+                if fc.is_variable_weight() {
+                    face.set_variation(
+                        ttf_parser::Tag::from_bytes(b"wght"),
+                        weight.clamp(fc.weights.0, fc.weights.1) as f32,
+                    );
+                }
+                Some(face)
+            });
+            let Some(face) = face.as_ref() else {
+                continue;
+            };
+            f(g, face, [g.scale, 0.0, 0.0, -g.scale, g.x + dx, g.y + dy]);
+        }
+    }
+}
+
+/// One glyph's outline or colour layers into `mono` / `color`.
+fn glyph_into(
+    face: &ttf_parser::Face<'_>,
+    id: u16,
+    m: Affine,
+    fg: RgbaColor,
+    mono: &mut lyon::path::path::Builder,
+    color: &mut Vec<ColorLayer>,
+) {
+    let gid = ttf_parser::GlyphId(id);
+    if face.is_color_glyph(gid) {
+        let mut p = Painter {
+            face,
+            base: m,
+            transforms: Vec::new(),
+            current: None,
+            clips: Vec::new(),
+            out: color,
+        };
+        if face.paint_color_glyph(gid, 0, fg, &mut p).is_some() {
+            return;
+        }
+    }
+    outline(face, id, m, mono);
+}
+
 /// The geometry of a laid-out text block, translated by (`dx`, `dy`). `weight` instances
 /// variable fonts; `foreground` is the colour COLR glyphs use for "current colour" layers.
 pub fn text_geometry(
@@ -270,51 +336,40 @@ pub fn text_geometry(
 ) -> TextGeometry {
     let mut mono = Path::builder();
     let mut color = Vec::new();
-    let mut faces: HashMap<FaceId, Option<ttf_parser::Face<'_>>> = HashMap::new();
-    let fg = RgbaColor::new(
-        (foreground[0] * 255.0).round() as u8,
-        (foreground[1] * 255.0).round() as u8,
-        (foreground[2] * 255.0).round() as u8,
-        (foreground[3] * 255.0).round() as u8,
-    );
-    for line in &l.lines {
-        for g in &line.glyphs {
-            let face = faces.entry(g.face).or_insert_with(|| {
-                let f = store.face(g.face);
-                let mut face = ttf_parser::Face::parse(f.data(), f.index()).ok()?;
-                if f.is_variable_weight() {
-                    face.set_variation(
-                        ttf_parser::Tag::from_bytes(b"wght"),
-                        weight.clamp(f.weights.0, f.weights.1) as f32,
-                    );
-                }
-                Some(face)
-            });
-            let Some(face) = face.as_ref() else {
-                continue;
-            };
-            let m: Affine = [g.scale, 0.0, 0.0, -g.scale, g.x + dx, g.y + dy];
-            let gid = ttf_parser::GlyphId(g.id);
-            if face.is_color_glyph(gid) {
-                let mut p = Painter {
-                    face,
-                    base: m,
-                    transforms: Vec::new(),
-                    current: None,
-                    clips: Vec::new(),
-                    out: &mut color,
-                };
-                if face.paint_color_glyph(gid, 0, fg, &mut p).is_some() {
-                    continue;
-                }
-            }
-            outline(face, g.id, m, &mut mono);
-        }
-    }
+    let fg = foreground_color(foreground);
+    each_glyph(store, l, weight, dx, dy, |g, face, m| {
+        glyph_into(face, g.id, m, fg, &mut mono, &mut color)
+    });
     TextGeometry {
         mono: mono.build(),
         color,
     }
+}
+
+/// Like [`text_geometry`], one entry per glyph (for per-character animation), in layout order.
+pub fn glyph_geometries(
+    store: &FontStore,
+    l: &Layout,
+    weight: u16,
+    foreground: Rgba,
+    dx: f32,
+    dy: f32,
+) -> Vec<(crate::layout::PositionedGlyph, TextGeometry)> {
+    let fg = foreground_color(foreground);
+    let mut out = Vec::new();
+    each_glyph(store, l, weight, dx, dy, |g, face, m| {
+        let mut mono = Path::builder();
+        let mut color = Vec::new();
+        glyph_into(face, g.id, m, fg, &mut mono, &mut color);
+        out.push((
+            *g,
+            TextGeometry {
+                mono: mono.build(),
+                color,
+            },
+        ));
+    });
+    out
 }
 
 #[cfg(test)]
