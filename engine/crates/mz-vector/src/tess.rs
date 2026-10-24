@@ -38,6 +38,29 @@ impl Mesh {
             .sum()
     }
 
+    /// `[min_x, min_y, max_x, max_y]` of the vertices, or `None` when empty.
+    pub fn bounds(&self) -> Option<[f32; 4]> {
+        let mut it = self.positions.chunks_exact(2);
+        let first = it.next()?;
+        let mut b = [first[0], first[1], first[0], first[1]];
+        for p in it {
+            b[0] = b[0].min(p[0]);
+            b[1] = b[1].min(p[1]);
+            b[2] = b[2].max(p[0]);
+            b[3] = b[3].max(p[1]);
+        }
+        Some(b)
+    }
+
+    /// A `w`×`h` rectangle centred on the origin.
+    pub fn rect(w: f32, h: f32) -> Mesh {
+        let (x, y) = (w / 2.0, h / 2.0);
+        Mesh {
+            positions: vec![-x, -y, x, -y, x, y, -x, y],
+            indices: vec![0, 1, 2, 0, 2, 3],
+        }
+    }
+
     fn from(b: VertexBuffers<[f32; 2], u32>) -> Mesh {
         Mesh {
             positions: b.vertices.into_iter().flatten().collect(),
@@ -108,6 +131,14 @@ pub fn stroke(path: &Path, style: StrokeStyle, tolerance: f32) -> Mesh {
 mod tests {
     use super::*;
     use lyon::math::point;
+
+    #[test]
+    fn rect_bounds_and_area() {
+        let r = Mesh::rect(40.0, 10.0);
+        assert_eq!(r.bounds(), Some([-20.0, -5.0, 20.0, 5.0]));
+        assert!((r.area() - 400.0).abs() < 1e-3);
+        assert_eq!(Mesh::default().bounds(), None);
+    }
 
     fn square(s: f32) -> Path {
         let mut b = Path::builder();
