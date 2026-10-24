@@ -377,7 +377,13 @@ class FakeBackend implements EditorBackend {
 
   @override
   List<ShapeInfo> shapeLibrary() => const [
-    ShapeInfo(id: 'star', label: 'Star', params: []),
+    ShapeInfo(
+      id: 'star',
+      label: 'Star',
+      params: [
+        ShapeParamInfo(name: 'points', defaultValue: 5, min: 3, max: 12),
+      ],
+    ),
     ShapeInfo(id: 'heart', label: 'Heart', params: []),
   ];
 
@@ -385,6 +391,11 @@ class FakeBackend implements EditorBackend {
   Future<ProjectView> addLibraryShape(String shapeId, int atMs) async {
     calls.add('addLibraryShape $shapeId');
     _add(shapeId, 'shape', atMs);
+    p.elements.last.style['geometry'] = {
+      'type': 'parametric',
+      'shape': shapeId,
+      'params': <String, Object?>{},
+    };
     return _view();
   }
 

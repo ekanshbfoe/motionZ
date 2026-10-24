@@ -8,6 +8,7 @@ import '../../data/fonts/font_manager.dart';
 import '../../data/projects/editor_backend.dart';
 import '../../design/tokens.dart';
 import '../fonts/font_browser_page.dart';
+import 'drawing/drawing_overlay.dart';
 import '../preview/engine_preview.dart';
 import 'editor_controller.dart';
 import 'inspector.dart';
@@ -53,6 +54,68 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
       // Google fonts this project uses but the device lacks.
       widget.fonts?.ensureProjectFonts();
     });
+  }
+
+  /// The drawing layer being drawn on, or null outside draw mode.
+  String? _drawingId;
+  final _brush = BrushSettings();
+
+  Future<void> _startDrawing() async {
+    var id = c.single?.kind == 'drawing' ? c.single!.id : null;
+    if (id == null) {
+      await c.addDrawing();
+      id = c.single?.kind == 'drawing' ? c.single!.id : null;
+    }
+    if (mounted) setState(() => _drawingId = id);
+  }
+
+  Offset _sceneToDrawing(Offset scene) {
+    final p = c.propsOf(_drawingId!);
+    if (p == null) return scene;
+    return sceneToLocal(
+      scene,
+      position: Offset(p.x, p.y),
+      scaleX: p.scaleX,
+      scaleY: p.scaleY,
+      rotationDeg: p.rotation,
+    );
+  }
+
+  void _shapePicker() {
+    final shapes = c.shapeLibrary;
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: GridView.count(
+          key: const Key('shapePicker'),
+          crossAxisCount: 4,
+          shrinkWrap: true,
+          padding: const EdgeInsets.all(MzSpace.m),
+          children: [
+            for (final sh in shapes)
+              InkWell(
+                key: Key('shape-${sh.id}'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  c.addLibraryShape(sh.id);
+                },
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(Icons.category_outlined),
+                    const SizedBox(height: MzSpace.xs),
+                    Text(
+                      sh.label,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontSize: 11),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
   }
 
   Future<void> _pickFont() async {
@@ -161,6 +224,24 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
                 c.addShape('ellipse');
               },
             ),
+            ListTile(
+              key: const Key('add-shapes'),
+              leading: const Icon(Icons.category_outlined),
+              title: const Text('More shapes'),
+              onTap: () {
+                Navigator.pop(ctx);
+                _shapePicker();
+              },
+            ),
+            ListTile(
+              key: const Key('add-drawing'),
+              leading: const Icon(Icons.brush_outlined),
+              title: const Text('Drawing'),
+              onTap: () {
+                Navigator.pop(ctx);
+                _startDrawing();
+              },
+            ),
           ],
         ),
       ),
@@ -208,29 +289,60 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
                         color: Colors.black,
                         alignment: Alignment.center,
                         padding: const EdgeInsets.all(MzSpace.s),
-                        child: widget.showPreview
-                            ? EnginePreview(
-                                key: const Key('enginePreview'),
-                                aspectRatio: v.width / v.height,
-                              )
-                            : AspectRatio(
-                                aspectRatio: v.width / v.height,
-                                child: const ColoredBox(
-                                  color: MzColors.surfaceRaised,
+                        child: AspectRatio(
+                          aspectRatio: v.width / v.height,
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              if (widget.showPreview)
+                                EnginePreview(
+                                  key: const Key('enginePreview'),
+                                  aspectRatio: v.width / v.height,
+                                )
+                              else
+                                const ColoredBox(color: MzColors.surfaceRaised),
+                              if (_drawingId != null)
+                                DrawingOverlay(
+                                  sceneSize: Size(
+                                    v.width.toDouble(),
+                                    v.height.toDouble(),
+                                  ),
+                                  toLocal: _sceneToDrawing,
+                                  settings: _brush,
+                                  onStroke: (s) =>
+                                      c.addBrushStroke(_drawingId!, s),
                                 ),
-                              ),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
                     _Transport(c: c),
                     Expanded(flex: 4, child: TimelineView(controller: c)),
                     SizedBox(
                       height: 210,
-                      child: Inspector(
-                        controller: c,
-                        onPickFont: widget.fonts == null ? null : _pickFont,
-                      ),
+                      child: _drawingId != null
+                          ? Align(
+                              alignment: Alignment.topCenter,
+                              child: DrawingToolbar(
+                                settings: _brush,
+                                onDone: () => setState(() => _drawingId = null),
+                              ),
+                            )
+                          : Inspector(
+                              controller: c,
+                              onPickFont: widget.fonts == null
+                                  ? null
+                                  : _pickFont,
+                            ),
                     ),
-                    _ToolRail(c: c, onAdd: _addMenu),
+                    _ToolRail(
+                      c: c,
+                      onAdd: _addMenu,
+                      onDraw: c.single?.kind == 'drawing' && _drawingId == null
+                          ? _startDrawing
+                          : null,
+                    ),
                   ],
                 ),
         );
@@ -288,9 +400,12 @@ class _Transport extends StatelessWidget {
 }
 
 class _ToolRail extends StatelessWidget {
-  const _ToolRail({required this.c, required this.onAdd});
+  const _ToolRail({required this.c, required this.onAdd, this.onDraw});
   final EditorController c;
   final VoidCallback onAdd;
+
+  /// Enters draw mode on the selected drawing layer.
+  final VoidCallback? onDraw;
 
   @override
   Widget build(BuildContext context) {
@@ -331,6 +446,7 @@ class _ToolRail extends StatelessWidget {
         child: Row(
           children: [
             tool('tool-add', Icons.add_circle_outline, 'Add', onAdd),
+            if (onDraw != null) tool('tool-draw', Icons.brush, 'Draw', onDraw),
             tool(
               'tool-split',
               Icons.content_cut,
