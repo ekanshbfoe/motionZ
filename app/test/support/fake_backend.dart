@@ -1,8 +1,13 @@
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show VoidCallback;
+
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
     show Int64List;
+import 'package:motionz/data/export/export_platform.dart';
 import 'package:motionz/data/projects/editor_backend.dart';
+import 'package:motionz/src/rust/api/export.dart' as rust_export;
+import 'package:motionz/src/rust/api/media.dart' show ExportSummary;
 import 'package:motionz/features/editor/playback.dart';
 
 class FakeElement {
@@ -641,6 +646,69 @@ class FakeBackend implements EditorBackend {
     return _view();
   }
 
+  /// Options of every export started, and how many status polls it takes to finish.
+  final exports = <Map<String, Object?>>[];
+  var exportPolls = 3;
+  var exportFails = false;
+  int _polls = 0;
+  String _exportState = 'idle';
+  String _exportOut = '';
+
+  @override
+  rust_export.ExportEstimate exportEstimate(Map<String, Object?> options) {
+    final f = options['format'] as String;
+    if (f == 'webm' && options['codec'] == 'avc') throw Exception('invalid');
+    const ext = {'pngSequence': 'zip', 'jpeg': 'jpg', 'aac': 'm4a'};
+    return rust_export.ExportEstimate(
+      bytes: BigInt.from(f == 'gif' ? 3 * 1024 * 1024 : 24 * 1024 * 1024),
+      seconds: 42,
+      extension_: ext[f] ?? f,
+      mime: f == 'gif' ? 'image/gif' : 'video/mp4',
+    );
+  }
+
+  @override
+  void exportStart(Map<String, Object?> options, String outPath) {
+    calls.add('exportStart ${options['format']}');
+    exports.add(options);
+    _polls = 0;
+    _exportState = 'running';
+    _exportOut = outPath;
+  }
+
+  @override
+  rust_export.ExportStatus exportStatus() {
+    if (_exportState == 'running' && ++_polls >= exportPolls) {
+      _exportState = exportFails ? 'failed' : 'done';
+    }
+    return rust_export.ExportStatus(
+      state: _exportState,
+      done: _polls.clamp(0, exportPolls),
+      total: exportPolls,
+      outPath: _exportOut,
+      error: _exportState == 'failed' ? 'encoder exploded' : null,
+      summary: _exportState == 'done'
+          ? ExportSummary(
+              frames: 30,
+              audioFrames: BigInt.zero,
+              encoder: 'fake',
+              elapsedMs: BigInt.from(1500),
+              bytes: BigInt.from(2 * 1024 * 1024),
+              width: 1080,
+              height: 1920,
+              bitrate: 0,
+              mediaErrors: const [],
+            )
+          : null,
+    );
+  }
+
+  @override
+  void exportCancel() {
+    calls.add('exportCancel');
+    if (_exportState == 'running') _exportState = 'cancelled';
+  }
+
   @override
   Future<ProjectView> addAdjustment(int atMs) async {
     calls.add('addAdjustment');
@@ -678,4 +746,59 @@ class FakePlayback implements Playback {
 
   @override
   double timeMs() => time;
+}
+
+class FakeExportPlatform implements ExportPlatform {
+  final calls = <String>[];
+  List<EncoderInfo> list = const [
+    EncoderInfo(
+      mime: 'video/avc',
+      name: 'hw.avc',
+      hardware: true,
+      maxWidth: 1920,
+      maxHeight: 1088,
+    ),
+    EncoderInfo(
+      mime: 'video/hevc',
+      name: 'hw.hevc',
+      hardware: true,
+      maxWidth: 3840,
+      maxHeight: 2160,
+      tenBit: true,
+    ),
+    EncoderInfo(
+      mime: 'video/x-vnd.on2.vp9',
+      name: 'c2.android.vp9.encoder',
+      hardware: false,
+      maxWidth: 2048,
+      maxHeight: 2048,
+    ),
+  ];
+  VoidCallback? cancel;
+
+  @override
+  set onCancel(VoidCallback? f) => cancel = f;
+
+  @override
+  Future<List<EncoderInfo>> encoders() async => list;
+
+  @override
+  Future<void> startService(String title) async => calls.add('start $title');
+
+  @override
+  Future<void> progress(int done, int total, String text) async =>
+      calls.add('progress $done/$total');
+
+  @override
+  Future<void> stopService({String? text}) async => calls.add('stop $text');
+
+  @override
+  Future<String?> save(String path, String mime, String name) async {
+    calls.add('save $name $mime');
+    return 'content://media/1';
+  }
+
+  @override
+  Future<void> share(String path, String mime) async =>
+      calls.add('share $mime');
 }

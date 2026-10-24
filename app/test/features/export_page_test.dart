@@ -1,0 +1,156 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:motionz/design/theme.dart';
+import 'package:motionz/features/editor/editor_page.dart';
+import 'package:motionz/features/export/export_options.dart';
+
+import '../support/fake_backend.dart';
+
+void main() {
+  test('options follow the choices and sizes keep the aspect', () {
+    expect(sizeFor(1080, 1920, 720), (720, 1280));
+    expect(sizeFor(1920, 1080, 480), (854, 480));
+    const gif = ExportChoice(
+      kind: ExportKind.gif,
+      shortSide: 480,
+      fps: 15,
+      loop: false,
+    );
+    expect(gif.toOptions(width: 1080, height: 1920), {
+      'width': 480,
+      'height': 854,
+      'fps': 15.0,
+      'transparent': false,
+      'format': 'gif',
+      'gifGlobalPalette': true,
+      'gifDither': true,
+      'repeat': 0,
+    });
+    const webm = ExportChoice(
+      container: 'webm',
+      codec: 'vp9',
+      transparent: true,
+    );
+    expect(webm.toOptions(width: 100, height: 100)['transparent'], true);
+    const mp4 = ExportChoice(transparent: true);
+    expect(mp4.toOptions(width: 100, height: 100)['transparent'], false);
+    expect(formatBytes(3 * 1024 * 1024), '3.0 MB');
+    expect(formatSeconds(75), '1 min 15 s');
+  });
+
+  Future<(FakeBackend, FakeExportPlatform)> open(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    final backend = FakeBackend();
+    final platform = FakeExportPlatform();
+    final id = await backend.create(
+      title: 'Promo',
+      width: 1080,
+      height: 1920,
+      fps: 30,
+      durationMs: 3000,
+      backgroundRgba: 0,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: motionZTheme(),
+        home: EditorPage(
+          backend: backend,
+          projectId: id,
+          playback: FakePlayback(),
+          showPreview: false,
+          exportPlatform: platform,
+          exportsDir: () async => Directory.systemTemp,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('export')));
+    await tester.pumpAndSettle();
+    return (backend, platform);
+  }
+
+  testWidgets('exports a GIF in the background, then saves and shares it', (
+    tester,
+  ) async {
+    final (backend, platform) = await open(tester);
+    expect(find.byKey(const Key('exportOptions')), findsOneWidget);
+    // Video by default: AV1 is not offered on this device, 10-bit only with HEVC.
+    await tester.tap(find.byKey(const Key('container-mkv')));
+    await tester.pumpAndSettle();
+    final av1 = tester.widget<ChoiceChip>(find.byKey(const Key('codec-av1')));
+    expect(av1.onSelected, isNull);
+    expect(find.byKey(const Key('tenBit')), findsNothing);
+    await tester.tap(find.byKey(const Key('codec-hevc')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('tenBit')), findsOneWidget);
+    // 4K needs the HEVC encoder; it is offered.
+    expect(find.byKey(const Key('size-2160')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('codec-avc')));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const Key('size-2160')),
+      findsNothing,
+      reason: 'H.264 tops out at 1080p here',
+    );
+
+    await tester.tap(find.byKey(const Key('kind-gif')));
+    await tester.pumpAndSettle();
+    expect(find.text('About 3.0 MB · about 42 s'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('gifDither')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('startExport')));
+    await tester.tap(find.byKey(const Key('startExport')));
+    await tester.pump();
+    await tester.pump();
+    expect(backend.calls, contains('exportStart gif'));
+    expect(backend.exports.last['gifDither'], false);
+    expect(backend.exports.last['width'], 480);
+    expect(platform.calls.first, 'start Exporting Promo');
+    expect(find.byKey(const Key('exportProgress')), findsOneWidget);
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('exportDone')), findsOneWidget);
+    expect(platform.calls, contains('stop Promo exported'));
+    await tester.tap(find.byKey(const Key('saveExport')));
+    await tester.pumpAndSettle();
+    expect(platform.calls, contains('save Promo.gif image/gif'));
+    await tester.tap(find.byKey(const Key('shareExport')));
+    await tester.pumpAndSettle();
+    expect(platform.calls, contains('share image/gif'));
+    expect(backend.exports, hasLength(1));
+  });
+
+  testWidgets('cancel from the notification, and a failure shows its reason', (
+    tester,
+  ) async {
+    final (backend, platform) = await open(tester);
+    backend.exportPolls = 100;
+    await tester.ensureVisible(find.byKey(const Key('startExport')));
+    await tester.tap(find.byKey(const Key('startExport')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    platform.cancel!();
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pumpAndSettle();
+    expect(backend.calls, contains('exportCancel'));
+    expect(find.byKey(const Key('exportOptions')), findsOneWidget);
+
+    backend
+      ..exportPolls = 2
+      ..exportFails = true;
+    await tester.ensureVisible(find.byKey(const Key('startExport')));
+    await tester.tap(find.byKey(const Key('startExport')));
+    await tester.pump();
+    for (var i = 0; i < 3; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    await tester.pumpAndSettle();
+    expect(find.text('encoder exploded'), findsOneWidget);
+  });
+}

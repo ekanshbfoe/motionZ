@@ -4,9 +4,11 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../../data/export/export_platform.dart';
 import '../../data/fonts/font_manager.dart';
 import '../../data/projects/editor_backend.dart';
 import '../../design/tokens.dart';
+import '../export/export_page.dart';
 import '../fonts/font_browser_page.dart';
 import 'drawing/drawing_overlay.dart';
 import 'effects/effect_browser_page.dart';
@@ -26,6 +28,8 @@ class EditorPage extends StatefulWidget {
     this.playback = const EnginePlayback(),
     this.showPreview = true,
     this.fonts,
+    this.exportPlatform,
+    this.exportsDir,
   });
   final EditorBackend backend;
   final String projectId;
@@ -36,6 +40,12 @@ class EditorPage extends StatefulWidget {
 
   /// Widget tests run without the native preview.
   final bool showPreview;
+
+  /// Encoders, the export notification, saving and sharing (the platform channel by default).
+  final ExportPlatform? exportPlatform;
+
+  /// Where exports are written (`exports/` in the cache by default).
+  final Future<Directory> Function()? exportsDir;
 
   @override
   State<EditorPage> createState() => _EditorPageState();
@@ -382,6 +392,31 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
     );
   }
 
+  static Future<Directory> _defaultExportsDir() async =>
+      Directory('${(await getTemporaryDirectory()).path}/exports')
+          .create(recursive: true);
+
+  Future<void> _export() async {
+    final v = c.view!;
+    c.pause();
+    await c.flush();
+    if (!mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ExportPage(
+          backend: widget.backend,
+          platform: widget.exportPlatform ?? MethodChannelExportPlatform(),
+          title: v.title,
+          width: v.width,
+          height: v.height,
+          fps: v.fps,
+          playheadMs: c.playheadMs,
+          exportsDir: widget.exportsDir ?? _defaultExportsDir,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -403,6 +438,12 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
                 tooltip: 'Redo',
                 onPressed: v?.redoLabel == null ? null : c.redo,
                 icon: const Icon(Icons.redo),
+              ),
+              IconButton(
+                key: const Key('export'),
+                tooltip: 'Export',
+                onPressed: v == null ? null : _export,
+                icon: const Icon(Icons.file_upload_outlined),
               ),
             ],
           ),

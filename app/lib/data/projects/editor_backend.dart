@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import '../../src/rust/api/compose.dart' as rust_compose;
 import '../../src/rust/api/effects.dart' as rust_fx;
+import '../../src/rust/api/export.dart' as rust_export;
 import '../../src/rust/api/fonts.dart' as rust_fonts;
 import '../../src/rust/api/project.dart' as rust;
 import '../../src/rust/api/style.dart' as rust_style;
@@ -140,6 +141,14 @@ abstract interface class EditorBackend {
 
   /// The effect on a sample image, top-down RGBA8.
   Future<Uint8List> effectThumbnail(String effectId, int width, int height);
+
+  /// Expected size and time of an export (`options` as the engine reads them).
+  rust_export.ExportEstimate exportEstimate(Map<String, Object?> options);
+
+  /// Starts a background export of the open project; poll [exportStatus].
+  void exportStart(Map<String, Object?> options, String outPath);
+  rust_export.ExportStatus exportStatus();
+  void exportCancel();
 }
 
 /// The engine-backed implementation.
@@ -433,4 +442,18 @@ class EngineBackend implements EditorBackend {
   @override
   Future<Uint8List> effectThumbnail(String effectId, int width, int height) =>
       rust_fx.effectThumbnail(effectId: effectId, width: width, height: height);
+
+  @override
+  rust_export.ExportEstimate exportEstimate(Map<String, Object?> options) =>
+      rust_export.exportEstimate(optionsJson: jsonEncode(options));
+
+  @override
+  void exportStart(Map<String, Object?> options, String outPath) => rust_export
+      .exportStart(optionsJson: jsonEncode(options), outPath: outPath);
+
+  @override
+  rust_export.ExportStatus exportStatus() => rust_export.exportStatus();
+
+  @override
+  void exportCancel() => rust_export.exportCancel();
 }
