@@ -356,6 +356,8 @@ void main() {
             .toList();
         expect(v2.elements.single.keyframesMs.length, 2);
 
+        // Opening a project starts paused; pause anyway so the probe sees t = 0.
+        preview.previewPause();
         preview.previewSeek(ms: 0);
         await settle(1000);
         final s = preview.previewStats();
