@@ -4,6 +4,7 @@
 //! tessellated into triangles the GPU draws (antialiased by MSAA). Tessellation tolerance follows
 //! the on-screen scale, so small previews stay cheap and full-size exports stay smooth.
 
+pub mod brush;
 pub mod geometry;
 pub mod shapes;
 pub mod strokeops;
