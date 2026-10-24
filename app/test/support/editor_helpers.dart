@@ -42,6 +42,12 @@ Future<void> addFromDock(
   } else {
     await tapTile(key);
   }
+  // A new text layer opens text mode: finish it like a user taps Done.
+  final textDone = find.byKey(const Key('textDone'));
+  if (textDone.evaluate().isNotEmpty) {
+    await tester.tap(textDone);
+    await tester.pumpAndSettle();
+  }
   const modes = {
     'add-pen',
     'add-drawing',

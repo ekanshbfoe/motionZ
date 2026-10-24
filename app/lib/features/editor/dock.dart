@@ -16,6 +16,7 @@ class AddActions {
     required this.draw,
     required this.pen,
     required this.elements,
+    required this.text,
   });
 
   final VoidCallback media;
@@ -24,6 +25,7 @@ class AddActions {
   final VoidCallback draw;
   final VoidCallback pen;
   final VoidCallback elements;
+  final VoidCallback text;
 }
 
 /// Nothing selected: every way to add a layer, as big tiles in two swipeable rows (P15).
@@ -39,7 +41,7 @@ class AddDock extends StatelessWidget {
     final l = context.l10n;
     final tiles = [
       ('add-media', Icons.perm_media_outlined, l.addMedia, actions.media),
-      ('add-text', Icons.title, l.addText, () => c.addText()),
+      ('add-text', Icons.title, l.addText, actions.text),
       ('add-shape', Icons.category_outlined, l.addShape, actions.shape),
       ('add-audio', Icons.graphic_eq, l.addAudio, actions.audio),
       ('add-drawing', Icons.brush_outlined, l.addDraw, actions.draw),

@@ -429,5 +429,10 @@
   "brushPen": "Pen",
   "brushBrush": "Brush",
   "brushMarker": "Marker",
-  "brushEraser": "Eraser"
+  "brushEraser": "Eraser",
+  "textMode": "Text",
+  "defaultFont": "Default",
+  "textSize": "Size",
+  "textColour": "Text colour",
+  "alignment": "Alignment"
 }

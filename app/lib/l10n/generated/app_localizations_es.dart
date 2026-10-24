@@ -720,4 +720,19 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get brushEraser => 'Eraser';
+
+  @override
+  String get textMode => 'Text';
+
+  @override
+  String get defaultFont => 'Default';
+
+  @override
+  String get textSize => 'Size';
+
+  @override
+  String get textColour => 'Text colour';
+
+  @override
+  String get alignment => 'Alignment';
 }

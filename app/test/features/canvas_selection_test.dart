@@ -66,4 +66,45 @@ void main() {
     await tester.pumpAndSettle();
     expect(backend.p.elements, hasLength(1));
   });
+
+  testWidgets('adding text opens text mode; typing edits the layer', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    final backend = FakeBackend();
+    final id = await backend.create(
+      title: 'P',
+      width: 1000,
+      height: 1000,
+      fps: 30,
+      durationMs: 10000,
+      backgroundRgba: 0,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: motionZTheme(),
+        home: EditorPage(
+          backend: backend,
+          projectId: id,
+          playback: FakePlayback(),
+          showPreview: false,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('add-text')));
+    await tester.pumpAndSettle();
+    expect(find.text('TEXT'), findsOneWidget, reason: 'the mode bar');
+    await tester.enterText(find.byKey(const Key('textEditor')), 'Summer drop');
+    await tester.pump();
+    expect(backend.p.elements.single.text, 'Summer drop');
+    await tester.tap(find.byKey(const Key('textAlignCycle')));
+    await tester.pumpAndSettle();
+    expect(backend.patches.last, {'align': 'center'});
+    await tester.tap(find.byKey(const Key('textDone')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('prop-text')), findsOneWidget);
+  });
 }

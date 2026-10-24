@@ -4,6 +4,7 @@ import '../../design/components/components.dart';
 import '../../design/tokens.dart';
 import '../../l10n/l10n.dart';
 import 'drawing/drawing_overlay.dart';
+import 'editor_controller.dart';
 
 /// In a tool mode the top bar becomes this (P15): ✕ cancel, the mode's name over the layer's,
 /// and an orange Done.
@@ -246,6 +247,216 @@ class DrawPanel extends StatelessWidget {
           ),
           SizedBox(height: MediaQuery.paddingOf(context).bottom),
           Divider(color: p.line, height: 1),
+        ],
+      ),
+    );
+  }
+}
+
+/// Text editing (P15): font, size, colour and alignment above a live text field; the canvas
+/// updates as you type.
+class TextPanel extends StatefulWidget {
+  const TextPanel({
+    super.key,
+    required this.c,
+    required this.id,
+    this.onPickFont,
+  });
+
+  final EditorController c;
+  final String id;
+  final VoidCallback? onPickFont;
+
+  @override
+  State<TextPanel> createState() => _TextPanelState();
+}
+
+class _TextPanelState extends State<TextPanel> {
+  late final _text = TextEditingController(
+    text:
+        widget.c.elements.where((e) => e.id == widget.id).firstOrNull?.text ??
+        '',
+  );
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  static const _aligns = ['left', 'center', 'right', 'justify'];
+
+  @override
+  Widget build(BuildContext context) {
+    final p = MzPalette.of(context);
+    final l = context.l10n;
+    final c = widget.c;
+    final props = c.propsOf(widget.id);
+    final style = c.styleOf(widget.id) ?? const {};
+    final family =
+        (style['font'] as Map?)?['family'] as String? ?? l.defaultFont;
+    final align = style['align'] as String? ?? 'left';
+    final rgba = props?.fillRgba;
+    final colour = rgba == null
+        ? p.text
+        : Color.from(alpha: 1, red: rgba[0], green: rgba[1], blue: rgba[2]);
+    Widget box({
+      required Widget child,
+      VoidCallback? onTap,
+      Key? key,
+      double? width,
+    }) => Material(
+      color: p.card,
+      borderRadius: const BorderRadius.all(Radius.circular(12)),
+      child: InkWell(
+        key: key,
+        borderRadius: const BorderRadius.all(Radius.circular(12)),
+        onTap: onTap,
+        child: SizedBox(
+          height: mzMinTouch,
+          width: width,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: Center(child: child),
+          ),
+        ),
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: box(
+                  key: const Key('textFont'),
+                  onTap: widget.onPickFont,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          family,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: MzType.body(
+                            color: p.text,
+                            weight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                      Icon(Icons.expand_more, color: p.textMuted, size: 18),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              box(
+                key: const Key('textSize'),
+                width: 64,
+                onTap: props?.textSize == null
+                    ? null
+                    : () async {
+                        final v = await showMzKeypad(
+                          context,
+                          label: l.textSize,
+                          initial: props!.textSize!,
+                          decimals: 0,
+                          min: 4,
+                          max: 2000,
+                          step: 2,
+                        );
+                        if (v != null) {
+                          await c.setProperty(widget.id, 'textSize', [
+                            v,
+                          ], gesture: false);
+                        }
+                      },
+                child: Text(
+                  '${props?.textSize?.round() ?? ''}',
+                  style: MzType.body(color: p.text, weight: FontWeight.w800),
+                ),
+              ),
+              const SizedBox(width: 8),
+              box(
+                key: const Key('textColour'),
+                width: 52,
+                onTap: rgba == null
+                    ? null
+                    : () async {
+                        final picked = await showMzColorPicker(
+                          context,
+                          initial: colour,
+                          title: l.textColour,
+                        );
+                        if (picked != null) {
+                          await c.setProperty(widget.id, 'fillColor', [
+                            picked.r,
+                            picked.g,
+                            picked.b,
+                            picked.a,
+                          ], gesture: false);
+                        }
+                      },
+                child: Container(
+                  width: 22,
+                  height: 22,
+                  decoration: BoxDecoration(
+                    color: colour,
+                    borderRadius: const BorderRadius.all(Radius.circular(6)),
+                    border: Border.all(color: p.line),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              box(
+                key: const Key('textAlignCycle'),
+                width: 52,
+                onTap: () => c.setStyle(widget.id, {
+                  'align':
+                      _aligns[(_aligns.indexOf(align) + 1) % _aligns.length],
+                }),
+                child: Icon(
+                  switch (align) {
+                    'center' => Icons.format_align_center,
+                    'right' => Icons.format_align_right,
+                    'justify' => Icons.format_align_justify,
+                    _ => Icons.format_align_left,
+                  },
+                  color: p.text,
+                  semanticLabel: l.alignment,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            key: const Key('textEditor'),
+            controller: _text,
+            autofocus: true,
+            minLines: 1,
+            maxLines: 3,
+            cursorColor: p.accent,
+            style: MzType.body(
+              size: 16,
+              color: p.text,
+              weight: FontWeight.w700,
+            ),
+            decoration: InputDecoration(
+              filled: true,
+              fillColor: p.card,
+              enabledBorder: OutlineInputBorder(
+                borderRadius: const BorderRadius.all(MzRadius.l),
+                borderSide: BorderSide(color: p.accent, width: 2),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: const BorderRadius.all(MzRadius.l),
+                borderSide: BorderSide(color: p.accent, width: 2),
+              ),
+            ),
+            onChanged: (t) => c.setText(widget.id, t),
+          ),
         ],
       ),
     );

@@ -355,6 +355,15 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
   /// The open inspector page (by tile id), or null for the dock's tiles.
   String? _page;
 
+  /// The text layer being typed into, or null outside text mode.
+  String? _textId;
+
+  Future<void> _addText() async {
+    await c.addText();
+    final e = c.single;
+    if (mounted && e?.kind == 'text') setState(() => _textId = e!.id);
+  }
+
   Widget _dock(BuildContext context, double pageHeight) {
     final e = c.single;
     final page = e == null ? null : _page;
@@ -381,6 +390,14 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
     }
     if (_drawingId != null) {
       return SizedBox(height: 200, child: DrawPanel(settings: _brush));
+    }
+    if (_textId != null && e?.id == _textId) {
+      return TextPanel(
+        key: ValueKey(_textId),
+        c: c,
+        id: _textId!,
+        onPickFont: widget.fonts == null ? null : _pickFont,
+      );
     }
     if (page != null && e != null) {
       final title = pagesFor(context, e)
@@ -426,6 +443,7 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
           draw: _startDrawing,
           pen: _startPen,
           elements: _addElement,
+          text: _addText,
         ),
       ),
     );
@@ -479,6 +497,13 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
                   doneKey: const Key('penDone'),
                   cancelKey: const Key('penCancel'),
                 )
+              : _textId != null && c.single?.id == _textId
+              ? ModeBar(
+                  mode: context.l10n.textMode,
+                  layer: c.single?.name ?? '',
+                  onDone: () => setState(() => _textId = null),
+                  doneKey: const Key('textDone'),
+                )
               : _drawingId != null
               ? ModeBar(
                   mode: context.l10n.drawMode,
@@ -530,10 +555,13 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
                                   onEdit: () {
                                     final e = c.single;
                                     if (e == null) return;
-                                    setState(
-                                      () =>
-                                          _page = pagesFor(context, e).first.$1,
-                                    );
+                                    setState(() {
+                                      if (e.kind == 'text') {
+                                        _textId = e.id;
+                                      } else {
+                                        _page = pagesFor(context, e).first.$1;
+                                      }
+                                    });
                                   },
                                 ),
                               if (_pen != null)

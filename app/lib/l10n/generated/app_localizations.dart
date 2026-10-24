@@ -1403,6 +1403,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Eraser'**
   String get brushEraser;
+
+  /// No description provided for @textMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Text'**
+  String get textMode;
+
+  /// No description provided for @defaultFont.
+  ///
+  /// In en, this message translates to:
+  /// **'Default'**
+  String get defaultFont;
+
+  /// No description provided for @textSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Size'**
+  String get textSize;
+
+  /// No description provided for @textColour.
+  ///
+  /// In en, this message translates to:
+  /// **'Text colour'**
+  String get textColour;
+
+  /// No description provided for @alignment.
+  ///
+  /// In en, this message translates to:
+  /// **'Alignment'**
+  String get alignment;
 }
 
 class _AppLocalizationsDelegate
