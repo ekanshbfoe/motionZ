@@ -307,7 +307,7 @@ class _ExportPageState extends State<ExportPage> {
           choice = c.copyWith(
             kind: k,
             shortSide: k == ExportKind.gif ? 480 : 0,
-            clearFps: true,
+            clearFps: k != ExportKind.gif,
             fps: k == ExportKind.gif ? 15 : null,
           );
         }),
