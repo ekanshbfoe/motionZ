@@ -4,8 +4,10 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../../data/fonts/font_manager.dart';
 import '../../data/projects/editor_backend.dart';
 import '../../design/tokens.dart';
+import '../fonts/font_browser_page.dart';
 import '../preview/engine_preview.dart';
 import 'editor_controller.dart';
 import 'inspector.dart';
@@ -20,10 +22,14 @@ class EditorPage extends StatefulWidget {
     required this.projectId,
     this.playback = const EnginePlayback(),
     this.showPreview = true,
+    this.fonts,
   });
   final EditorBackend backend;
   final String projectId;
   final Playback playback;
+
+  /// Downloads Google fonts; without it the font picker is unavailable.
+  final FontManager? fonts;
 
   /// Widget tests run without the native preview.
   final bool showPreview;
@@ -43,7 +49,27 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    c.open();
+    c.open().then((_) {
+      // Google fonts this project uses but the device lacks.
+      widget.fonts?.ensureProjectFonts();
+    });
+  }
+
+  Future<void> _pickFont() async {
+    final fonts = widget.fonts;
+    final e = c.single;
+    if (fonts == null || e == null) return;
+    final current = (c.styleOf(e.id)?['font'] as Map?)?['family'] as String?;
+    final font = await Navigator.of(context).push<Map<String, Object?>>(
+      MaterialPageRoute(
+        builder: (_) => FontBrowserPage(
+          manager: fonts,
+          backend: widget.backend,
+          current: current,
+        ),
+      ),
+    );
+    if (font != null) await c.setStyle(e.id, {'font': font});
   }
 
   @override
@@ -197,7 +223,13 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
                     ),
                     _Transport(c: c),
                     Expanded(flex: 4, child: TimelineView(controller: c)),
-                    SizedBox(height: 210, child: Inspector(controller: c)),
+                    SizedBox(
+                      height: 210,
+                      child: Inspector(
+                        controller: c,
+                        onPickFont: widget.fonts == null ? null : _pickFont,
+                      ),
+                    ),
                     _ToolRail(c: c, onAdd: _addMenu),
                   ],
                 ),

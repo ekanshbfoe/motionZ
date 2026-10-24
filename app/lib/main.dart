@@ -6,6 +6,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 
 import 'app/services.dart';
+import 'data/fonts/font_manager.dart';
 import 'data/projects/editor_backend.dart';
 import 'design/theme.dart';
 import 'features/home/home_page.dart';
@@ -41,10 +42,16 @@ Future<AppServices> start({Widget? home}) async {
     cacheDir: services.storage.cacheRoot.path,
     deviceId: await _deviceId(services),
   );
+  final fonts = FontManager(
+    dir: services.storage.fontsDir(),
+    backend: const EngineBackend(),
+  );
+  // Fonts downloaded earlier render from the first frame.
+  await fonts.registerDownloaded();
   runApp(
     ServicesScope(
       services: services,
-      child: MotionZApp(home: home),
+      child: MotionZApp(home: home, fonts: fonts),
     ),
   );
   return services;
@@ -69,15 +76,16 @@ Future<String> _deviceId(AppServices services) async {
 }
 
 class MotionZApp extends StatelessWidget {
-  const MotionZApp({super.key, this.home});
+  const MotionZApp({super.key, this.home, this.fonts});
   final Widget? home;
+  final FontManager? fonts;
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'motionZ',
       theme: motionZTheme(),
-      home: home ?? const HomePage(backend: EngineBackend()),
+      home: home ?? HomePage(backend: const EngineBackend(), fonts: fonts),
     );
   }
 }

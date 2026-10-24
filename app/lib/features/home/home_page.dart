@@ -1,3 +1,5 @@
+import '../../data/fonts/font_manager.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../data/projects/editor_backend.dart';
@@ -12,9 +14,11 @@ class HomePage extends StatefulWidget {
     required this.backend,
     this.playback = const EnginePlayback(),
     this.previewEnabled = true,
+    this.fonts,
   });
   final EditorBackend backend;
   final Playback playback;
+  final FontManager? fonts;
 
   /// Widget tests run without the native preview.
   final bool previewEnabled;
@@ -64,6 +68,7 @@ class _HomePageState extends State<HomePage> {
           projectId: id,
           playback: widget.playback,
           showPreview: widget.previewEnabled,
+          fonts: widget.fonts,
         ),
       ),
     );
