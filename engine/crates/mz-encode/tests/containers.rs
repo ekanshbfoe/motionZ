@@ -12,8 +12,15 @@ fn have_ffmpeg() -> bool {
     Command::new("ffmpeg").arg("-version").output().is_ok()
 }
 
+/// A scratch path private to the calling test: tests run in parallel and share file names.
 fn tmp(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join("mz-encode-tests");
+    let test = std::thread::current()
+        .name()
+        .unwrap_or("main")
+        .replace("::", "-");
+    let d = std::env::temp_dir()
+        .join(format!("mz-encode-tests-{}", std::process::id()))
+        .join(test);
     std::fs::create_dir_all(&d).unwrap();
     d.join(name)
 }
