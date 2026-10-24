@@ -9,6 +9,7 @@
 
 pub mod session;
 pub mod store;
+pub mod style;
 pub mod view;
 
 pub use session::{Session, SessionError};

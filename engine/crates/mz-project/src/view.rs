@@ -119,10 +119,39 @@ pub struct PropsView {
     pub fill_rgba: Option<[f32; 4]>,
     pub text_size: Option<f32>,
     pub volume: Option<f32>,
+    pub stroke_width: Option<f32>,
+    pub stroke_rgba: Option<[f32; 4]>,
+    /// Trim start, end and offset when the stroke is trimmed.
+    pub trim: Option<[f32; 3]>,
+    pub letter_spacing: Option<f32>,
+    pub line_spacing: Option<f32>,
+    pub corner_radius: Option<f32>,
+    pub shadow_blur: Option<f32>,
+    pub shadow_rgba: Option<[f32; 4]>,
+    pub shadow_offset: Option<(f32, f32)>,
+    pub glow_radius: Option<f32>,
+    pub glow_intensity: Option<f32>,
+    pub glow_rgba: Option<[f32; 4]>,
     /// Property names (as used by the edit API) with a keyframe on this frame.
     pub keyed_here: Vec<String>,
     /// Property names that are animated at all.
     pub animated: Vec<String>,
+}
+
+#[derive(Default)]
+struct Extra {
+    stroke_width: Option<f32>,
+    stroke_rgba: Option<[f32; 4]>,
+    trim: Option<[f32; 3]>,
+    letter_spacing: Option<f32>,
+    line_spacing: Option<f32>,
+    corner_radius: Option<f32>,
+    shadow_blur: Option<f32>,
+    shadow_rgba: Option<[f32; 4]>,
+    shadow_offset: Option<(f32, f32)>,
+    glow_radius: Option<f32>,
+    glow_intensity: Option<f32>,
+    glow_rgba: Option<[f32; 4]>,
 }
 
 pub fn element_props(doc: &Document, id: Id, at_ms: i64) -> Option<PropsView> {
@@ -215,6 +244,50 @@ pub fn element_props(doc: &Document, id: Id, at_ms: i64) -> Option<PropsView> {
         }
         _ => {}
     }
+    // Animatable numbers inside styles and decorations.
+    let rgba = |c: mz_model::Color| [c.r, c.g, c.b, c.a];
+    let mut extra = Extra::default();
+    macro_rules! track {
+        ($name:expr, $t:expr) => {{
+            let t = $t;
+            note($name, t.key_near(ctx.p, tol).is_some(), t.is_animated());
+            t.sample(ctx)
+        }};
+    }
+    if let Some(st) = &e.decorations.stroke {
+        extra.stroke_width = Some(track!("strokeWidth", &st.width));
+        extra.stroke_rgba = Some(rgba(track!("strokeColor", &st.color)));
+        if let Some(tr) = &st.trim {
+            extra.trim = Some([
+                track!("trimStart", &tr.start),
+                track!("trimEnd", &tr.end),
+                track!("trimOffset", &tr.offset),
+            ]);
+        }
+    }
+    if let Some(sh) = &e.decorations.shadow {
+        extra.shadow_blur = Some(track!("shadowBlur", &sh.blur));
+        extra.shadow_rgba = Some(rgba(track!("shadowColor", &sh.color)));
+        let o = track!("shadowOffset", &sh.offset);
+        extra.shadow_offset = Some((o.x, o.y));
+    }
+    if let Some(g) = &e.decorations.glow {
+        extra.glow_radius = Some(track!("glowRadius", &g.radius));
+        extra.glow_intensity = Some(track!("glowIntensity", &g.intensity));
+        extra.glow_rgba = Some(rgba(track!("glowColor", &g.color)));
+    }
+    match &e.content {
+        Content::Text(x) => {
+            extra.letter_spacing = Some(track!("letterSpacing", &x.style.letter_spacing));
+            extra.line_spacing = Some(track!("lineSpacing", &x.style.line_spacing));
+        }
+        Content::Shape(s) => {
+            if let mz_model::content::Geometry::Rect { radius, .. } = &s.geometry {
+                extra.corner_radius = Some(track!("cornerRadius", radius));
+            }
+        }
+        _ => {}
+    }
     Some(PropsView {
         position: (tv.position.x, tv.position.y),
         scale: (tv.scale.x, tv.scale.y),
@@ -223,6 +296,18 @@ pub fn element_props(doc: &Document, id: Id, at_ms: i64) -> Option<PropsView> {
         fill_rgba,
         text_size,
         volume,
+        stroke_width: extra.stroke_width,
+        stroke_rgba: extra.stroke_rgba,
+        trim: extra.trim,
+        letter_spacing: extra.letter_spacing,
+        line_spacing: extra.line_spacing,
+        corner_radius: extra.corner_radius,
+        shadow_blur: extra.shadow_blur,
+        shadow_rgba: extra.shadow_rgba,
+        shadow_offset: extra.shadow_offset,
+        glow_radius: extra.glow_radius,
+        glow_intensity: extra.glow_intensity,
+        glow_rgba: extra.glow_rgba,
         keyed_here: keyed,
         animated,
     })

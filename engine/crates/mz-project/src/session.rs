@@ -4,7 +4,8 @@ use std::sync::Arc;
 
 use mz_edit::{ops, EditError, Editor};
 use mz_model::content::{
-    AudioContent, Content, FontRef, Geometry, MediaContent, ShapeContent, TextContent, TextStyle,
+    AudioContent, BrushStroke, Content, DrawingContent, FontRef, Geometry, MediaContent,
+    ShapeContent, TextContent, TextStyle,
 };
 use mz_model::paint::{Fill, Fit};
 use mz_model::{
@@ -13,6 +14,7 @@ use mz_model::{
 use mz_time::{Lifespan, Ms};
 
 use crate::store::{ProjectStore, StoreError};
+use crate::style::{add_brush_stroke, apply_style, StylePatch};
 
 #[derive(Debug)]
 pub enum SessionError {
@@ -88,6 +90,56 @@ pub enum Property {
     FillColor,
     TextSize,
     Volume,
+    StrokeWidth,
+    StrokeColor,
+    TrimStart,
+    TrimEnd,
+    TrimOffset,
+    LetterSpacing,
+    LineSpacing,
+    CornerRadius,
+    ShadowBlur,
+    ShadowColor,
+    ShadowOffset,
+    GlowRadius,
+    GlowIntensity,
+    GlowColor,
+}
+
+impl Property {
+    /// Every property with its edit-API name.
+    pub const ALL: [(Property, &'static str); 22] = [
+        (Property::Position, "position"),
+        (Property::Anchor, "anchor"),
+        (Property::Scale, "scale"),
+        (Property::Rotation, "rotation"),
+        (Property::Opacity, "opacity"),
+        (Property::FillColor, "fillColor"),
+        (Property::TextSize, "textSize"),
+        (Property::Volume, "volume"),
+        (Property::StrokeWidth, "strokeWidth"),
+        (Property::StrokeColor, "strokeColor"),
+        (Property::TrimStart, "trimStart"),
+        (Property::TrimEnd, "trimEnd"),
+        (Property::TrimOffset, "trimOffset"),
+        (Property::LetterSpacing, "letterSpacing"),
+        (Property::LineSpacing, "lineSpacing"),
+        (Property::CornerRadius, "cornerRadius"),
+        (Property::ShadowBlur, "shadowBlur"),
+        (Property::ShadowColor, "shadowColor"),
+        (Property::ShadowOffset, "shadowOffset"),
+        (Property::GlowRadius, "glowRadius"),
+        (Property::GlowIntensity, "glowIntensity"),
+        (Property::GlowColor, "glowColor"),
+    ];
+
+    pub fn name(self) -> &'static str {
+        Self::ALL.iter().find(|(p, _)| *p == self).unwrap().1
+    }
+
+    pub fn from_name(name: &str) -> Option<Property> {
+        Self::ALL.iter().find(|(_, n)| *n == name).map(|(p, _)| *p)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -432,6 +484,84 @@ impl Session {
         Ok(())
     }
 
+    /// Applies a structural style patch (fill type, stroke, decorations, font, geometry).
+    /// `gesture` coalesces a slider drag into one undo step.
+    pub fn set_style(&mut self, id: Id, patch: &StylePatch, gesture: bool) -> Result<()> {
+        self.editor
+            .transact("Change style", gesture.then_some("style"), |d, _| {
+                apply_style(ops::element_mut(d, id)?, patch).map_err(EditError::Invalid)
+            })?;
+        Ok(())
+    }
+
+    /// Adds a shape from the parametric library (`shape` is its id, e.g. `star`).
+    pub fn add_library_shape(&mut self, shape: &str, label: &str, at: Ms) -> Result<Id> {
+        let doc = self.document().clone();
+        let s = doc.root.width.min(doc.root.height) as f32 * 0.4;
+        let mut params = std::collections::BTreeMap::new();
+        params.insert(
+            "size".to_owned(),
+            mz_model::effect::Param::Vec2(Track::fixed(Vec2::new(s, s))),
+        );
+        let el = self.centred(
+            label,
+            at,
+            default_len(&doc),
+            Content::Shape(ShapeContent {
+                geometry: Geometry::Parametric {
+                    shape: shape.to_owned(),
+                    params,
+                },
+                fill: Fill::solid(Color::rgba(0.42, 0.36, 0.91, 1.0)),
+            }),
+        );
+        self.add("Add shape", &[], el)
+    }
+
+    /// Adds an empty drawing layer covering the canvas (its origin is the canvas centre).
+    pub fn add_drawing(&mut self, at: Ms) -> Result<Id> {
+        let doc = self.document().clone();
+        let el = self.centred(
+            "Drawing",
+            at,
+            default_len(&doc),
+            Content::Drawing(DrawingContent::default()),
+        );
+        self.add("Add drawing", &[], el)
+    }
+
+    /// Appends a freehand stroke (points in the layer's local coordinates).
+    pub fn add_brush_stroke(&mut self, id: Id, stroke: BrushStroke) -> Result<()> {
+        self.editor.transact("Draw", None, |d, _| {
+            add_brush_stroke(ops::element_mut(d, id)?, stroke).map_err(EditError::Invalid)
+        })?;
+        Ok(())
+    }
+
+    /// Imports a font file into the project (so packages carry it); text uses it by family.
+    pub fn import_font(&mut self, src: &Path, name: &str) -> Result<Id> {
+        let mime = match Path::new(name).extension().and_then(|e| e.to_str()) {
+            Some(e) if e.eq_ignore_ascii_case("otf") => "font/otf",
+            Some(e) if e.eq_ignore_ascii_case("ttc") => "font/collection",
+            _ => "font/ttf",
+        };
+        self.import_media(
+            src,
+            name,
+            MediaFacts {
+                kind: MediaKind::Font,
+                mime: mime.into(),
+                width: None,
+                height: None,
+                rotation: 0,
+                duration_ms: None,
+                fps: None,
+                has_audio: false,
+                hdr: false,
+            },
+        )
+    }
+
     /// Lifespan fraction and half-frame tolerance for a timeline time on element `id`.
     fn local(&self, id: Id, at: Ms) -> Result<(f64, f64)> {
         let doc = self.document();
@@ -544,8 +674,73 @@ fn with_track(
             Content::Media(m) => f(&mut m.volume),
             _ => return Err(EditError::Invalid("layer has no audio".into())),
         },
+        Property::StrokeWidth => f(&mut stroke_mut(e)?.width),
+        Property::StrokeColor => f(&mut stroke_mut(e)?.color),
+        Property::TrimStart => f(&mut trim_mut(e)?.start),
+        Property::TrimEnd => f(&mut trim_mut(e)?.end),
+        Property::TrimOffset => f(&mut trim_mut(e)?.offset),
+        Property::LetterSpacing => f(&mut text_mut(e)?.style.letter_spacing),
+        Property::LineSpacing => f(&mut text_mut(e)?.style.line_spacing),
+        Property::CornerRadius => f(radius_mut(e)?),
+        Property::ShadowBlur => f(&mut shadow_mut(e)?.blur),
+        Property::ShadowColor => f(&mut shadow_mut(e)?.color),
+        Property::ShadowOffset => f(&mut shadow_mut(e)?.offset),
+        Property::GlowRadius => f(&mut glow_mut(e)?.radius),
+        Property::GlowIntensity => f(&mut glow_mut(e)?.intensity),
+        Property::GlowColor => f(&mut glow_mut(e)?.color),
     }
     Ok(())
+}
+
+type EditResult<T> = std::result::Result<T, EditError>;
+
+fn stroke_mut(e: &mut Element) -> EditResult<&mut mz_model::paint::Stroke> {
+    e.decorations
+        .stroke
+        .as_mut()
+        .ok_or_else(|| EditError::Invalid("layer has no stroke".into()))
+}
+
+/// The stroke's trim, created (whole path) on first use.
+fn trim_mut(e: &mut Element) -> EditResult<&mut mz_model::paint::Trim> {
+    Ok(stroke_mut(e)?
+        .trim
+        .get_or_insert_with(|| mz_model::paint::Trim {
+            start: Track::fixed(0.0),
+            end: Track::fixed(1.0),
+            offset: Track::fixed(0.0),
+        }))
+}
+
+fn text_mut(e: &mut Element) -> EditResult<&mut TextContent> {
+    match &mut e.content {
+        Content::Text(t) => Ok(t),
+        _ => Err(EditError::Invalid("not a text layer".into())),
+    }
+}
+
+fn radius_mut(e: &mut Element) -> EditResult<&mut Track<f32>> {
+    match &mut e.content {
+        Content::Shape(ShapeContent {
+            geometry: Geometry::Rect { radius, .. },
+            ..
+        }) => Ok(radius),
+        _ => Err(EditError::Invalid("not a rectangle".into())),
+    }
+}
+
+fn shadow_mut(e: &mut Element) -> EditResult<&mut mz_model::paint::Shadow> {
+    e.decorations
+        .shadow
+        .as_mut()
+        .ok_or_else(|| EditError::Invalid("layer has no shadow".into()))
+}
+
+fn glow_mut(e: &mut Element) -> EditResult<&mut mz_model::paint::Glow> {
+    e.decorations
+        .glow
+        .as_mut()
+        .ok_or_else(|| EditError::Invalid("layer has no glow".into()))
 }
 
 fn set<T: mz_model::Interpolate + mz_model::track::Modulate>(
@@ -610,6 +805,50 @@ fn apply(
             Content::Media(m) => set(&mut m.volume, p, tol, s.max(0.0), animate),
             _ => return Err(bad()),
         },
+        (Property::StrokeWidth, Value::Scalar(s)) => {
+            set(&mut stroke_mut(e)?.width, p, tol, s.max(0.0), animate)
+        }
+        (Property::StrokeColor, Value::Color(c)) => {
+            set(&mut stroke_mut(e)?.color, p, tol, *c, animate)
+        }
+        (Property::TrimStart, Value::Scalar(s)) => {
+            set(&mut trim_mut(e)?.start, p, tol, s.clamp(0.0, 1.0), animate)
+        }
+        (Property::TrimEnd, Value::Scalar(s)) => {
+            set(&mut trim_mut(e)?.end, p, tol, s.clamp(0.0, 1.0), animate)
+        }
+        (Property::TrimOffset, Value::Scalar(s)) => {
+            set(&mut trim_mut(e)?.offset, p, tol, *s, animate)
+        }
+        (Property::LetterSpacing, Value::Scalar(s)) => {
+            set(&mut text_mut(e)?.style.letter_spacing, p, tol, *s, animate)
+        }
+        (Property::LineSpacing, Value::Scalar(s)) => set(
+            &mut text_mut(e)?.style.line_spacing,
+            p,
+            tol,
+            s.max(0.1),
+            animate,
+        ),
+        (Property::CornerRadius, Value::Scalar(s)) => {
+            set(radius_mut(e)?, p, tol, s.max(0.0), animate)
+        }
+        (Property::ShadowBlur, Value::Scalar(s)) => {
+            set(&mut shadow_mut(e)?.blur, p, tol, s.max(0.0), animate)
+        }
+        (Property::ShadowColor, Value::Color(c)) => {
+            set(&mut shadow_mut(e)?.color, p, tol, *c, animate)
+        }
+        (Property::ShadowOffset, Value::Vec2(v)) => {
+            set(&mut shadow_mut(e)?.offset, p, tol, *v, animate)
+        }
+        (Property::GlowRadius, Value::Scalar(s)) => {
+            set(&mut glow_mut(e)?.radius, p, tol, s.max(0.0), animate)
+        }
+        (Property::GlowIntensity, Value::Scalar(s)) => {
+            set(&mut glow_mut(e)?.intensity, p, tol, s.max(0.0), animate)
+        }
+        (Property::GlowColor, Value::Color(c)) => set(&mut glow_mut(e)?.color, p, tol, *c, animate),
         _ => return Err(bad()),
     }
     Ok(())
@@ -808,6 +1047,146 @@ mod tests {
         s.trim_end(r, 3000, false).unwrap();
         s.delete(&BTreeSet::from([id])).unwrap();
         assert_eq!(s.document().root.elements.len(), 1);
+        std::fs::remove_dir_all(s.store.root()).unwrap();
+    }
+    #[test]
+    fn style_patches_and_decoration_properties() {
+        use crate::style::{default_shadow, default_stroke, StylePatch};
+        use crate::view::element_props;
+        let mut s = session("style");
+        let id = s.add_shape(ShapeKind::RoundedRectangle, 0).unwrap();
+        // Decoration properties need the decoration first.
+        assert!(s
+            .set_property(
+                id,
+                Property::StrokeWidth,
+                Value::Scalar(3.0),
+                0,
+                false,
+                false
+            )
+            .is_err());
+        s.set_style(
+            id,
+            &StylePatch {
+                stroke: Some(Some(default_stroke())),
+                shadow: Some(Some(default_shadow())),
+                ..Default::default()
+            },
+            false,
+        )
+        .unwrap();
+        s.set_property(
+            id,
+            Property::StrokeWidth,
+            Value::Scalar(2.0),
+            0,
+            true,
+            false,
+        )
+        .unwrap();
+        s.set_property(
+            id,
+            Property::StrokeWidth,
+            Value::Scalar(10.0),
+            1000,
+            true,
+            false,
+        )
+        .unwrap();
+        s.set_property(id, Property::TrimEnd, Value::Scalar(0.5), 0, false, false)
+            .unwrap();
+        s.set_property(
+            id,
+            Property::CornerRadius,
+            Value::Scalar(30.0),
+            0,
+            false,
+            false,
+        )
+        .unwrap();
+        let p = element_props(s.document(), id, 500).unwrap();
+        assert!(
+            (p.stroke_width.unwrap() - 6.0).abs() < 1.0,
+            "{:?}",
+            p.stroke_width
+        );
+        assert_eq!(p.trim, Some([0.0, 0.5, 0.0]));
+        assert_eq!(p.corner_radius, Some(30.0));
+        assert!(p.animated.contains(&"strokeWidth".to_string()));
+        assert!(p.shadow_blur.is_some() && p.glow_radius.is_none());
+        // Slider drags with `gesture` coalesce into one undo step.
+        for blur in [4.0, 8.0, 12.0] {
+            let mut sh = default_shadow();
+            sh.blur = Track::fixed(blur);
+            s.set_style(
+                id,
+                &StylePatch {
+                    shadow: Some(Some(sh)),
+                    ..Default::default()
+                },
+                true,
+            )
+            .unwrap();
+        }
+        s.end_gesture();
+        assert!(s.undo());
+        let p = element_props(s.document(), id, 0).unwrap();
+        assert_eq!(p.shadow_blur, Some(16.0));
+        assert_eq!(Property::from_name("glowColor"), Some(Property::GlowColor));
+        assert_eq!(Property::TrimOffset.name(), "trimOffset");
+        std::fs::remove_dir_all(s.store.root()).unwrap();
+    }
+
+    #[test]
+    fn library_shapes_drawings_and_fonts() {
+        use mz_model::content::{BrushPoint, BrushStroke, BrushTool};
+        let mut s = session("lib");
+        let star = s.add_library_shape("star", "Star", 0).unwrap();
+        let e = s.document().root.get(star).unwrap();
+        assert!(matches!(
+            &e.content,
+            Content::Shape(ShapeContent { geometry: Geometry::Parametric { shape, .. }, .. }) if shape == "star"
+        ));
+        let d = s.add_drawing(0).unwrap();
+        let stroke = BrushStroke {
+            tool: BrushTool::Pen,
+            color: Color::WHITE,
+            width: 6.0,
+            points: vec![
+                BrushPoint {
+                    x: 0.0,
+                    y: 0.0,
+                    pressure: 1.0,
+                },
+                BrushPoint {
+                    x: 50.0,
+                    y: 10.0,
+                    pressure: 1.0,
+                },
+            ],
+        };
+        s.add_brush_stroke(d, stroke.clone()).unwrap();
+        s.add_brush_stroke(d, stroke.clone()).unwrap();
+        assert!(s.add_brush_stroke(star, stroke).is_err());
+        assert_eq!(
+            crate::style::style_view(s.document().root.get(d).unwrap()).drawing_strokes,
+            Some(2)
+        );
+        assert!(s.undo());
+        assert_eq!(
+            crate::style::style_view(s.document().root.get(d).unwrap()).drawing_strokes,
+            Some(1)
+        );
+        // A font file becomes project media without a layer.
+        let src = s.store.root().join("Font.otf");
+        std::fs::write(&src, b"not really a font").unwrap();
+        let layers = s.document().root.elements.len();
+        let f = s.import_font(&src, "Font.otf").unwrap();
+        let m = &s.document().media[&f];
+        assert_eq!((m.kind, m.mime.as_str()), (MediaKind::Font, "font/otf"));
+        assert_eq!(s.document().root.elements.len(), layers);
+        assert!(s.media_path(f).unwrap().exists());
         std::fs::remove_dir_all(s.store.root()).unwrap();
     }
 }
