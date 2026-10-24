@@ -28,6 +28,7 @@ ThemeData motionZTheme([MzPalette p = MzPalette.dark]) {
       );
   return ThemeData(
     useMaterial3: true,
+    fontFamily: MzType.family,
     brightness: p.brightness,
     colorScheme: scheme,
     extensions: [p],

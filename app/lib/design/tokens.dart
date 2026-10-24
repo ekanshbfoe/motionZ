@@ -145,6 +145,63 @@ abstract final class MzColors {
   };
 }
 
+/// Type styles (ADR-0021). Display text is Archivo set wide and extra-bold; screens upper-case
+/// display strings themselves (Flutter has no text transform).
+abstract final class MzType {
+  static const family = 'Archivo';
+
+  static TextStyle display(double size, {Color? color}) => TextStyle(
+    fontFamily: family,
+    fontSize: size,
+    fontWeight: FontWeight.w900,
+    fontVariations: const [
+      FontVariation('wght', 850),
+      FontVariation('wdth', 115),
+    ],
+    height: 0.95,
+    letterSpacing: -0.01 * size,
+    color: color,
+  );
+
+  static TextStyle title({double size = 17, Color? color}) => TextStyle(
+    fontFamily: family,
+    fontSize: size,
+    fontWeight: FontWeight.w800,
+    fontVariations: const [FontVariation('wght', 800)],
+    color: color,
+  );
+
+  static TextStyle body({double size = 14, Color? color, FontWeight? weight}) =>
+      TextStyle(
+        fontFamily: family,
+        fontSize: size,
+        fontWeight: weight ?? FontWeight.w500,
+        fontVariations: [
+          FontVariation('wght', (weight ?? FontWeight.w500).value.toDouble()),
+        ],
+        color: color,
+      );
+
+  /// Small upper-case section labels ("RESOLUTION").
+  static TextStyle label({Color? color}) => TextStyle(
+    fontFamily: family,
+    fontSize: 11,
+    fontWeight: FontWeight.w800,
+    fontVariations: const [FontVariation('wght', 800)],
+    letterSpacing: 1.3,
+    color: color,
+  );
+
+  /// Hex values and timecodes.
+  static TextStyle mono({double size = 14, Color? color}) => TextStyle(
+    fontFamily: 'monospace',
+    fontSize: size,
+    fontWeight: FontWeight.w700,
+    fontFeatures: const [FontFeature.tabularFigures()],
+    color: color,
+  );
+}
+
 abstract final class MzSpace {
   static const xs = 4.0;
   static const s = 8.0;
@@ -157,9 +214,55 @@ abstract final class MzRadius {
   static const s = Radius.circular(6);
   static const m = Radius.circular(10);
   static const l = Radius.circular(16);
+  static const xl = Radius.circular(20);
+  static const xxl = Radius.circular(28);
+  static const pill = Radius.circular(999);
 }
 
+/// Touch targets: nothing tappable is smaller than this (48 dp).
+const double mzMinTouch = 48;
+
+/// Motion (ADR-0021): springs that overshoot slightly and settle. Everything is cut when the
+/// phone's "Remove animations" or our Reduce motion setting is on.
 abstract final class MzMotion {
   static const fast = Duration(milliseconds: 120);
   static const medium = Duration(milliseconds: 220);
+  static const slow = Duration(milliseconds: 380);
+
+  /// For pills, tiles and sheets snapping into place.
+  static const spring = SpringDescription(mass: 1, stiffness: 420, damping: 28);
+
+  /// A softer spring for big moves (cards flying, panels opening).
+  static const softSpring = SpringDescription(
+    mass: 1,
+    stiffness: 220,
+    damping: 22,
+  );
+
+  /// Eases with a little overshoot, for implicit animations.
+  static const settle = Curves.easeOutBack;
+  static const standard = Curves.easeOutCubic;
+
+  /// Whether to skip motion here.
+  static bool reduced(BuildContext context) =>
+      MediaQuery.maybeDisableAnimationsOf(context) == true ||
+      MzReduceMotion.of(context);
+
+  /// `d`, or no time at all when motion is reduced.
+  static Duration of(BuildContext context, Duration d) =>
+      reduced(context) ? Duration.zero : d;
+}
+
+/// Carries the Reduce motion setting down the tree.
+class MzReduceMotion extends InheritedWidget {
+  const MzReduceMotion({super.key, required this.reduce, required super.child});
+
+  final bool reduce;
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<MzReduceMotion>()?.reduce ??
+      false;
+
+  @override
+  bool updateShouldNotify(MzReduceMotion old) => reduce != old.reduce;
 }
