@@ -4,6 +4,9 @@
 
 pub mod flac;
 pub mod gif;
+pub mod mkv;
+pub mod mov;
+pub mod nal;
 pub mod palette;
 pub mod sequence;
 pub mod still;
