@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:motionz/features/preview/preview_demo_page.dart';
 import 'package:motionz/main.dart' as app;
+import 'package:motionz/src/rust/api/compose.dart' as compose;
 import 'package:motionz/src/rust/api/effects.dart' as effects;
 import 'package:motionz/src/rust/api/engine.dart' as engine;
 import 'package:motionz/src/rust/api/media.dart' as media;
@@ -596,6 +597,161 @@ void main() {
       await Report.write(binding, 'styles', report);
     }
   });
+
+  testWidgets(
+    'deep groups, a 3D camera and text animators stay within budget',
+    (tester) async {
+      final report = <String, Object?>{};
+      Future<void> settle([int ms = 800]) async {
+        for (var i = 0; i < ms ~/ 100; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+      }
+
+      try {
+        await app.start();
+        await settle();
+        await tester.tap(find.byKey(const Key('newProject')));
+        await settle();
+        await tester.tap(find.byKey(const Key('aspect-16:9')));
+        await settle(300);
+        await tester.tap(find.byKey(const Key('createProject')));
+        await settle(2000);
+        preview.previewPause();
+
+        // A shape nested six groups deep, each isolated (its own layer).
+        var view = await projects.editAddShape(kind: 'ellipse', atMs: 0);
+        var top = view.elements.last.id;
+        const depth = 6;
+        for (var i = 0; i < depth; i++) {
+          view = await compose.editGroup(elementIds: [top]);
+          top = view.elements.last.id;
+        }
+        await style.editSetStyle(
+          elementId: top,
+          patchJson: jsonEncode({
+            'retime': {'method': 'loop'},
+          }),
+          gesture: false,
+        );
+        await projects.editSetProperty(
+          elementId: top,
+          name: 'tilt',
+          values: [20, 25],
+          atMs: 0,
+          animate: false,
+          gesture: false,
+        );
+        // A camera with fog and depth of field.
+        view = await compose.editAddCamera(atMs: 0);
+        await style.editSetStyle(
+          elementId: view.elements.last.id,
+          patchJson: jsonEncode({
+            'camera': {
+              'projection': 'perspective',
+              'fov': {'value': 50},
+              'fog': {
+                'color': {
+                  'value': {'r': 0, 'g': 0, 'b': 0, 'a': 1},
+                },
+                'near': {'value': 0},
+                'far': {'value': 3000},
+              },
+              'focus': {
+                'distance': {'value': 0},
+                'depth': {'value': 200},
+                'strength': {'value': 1},
+              },
+            },
+          }),
+          gesture: false,
+        );
+        // Text revealed by a typewriter animator.
+        view = await projects.editAddText(text: 'Composition', atMs: 0);
+        final text = view.elements.last.id;
+        await projects.editSetProperty(
+          elementId: text,
+          name: 'position',
+          values: [view.width * 0.5, view.height * 0.85],
+          atMs: 0,
+          animate: false,
+          gesture: false,
+        );
+        await style.editSetStyle(
+          elementId: text,
+          patchJson: jsonEncode({
+            'animators': [
+              {
+                'name': 'Typewriter',
+                'selector': {
+                  'start': {
+                    'value': 0.0,
+                    'keys': [
+                      {'t': 0.0, 'value': 0.0},
+                      {'t': 0.3, 'value': 1.0},
+                    ],
+                  },
+                },
+                'props': {
+                  'opacity': {'value': 0.0},
+                  'position': {
+                    'value': {'x': 0, 'y': 30},
+                  },
+                },
+              },
+            ],
+          }),
+          gesture: false,
+        );
+        preview.previewSeek(ms: 2000);
+        await settle(1500);
+        var s = preview.previewStats();
+        report['still'] = jsonDecode(preview.previewDebug());
+        expect(s.lastError, isNull);
+        final centre = await preview.previewProbe(
+          x: s.width ~/ 2,
+          y: s.height ~/ 2,
+        );
+        report['centre'] = centre;
+        expect(
+          centre![0] + centre[1] + centre[2],
+          greaterThan(90),
+          reason: 'the nested shape renders through the camera',
+        );
+
+        // Playback cost: the governor may lower the preview scale, but frames must keep coming.
+        preview.previewPlay();
+        await settle(4000);
+        s = preview.previewStats();
+        preview.previewPause();
+        report['playback'] = {
+          'renderMeanMs': s.renderMsMean,
+          'renderP95Ms': s.renderMsP95,
+          'intervalP95Ms': s.intervalMsP95,
+          'scale': s.previewScale,
+          'gpu': s.gpuRenderer,
+        };
+        expect(s.lastError, isNull);
+        expect(s.renderMsP95, lessThan(66), reason: 'at least 15 fps preview');
+
+        final dir = await getTemporaryDirectory();
+        final out = '${dir.path}/compose.mp4';
+        final e = await projects.projectExportMp4(outPath: out);
+        report['export'] = {
+          'frames': e.frames,
+          'ms': e.elapsedMs,
+          'msPerFrame': e.frames == 0 ? null : e.elapsedMs.toInt() / e.frames,
+        };
+        expect(e.frames, greaterThan(0));
+        File(out).deleteSync();
+      } catch (err) {
+        report['error'] = err.toString();
+        rethrow;
+      } finally {
+        await Report.write(binding, 'compose', report);
+      }
+    },
+  );
 
   testWidgets('every effect compiles and renders on this GPU', (tester) async {
     await app.start(home: const PreviewDemoPage());
