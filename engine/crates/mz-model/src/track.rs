@@ -302,6 +302,9 @@ pub struct Track<T> {
     keys: Vec<Keyframe<T>>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub modifiers: Vec<Modifier>,
+    /// A script computing the value each frame (P14); keys and modifiers give its `value`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expression: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -311,6 +314,8 @@ struct RawTrack<T> {
     keys: Vec<Keyframe<T>>,
     #[serde(default)]
     modifiers: Vec<Modifier>,
+    #[serde(default)]
+    expression: Option<String>,
 }
 
 impl<T> From<RawTrack<T>> for Track<T> {
@@ -321,6 +326,7 @@ impl<T> From<RawTrack<T>> for Track<T> {
             value: r.value,
             keys: r.keys,
             modifiers: r.modifiers,
+            expression: r.expression.filter(|e| !e.trim().is_empty()),
         }
     }
 }
@@ -333,6 +339,7 @@ impl<T: Interpolate + Modulate> Track<T> {
             value,
             keys: Vec::new(),
             modifiers: Vec::new(),
+            expression: None,
         }
     }
 
@@ -345,6 +352,7 @@ impl<T: Interpolate + Modulate> Track<T> {
             value,
             keys,
             modifiers: Vec::new(),
+            expression: None,
         })
     }
 
@@ -354,7 +362,7 @@ impl<T: Interpolate + Modulate> Track<T> {
     }
 
     pub fn is_animated(&self) -> bool {
-        !self.keys.is_empty() || !self.modifiers.is_empty()
+        !self.keys.is_empty() || !self.modifiers.is_empty() || self.expression.is_some()
     }
 
     pub fn keys(&self) -> &[Keyframe<T>] {
