@@ -98,6 +98,7 @@ fn scene(effect: EffectInstance) -> Document {
             text: "motionZ".into(),
             style,
             fill: Fill::solid(Color::WHITE),
+            animators: Vec::new(),
         }),
     );
     text.transform.position = Track::fixed(Vec3::new(160.0, 150.0, 0.0));

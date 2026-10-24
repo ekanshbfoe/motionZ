@@ -272,6 +272,7 @@ mod tests {
                 text: "x".into(),
                 style: TextStyle::default(),
                 fill: Fill::solid(Color::WHITE),
+                animators: Vec::new(),
             }),
         );
         let font = FontRef {

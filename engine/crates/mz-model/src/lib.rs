@@ -17,6 +17,7 @@ pub mod math;
 pub mod noise;
 pub mod paint;
 pub mod scene;
+pub mod text_animator;
 pub mod timing;
 pub mod track;
 pub mod transform;

@@ -209,6 +209,9 @@ pub struct TextContent {
     #[serde(default)]
     pub style: TextStyle,
     pub fill: Fill,
+    /// Per-character animation, applied in order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub animators: Vec<crate::text_animator::TextAnimator>,
 }
 
 // ---------------------------------------------------------------- media and audio

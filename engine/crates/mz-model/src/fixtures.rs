@@ -83,6 +83,7 @@ pub fn sample_document() -> Document {
             text: "Hello\nmotionZ".into(),
             style: TextStyle::default(),
             fill: Fill::solid(Color::WHITE),
+            animators: Vec::new(),
         }),
     );
     text.id = Id::from_u128(101);

@@ -293,6 +293,7 @@ fn text_layout_and_rendering() {
                 text: s.into(),
                 style,
                 fill: Fill::solid(color),
+                animators: Vec::new(),
             }),
         );
         e.transform.position = Track::fixed(Vec3::new(at.0, at.1, 0.0));
@@ -492,6 +493,7 @@ fn gradient_and_media_fills() {
                 Vec2::new(0.5, 0.0),
                 Vec2::new(0.5, 1.0),
             ),
+            animators: Vec::new(),
         }),
     );
     text.transform.position = Track::fixed(Vec3::new(355.0, 190.0, 0.0));
@@ -751,6 +753,7 @@ fn decorated_scene() -> Document {
             text: "Glow".into(),
             style,
             fill: Fill::solid(Color::rgba(1.0, 0.35, 0.45, 1.0)),
+            animators: Vec::new(),
         }),
     );
     text.transform.position = Track::fixed(Vec3::new(350.0, 200.0, 0.0));
@@ -944,6 +947,7 @@ fn colour_emoji_and_fallback() {
                 text: s.into(),
                 style,
                 fill: Fill::solid(Color::rgba(0.1, 0.1, 0.15, 1.0)),
+                animators: Vec::new(),
             }),
         );
         e.transform.position = Track::fixed(Vec3::new(at.0, at.1, 0.0));
@@ -1104,6 +1108,7 @@ fn text_alignment_options() {
                 text: para.into(),
                 style,
                 fill: Fill::solid(Color::rgba(0.9, 0.9, 0.95, 1.0)),
+                animators: Vec::new(),
             }),
         );
         e.transform.position = Track::fixed(Vec3::new(at.0, at.1, 0.0));
@@ -1348,6 +1353,7 @@ fn clipping_masks_and_adjustment_layers() {
                 ..Default::default()
             },
             fill: Fill::solid(Color::WHITE),
+            animators: Vec::new(),
         }),
     );
     label.transform.position = Track::fixed(Vec3::new(240.0, 160.0, 0.0));

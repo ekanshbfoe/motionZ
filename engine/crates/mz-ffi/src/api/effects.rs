@@ -173,6 +173,7 @@ fn sample_document(effect: &str) -> Document {
             text: "Aa".into(),
             style,
             fill: Fill::solid(Color::WHITE),
+            animators: Vec::new(),
         }),
     );
     text.transform.position = Track::fixed(Vec3::new(160.0, 90.0, 0.0));

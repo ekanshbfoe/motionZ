@@ -336,6 +336,7 @@ impl Session {
                 text: text.to_owned(),
                 style,
                 fill: Fill::solid(Color::WHITE),
+                animators: Vec::new(),
             }),
         );
         self.add("Add text", &[], el)
