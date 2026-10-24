@@ -1,6 +1,28 @@
+use std::path::Path;
 use std::sync::Arc;
 
 use mz_model::content::{FontRef, FontSource};
+
+/// Font file bytes: owned, or memory-mapped so large files (CJK fallbacks) cost no heap.
+pub enum FontData {
+    Owned(Vec<u8>),
+    Mapped(memmap2::Mmap),
+}
+
+impl AsRef<[u8]> for FontData {
+    fn as_ref(&self) -> &[u8] {
+        match self {
+            FontData::Owned(v) => v,
+            FontData::Mapped(m) => m,
+        }
+    }
+}
+
+impl std::fmt::Debug for FontData {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "FontData({} bytes)", self.as_ref().len())
+    }
+}
 
 /// One font face: a file (or one face of a collection) with what its tables say about it.
 #[derive(Clone, Debug)]
@@ -12,13 +34,13 @@ pub struct Face {
     pub source: FontSource,
     /// Has `COLR` colour glyphs (emoji).
     pub color: bool,
-    data: Arc<Vec<u8>>,
+    data: Arc<FontData>,
     index: u32,
 }
 
 impl Face {
     pub fn data(&self) -> &[u8] {
-        &self.data
+        (*self.data).as_ref()
     }
 
     /// Index of the face inside a collection (`.ttc`), 0 otherwise.
@@ -86,11 +108,34 @@ impl FontStore {
         data: Vec<u8>,
         source: FontSource,
     ) -> Result<Vec<FaceId>, FontError> {
-        let data = Arc::new(data);
-        let count = ttf_parser::fonts_in_collection(&data).unwrap_or(1);
+        self.register_data(Arc::new(FontData::Owned(data)), source)
+    }
+
+    /// Registers a font file by mapping it into memory (it must not change while registered).
+    pub fn register_file(
+        &mut self,
+        path: &Path,
+        source: FontSource,
+    ) -> Result<Vec<FaceId>, FontError> {
+        let file =
+            std::fs::File::open(path).map_err(|e| FontError(format!("{}: {e}", path.display())))?;
+        // SAFETY: font files live in app storage or the read-only system partition; the app
+        // replaces them only by writing a new file and registering that.
+        let map = unsafe { memmap2::Mmap::map(&file) }
+            .map_err(|e| FontError(format!("{}: {e}", path.display())))?;
+        self.register_data(Arc::new(FontData::Mapped(map)), source)
+    }
+
+    fn register_data(
+        &mut self,
+        data: Arc<FontData>,
+        source: FontSource,
+    ) -> Result<Vec<FaceId>, FontError> {
+        let bytes: &[u8] = (*data).as_ref();
+        let count = ttf_parser::fonts_in_collection(bytes).unwrap_or(1);
         let mut ids = Vec::new();
         for index in 0..count {
-            let face = ttf_parser::Face::parse(&data, index)
+            let face = ttf_parser::Face::parse(bytes, index)
                 .map_err(|e| FontError(format!("face {index}: {e}")))?;
             let Some(family) = family_name(&face) else {
                 continue;
@@ -133,9 +178,10 @@ impl FontStore {
         Ok(ids)
     }
 
-    /// Appends faces to the end of the fallback chain (platform fonts for other scripts).
-    pub fn add_fallback(&mut self, data: Vec<u8>) -> Result<(), FontError> {
-        let ids = self.register(data, FontSource::Bundled)?;
+    /// Appends a font file's faces to the end of the fallback chain (platform fonts for other
+    /// scripts).
+    pub fn add_fallback_file(&mut self, path: &Path) -> Result<(), FontError> {
+        let ids = self.register_file(path, FontSource::Bundled)?;
         for id in ids {
             if !self.fallbacks.contains(&id) {
                 self.fallbacks.push(id);
@@ -264,6 +310,23 @@ mod tests {
         assert_eq!(chain[0], inter);
         assert_eq!(chain.iter().filter(|&&f| f == inter).count(), 1);
         assert!(chain.contains(&s.emoji().unwrap()));
+    }
+
+    #[test]
+    fn registers_mapped_files_and_fallbacks() {
+        let dir = std::env::temp_dir().join(format!("mz-fonts-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("inter-copy.ttf");
+        std::fs::write(&path, crate::BUNDLED_INTER).unwrap();
+        let mut s = FontStore::default();
+        s.add_fallback_file(&path).unwrap();
+        assert!(s.has_family(INTER));
+        let id = s.resolve(&FontRef::default()).unwrap();
+        assert_eq!(s.chain(id), vec![id]);
+        assert!(s
+            .register_file(&dir.join("missing.ttf"), FontSource::User)
+            .is_err());
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
