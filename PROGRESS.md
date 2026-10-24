@@ -16,6 +16,10 @@ Updated at the end of every work session (PLAN.md §0).
 | P8 Editor UI | ◐ host ✓ (gizmos, colour wheel, easing editor, relink: next) | queued (e2e test) | mz-project store/session/view model; FFI projects + edit commands; home grid + create sheet; editor with custom timeline (select, scrub, move, trim, pinch zoom), inspector with keyframes and auto-key, autosave; 12 widget tests + timeline golden |
 | P9 Vector, shapes, text | ◐ host ✓ (drawing layers, gradients, media fills, dashes/trim, borders/shadow/glow: next) | — | mz-vector (lyon, 16 parametric shapes), MSAA composite, mz-text (rustybuzz, wrapping, justify, outlines), bundled Inter |
 
+## Usability notes (for P15)
+Collected from your phone tests; acted on in the P15 UI redesign, apart from real bugs, which are fixed straight away.
+- 2026-10-24 (first sideloaded build, `ed45ed3`): the app installs and runs. The UI is hard for a non-expert user to use. There is no way to render an edited project to a video from the UI yet (the engine export exists; the export screen is P12).
+
 ## Device findings
 - 2026-10-23 (physical S24, A10): ANR / timeout at launch. `nativeAttach` held the preview lock and computed quality knobs, which re-locked it to read GPU facts: a main-thread deadlock. Fixed by pushing the policy after releasing the lock; `preview_state::with` now detects re-entry and fails loudly instead of hanging.
 - 2026-10-23: `AMediaCodec_getName` is API 28+; a strong import made `libmz_ffi.so` fail to load on API 26. Now resolved at runtime, and `tools/check-android-symbols.sh` blocks such imports at build time.
