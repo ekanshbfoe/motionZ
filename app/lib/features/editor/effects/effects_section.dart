@@ -2,6 +2,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../../../data/projects/editor_backend.dart';
+import '../../../design/components/components.dart';
 import '../../../design/tokens.dart';
 import '../editor_controller.dart';
 import '../inspector_widgets.dart';
@@ -126,37 +127,47 @@ class EffectsSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final stack = c.effectsOf(id);
+    final p = MzPalette.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.only(top: MzSpace.m),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Effects',
-                  style: Theme.of(context).textTheme.labelLarge,
-                ),
-              ),
-              TextButton.icon(
-                key: const Key('addEffect'),
-                onPressed: onAddEffect,
-                icon: const Icon(Icons.add, size: 18),
-                label: const Text('Add'),
-              ),
-            ],
+          padding: const EdgeInsets.only(top: MzSpace.m, bottom: MzSpace.s),
+          child: Text(
+            'EFFECTS · ${stack.length}',
+            style: MzType.label(color: p.textMuted),
           ),
         ),
         for (final (i, fx) in stack.indexed)
-          _EffectCard(c: c, id: id, fx: fx, index: i, count: stack.length),
+          _EffectCard(
+            key: ValueKey(fx['id']),
+            c: c,
+            id: id,
+            fx: fx,
+            index: i,
+            count: stack.length,
+          ),
+        if (onAddEffect != null)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: MzSpace.m),
+            child: MzSlabButton(
+              key: const Key('addEffect'),
+              label: 'Add effect',
+              icon: Icons.add,
+              height: 56,
+              onTap: onAddEffect,
+            ),
+          ),
       ],
     );
   }
 }
 
-class _EffectCard extends StatelessWidget {
+/// One effect of the stack: on/off, its name, order, remove, and its settings (folded away
+/// with the chevron).
+class _EffectCard extends StatefulWidget {
   const _EffectCard({
+    super.key,
     required this.c,
     required this.id,
     required this.fx,
@@ -169,65 +180,108 @@ class _EffectCard extends StatelessWidget {
   final int index;
   final int count;
 
-  String get fxId => fx['id']! as String;
+  @override
+  State<_EffectCard> createState() => _EffectCardState();
+}
+
+class _EffectCardState extends State<_EffectCard> {
+  bool _open = true;
+
+  String get fxId => widget.fx['id']! as String;
 
   @override
   Widget build(BuildContext context) {
-    final enabled = fx['enabled'] == true;
-    final params = (fx['params'] as List? ?? const []).cast<Json>();
-    return Container(
-      key: Key('effect-$index'),
-      margin: const EdgeInsets.symmetric(vertical: MzSpace.xs),
-      padding: const EdgeInsets.symmetric(horizontal: MzSpace.s),
-      decoration: BoxDecoration(
-        color: MzColors.surfaceRaised,
-        borderRadius: const BorderRadius.all(MzRadius.m),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Switch(
-                key: Key('effectOn-$index'),
-                value: enabled,
-                onChanged: (v) => c.setEffectEnabled(id, fxId, v),
-              ),
-              Expanded(
-                child: Text(
-                  fx['name'] as String? ?? '',
-                  style: TextStyle(
-                    color: enabled ? MzColors.text : MzColors.textMuted,
+    final p = MzPalette.of(context);
+    final c = widget.c;
+    final index = widget.index;
+    final enabled = widget.fx['enabled'] == true;
+    final params = (widget.fx['params'] as List? ?? const []).cast<Json>();
+    Widget icon(IconData i, String tip, VoidCallback? onTap, {Key? key}) =>
+        IconButton(
+          key: key,
+          tooltip: tip,
+          visualDensity: VisualDensity.compact,
+          icon: Icon(i, size: 19, color: onTap == null ? p.line : p.textMuted),
+          onPressed: onTap,
+        );
+    return Opacity(
+      opacity: enabled ? 1 : 0.55,
+      child: Container(
+        key: Key('effect-$index'),
+        margin: const EdgeInsets.symmetric(vertical: 4),
+        padding: const EdgeInsets.fromLTRB(4, 2, 4, 6),
+        decoration: BoxDecoration(
+          color: p.card,
+          borderRadius: const BorderRadius.all(MzRadius.l),
+          border: Border.all(
+            color: _open && enabled ? p.accent : Colors.transparent,
+            width: 1.5,
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                icon(
+                  enabled ? Icons.visibility : Icons.visibility_off,
+                  enabled ? 'Turn off' : 'Turn on',
+                  () => c.setEffectEnabled(widget.id, fxId, !enabled),
+                  key: Key('effectOn-$index'),
+                ),
+                Expanded(
+                  child: Text(
+                    widget.fx['name'] as String? ?? '',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: MzType.body(
+                      size: 14,
+                      color: p.text,
+                      weight: FontWeight.w800,
+                    ),
                   ),
                 ),
-              ),
-              IconButton(
-                tooltip: 'Move up',
-                visualDensity: VisualDensity.compact,
-                icon: const Icon(Icons.arrow_upward, size: 18),
-                onPressed: index == 0
-                    ? null
-                    : () => c.moveEffect(id, fxId, index - 1),
-              ),
-              IconButton(
-                tooltip: 'Move down',
-                visualDensity: VisualDensity.compact,
-                icon: const Icon(Icons.arrow_downward, size: 18),
-                onPressed: index == count - 1
-                    ? null
-                    : () => c.moveEffect(id, fxId, index + 1),
-              ),
-              IconButton(
-                key: Key('effectRemove-$index'),
-                tooltip: 'Remove',
-                visualDensity: VisualDensity.compact,
-                icon: const Icon(Icons.close, size: 18),
-                onPressed: () => c.removeEffect(id, fxId),
-              ),
-            ],
-          ),
-          for (final p in params) _ParamEditor(c: c, id: id, fxId: fxId, p: p),
-        ],
+                icon(
+                  Icons.arrow_upward,
+                  'Move up',
+                  index == 0
+                      ? null
+                      : () => c.moveEffect(widget.id, fxId, index - 1),
+                ),
+                icon(
+                  Icons.arrow_downward,
+                  'Move down',
+                  index == widget.count - 1
+                      ? null
+                      : () => c.moveEffect(widget.id, fxId, index + 1),
+                ),
+                icon(
+                  Icons.close,
+                  'Remove',
+                  () => c.removeEffect(widget.id, fxId),
+                  key: Key('effectRemove-$index'),
+                ),
+                icon(
+                  _open ? Icons.expand_less : Icons.expand_more,
+                  _open ? 'Fold' : 'Show settings',
+                  () => setState(() => _open = !_open),
+                  key: Key('effectFold-$index'),
+                ),
+              ],
+            ),
+            if (_open)
+              for (final param in params)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: _ParamEditor(
+                    c: c,
+                    id: widget.id,
+                    fxId: fxId,
+                    p: param,
+                  ),
+                ),
+          ],
+        ),
       ),
     );
   }
