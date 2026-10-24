@@ -631,8 +631,12 @@ fn export_session(_: &Session, _: &Path, _: &str) -> Result<crate::api::media::E
 mod tests {
     use super::*;
 
+    /// The project API is process-global: tests that open projects take turns.
+    static SERIAL: Mutex<()> = Mutex::new(());
+
     #[test]
     fn create_open_edit_undo_close() {
+        let _serial = SERIAL.lock().unwrap_or_else(|p| p.into_inner());
         let root = std::env::temp_dir().join(format!("mz-ffi-proj-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         projects_init(
@@ -674,6 +678,59 @@ mod tests {
         project_close().unwrap();
         assert!(project_view().is_err());
         assert_eq!(projects_list().unwrap()[0].elements, 1);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    /// Mirrors the on-device end-to-end test: what the preview receives after UI-style edits
+    /// shows the shape at the canvas centre.
+    #[test]
+    fn preview_document_shows_added_shape() {
+        let _serial = SERIAL.lock().unwrap_or_else(|p| p.into_inner());
+        let root = std::env::temp_dir().join(format!("mz-ffi-e2e-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        projects_init(
+            root.join("users/local").to_string_lossy().into(),
+            root.join("cache").to_string_lossy().into(),
+            "dev".into(),
+        )
+        .unwrap();
+        let pid = projects_create("E2E".into(), 1920, 1080, 30.0, 10_000, 0x000000ff).unwrap();
+        let v = project_open(pid, 32).unwrap();
+        let v = edit_add_shape("rectangle".into(), 0).unwrap_or(v);
+        let id = v.elements[0].id.clone();
+        let (w, h) = (v.width as f32, v.height as f32);
+        edit_set_property(
+            id.clone(),
+            "position".into(),
+            vec![w / 2.0, h / 2.0],
+            0,
+            true,
+            false,
+        )
+        .unwrap();
+        edit_set_property(
+            id,
+            "position".into(),
+            vec![w * 0.8, h / 2.0],
+            2000,
+            true,
+            false,
+        )
+        .unwrap();
+        let doc = preview_state::with(|p| p.document.clone()).expect("pushed to the preview");
+        let ctx = mz_gpu::egl::EglContext::new(mz_gpu::egl::Target::Headless).unwrap();
+        let gpu = unsafe { mz_gpu::Gpu::new(|n| ctx.get_proc_address(n)) }.unwrap();
+        let mut r = mz_render::Renderer::new(gpu);
+        let req = mz_render::RenderRequest {
+            document: &doc,
+            scene: &doc.root,
+            time: 0.0,
+            output: (320, 180),
+        };
+        let px = r.render_to_rgba8(&req, &mut mz_render::NoImages).unwrap();
+        let c = &px[(90 * 320 + 160) * 4..(90 * 320 + 160) * 4 + 4];
+        assert!(c[2] > 150, "centre {c:?}");
+        project_close().unwrap();
         std::fs::remove_dir_all(root).unwrap();
     }
 }
