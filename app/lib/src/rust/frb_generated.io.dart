@@ -9,6 +9,7 @@ import 'api/media.dart';
 import 'api/perf.dart';
 import 'api/preview.dart';
 import 'api/project.dart';
+import 'api/style.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -60,6 +61,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   FontFamily dco_decode_font_family(dynamic raw);
 
   @protected
+  FontNeed dco_decode_font_need(dynamic raw);
+
+  @protected
   PlatformInt64 dco_decode_i_64(dynamic raw);
 
   @protected
@@ -70,6 +74,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<FontFamily> dco_decode_list_font_family(dynamic raw);
+
+  @protected
+  List<FontNeed> dco_decode_list_font_need(dynamic raw);
 
   @protected
   List<double> dco_decode_list_prim_f_32_loose(dynamic raw);
@@ -91,6 +98,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<ProjectInfo> dco_decode_list_project_info(dynamic raw);
+
+  @protected
+  List<ShapeInfo> dco_decode_list_shape_info(dynamic raw);
+
+  @protected
+  List<ShapeParamInfo> dco_decode_list_shape_param_info(dynamic raw);
 
   @protected
   String? dco_decode_opt_String(dynamic raw);
@@ -118,6 +131,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PtsSummary dco_decode_pts_summary(dynamic raw);
+
+  @protected
+  ShapeInfo dco_decode_shape_info(dynamic raw);
+
+  @protected
+  ShapeParamInfo dco_decode_shape_param_info(dynamic raw);
 
   @protected
   int dco_decode_u_16(dynamic raw);
@@ -171,6 +190,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   FontFamily sse_decode_font_family(SseDeserializer deserializer);
 
   @protected
+  FontNeed sse_decode_font_need(SseDeserializer deserializer);
+
+  @protected
   PlatformInt64 sse_decode_i_64(SseDeserializer deserializer);
 
   @protected
@@ -181,6 +203,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<FontFamily> sse_decode_list_font_family(SseDeserializer deserializer);
+
+  @protected
+  List<FontNeed> sse_decode_list_font_need(SseDeserializer deserializer);
 
   @protected
   List<double> sse_decode_list_prim_f_32_loose(SseDeserializer deserializer);
@@ -202,6 +227,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<ProjectInfo> sse_decode_list_project_info(SseDeserializer deserializer);
+
+  @protected
+  List<ShapeInfo> sse_decode_list_shape_info(SseDeserializer deserializer);
+
+  @protected
+  List<ShapeParamInfo> sse_decode_list_shape_param_info(
+    SseDeserializer deserializer,
+  );
 
   @protected
   String? sse_decode_opt_String(SseDeserializer deserializer);
@@ -231,6 +264,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PtsSummary sse_decode_pts_summary(SseDeserializer deserializer);
+
+  @protected
+  ShapeInfo sse_decode_shape_info(SseDeserializer deserializer);
+
+  @protected
+  ShapeParamInfo sse_decode_shape_param_info(SseDeserializer deserializer);
 
   @protected
   int sse_decode_u_16(SseDeserializer deserializer);
@@ -290,6 +329,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_font_family(FontFamily self, SseSerializer serializer);
 
   @protected
+  void sse_encode_font_need(FontNeed self, SseSerializer serializer);
+
+  @protected
   void sse_encode_i_64(PlatformInt64 self, SseSerializer serializer);
 
   @protected
@@ -306,6 +348,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     List<FontFamily> self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_list_font_need(List<FontNeed> self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_prim_f_32_loose(
@@ -350,6 +395,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_shape_info(
+    List<ShapeInfo> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_shape_param_info(
+    List<ShapeParamInfo> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_String(String? self, SseSerializer serializer);
 
   @protected
@@ -381,6 +438,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_pts_summary(PtsSummary self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_shape_info(ShapeInfo self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_shape_param_info(
+    ShapeParamInfo self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_u_16(int self, SseSerializer serializer);

@@ -27,6 +27,7 @@ mz-media = { path = "../mz-media" }
 mz-player = { path = "../mz-player" }
 mz-text = { path = "../mz-text" }
 mz-time = { path = "../mz-time" }
+mz-vector = { path = "../mz-vector" }
 
 [target.'cfg(target_os = "android")'.dependencies]
 jni = "0.21"

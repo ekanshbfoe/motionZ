@@ -50,6 +50,19 @@ pub struct ElementProps {
     pub fill_rgba: Option<Vec<f32>>,
     pub text_size: Option<f32>,
     pub volume: Option<f32>,
+    pub stroke_width: Option<f32>,
+    pub stroke_rgba: Option<Vec<f32>>,
+    /// Trim start, end and offset.
+    pub trim: Option<Vec<f32>>,
+    pub letter_spacing: Option<f32>,
+    pub line_spacing: Option<f32>,
+    pub corner_radius: Option<f32>,
+    pub shadow_blur: Option<f32>,
+    pub shadow_rgba: Option<Vec<f32>>,
+    pub shadow_offset: Option<Vec<f32>>,
+    pub glow_radius: Option<f32>,
+    pub glow_intensity: Option<f32>,
+    pub glow_rgba: Option<Vec<f32>>,
     pub keyed_here: Vec<String>,
     pub animated: Vec<String>,
 }
@@ -90,7 +103,7 @@ fn with<R>(f: impl FnOnce(&mut State) -> Result<R>) -> Result<R> {
     f(st)
 }
 
-fn with_session<R>(f: impl FnOnce(&mut Session, &Path) -> Result<R>) -> Result<R> {
+pub(crate) fn with_session<R>(f: impl FnOnce(&mut Session, &Path) -> Result<R>) -> Result<R> {
     with(|st| {
         let cache = st.cache_dir.clone();
         let s = st
@@ -138,7 +151,7 @@ fn pcm_cache(cache: &Path, sha: &str) -> PathBuf {
 }
 
 /// Hands the session's document and media locations to the preview.
-fn push_preview(s: &Session, cache: &Path) {
+pub(crate) fn push_preview(s: &Session, cache: &Path) {
     let doc = s.document().clone();
     let mut media = HashMap::new();
     let mut audio = HashMap::new();
@@ -159,7 +172,7 @@ fn push_preview(s: &Session, cache: &Path) {
     });
 }
 
-fn edited(f: impl FnOnce(&mut Session) -> Result<()>) -> Result<ProjectView> {
+pub(crate) fn edited(f: impl FnOnce(&mut Session) -> Result<()>) -> Result<ProjectView> {
     with_session(|s, cache| {
         f(s)?;
         push_preview(s, cache);
@@ -167,7 +180,7 @@ fn edited(f: impl FnOnce(&mut Session) -> Result<()>) -> Result<ProjectView> {
     })
 }
 
-fn id(s: &str) -> Result<Id> {
+pub(crate) fn id(s: &str) -> Result<Id> {
     s.parse::<Id>().map_err(|e| anyhow!("bad id {s}: {e}"))
 }
 
@@ -268,6 +281,7 @@ pub fn project_open(project_id: String, undo_budget_mb: u32) -> Result<ProjectVi
             (undo_budget_mb.max(4) as usize) << 20,
             now_ms,
         )?;
+        crate::api::style::register_project_fonts(&s);
         // A newly opened project starts paused at its beginning, whatever played before.
         preview_state::with(|p| {
             p.playing = false;
@@ -314,6 +328,18 @@ pub fn project_element_props(element_id: String, at_ms: i64) -> Result<ElementPr
             fill_rgba: p.fill_rgba.map(|c| c.to_vec()),
             text_size: p.text_size,
             volume: p.volume,
+            stroke_width: p.stroke_width,
+            stroke_rgba: p.stroke_rgba.map(|c| c.to_vec()),
+            trim: p.trim.map(|t| t.to_vec()),
+            letter_spacing: p.letter_spacing,
+            line_spacing: p.line_spacing,
+            corner_radius: p.corner_radius,
+            shadow_blur: p.shadow_blur,
+            shadow_rgba: p.shadow_rgba.map(|c| c.to_vec()),
+            shadow_offset: p.shadow_offset.map(|(x, y)| vec![x, y]),
+            glow_radius: p.glow_radius,
+            glow_intensity: p.glow_intensity,
+            glow_rgba: p.glow_rgba.map(|c| c.to_vec()),
             keyed_here: p.keyed_here,
             animated: p.animated,
         })
@@ -511,17 +537,7 @@ pub fn edit_set_text(element_id: String, text: String) -> Result<ProjectView> {
 }
 
 fn property(name: &str) -> Result<Property> {
-    Ok(match name {
-        "position" => Property::Position,
-        "anchor" => Property::Anchor,
-        "scale" => Property::Scale,
-        "rotation" => Property::Rotation,
-        "opacity" => Property::Opacity,
-        "fillColor" => Property::FillColor,
-        "textSize" => Property::TextSize,
-        "volume" => Property::Volume,
-        other => bail!("unknown property {other}"),
-    })
+    Property::from_name(name).ok_or_else(|| anyhow!("unknown property {name}"))
 }
 
 /// Sets a property at `at_ms`: one value for scalars, two for x/y, four for RGBA (0..1).
@@ -743,6 +759,89 @@ mod tests {
         let px = r.render_to_rgba8(&req, &mut mz_render::NoImages).unwrap();
         let c = &px[(90 * 320 + 160) * 4..(90 * 320 + 160) * 4 + 4];
         assert!(c[2] > 150, "centre {c:?}");
+        project_close().unwrap();
+        std::fs::remove_dir_all(root).unwrap();
+    }
+    #[test]
+    fn styles_shapes_drawings_and_font_needs_over_json() {
+        use crate::api::style::*;
+        let _serial = SERIAL.lock().unwrap_or_else(|p| p.into_inner());
+        let root = std::env::temp_dir().join(format!("mz-ffi-style-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        projects_init(
+            root.join("users/local").to_string_lossy().into(),
+            root.join("cache").to_string_lossy().into(),
+            "dev".into(),
+        )
+        .unwrap();
+        let pid = projects_create("S".into(), 1080, 1080, 30.0, 6000, 0x000000ff).unwrap();
+        project_open(pid, 32).unwrap();
+        let v = edit_add_text("Hi".into(), 0).unwrap();
+        let text = v.elements[0].id.clone();
+        let patch = r#"{
+            "fill": {"type": "gradient", "kind": "radial",
+                     "stops": [{"at": 0, "color": {"value": [1, 0, 0, 1]}},
+                               {"at": 1, "color": {"value": [0, 0, 1, 1]}}],
+                     "start": {"value": [0.5, 0.5]}, "end": {"value": [1, 0.5]}},
+            "font": {"family": "Lobster", "weight": 400, "source": "google"},
+            "align": "center"
+        }"#;
+        edit_set_style(text.clone(), patch.into(), false).unwrap();
+        let style: serde_json::Value =
+            serde_json::from_str(&project_element_style(text.clone()).unwrap()).unwrap();
+        assert_eq!(style["fill"]["type"], "gradient");
+        assert_eq!(style["align"], "center");
+        let needs = project_fonts_needed().unwrap();
+        assert_eq!(needs.len(), 1);
+        assert_eq!(
+            (needs[0].family.as_str(), needs[0].weight),
+            ("Lobster", 400)
+        );
+        assert!(edit_set_style(text.clone(), "{\"fill\": 5}".into(), false).is_err());
+        // Strokes and decoration properties.
+        edit_set_style(
+            text.clone(),
+            r#"{"stroke": {"color": {"value": [0,0,0,1]}, "width": {"value": 3}}}"#.into(),
+            false,
+        )
+        .unwrap();
+        edit_set_property(
+            text.clone(),
+            "strokeWidth".into(),
+            vec![6.0],
+            0,
+            false,
+            false,
+        )
+        .unwrap();
+        assert_eq!(
+            project_element_props(text, 0).unwrap().stroke_width,
+            Some(6.0)
+        );
+        // The shape library and drawing layers.
+        let lib = shapes_library();
+        assert!(lib.len() >= 15 && lib.iter().any(|s| s.id == "star"));
+        let v = edit_add_library_shape("star".into(), 0).unwrap();
+        assert_eq!(v.elements.len(), 2);
+        assert!(edit_add_library_shape("nope".into(), 0).is_err());
+        let v = edit_add_drawing(0).unwrap();
+        let drawing = v
+            .elements
+            .iter()
+            .find(|e| e.kind == "drawing")
+            .unwrap()
+            .id
+            .clone();
+        edit_add_brush_stroke(
+            drawing.clone(),
+            r#"{"tool": "brush", "color": [1,1,1,1], "width": 8,
+                "points": [{"x": 0, "y": 0, "pressure": 0.5}, {"x": 40, "y": 5, "pressure": 1}]}"#
+                .into(),
+        )
+        .unwrap();
+        let st: serde_json::Value =
+            serde_json::from_str(&project_element_style(drawing).unwrap()).unwrap();
+        assert_eq!(st["drawingStrokes"], 1);
         project_close().unwrap();
         std::fs::remove_dir_all(root).unwrap();
     }

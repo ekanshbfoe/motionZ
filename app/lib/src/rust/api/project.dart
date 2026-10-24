@@ -292,6 +292,20 @@ class ElementProps {
   final Float32List? fillRgba;
   final double? textSize;
   final double? volume;
+  final double? strokeWidth;
+  final Float32List? strokeRgba;
+
+  /// Trim start, end and offset.
+  final Float32List? trim;
+  final double? letterSpacing;
+  final double? lineSpacing;
+  final double? cornerRadius;
+  final double? shadowBlur;
+  final Float32List? shadowRgba;
+  final Float32List? shadowOffset;
+  final double? glowRadius;
+  final double? glowIntensity;
+  final Float32List? glowRgba;
   final List<String> keyedHere;
   final List<String> animated;
 
@@ -305,6 +319,18 @@ class ElementProps {
     this.fillRgba,
     this.textSize,
     this.volume,
+    this.strokeWidth,
+    this.strokeRgba,
+    this.trim,
+    this.letterSpacing,
+    this.lineSpacing,
+    this.cornerRadius,
+    this.shadowBlur,
+    this.shadowRgba,
+    this.shadowOffset,
+    this.glowRadius,
+    this.glowIntensity,
+    this.glowRgba,
     required this.keyedHere,
     required this.animated,
   });
@@ -320,6 +346,18 @@ class ElementProps {
       fillRgba.hashCode ^
       textSize.hashCode ^
       volume.hashCode ^
+      strokeWidth.hashCode ^
+      strokeRgba.hashCode ^
+      trim.hashCode ^
+      letterSpacing.hashCode ^
+      lineSpacing.hashCode ^
+      cornerRadius.hashCode ^
+      shadowBlur.hashCode ^
+      shadowRgba.hashCode ^
+      shadowOffset.hashCode ^
+      glowRadius.hashCode ^
+      glowIntensity.hashCode ^
+      glowRgba.hashCode ^
       keyedHere.hashCode ^
       animated.hashCode;
 
@@ -337,6 +375,18 @@ class ElementProps {
           fillRgba == other.fillRgba &&
           textSize == other.textSize &&
           volume == other.volume &&
+          strokeWidth == other.strokeWidth &&
+          strokeRgba == other.strokeRgba &&
+          trim == other.trim &&
+          letterSpacing == other.letterSpacing &&
+          lineSpacing == other.lineSpacing &&
+          cornerRadius == other.cornerRadius &&
+          shadowBlur == other.shadowBlur &&
+          shadowRgba == other.shadowRgba &&
+          shadowOffset == other.shadowOffset &&
+          glowRadius == other.glowRadius &&
+          glowIntensity == other.glowIntensity &&
+          glowRgba == other.glowRgba &&
           keyedHere == other.keyedHere &&
           animated == other.animated;
 }

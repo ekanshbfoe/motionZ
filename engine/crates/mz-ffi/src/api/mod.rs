@@ -4,3 +4,4 @@ pub mod media;
 pub mod perf;
 pub mod preview;
 pub mod project;
+pub mod style;

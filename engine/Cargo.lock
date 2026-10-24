@@ -980,6 +980,7 @@ dependencies = [
  "mz-render",
  "mz-text",
  "mz-time",
+ "mz-vector",
  "ndk-sys",
  "serde_json",
 ]
