@@ -20,3 +20,4 @@
 | [0016](0016-composition.md) | Groups, 3D camera, retime and text animators |
 | [0017](0017-export-formats.md) | Export formats without FFmpeg |
 | [0018](0018-sync-readiness.md) | Guest migration and project sync, ready for a backend |
+| [0019](0019-scripting-engine.md) | QuickJS for expressions |
