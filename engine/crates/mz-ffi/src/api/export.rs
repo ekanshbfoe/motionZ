@@ -31,6 +31,8 @@ pub struct Options {
     pub height: Option<u32>,
     pub fps: Option<f64>,
     pub bitrate: Option<u32>,
+    /// Multiplies the default bitrate (1 = standard, about 1.6 high, 3 master).
+    pub quality: Option<f32>,
     pub start_ms: Option<i64>,
     pub end_ms: Option<i64>,
     pub gif_global_palette: Option<bool>,
@@ -121,7 +123,10 @@ impl Options {
         );
         s.format = format;
         s.transparent = self.transparent;
-        s.bitrate = self.bitrate;
+        s.bitrate = self.bitrate.or_else(|| {
+            self.quality
+                .map(|q| (s.default_bitrate() as f32 * q.clamp(0.25, 8.0)) as u32)
+        });
         Ok(s)
     }
 }
