@@ -19,6 +19,8 @@ pub trait AnyTrack {
     fn components_at(&self, ctx: EvalCtx) -> Vec<f64>;
     /// The keyframed value at lifespan fraction `p`, as numbers.
     fn keyframed_components(&self, p: f64) -> Vec<f64>;
+    /// Keyframe positions (lifespan fractions).
+    fn key_times(&self) -> Vec<f64>;
     /// Makes the track this fixed value (keys, modifiers and expression dropped); false when
     /// `c` has too few components.
     fn freeze(&mut self, c: &[f64]) -> bool;
@@ -39,6 +41,9 @@ impl<T: Interpolate + Modulate + Components> AnyTrack for Track<T> {
     }
     fn keyframed_components(&self, p: f64) -> Vec<f64> {
         self.keyframed(p).components()
+    }
+    fn key_times(&self) -> Vec<f64> {
+        self.keys().iter().map(|k| k.t).collect()
     }
     fn freeze(&mut self, c: &[f64]) -> bool {
         match T::from_components(c) {
