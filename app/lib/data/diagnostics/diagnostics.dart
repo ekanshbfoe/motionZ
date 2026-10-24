@@ -36,3 +36,37 @@ class LocalLogCrashReporter implements CrashReporter {
     }
   }
 }
+
+/// A plain-text report the user may choose to share: device facts and the local crash log
+/// (the newest 64 KB). Nothing is sent anywhere by the app itself.
+Future<File> writeDiagnosticsReport({
+  required File out,
+  required File crashLog,
+  required Map<String, Object?> device,
+}) async {
+  final b = StringBuffer()
+    ..writeln('motionZ diagnostics')
+    ..writeln('created: ${DateTime.now().toUtc().toIso8601String()}')
+    ..writeln(
+      'os: ${Platform.operatingSystem} ${Platform.operatingSystemVersion}',
+    )
+    ..writeln();
+  for (final MapEntry(:key, :value) in device.entries) {
+    b.writeln('$key: $value');
+  }
+  b
+    ..writeln()
+    ..writeln('--- crash log ---');
+  for (final f in [File('${crashLog.path}.1'), crashLog]) {
+    if (await f.exists()) {
+      final text = await f.readAsString();
+      b.write(
+        text.length > 64 * 1024
+            ? text.substring(text.length - 64 * 1024)
+            : text,
+      );
+    }
+  }
+  await out.parent.create(recursive: true);
+  return out.writeAsString(b.toString());
+}

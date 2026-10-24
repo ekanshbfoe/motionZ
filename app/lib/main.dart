@@ -7,11 +7,20 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:path_provider/path_provider.dart';
+
 import 'app/services.dart';
+import 'data/diagnostics/diagnostics.dart';
+import 'data/export/export_platform.dart';
 import 'data/fonts/font_manager.dart';
 import 'data/projects/editor_backend.dart';
+import 'data/settings/app_settings.dart';
 import 'design/theme.dart';
 import 'features/home/home_page.dart';
+import 'features/settings/settings_page.dart';
+import 'l10n/l10n.dart';
+import 'src/rust/api/perf.dart' as perf;
 import 'src/rust/api/project.dart' as projects;
 import 'src/rust/frb_generated.dart';
 
@@ -50,10 +59,15 @@ Future<AppServices> start({Widget? home}) async {
   );
   // Fonts downloaded earlier render from the first frame.
   await fonts.registerDownloaded();
+  final settings = AppSettings(
+    file: File('${services.storage.deviceSettingsDir().path}/settings.json'),
+    applyPreview: (p) => perf.perfSetPreviewPreference(preference: p),
+  );
+  await settings.load();
   runApp(
     ServicesScope(
       services: services,
-      child: MotionZApp(home: home, fonts: fonts),
+      child: MotionZApp(home: home, fonts: fonts, settings: settings),
     ),
   );
   return services;
@@ -78,22 +92,76 @@ Future<String> _deviceId(AppServices services) async {
 }
 
 class MotionZApp extends StatelessWidget {
-  const MotionZApp({super.key, this.home, this.fonts});
+  const MotionZApp({super.key, this.home, this.fonts, this.settings});
   final Widget? home;
   final FontManager? fonts;
+  final AppSettings? settings;
+
+  void _openSettings(BuildContext context) {
+    final services = ServicesScope.of(context);
+    final storage = services.storage;
+    final cache = storage.cacheRoot.path;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => SettingsPage(
+          settings: settings!,
+          caches: DirectoryCacheInspector({
+            'proxies': storage.proxiesDir(),
+            'thumbnails': storage.thumbnailsDir(),
+            'audio': Directory('$cache/pcm'),
+            'exports': Directory('$cache/exports'),
+            'incoming': Directory('$cache/incoming'),
+          }),
+          shareDiagnostics: () async {
+            final s = perf.perfSnapshot();
+            final out = await writeDiagnosticsReport(
+              out: File(
+                '${(await getTemporaryDirectory()).path}/exports/diagnostics.txt',
+              ),
+              crashLog: File('${storage.diagnosticsDir().path}/crash.log'),
+              device: {
+                'sdk': s.sdk,
+                'ram MB': s.ramMb,
+                'GPU': s.gpuRenderer,
+                'scores':
+                    'gpu ${s.scoreGpu} decode ${s.scoreDecode} cpu ${s.scoreCpu} memory ${s.scoreMemory}',
+                'preview': settings!.preview,
+              },
+            );
+            await MethodChannelExportPlatform().share(out.path, 'text/plain');
+          },
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
+    final s = settings;
+    Widget app(String? language) => MaterialApp(
       title: 'motionZ',
       theme: motionZTheme(),
+      locale: language == null ? null : Locale(language),
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      supportedLocales: AppLocalizations.supportedLocales,
       home:
           home ??
-          HomePage(
-            backend: const EngineBackend(),
-            fonts: fonts,
-            incoming: MethodChannelIncomingFiles(),
+          Builder(
+            builder: (context) => HomePage(
+              backend: const EngineBackend(),
+              fonts: fonts,
+              incoming: MethodChannelIncomingFiles(),
+              onOpenSettings: s == null ? null : () => _openSettings(context),
+            ),
           ),
     );
+    return s == null
+        ? app(null)
+        : ListenableBuilder(listenable: s, builder: (_, _) => app(s.language));
   }
 }

@@ -26,6 +26,7 @@ class HomePage extends StatefulWidget {
     this.exportsDir,
     this.incoming = const NoIncomingFiles(),
     this.pickPackage,
+    this.onOpenSettings,
   });
   final EditorBackend backend;
   final Playback playback;
@@ -40,6 +41,8 @@ class HomePage extends StatefulWidget {
 
   /// Picks a package file to import (the system file picker by default).
   final Future<String?> Function()? pickPackage;
+
+  final VoidCallback? onOpenSettings;
 
   /// Widget tests run without the native preview.
   final bool previewEnabled;
@@ -199,14 +202,21 @@ class _HomePageState extends State<HomePage> {
     final projects = _projects;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('motionZ'),
+        title: Text(context.l10n.appTitle),
         actions: [
           IconButton(
             key: const Key('importPackage'),
-            tooltip: 'Import a project package',
+            tooltip: context.l10n.importPackage,
             onPressed: _pickAndImport,
             icon: const Icon(Icons.unarchive_outlined),
           ),
+          if (widget.onOpenSettings != null)
+            IconButton(
+              key: const Key('settings'),
+              tooltip: context.l10n.settings,
+              onPressed: widget.onOpenSettings,
+              icon: const Icon(Icons.settings_outlined),
+            ),
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
