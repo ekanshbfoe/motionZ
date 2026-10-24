@@ -47,6 +47,10 @@ class FakeProject {
   final int height;
   final double fps;
   final int durationMs;
+  String kind = 'project';
+  String? group;
+  int openedAt = 0;
+  int modifiedAt = 0;
   final elements = <FakeElement>[];
   final history = <List<FakeElement>>[];
 }
@@ -102,11 +106,12 @@ class FakeBackend implements EditorBackend {
         height: x.height,
         fps: x.fps,
         durationMs: x.durationMs,
-        modifiedAt: 0,
+        modifiedAt: x.modifiedAt,
         elements: x.elements.length,
-        kind: 'project',
-        openedAt: 0,
-        sizeBytes: 0,
+        kind: x.kind,
+        group: x.group,
+        openedAt: x.openedAt,
+        sizeBytes: 1000 + 100 * x.elements.length,
       ),
   ];
 
@@ -161,15 +166,63 @@ class FakeBackend implements EditorBackend {
     required double fps,
     required int durationMs,
     required int backgroundRgba,
+    String kind = 'project',
   }) async {
-    calls.add('create $title ${width}x$height ${fps.toInt()}');
+    calls.add(
+      'create $title ${width}x$height ${fps.toInt()}'
+      '${kind == 'project' ? '' : ' $kind'}',
+    );
     final id = _id();
-    projects[id] = FakeProject(id, title, width, height, fps, durationMs);
+    projects[id] = FakeProject(id, title, width, height, fps, durationMs)
+      ..kind = kind
+      ..modifiedAt = _next;
     return id;
   }
 
   @override
   Future<void> delete(String id) async => projects.remove(id);
+
+  /// Library groups, in creation order.
+  final groupList = <GroupInfo>[];
+
+  @override
+  Future<List<GroupInfo>> groups() async => [...groupList];
+
+  @override
+  Future<GroupInfo> createGroup(String name) async {
+    calls.add('createGroup $name');
+    final g = GroupInfo(id: _id(), name: name.trim(), createdAt: _next);
+    groupList.add(g);
+    return g;
+  }
+
+  @override
+  Future<void> renameGroup(String groupId, String name) async {
+    calls.add('renameGroup $groupId $name');
+    final i = groupList.indexWhere((g) => g.id == groupId);
+    final old = groupList[i];
+    groupList[i] = GroupInfo(id: old.id, name: name, createdAt: old.createdAt);
+  }
+
+  @override
+  Future<void> deleteGroup(String groupId) async {
+    calls.add('deleteGroup $groupId');
+    groupList.removeWhere((g) => g.id == groupId);
+    for (final p in projects.values) {
+      if (p.group == groupId) p.group = null;
+    }
+  }
+
+  @override
+  Future<void> assignGroup(String projectId, String? groupId) async {
+    calls.add('assignGroup $projectId $groupId');
+    projects[projectId]!.group = groupId;
+  }
+
+  /// No covers in tests: card thumbnails show their placeholder.
+  @override
+  Future<String> thumbnail(String projectId, int maxSide) async =>
+      throw Exception('no thumbnails in tests');
 
   @override
   Future<String> duplicate(String id, String title) async => create(
@@ -187,7 +240,7 @@ class FakeBackend implements EditorBackend {
 
   @override
   Future<ProjectView> open(String id) async {
-    open_ = projects[id];
+    open_ = projects[id]?..openedAt = ++_next;
     return _view();
   }
 
@@ -221,6 +274,13 @@ class FakeBackend implements EditorBackend {
   @override
   Future<ProjectView> addText(String text, int atMs) async {
     _add('Text', 'text', atMs, text: text);
+    return _view();
+  }
+
+  @override
+  Future<ProjectView> insertElement(String elementId, int atMs) async {
+    calls.add('insertElement $elementId');
+    _add(projects[elementId]!.title, 'group', atMs);
     return _view();
   }
 

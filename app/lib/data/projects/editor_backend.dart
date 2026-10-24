@@ -12,7 +12,13 @@ import '../../src/rust/api/style.dart' as rust_style;
 
 export '../../src/rust/api/fonts.dart' show FontFamily;
 export '../../src/rust/api/project.dart'
-    show ElementInfo, ElementProps, ProjectInfo, ProjectView, StarterInfo;
+    show
+        ElementInfo,
+        ElementProps,
+        GroupInfo,
+        ProjectInfo,
+        ProjectView,
+        StarterInfo;
 export '../../src/rust/api/style.dart' show FontNeed, ShapeInfo, ShapeParamInfo;
 
 /// Everything the home screen and editor ask of the engine. The real implementation calls Rust;
@@ -27,6 +33,8 @@ abstract interface class EditorBackend {
   /// `.mzp` packages: a project with its media, to share or to import as a new project.
   Future<void> exportPackage(String projectId, String outPath);
   Future<String> importPackage(String path);
+
+  /// `kind` is `project` or `element` (ADR-0020).
   Future<String> create({
     required String title,
     required int width,
@@ -34,8 +42,23 @@ abstract interface class EditorBackend {
     required double fps,
     required int durationMs,
     required int backgroundRgba,
+    String kind = 'project',
   });
   Future<void> delete(String id);
+
+  /// The library's groups (ADR-0020).
+  Future<List<rust.GroupInfo>> groups();
+  Future<rust.GroupInfo> createGroup(String name);
+  Future<void> renameGroup(String groupId, String name);
+
+  /// Deletes a group; its projects become ungrouped.
+  Future<void> deleteGroup(String groupId);
+
+  /// Puts a project in a group, or takes it out with null.
+  Future<void> assignGroup(String projectId, String? groupId);
+
+  /// A PNG cover for the project's card, at most `maxSide` px; returns its path.
+  Future<String> thumbnail(String projectId, int maxSide);
   Future<String> duplicate(String id, String title);
   Future<void> rename(String id, String title);
 
@@ -45,6 +68,9 @@ abstract interface class EditorBackend {
 
   Future<rust.ProjectView> addShape(String kind, int atMs);
   Future<rust.ProjectView> addText(String text, int atMs);
+
+  /// Inserts a copy of an element project as one nested layer.
+  Future<rust.ProjectView> insertElement(String elementId, int atMs);
   Future<rust.ProjectView> importMedia(String path, String name, int atMs);
   rust.ProjectView select(List<String> ids);
   Future<rust.ProjectView> delete_(List<String> ids);
@@ -222,6 +248,7 @@ class EngineBackend implements EditorBackend {
     required double fps,
     required int durationMs,
     required int backgroundRgba,
+    String kind = 'project',
   }) => rust.projectsCreate(
     title: title,
     width: width,
@@ -229,11 +256,34 @@ class EngineBackend implements EditorBackend {
     fps: fps,
     durationMs: durationMs,
     backgroundRgba: backgroundRgba,
-    kind: 'project',
+    kind: kind,
   );
 
   @override
   Future<void> delete(String id) => rust.projectsDelete(projectId: id);
+
+  @override
+  Future<List<rust.GroupInfo>> groups() => rust.libraryGroups();
+
+  @override
+  Future<rust.GroupInfo> createGroup(String name) =>
+      rust.libraryCreateGroup(name: name);
+
+  @override
+  Future<void> renameGroup(String groupId, String name) =>
+      rust.libraryRenameGroup(groupId: groupId, name: name);
+
+  @override
+  Future<void> deleteGroup(String groupId) =>
+      rust.libraryDeleteGroup(groupId: groupId);
+
+  @override
+  Future<void> assignGroup(String projectId, String? groupId) =>
+      rust.libraryAssignGroup(projectId: projectId, groupId: groupId);
+
+  @override
+  Future<String> thumbnail(String projectId, int maxSide) =>
+      rust.projectThumbnail(projectId: projectId, maxSide: maxSide);
 
   @override
   Future<String> duplicate(String id, String title) =>
@@ -260,6 +310,10 @@ class EngineBackend implements EditorBackend {
   @override
   Future<rust.ProjectView> addText(String text, int atMs) =>
       rust.editAddText(text: text, atMs: atMs);
+
+  @override
+  Future<rust.ProjectView> insertElement(String elementId, int atMs) =>
+      rust.editInsertElement(elementId: elementId, atMs: atMs);
 
   @override
   Future<rust.ProjectView> importMedia(String path, String name, int atMs) =>
