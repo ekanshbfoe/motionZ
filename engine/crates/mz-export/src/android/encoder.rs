@@ -211,12 +211,13 @@ pub(super) fn audio_feed(
     })
 }
 
-/// Audio only, as AAC in an `.m4a`.
+/// Audio only, as AAC in an `.m4a`. `key` names the journal (see [`export_video`]).
 pub fn export_aac(
     doc: &Document,
     settings: &ExportSettings,
     out: &Path,
     media: MediaFiles,
+    key: u64,
     mut progress: impl FnMut(u32, u32) -> bool,
 ) -> Result<ExportReport, ExportError> {
     if settings.format != ExportFormat::Audio(AudioFormat::Aac) {
@@ -230,6 +231,8 @@ pub fn export_aac(
         [false, true],
         [0, audio_frame_us(AAC)],
         ["", AAC],
+        key,
+        None,
     )?;
     mux.audio_skip = (AAC_PRIMING / AUDIO_CHUNK as i64) as u32;
     mux.audio_shift_us = AAC_PRIMING * 1_000_000 / RATE as i64;
@@ -265,11 +268,16 @@ pub fn export_aac(
 /// Renders `doc` over `settings` into a video at `out` (any container and codec of
 /// [`ExportFormat::Video`]), with a sound track when the project has audio and decoded caches
 /// are given: AAC, or Opus in WebM. `progress(done, total)` after each frame; false cancels.
+///
+/// Samples go to a journal next to `out` first. When a journal for the same `key` (the caller's
+/// hash of the document and settings) is already there, the export resumes from its last
+/// complete key frame instead of starting over.
 pub fn export_video(
     doc: &Document,
     settings: &ExportSettings,
     out: &Path,
     media: MediaFiles,
+    key: u64,
     mut progress: impl FnMut(u32, u32) -> bool,
 ) -> Result<ExportReport, ExportError> {
     settings.format.validate().map_err(ExportError)?;
@@ -306,6 +314,15 @@ pub fn export_video(
     codec.start().map_err(err("start encoder"))?;
 
     let mut media_errors = Vec::new();
+    let resume = crate::journal::read(&crate::journal::journal_path(out), key)?
+        .as_deref()
+        .and_then(crate::journal::resume_point);
+    let first_frame = resume.map_or(0, |r| {
+        settings
+            .frames()
+            .position(|j| j.pts_ns / 1000 >= r.video_pts_us)
+            .unwrap_or(0)
+    });
     let audio_mime = if container == Container::Webm {
         OPUS
     } else {
@@ -333,6 +350,8 @@ pub fn export_video(
             audio_frame_us(audio_mime),
         ],
         [settings.codec().mime(), audio_mime],
+        key,
+        resume,
     )?;
     if audio_mime == AAC {
         mux.audio_skip = (AAC_PRIMING / AUDIO_CHUNK as i64) as u32;
@@ -353,8 +372,13 @@ pub fn export_video(
         renderer.fonts = f;
     }
     let total = settings.frame_count() as u32;
-    let mut frames = 0u32;
-    for job in settings.frames() {
+    if let (Some(a), Some(p)) = (audio.as_mut(), resume.and_then(|r| r.last_audio_pts_us)) {
+        // Audio runs ahead: continue after the last frame the journal kept.
+        let next = p + audio_frame_us(audio_mime);
+        a.fed = (next as i128 * RATE as i128 / 1_000_000) as i64;
+    }
+    let mut frames = first_frame as u32;
+    for job in settings.frames().skip(first_frame) {
         let req = RenderRequest {
             document: doc,
             scene: &doc.root,
@@ -428,5 +452,5 @@ pub fn make_proxy(
         audio_pcm: HashMap::new(),
         fonts: None,
     };
-    export_video(&doc, &s, dst, media, progress)
+    export_video(&doc, &s, dst, media, 0, progress)
 }

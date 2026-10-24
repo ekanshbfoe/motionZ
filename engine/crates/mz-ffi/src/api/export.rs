@@ -265,9 +265,10 @@ pub fn export_start(options_json: String, out_path: String) -> Result<()> {
             bail!("an export is already running");
         }
     }
-    let (settings, inputs) = with_session(|s, cache| {
+    let (settings, inputs, key) = with_session(|s, cache| {
         let doc = s.document().clone();
         let settings = o.settings(&doc)?;
+        let key = journal_key(&doc, &options_json);
         let mut video = std::collections::HashMap::new();
         let mut audio_pcm = std::collections::HashMap::new();
         for (id, m) in &doc.media {
@@ -286,6 +287,7 @@ pub fn export_start(options_json: String, out_path: String) -> Result<()> {
                 video,
                 audio_pcm,
             },
+            key,
         ))
     })?;
     CANCEL.store(false, Ordering::Relaxed);
@@ -308,7 +310,7 @@ pub fn export_start(options_json: String, out_path: String) -> Result<()> {
                 TOTAL.store(total, Ordering::Relaxed);
                 !CANCEL.load(Ordering::Relaxed)
             };
-            let r = run(&settings, inputs, Path::new(&out_path), progress);
+            let r = run(&settings, inputs, Path::new(&out_path), key, progress);
             let cancelled = CANCEL.load(Ordering::Relaxed);
             if r.is_ok() {
                 let (w, h) = settings.encoded_size();
@@ -318,7 +320,11 @@ pub fn export_start(options_json: String, out_path: String) -> Result<()> {
                         started.elapsed().as_millis() as f64 / mpx;
                 }
             } else {
+                // Failed and cancelled exports start over; only a killed process leaves its
+                // journal behind for resuming.
                 let _ = std::fs::remove_file(&out_path);
+                let _ =
+                    std::fs::remove_file(mz_export::journal::journal_path(Path::new(&out_path)));
             }
             set_job(|j| {
                 if let Some(j) = j {
@@ -360,10 +366,22 @@ fn summary(
     }
 }
 
+/// Names an export's journal: the same document exported with the same options to the same
+/// file resumes; anything else starts over.
+fn journal_key(doc: &Document, options_json: &str) -> u64 {
+    use std::hash::{DefaultHasher, Hash, Hasher};
+    let mut h = DefaultHasher::new();
+    serde_json::to_string(doc).unwrap_or_default().hash(&mut h);
+    options_json.hash(&mut h);
+    env!("CARGO_PKG_VERSION").hash(&mut h);
+    h.finish()
+}
+
 fn run(
     s: &ExportSettings,
     inputs: Inputs,
     out: &Path,
+    key: u64,
     progress: impl FnMut(u32, u32) -> bool,
 ) -> Result<ExportSummary> {
     match s.format {
@@ -382,7 +400,7 @@ fn run(
         | ExportFormat::Webp { .. }
         | ExportFormat::PngSequence
         | ExportFormat::Still { .. } => run_images(s, inputs, out, progress),
-        _ => run_codec(s, inputs, out, progress),
+        _ => run_codec(s, inputs, out, key, progress),
     }
 }
 
@@ -438,6 +456,7 @@ fn run_codec(
     s: &ExportSettings,
     inputs: Inputs,
     out: &Path,
+    key: u64,
     progress: impl FnMut(u32, u32) -> bool,
 ) -> Result<ExportSummary> {
     use mz_export::android::{export_aac, export_alpha_webm, export_video, MediaFiles};
@@ -447,11 +466,13 @@ fn run_codec(
         fonts: Some(crate::fonts_state::current()),
     };
     let r = match s.format {
-        ExportFormat::Audio(AudioFormat::Aac) => export_aac(&inputs.doc, s, out, files, progress),
-        ExportFormat::Video { alpha: true, .. } => {
-            export_alpha_webm(&inputs.doc, s, out, files, progress)
+        ExportFormat::Audio(AudioFormat::Aac) => {
+            export_aac(&inputs.doc, s, out, files, key, progress)
         }
-        _ => export_video(&inputs.doc, s, out, files, progress),
+        ExportFormat::Video { alpha: true, .. } => {
+            export_alpha_webm(&inputs.doc, s, out, files, key, progress)
+        }
+        _ => export_video(&inputs.doc, s, out, files, key, progress),
     }
     .map_err(|e| anyhow!("{e}"))?;
     Ok(ExportSummary {
@@ -472,6 +493,7 @@ fn run_codec(
     _: &ExportSettings,
     _: Inputs,
     _: &Path,
+    _: u64,
     _: impl FnMut(u32, u32) -> bool,
 ) -> Result<ExportSummary> {
     bail!("video and AAC export need Android's codecs")

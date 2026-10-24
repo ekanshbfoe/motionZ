@@ -113,8 +113,15 @@ mod imp {
         let doc = demo_document(0);
         let s = ExportSettings::new(width, height, rate(fps)?, 0, ms);
         Ok(summary(
-            export_video(&doc, &s, Path::new(out), MediaFiles::default(), |_, _| true)
-                .map_err(|e| anyhow!("{e}"))?,
+            export_video(
+                &doc,
+                &s,
+                Path::new(out),
+                MediaFiles::default(),
+                0,
+                |_, _| true,
+            )
+            .map_err(|e| anyhow!("{e}"))?,
         ))
     }
 
@@ -137,8 +144,8 @@ mod imp {
             decode_audio_to_pcm(Path::new(src), Path::new(&pcm)).map_err(|e| anyhow!("{e}"))?;
             media.audio_pcm.insert(id, pcm.into());
         }
-        let r =
-            export_video(&doc, &s, Path::new(out), media, |_, _| true).map_err(|e| anyhow!("{e}"));
+        let r = export_video(&doc, &s, Path::new(out), media, 0, |_, _| true)
+            .map_err(|e| anyhow!("{e}"));
         let _ = std::fs::remove_file(format!("{out}.audio.pcm"));
         Ok(summary(r?))
     }
@@ -156,8 +163,8 @@ mod imp {
             audio_pcm: HashMap::from([(id, pcm.clone().into())]),
             fonts: None,
         };
-        let r =
-            export_video(&doc, &s, Path::new(out), media, |_, _| true).map_err(|e| anyhow!("{e}"));
+        let r = export_video(&doc, &s, Path::new(out), media, 0, |_, _| true)
+            .map_err(|e| anyhow!("{e}"));
         let _ = std::fs::remove_file(&pcm);
         Ok(summary(r?))
     }

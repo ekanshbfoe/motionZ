@@ -645,7 +645,7 @@ fn export_session(
         0,
         doc.root.duration,
     );
-    let r = export_video(&doc, &settings, Path::new(out), files, |_, _| true)
+    let r = export_video(&doc, &settings, Path::new(out), files, 0, |_, _| true)
         .map_err(|e| anyhow!("{e}"))?;
     Ok(crate::api::media::ExportSummary {
         frames: r.frames,

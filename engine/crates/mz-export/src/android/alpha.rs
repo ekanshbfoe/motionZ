@@ -150,6 +150,7 @@ pub fn export_alpha_webm(
     settings: &ExportSettings,
     out: &Path,
     media: MediaFiles,
+    key: u64,
     mut progress: impl FnMut(u32, u32) -> bool,
 ) -> Result<ExportReport, ExportError> {
     if !matches!(settings.format, ExportFormat::Video { alpha: true, .. }) {
@@ -198,6 +199,8 @@ pub fn export_alpha_webm(
         [true, audio.is_some()],
         [frame_us, 20_000],
         [VP9, OPUS],
+        key,
+        None,
     )?
     .with_alpha();
     let mut alpha_eos = false;
