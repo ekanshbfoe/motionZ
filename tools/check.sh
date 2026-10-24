@@ -13,7 +13,11 @@ step "cargo clippy"
 step "cargo clippy (android-only code)"
 # The Android paths (NDK media, AAudio, JNI) only compile for Android targets. mz-ffi is covered
 # by the APK build instead: its flutter_rust_bridge build script needs the Dart SDK.
-(cd "$root/engine" && cargo ndk -t arm64-v8a clippy -q -p mz-media -p mz-export -p mz-player -- -D warnings)
+# `cargo ndk clippy` does not hand C build scripts (QuickJS) the NDK compiler; name it.
+ndk_bin="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+(cd "$root/engine" && CC_aarch64_linux_android="$ndk_bin/aarch64-linux-android26-clang" \
+  AR_aarch64_linux_android="$ndk_bin/llvm-ar" \
+  cargo ndk -t arm64-v8a clippy -q -p mz-media -p mz-export -p mz-player -p mz-script -- -D warnings)
 step "cargo test"
 (cd "$root/engine" && cargo test --workspace -q)
 step "cargo deny"

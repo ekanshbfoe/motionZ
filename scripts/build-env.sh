@@ -12,3 +12,5 @@ export GRADLE_OPTS="${GRADLE_OPTS:--Xmx2g -Dorg.gradle.daemon=true}"
 # The 20 GB build disk fills up with incremental caches (several GB across host and Android
 # targets); full rebuilds of the engine crates take seconds, so skip them.
 export CARGO_INCREMENTAL="${CARGO_INCREMENTAL:-0}"
+# bindgen (QuickJS bindings for Android targets) needs a libclang: the NDK's.
+export LIBCLANG_PATH="${LIBCLANG_PATH:-$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/lib}"
