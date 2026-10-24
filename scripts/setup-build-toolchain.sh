@@ -26,4 +26,4 @@ command -v cargo-binstall >/dev/null || curl -L --proto '=https' --tlsv1.2 -sSf 
 cargo binstall -y cargo-ndk flutter_rust_bridge_codegen@2.13.0 cargo-deny
 
 # Headless Mesa GLES/EGL for host golden-frame tests; clang/cmake for native deps.
-sudo apt-get install -y libegl-dev libgles-dev libegl-mesa0 libgl1-mesa-dri clang cmake ninja-build pkg-config
+sudo apt-get install -y libegl-dev libgles-dev libegl-mesa0 libgl1-mesa-dri clang cmake ninja-build pkg-config glslang-tools
