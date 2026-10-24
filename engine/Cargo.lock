@@ -979,6 +979,7 @@ dependencies = [
  "jni",
  "mz-audio",
  "mz-edit",
+ "mz-effects",
  "mz-export",
  "mz-gpu",
  "mz-media",
@@ -1074,6 +1075,7 @@ name = "mz-project"
 version = "0.1.0"
 dependencies = [
  "mz-edit",
+ "mz-effects",
  "mz-format",
  "mz-model",
  "mz-time",

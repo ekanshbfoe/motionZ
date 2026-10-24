@@ -23,6 +23,7 @@ mz-render = { path = "../mz-render" }
 mz-perf = { path = "../mz-perf" }
 mz-project = { path = "../mz-project" }
 mz-edit = { path = "../mz-edit" }
+mz-effects = { path = "../mz-effects" }
 mz-media = { path = "../mz-media" }
 mz-player = { path = "../mz-player" }
 mz-text = { path = "../mz-text" }
