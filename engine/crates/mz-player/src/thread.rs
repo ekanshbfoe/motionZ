@@ -374,6 +374,8 @@ impl Loop {
             }
             Cmd::Policy(k) => {
                 self.knobs = k;
+                self.renderer.set_msaa(k.msaa_samples);
+                self.renderer.effect_lod = k.effect_lod;
                 let fps = self.fps_cap();
                 if self
                     .governor
