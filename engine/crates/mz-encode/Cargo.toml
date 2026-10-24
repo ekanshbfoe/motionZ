@@ -1,0 +1,15 @@
+[package]
+name = "mz-encode"
+description = "Export writers in Rust: GIF, animated WebP, PNG/JPEG stills, PNG sequences, WAV/FLAC, Matroska/WebM and MOV."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+gif = "0.14"
+image-webp = "0.2"
+png = "0.18"
+image = { version = "0.25", default-features = false, features = ["jpeg"] }
+zip = { version = "2", default-features = false }
