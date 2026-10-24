@@ -1,3 +1,4 @@
+pub mod compose;
 pub mod effects;
 pub mod engine;
 pub mod fonts;
