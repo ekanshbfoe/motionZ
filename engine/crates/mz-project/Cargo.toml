@@ -9,6 +9,7 @@ publish.workspace = true
 
 [dependencies]
 mz-edit = { path = "../mz-edit" }
+mz-effects = { path = "../mz-effects" }
 mz-format = { path = "../mz-format" }
 mz-model = { path = "../mz-model" }
 mz-time = { path = "../mz-time" }

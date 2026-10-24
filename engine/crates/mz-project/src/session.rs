@@ -13,6 +13,7 @@ use mz_model::{
 };
 use mz_time::{Lifespan, Ms};
 
+use crate::effects;
 use crate::store::{ProjectStore, StoreError};
 use crate::style::{add_brush_stroke, apply_style, StylePatch};
 
@@ -590,6 +591,112 @@ impl Session {
                 hdr: false,
             },
         )
+    }
+
+    // ------------------------------------------------------------- effects
+
+    pub fn add_effect(&mut self, id: Id, effect: &str) -> Result<Id> {
+        Ok(self.editor.transact("Add effect", None, |d, _| {
+            effects::add_effect(ops::element_mut(d, id)?, effect).map_err(EditError::Invalid)
+        })?)
+    }
+
+    pub fn remove_effect(&mut self, id: Id, fx: Id) -> Result<()> {
+        self.editor.transact("Remove effect", None, |d, _| {
+            effects::remove_effect(ops::element_mut(d, id)?, fx).map_err(EditError::Invalid)
+        })?;
+        Ok(())
+    }
+
+    pub fn move_effect(&mut self, id: Id, fx: Id, to: usize) -> Result<()> {
+        self.editor.transact("Reorder effects", None, |d, _| {
+            effects::move_effect(ops::element_mut(d, id)?, fx, to).map_err(EditError::Invalid)
+        })?;
+        Ok(())
+    }
+
+    pub fn set_effect_enabled(&mut self, id: Id, fx: Id, on: bool) -> Result<()> {
+        let label = if on {
+            "Enable effect"
+        } else {
+            "Disable effect"
+        };
+        self.editor.transact(label, None, |d, _| {
+            effects::set_effect_enabled(ops::element_mut(d, id)?, fx, on)
+                .map_err(EditError::Invalid)
+        })?;
+        Ok(())
+    }
+
+    /// Sets an effect parameter at timeline time `at` (keyframed with `animate`).
+    #[allow(clippy::too_many_arguments)]
+    pub fn set_effect_param(
+        &mut self,
+        id: Id,
+        fx: Id,
+        name: &str,
+        value: &effects::ParamValue,
+        at: Ms,
+        animate: bool,
+        gesture: bool,
+    ) -> Result<()> {
+        let (p, tol) = self.local(id, at)?;
+        self.editor
+            .transact("Change effect", gesture.then_some("effect"), |d, _| {
+                effects::set_effect_param(
+                    ops::element_mut(d, id)?,
+                    fx,
+                    name,
+                    value,
+                    p,
+                    tol,
+                    animate,
+                )
+                .map_err(EditError::Invalid)
+            })?;
+        Ok(())
+    }
+
+    pub fn effect_keyframe(&mut self, id: Id, fx: Id, name: &str, at: Ms, add: bool) -> Result<()> {
+        let (p, tol) = self.local(id, at)?;
+        let label = if add {
+            "Add keyframe"
+        } else {
+            "Remove keyframe"
+        };
+        self.editor.transact(label, None, |d, _| {
+            effects::effect_keyframe(ops::element_mut(d, id)?, fx, name, p, tol, add)
+                .map_err(EditError::Invalid)
+        })?;
+        Ok(())
+    }
+
+    pub fn set_blend(&mut self, id: Id, blend: mz_model::paint::BlendMode) -> Result<()> {
+        self.editor.transact("Blend mode", None, |d, _| {
+            ops::element_mut(d, id)?.blend = blend;
+            Ok(())
+        })?;
+        Ok(())
+    }
+
+    pub fn set_clip_to_below(&mut self, id: Id, on: bool) -> Result<()> {
+        let label = if on {
+            "Clip to layer below"
+        } else {
+            "Release clip"
+        };
+        self.editor.transact(label, None, |d, _| {
+            ops::element_mut(d, id)?.clip_to_below = on;
+            Ok(())
+        })?;
+        Ok(())
+    }
+
+    /// Adds an adjustment layer: its effects apply to everything below it.
+    pub fn add_adjustment(&mut self, at: Ms) -> Result<Id> {
+        let doc = self.document().clone();
+        let el = self.centred("Adjustment", at, default_len(&doc), Content::Adjustment);
+        self.add("Add adjustment layer", &[], el)
     }
 
     /// Lifespan fraction and half-frame tolerance for a timeline time on element `id`.
@@ -1214,6 +1321,48 @@ mod tests {
                 0
             )
             .is_err());
+        std::fs::remove_dir_all(s.store.root()).unwrap();
+    }
+
+    #[test]
+    fn effects_blend_clip_and_adjustment_layers() {
+        use crate::effects::{effects_view, ParamValue};
+        use mz_model::paint::BlendMode;
+        let mut s = session("fx");
+        let id = s.add_shape(ShapeKind::Ellipse, 0).unwrap();
+        let fx = s.add_effect(id, "blur.gaussian").unwrap();
+        s.set_effect_param(id, fx, "radius", &ParamValue::Float(2.0), 0, true, false)
+            .unwrap();
+        s.set_effect_param(
+            id,
+            fx,
+            "radius",
+            &ParamValue::Float(20.0),
+            2000,
+            true,
+            false,
+        )
+        .unwrap();
+        let e = s.document().root.get(id).unwrap().clone();
+        let v = effects_view(&e, e.ctx_at(1000.0), 0.01);
+        assert!(v[0].params[0].animated);
+        s.set_effect_enabled(id, fx, false).unwrap();
+        assert_eq!(
+            s.editor().undo_info().undo.as_deref(),
+            Some("Disable effect")
+        );
+        s.set_blend(id, BlendMode::Screen).unwrap();
+        s.set_clip_to_below(id, true).unwrap();
+        let e = s.document().root.get(id).unwrap();
+        assert_eq!((e.blend, e.clip_to_below), (BlendMode::Screen, true));
+        let adj = s.add_adjustment(0).unwrap();
+        assert!(matches!(
+            s.document().root.get(adj).unwrap().content,
+            Content::Adjustment
+        ));
+        s.add_effect(adj, "color.invert").unwrap();
+        s.remove_effect(id, fx).unwrap();
+        assert!(s.document().root.get(id).unwrap().effects.is_empty());
         std::fs::remove_dir_all(s.store.root()).unwrap();
     }
 

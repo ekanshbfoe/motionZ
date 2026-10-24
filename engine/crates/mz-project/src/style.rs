@@ -85,6 +85,8 @@ pub struct StyleView {
     /// Strokes in a drawing layer.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub drawing_strokes: Option<usize>,
+    pub blend: mz_model::paint::BlendMode,
+    pub clip_to_below: bool,
 }
 
 pub fn style_view(e: &Element) -> StyleView {
@@ -101,6 +103,8 @@ pub fn style_view(e: &Element) -> StyleView {
         wrap_width: None,
         geometry: None,
         drawing_strokes: None,
+        blend: e.blend,
+        clip_to_below: e.clip_to_below,
     };
     match &e.content {
         Content::Shape(s) => {

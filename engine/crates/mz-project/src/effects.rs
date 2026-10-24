@@ -1,0 +1,524 @@
+//! Effect stacks on elements (spec 13 §6, ADR-0015): adding, ordering and setting parameters,
+//! and the views the effect panel shows. Parameter values are document `Param`s; floats,
+//! colours and points are tracks and can be keyframed like any other property.
+
+use mz_effects::{registry, EffectDef, ParamKind, Unit};
+use mz_model::effect::{EffectInstance, Param};
+use mz_model::{Color, Element, EvalCtx, Id, Track, Vec2};
+use serde::{Deserialize, Serialize};
+
+/// A parameter value from the UI.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", content = "v", rename_all = "camelCase")]
+pub enum ParamValue {
+    Float(f32),
+    Int(i64),
+    Bool(bool),
+    /// Straight RGBA.
+    Color([f32; 4]),
+    Point([f32; 2]),
+    Choice(String),
+    Layer(Option<Id>),
+}
+
+fn def_of(id: &str) -> Result<&'static EffectDef, String> {
+    registry()
+        .get(id)
+        .ok_or_else(|| format!("unknown effect {id}"))
+}
+
+fn instance_mut(e: &mut Element, fx: Id) -> Result<&mut EffectInstance, String> {
+    e.effects
+        .iter_mut()
+        .find(|i| i.id == fx)
+        .ok_or_else(|| "effect not found".to_owned())
+}
+
+/// Appends an effect with default parameters; returns the instance id.
+pub fn add_effect(e: &mut Element, effect: &str) -> Result<Id, String> {
+    def_of(effect)?;
+    if !e.content.supports_effects() {
+        return Err("this layer cannot have effects".into());
+    }
+    let inst = EffectInstance::new(effect);
+    let id = inst.id;
+    e.effects.push(inst);
+    Ok(id)
+}
+
+pub fn remove_effect(e: &mut Element, fx: Id) -> Result<(), String> {
+    let before = e.effects.len();
+    e.effects.retain(|i| i.id != fx);
+    if e.effects.len() == before {
+        return Err("effect not found".into());
+    }
+    Ok(())
+}
+
+pub fn move_effect(e: &mut Element, fx: Id, to: usize) -> Result<(), String> {
+    let from = e
+        .effects
+        .iter()
+        .position(|i| i.id == fx)
+        .ok_or("effect not found")?;
+    let inst = e.effects.remove(from);
+    let to = to.min(e.effects.len());
+    e.effects.insert(to, inst);
+    Ok(())
+}
+
+pub fn set_effect_enabled(e: &mut Element, fx: Id, on: bool) -> Result<(), String> {
+    instance_mut(e, fx)?.enabled = on;
+    Ok(())
+}
+
+/// The track a keyframeable parameter lives in, created from the definition's default.
+fn track_param<'a>(inst: &'a mut EffectInstance, name: &str, kind: &ParamKind) -> &'a mut Param {
+    inst.params
+        .entry(name.to_owned())
+        .or_insert_with(|| match kind {
+            ParamKind::Float { default, .. } => Param::Float(Track::fixed(*default)),
+            ParamKind::Color { default } => Param::Color(Track::fixed(Color::rgba(
+                default[0], default[1], default[2], default[3],
+            ))),
+            ParamKind::Point { default } => {
+                Param::Vec2(Track::fixed(Vec2::new(default[0], default[1])))
+            }
+            ParamKind::Int { default, .. } => Param::Int(*default),
+            ParamKind::Bool { default } => Param::Bool(*default),
+            ParamKind::Choice { options, default } => Param::Choice(options[*default].clone()),
+            ParamKind::Layer => Param::Layer(None),
+        })
+}
+
+fn set_track<T: mz_model::Interpolate + mz_model::track::Modulate>(
+    t: &mut Track<T>,
+    p: f64,
+    tol: f64,
+    v: T,
+    animate: bool,
+) {
+    if animate && t.keys().is_empty() {
+        t.add_key(p, tol);
+    }
+    t.set_at(p, tol, v);
+}
+
+/// Sets a parameter at lifespan fraction `p` (`tol` is half a frame). With `animate`, a
+/// keyframe is written for keyframeable kinds.
+pub fn set_effect_param(
+    e: &mut Element,
+    fx: Id,
+    name: &str,
+    value: &ParamValue,
+    p: f64,
+    tol: f64,
+    animate: bool,
+) -> Result<(), String> {
+    let inst = instance_mut(e, fx)?;
+    let def = def_of(&inst.effect)?;
+    let pdef = def
+        .param(name)
+        .ok_or_else(|| format!("{} has no parameter {name}", def.id))?;
+    let bad = || format!("{name} does not take {value:?}");
+    match (&pdef.kind, value) {
+        (ParamKind::Float { min, max, .. }, ParamValue::Float(v)) => {
+            if let Param::Float(t) = track_param(inst, name, &pdef.kind) {
+                set_track(t, p, tol, v.clamp(*min, *max), animate);
+            }
+        }
+        (ParamKind::Color { .. }, ParamValue::Color(c)) => {
+            if let Param::Color(t) = track_param(inst, name, &pdef.kind) {
+                set_track(t, p, tol, Color::rgba(c[0], c[1], c[2], c[3]), animate);
+            }
+        }
+        (ParamKind::Point { .. }, ParamValue::Point(v)) => {
+            if let Param::Vec2(t) = track_param(inst, name, &pdef.kind) {
+                set_track(t, p, tol, Vec2::new(v[0], v[1]), animate);
+            }
+        }
+        (ParamKind::Int { min, max, .. }, ParamValue::Int(v)) => {
+            inst.params
+                .insert(name.into(), Param::Int((*v).clamp(*min, *max)));
+        }
+        (ParamKind::Bool { .. }, ParamValue::Bool(v)) => {
+            inst.params.insert(name.into(), Param::Bool(*v));
+        }
+        (ParamKind::Choice { options, .. }, ParamValue::Choice(c)) => {
+            if !options.contains(c) {
+                return Err(format!("{c} is not an option of {name}"));
+            }
+            inst.params.insert(name.into(), Param::Choice(c.clone()));
+        }
+        (ParamKind::Layer, ParamValue::Layer(id)) => {
+            inst.params.insert(name.into(), Param::Layer(*id));
+        }
+        _ => return Err(bad()),
+    }
+    Ok(())
+}
+
+/// Adds or removes a keyframe on a keyframeable parameter at `p`.
+pub fn effect_keyframe(
+    e: &mut Element,
+    fx: Id,
+    name: &str,
+    p: f64,
+    tol: f64,
+    add: bool,
+) -> Result<(), String> {
+    let inst = instance_mut(e, fx)?;
+    let def = def_of(&inst.effect)?;
+    let pdef = def
+        .param(name)
+        .ok_or_else(|| format!("no parameter {name}"))?;
+    match track_param(inst, name, &pdef.kind) {
+        Param::Float(t) if add => t.add_key(p, tol),
+        Param::Color(t) if add => t.add_key(p, tol),
+        Param::Vec2(t) if add => t.add_key(p, tol),
+        Param::Float(t) => {
+            t.remove_key(p, tol);
+        }
+        Param::Color(t) => {
+            t.remove_key(p, tol);
+        }
+        Param::Vec2(t) => {
+            t.remove_key(p, tol);
+        }
+        _ => return Err(format!("{name} cannot be keyframed")),
+    }
+    Ok(())
+}
+
+/// One parameter for the effect panel: its definition and value at a time.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ParamView {
+    pub name: String,
+    pub label: String,
+    pub kind: &'static str,
+    pub value: ParamValue,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub min: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub unit: Option<&'static str>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub options: Vec<String>,
+    pub keyframeable: bool,
+    pub keyed_here: bool,
+    pub animated: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EffectView {
+    pub id: Id,
+    pub effect: String,
+    pub name: String,
+    pub category: String,
+    pub enabled: bool,
+    /// The definition is missing (made by a newer version); kept, not rendered.
+    pub unknown: bool,
+    pub params: Vec<ParamView>,
+}
+
+/// The effect stack of `e` at `ctx` (`tol` is half a frame in lifespan fraction).
+pub fn effects_view(e: &Element, ctx: EvalCtx, tol: f64) -> Vec<EffectView> {
+    e.effects
+        .iter()
+        .map(|inst| match registry().get(&inst.effect) {
+            None => EffectView {
+                id: inst.id,
+                effect: inst.effect.clone(),
+                name: inst.effect.clone(),
+                category: String::new(),
+                enabled: inst.enabled,
+                unknown: true,
+                params: Vec::new(),
+            },
+            Some(def) => EffectView {
+                id: inst.id,
+                effect: def.id.clone(),
+                name: def.name.clone(),
+                category: def.category.clone(),
+                enabled: inst.enabled,
+                unknown: false,
+                params: def
+                    .params
+                    .iter()
+                    .map(|p| param_view(def, inst, p, ctx, tol))
+                    .collect(),
+            },
+        })
+        .collect()
+}
+
+fn param_view(
+    _def: &EffectDef,
+    inst: &EffectInstance,
+    p: &mz_effects::ParamDef,
+    ctx: EvalCtx,
+    tol: f64,
+) -> ParamView {
+    let stored = inst.params.get(&p.name);
+    let (keyed_here, animated) = match stored {
+        Some(Param::Float(t)) => (t.key_near(ctx.p, tol).is_some(), t.is_animated()),
+        Some(Param::Color(t)) => (t.key_near(ctx.p, tol).is_some(), t.is_animated()),
+        Some(Param::Vec2(t)) => (t.key_near(ctx.p, tol).is_some(), t.is_animated()),
+        _ => (false, false),
+    };
+    let mut v = ParamView {
+        name: p.name.clone(),
+        label: if p.label.is_empty() {
+            p.name.clone()
+        } else {
+            p.label.clone()
+        },
+        kind: "",
+        value: ParamValue::Bool(false),
+        min: None,
+        max: None,
+        unit: None,
+        options: Vec::new(),
+        keyframeable: false,
+        keyed_here,
+        animated,
+    };
+    match &p.kind {
+        ParamKind::Float {
+            default,
+            min,
+            max,
+            unit,
+        } => {
+            v.kind = "float";
+            v.keyframeable = true;
+            v.min = Some(*min as f64);
+            v.max = Some(*max as f64);
+            v.unit = match unit {
+                Unit::None => None,
+                Unit::Px => Some("px"),
+                Unit::Deg => Some("deg"),
+            };
+            v.value = ParamValue::Float(match stored {
+                Some(Param::Float(t)) => t.sample(ctx),
+                _ => *default,
+            });
+        }
+        ParamKind::Int { default, min, max } => {
+            v.kind = "int";
+            v.min = Some(*min as f64);
+            v.max = Some(*max as f64);
+            v.value = ParamValue::Int(match stored {
+                Some(Param::Int(i)) => *i,
+                _ => *default,
+            });
+        }
+        ParamKind::Bool { default } => {
+            v.kind = "bool";
+            v.value = ParamValue::Bool(match stored {
+                Some(Param::Bool(b)) => *b,
+                _ => *default,
+            });
+        }
+        ParamKind::Color { default } => {
+            v.kind = "color";
+            v.keyframeable = true;
+            v.value = ParamValue::Color(match stored {
+                Some(Param::Color(t)) => {
+                    let c = t.sample(ctx);
+                    [c.r, c.g, c.b, c.a]
+                }
+                _ => *default,
+            });
+        }
+        ParamKind::Point { default } => {
+            v.kind = "point";
+            v.keyframeable = true;
+            v.value = ParamValue::Point(match stored {
+                Some(Param::Vec2(t)) => {
+                    let p = t.sample(ctx);
+                    [p.x, p.y]
+                }
+                _ => *default,
+            });
+        }
+        ParamKind::Choice { options, default } => {
+            v.kind = "choice";
+            v.options = options.clone();
+            v.value = ParamValue::Choice(match stored {
+                Some(Param::Choice(c)) => c.clone(),
+                _ => options[*default].clone(),
+            });
+        }
+        ParamKind::Layer => {
+            v.kind = "layer";
+            v.value = ParamValue::Layer(match stored {
+                Some(Param::Layer(id)) => *id,
+                _ => None,
+            });
+        }
+    }
+    v
+}
+
+/// The effect library for the browser: id, name and category per effect.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LibraryEntry {
+    pub id: String,
+    pub name: String,
+    pub category: String,
+}
+
+pub fn library() -> Vec<LibraryEntry> {
+    let mut v: Vec<LibraryEntry> = registry()
+        .effects
+        .iter()
+        .map(|d| LibraryEntry {
+            id: d.id.clone(),
+            name: d.name.clone(),
+            category: d.category.clone(),
+        })
+        .collect();
+    v.sort_by(|a, b| (&a.category, &a.name).cmp(&(&b.category, &b.name)));
+    v
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use mz_model::content::{Content, Geometry, ShapeContent};
+    use mz_model::paint::Fill;
+    use mz_time::Lifespan;
+
+    fn el() -> Element {
+        Element::new(
+            "e",
+            Lifespan::new(0, 1000),
+            Content::Shape(ShapeContent {
+                geometry: Geometry::Ellipse {
+                    size: Track::fixed(Vec2::new(10.0, 10.0)),
+                },
+                fill: Fill::solid(Color::WHITE),
+            }),
+        )
+    }
+
+    #[test]
+    fn adds_orders_and_toggles_effects() {
+        let mut e = el();
+        let a = add_effect(&mut e, "blur.gaussian").unwrap();
+        let b = add_effect(&mut e, "color.invert").unwrap();
+        assert!(add_effect(&mut e, "nope").is_err());
+        move_effect(&mut e, b, 0).unwrap();
+        assert_eq!(e.effects[0].id, b);
+        set_effect_enabled(&mut e, a, false).unwrap();
+        assert!(!e.effects[1].enabled);
+        remove_effect(&mut e, b).unwrap();
+        assert_eq!(e.effects.len(), 1);
+        assert!(remove_effect(&mut e, b).is_err());
+        let lib = library();
+        assert!(lib.len() >= 60);
+        assert!(lib
+            .windows(2)
+            .all(|w| (&w[0].category, &w[0].name) <= (&w[1].category, &w[1].name)));
+    }
+
+    #[test]
+    fn sets_keyframes_and_views_parameters() {
+        let mut e = el();
+        let fx = add_effect(&mut e, "blur.gaussian").unwrap();
+        set_effect_param(
+            &mut e,
+            fx,
+            "radius",
+            &ParamValue::Float(4.0),
+            0.0,
+            0.01,
+            true,
+        )
+        .unwrap();
+        set_effect_param(
+            &mut e,
+            fx,
+            "radius",
+            &ParamValue::Float(40.0),
+            1.0,
+            0.01,
+            true,
+        )
+        .unwrap();
+        // Clamped to the definition's range.
+        set_effect_param(
+            &mut e,
+            fx,
+            "radius",
+            &ParamValue::Float(1e6),
+            1.0,
+            0.01,
+            false,
+        )
+        .unwrap();
+        let v = effects_view(&e, EvalCtx::new(0.5, 0.5), 0.01);
+        let r = &v[0].params[0];
+        assert_eq!((r.kind, r.unit), ("float", Some("px")));
+        assert!(r.animated && !r.keyed_here);
+        let ParamValue::Float(mid) = r.value else {
+            panic!()
+        };
+        assert!(mid > 50.0 && mid < 150.0, "{mid}");
+        assert!(set_effect_param(
+            &mut e,
+            fx,
+            "radius",
+            &ParamValue::Bool(true),
+            0.0,
+            0.01,
+            false
+        )
+        .is_err());
+        assert!(set_effect_param(
+            &mut e,
+            fx,
+            "nope",
+            &ParamValue::Float(1.0),
+            0.0,
+            0.01,
+            false
+        )
+        .is_err());
+        effect_keyframe(&mut e, fx, "radius", 0.0, 0.01, false).unwrap();
+        let wave = add_effect(&mut e, "distort.wave").unwrap();
+        set_effect_param(
+            &mut e,
+            wave,
+            "direction",
+            &ParamValue::Choice("vertical".into()),
+            0.0,
+            0.01,
+            false,
+        )
+        .unwrap();
+        assert!(set_effect_param(
+            &mut e,
+            wave,
+            "direction",
+            &ParamValue::Choice("diagonal".into()),
+            0.0,
+            0.01,
+            false
+        )
+        .is_err());
+        assert!(effect_keyframe(&mut e, wave, "direction", 0.0, 0.01, true).is_err());
+        let json = serde_json::to_string(&effects_view(&e, EvalCtx::new(0.0, 0.0), 0.01)).unwrap();
+        assert!(
+            json.contains("\"options\":[\"horizontal\",\"vertical\"]"),
+            "{json}"
+        );
+        let back: ParamValue = serde_json::from_str(r#"{"type":"point","v":[0.2,0.8]}"#).unwrap();
+        assert_eq!(back, ParamValue::Point([0.2, 0.8]));
+    }
+}

@@ -7,6 +7,7 @@
 //!   and every edit command the UI can issue.
 //! - [`view`] turns the document into compact snapshots for the UI.
 
+pub mod effects;
 pub mod session;
 pub mod store;
 pub mod style;
