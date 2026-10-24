@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use mz_time::{Lifespan, MediaRange, Ms, SpeedPoint, TimeMap};
 
 use crate::easing::Easing;
+use crate::track::{EvalCtx, Track};
 
 /// A speed keyframe: playback rate `speed` at media time `at` (ms). The easing shapes the
 /// segment arriving at this key; linear means the speed changes evenly over timeline time.
@@ -49,6 +50,13 @@ pub struct ClipTiming {
     pub looped: bool,
     pub speed: Speed,
     pub reversed: bool,
+    /// A freeze frame: shows this media time for the whole clip (audio is silent).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hold: Option<Ms>,
+    /// Time remap: media time in ms, keyed over the clip's lifespan like any other track.
+    /// Overrides speed, loop and reversal (reverse by keying a falling curve).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub remap: Option<Track<f32>>,
 }
 
 impl ClipTiming {
@@ -92,6 +100,14 @@ impl ClipTiming {
         let out = self.out_point.or(media_duration).unwrap_or(i64::MAX / 4);
         let len = (out - self.in_point).max(1) as f64;
         let offset_s = (t.min(span.end as f64) - span.start as f64).max(0.0) / 1000.0;
+        if let Some(h) = self.hold {
+            return h.clamp(0, out - 1) as f64;
+        }
+        if let Some(r) = &self.remap {
+            let p = offset_s * 1000.0 / (span.end - span.start).max(1) as f64;
+            let m = r.sample(EvalCtx::new(p, offset_s)) as f64;
+            return m.clamp(0.0, (out - 1) as f64);
+        }
         let raw = match &self.speed {
             Speed::Constant(v) if !self.looped => {
                 return self.finish(
@@ -113,7 +129,10 @@ impl ClipTiming {
     /// Whether a non-looping clip has run out of media at timeline time `t` (audio goes silent
     /// there; video holds its last frame).
     pub fn is_exhausted(&self, span: Lifespan, media_duration: Option<Ms>, t: f64) -> bool {
-        if self.looped {
+        if self.hold.is_some() {
+            return true;
+        }
+        if self.looped || self.remap.is_some() {
             return false;
         }
         let out = self.out_point.or(media_duration).unwrap_or(i64::MAX / 4);
@@ -175,6 +194,33 @@ mod tests {
         assert!(c.is_exhausted(span, None, 500.0));
         let l = ClipTiming { looped: true, ..c };
         assert!(!l.is_exhausted(span, None, 3000.0));
+    }
+
+    #[test]
+    fn freeze_frame_and_time_remap() {
+        use crate::track::Keyframe;
+        let span = Lifespan::new(1000, 5000);
+        let f = ClipTiming {
+            hold: Some(1200),
+            ..Default::default()
+        };
+        assert_eq!(f.media_time(span, Some(3000), 1000.0), 1200.0);
+        assert_eq!(f.media_time(span, Some(3000), 4000.0), 1200.0);
+        assert!(f.is_exhausted(span, Some(3000), 2000.0));
+        // Remap (4 s clip): forward to 2 s over the first second, then back to 0 over two.
+        let r = ClipTiming {
+            remap: Some(Track::keyed(vec![
+                Keyframe::new(0.0, 0.0),
+                Keyframe::new(0.25, 2000.0),
+                Keyframe::new(0.75, 0.0),
+            ])),
+            speed: Speed::Constant(4.0),
+            ..Default::default()
+        };
+        assert_eq!(r.media_time(span, Some(3000), 1500.0), 1000.0);
+        assert_eq!(r.media_time(span, Some(3000), 2000.0), 2000.0);
+        assert_eq!(r.media_time(span, Some(3000), 3000.0), 1000.0);
+        assert!(!r.is_exhausted(span, Some(3000), 4900.0));
     }
 
     #[test]
