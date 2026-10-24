@@ -88,13 +88,14 @@ impl Renderer {
                                         let fps = float("fps").max(0.1) as f64;
                                         let local = (req.time - start).max(0.0) / 1000.0;
                                         let t = start + (local * fps).floor() / fps * 1000.0;
-                                        self.render_layer(w, h, |r| {
+                                        self.render_layer(w, h, |r, lm| {
                                             r.draw_element(
                                                 sel,
                                                 &at(t),
                                                 place_at(t),
                                                 1.0,
                                                 Pass::All,
+                                                lm,
                                                 images,
                                                 stats,
                                             )
@@ -112,13 +113,14 @@ impl Renderer {
                                             if t < start {
                                                 continue;
                                             }
-                                            let copy = self.render_layer(w, h, |r| {
+                                            let copy = self.render_layer(w, h, |r, lm| {
                                                 r.draw_element(
                                                     sel,
                                                     &at(t),
                                                     place_at(t),
                                                     1.0,
                                                     Pass::All,
+                                                    lm,
                                                     images,
                                                     stats,
                                                 )

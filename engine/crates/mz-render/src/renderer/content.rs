@@ -12,6 +12,7 @@ impl Renderer {
         m: Affine2,
         opacity: f32,
         pass: Pass,
+        main: &MainTarget<'_>,
         images: &mut dyn ImageProvider,
         stats: &mut FrameStats,
     ) -> Result<(), RenderError> {
@@ -101,6 +102,56 @@ impl Renderer {
                     self.draw_stroke(&path, st, stroke_scale, ctx, opacity, m, tolerance);
                 }
             }
+            Content::Group(g) if pass.fills() => {
+                let Some(t) = g.time_at(el.span, req.time) else {
+                    return Ok(());
+                };
+                let ns = &g.scene;
+                let (w, h) = (ns.width as f32, ns.height as f32);
+                let nested = RenderRequest {
+                    document: req.document,
+                    scene: ns,
+                    time: t,
+                    output: req.output,
+                };
+                // The nested scene's canvas is centred on the element origin.
+                let to_scene = m.then_after(Affine2::translate(-w / 2.0, -h / 2.0));
+                if g.precompose == Precompose::Fixed {
+                    // At the nested scene's own resolution, then transformed like an image.
+                    let (pw, ph) = (ns.width.max(1), ns.height.max(1));
+                    let image = self.render_layer(pw, ph, |r, lm| {
+                        r.draw_scene(
+                            &nested,
+                            Affine2::IDENTITY,
+                            1.0,
+                            g.show_background,
+                            lm,
+                            images,
+                            stats,
+                        )
+                    })?;
+                    self.bind_main(main);
+                    self.gpu.draw_quad(mz_gpu::QuadDraw {
+                        texture: &image.texture,
+                        transform: affine6(to_scene.then_after(Affine2::scale(w, h))),
+                        tint: [opacity; 4],
+                        blend: BlendState::Over,
+                    });
+                    self.gpu.release_target(image);
+                } else {
+                    self.draw_scene(
+                        &nested,
+                        to_scene,
+                        opacity,
+                        g.show_background,
+                        main,
+                        images,
+                        stats,
+                    )?;
+                    self.bind_main(main);
+                }
+                stats.layers_drawn += 1;
+            }
             Content::Drawing(d) if pass.fills() => {
                 // Fine enough for a quarter pixel at the on-screen size; bucketed so the cache
                 // survives small scale changes.
@@ -184,6 +235,10 @@ impl Renderer {
                 m.size.y / 2.0,
             ],
             Content::Drawing(d) => mz_vector::brush::strokes_bounds(&d.strokes)?,
+            Content::Group(g) => {
+                let (w, h) = (g.scene.width as f32, g.scene.height as f32);
+                [-w / 2.0, -h / 2.0, w / 2.0, h / 2.0]
+            }
             _ => return None,
         };
         let pad = el.decorations.stroke.as_ref().map_or(0.0, |st| {

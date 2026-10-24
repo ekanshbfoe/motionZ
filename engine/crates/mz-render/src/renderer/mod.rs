@@ -4,7 +4,7 @@ use mz_gpu::{
     BlendState, Format, Gpu, GpuError, GradientPaint, GradientShape, MeshPaint, MsaaTarget,
     RenderTarget, Texture,
 };
-use mz_model::content::{BrushTool, Content, DrawingContent, TextContent};
+use mz_model::content::{BrushTool, Content, DrawingContent, Precompose, TextContent};
 use mz_model::paint::{BlendMode, Border, Fill, Fit, Gradient, GradientKind, Stroke, StrokeAlign};
 use mz_model::{Affine2, Color, Document, Element, EvalCtx, Id, MediaKind, Scene, Vec2};
 use mz_vector::{strokeops, Mesh};
@@ -127,8 +127,9 @@ impl Renderer {
         }
     }
 
-    /// Binds the multisampled composite target for `size` when enabled and supported.
-    fn bind_msaa(&mut self, size: (u32, u32)) -> bool {
+    /// Makes sure the multisampled composite target exists for `size`, when enabled and
+    /// supported.
+    fn ensure_msaa(&mut self, size: (u32, u32)) -> bool {
         if self.msaa_samples < 2 || self.gpu.caps().max_samples < 2 {
             return false;
         }
@@ -152,8 +153,6 @@ impl Renderer {
                 }
             }
         }
-        let m = self.msaa.as_ref().unwrap();
-        self.gpu.bind_msaa(m);
         true
     }
 
@@ -167,11 +166,16 @@ impl Renderer {
         let mut stats = FrameStats::default();
         let scene = req.scene;
         let (ow, oh) = req.output;
-        let multisampled = self.bind_msaa(req.output);
+        // The composite target leaves `self` for the frame so nested layers can stand in for it.
+        let msaa = if self.ensure_msaa(req.output) {
+            self.msaa.take()
+        } else {
+            None
+        };
         let main = MainTarget {
             target,
+            msaa: msaa.as_ref(),
             size: req.output,
-            multisampled,
         };
         self.bind_main(&main);
         // Letterbox: scale scene px to output px uniformly, centred; outside is transparent.
@@ -180,58 +184,13 @@ impl Renderer {
         let oy = (oh as f32 - scene.height as f32 * k) / 2.0;
         let viewport = Affine2::translate(ox, oy).then_after(Affine2::scale(k, k));
         self.gpu.clear([0.0; 4]);
-        let bg = scene.background.premultiplied();
-        self.gpu.fill_quad(
-            affine6(viewport.then_after(Affine2::scale(scene.width as f32, scene.height as f32))),
-            bg,
-            BlendState::Over,
-        );
-
-        let world = world_matrices(scene, req.time);
-        let t_ms = req.time.floor() as i64;
-        for (i, el) in scene.elements.iter().enumerate() {
-            if !el.is_active_at(t_ms) {
-                continue;
-            }
-            let w = world[&el.id];
-            let frame = Frame {
-                k,
-                viewport,
-                world: &world,
-                clip_base: None,
-            };
-            if matches!(el.content, Content::Adjustment) {
-                self.draw_adjustment(el, req, w.opacity, &frame, &main, images, &mut stats)?;
-                continue;
-            }
-            if !el.content.is_visual() {
-                continue;
-            }
-            // A clipping mask shows only where its base (the nearest unclipped element below)
-            // is; with the base off screen there is nothing to show.
-            let clip_base = if el.clip_to_below {
-                let base = scene.elements[..i].iter().rev().find(|b| !b.clip_to_below);
-                match base {
-                    Some(b) if b.is_active_at(t_ms) => Some(b.id),
-                    _ => continue,
-                }
-            } else {
-                None
-            };
-            let m = viewport.then_after(w.matrix);
-            if needs_layer(el) {
-                let frame = Frame { clip_base, ..frame };
-                self.draw_layered(el, req, m, w.opacity, &frame, &main, images, &mut stats)?;
-            } else {
-                self.draw_element(el, req, m, w.opacity, Pass::All, images, &mut stats)?;
-            }
-        }
-        if multisampled {
-            if let Some(msaa) = self.msaa.as_ref() {
-                self.gpu.resolve(msaa, target);
-            }
+        let result = self.draw_scene(req, viewport, 1.0, true, &main, images, &mut stats);
+        if let Some(m) = &msaa {
+            self.gpu.resolve(m, target);
             self.gpu.bind_target(target, req.output);
         }
+        self.msaa = msaa;
+        result?;
         // Forget tessellated drawings of elements no longer in the scene.
         if !self.drawings.is_empty() {
             self.drawings
@@ -241,10 +200,78 @@ impl Renderer {
         Ok(stats)
     }
 
+    /// Draws `req.scene` at `req.time` with `base` mapping scene px to target px. Used for the
+    /// root scene and for nested scenes (groups), whose elements get `opacity` on top of their
+    /// own.
+    #[allow(clippy::too_many_arguments)]
+    fn draw_scene(
+        &mut self,
+        req: &RenderRequest<'_>,
+        base: Affine2,
+        opacity: f32,
+        background: bool,
+        main: &MainTarget<'_>,
+        images: &mut dyn ImageProvider,
+        stats: &mut FrameStats,
+    ) -> Result<(), RenderError> {
+        let scene = req.scene;
+        if background {
+            let bg = scene.background.premultiplied().map(|c| c * opacity);
+            self.gpu.fill_quad(
+                affine6(base.then_after(Affine2::scale(scene.width as f32, scene.height as f32))),
+                bg,
+                BlendState::Over,
+            );
+        }
+        // Scene px → output px, for effect sizes.
+        let k = base.determinant().abs().sqrt();
+        let world = world_matrices(scene, req.time);
+        let t_ms = req.time.floor() as i64;
+        for (i, el) in scene.elements.iter().enumerate() {
+            if !el.is_active_at(t_ms) {
+                continue;
+            }
+            let w = world[&el.id];
+            let o = w.opacity * opacity;
+            let frame = Frame {
+                k,
+                viewport: base,
+                world: &world,
+                clip_base: None,
+            };
+            if matches!(el.content, Content::Adjustment) {
+                self.draw_adjustment(el, req, o, &frame, main, images, stats)?;
+                continue;
+            }
+            if !el.content.is_visual() {
+                continue;
+            }
+            // A clipping mask shows only where its base (the nearest unclipped element below)
+            // is; with the base off screen there is nothing to show.
+            let clip_base = if el.clip_to_below {
+                let below = scene.elements[..i].iter().rev().find(|b| !b.clip_to_below);
+                match below {
+                    Some(b) if b.is_active_at(t_ms) => Some(b.id),
+                    _ => continue,
+                }
+            } else {
+                None
+            };
+            let m = base.then_after(w.matrix);
+            if needs_layer(el) {
+                let frame = Frame { clip_base, ..frame };
+                self.draw_layered(el, req, m, o, &frame, main, images, stats)?;
+            } else {
+                self.draw_element(el, req, m, o, Pass::All, main, images, stats)?;
+            }
+        }
+        Ok(())
+    }
+
     fn bind_main(&mut self, main: &MainTarget<'_>) {
-        match (main.multisampled, self.msaa.as_ref()) {
-            (true, Some(m)) => self.gpu.bind_msaa(m),
-            _ => self.gpu.bind_target(main.target, main.size),
+        match main.msaa {
+            Some(m) => self.gpu.bind_msaa(m),
+            None => self.gpu.bind_target(main.target, main.size),
         }
     }
 

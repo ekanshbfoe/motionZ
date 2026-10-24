@@ -95,17 +95,26 @@ impl Renderer {
             .is_some_and(|s| s.align != StrokeAlign::Center);
 
         // The element at full opacity (opacity applies when compositing).
-        let layer = self.render_layer(lw, lh, |r| {
+        let layer = self.render_layer(lw, lh, |r, lm| {
             let pass = if aligned { Pass::FillOnly } else { Pass::All };
-            r.draw_element(el, req, to_layer, 1.0, pass, images, stats)
+            r.draw_element(el, req, to_layer, 1.0, pass, lm, images, stats)
         })?;
         if aligned {
             let st = d.stroke.as_ref().unwrap();
-            let stroke = self.render_layer(lw, lh, |r| {
-                r.draw_element(el, req, to_layer, 1.0, Pass::StrokeAligned, images, stats)
+            let stroke = self.render_layer(lw, lh, |r, lm| {
+                r.draw_element(
+                    el,
+                    req,
+                    to_layer,
+                    1.0,
+                    Pass::StrokeAligned,
+                    lm,
+                    images,
+                    stats,
+                )
             })?;
-            let mask = self.render_layer(lw, lh, |r| {
-                r.draw_element(el, req, to_layer, 1.0, Pass::Mask, images, stats)
+            let mask = self.render_layer(lw, lh, |r, lm| {
+                r.draw_element(el, req, to_layer, 1.0, Pass::Mask, lm, images, stats)
             })?;
             let full = [lw as f32, 0.0, 0.0, lh as f32, 0.0, 0.0];
             self.gpu.bind_target(Some(&stroke), (lw, lh));
@@ -274,11 +283,7 @@ impl Renderer {
             w: main.size.0,
             h: main.size.1,
         };
-        let surface = match (main.multisampled, self.msaa.as_ref(), main.target) {
-            (true, Some(m), _) => mz_gpu::fx::Surface::Msaa(m),
-            (_, _, Some(t)) => mz_gpu::fx::Surface::Target(t),
-            _ => mz_gpu::fx::Surface::Window,
-        };
+        let surface = main.surface();
         let below = self
             .gpu
             .copy_region(surface, main.size, (0, 0, area.w, area.h))?;
@@ -329,7 +334,6 @@ impl Renderer {
         ];
         let fixed = match blend {
             BlendMode::Normal => Some(BlendState::Over),
-            BlendMode::Multiply => Some(BlendState::Multiply),
             BlendMode::Screen => Some(BlendState::Screen),
             BlendMode::LinearDodge => Some(BlendState::Add),
             BlendMode::Cutout => Some(BlendState::DestinationOut),
@@ -379,11 +383,7 @@ impl Renderer {
             return Ok(());
         }
         let mode = shader_blend(blend);
-        let surface = match (main.multisampled, self.msaa.as_ref(), main.target) {
-            (true, Some(m), _) => mz_gpu::fx::Surface::Msaa(m),
-            (_, _, Some(t)) => mz_gpu::fx::Surface::Target(t),
-            _ => mz_gpu::fx::Surface::Window,
-        };
+        let surface = main.surface();
         let back = self
             .gpu
             .copy_region(surface, main.size, (area.x0, area.y0, area.w, area.h))?;
@@ -421,8 +421,8 @@ impl Renderer {
         let m = Affine2::translate(-(area.x0 as f32), -(area.y0 as f32))
             .then_after(frame.viewport.then_after(w.matrix));
         let el = el.clone();
-        let t = self.render_layer(area.w, area.h, |r| {
-            r.draw_element(&el, req, m, 1.0, Pass::All, images, stats)
+        let t = self.render_layer(area.w, area.h, |r, lm| {
+            r.draw_element(&el, req, m, 1.0, Pass::All, lm, images, stats)
         })?;
         Ok(Some(t))
     }
@@ -433,7 +433,7 @@ impl Renderer {
         &mut self,
         w: u32,
         h: u32,
-        draw: impl FnOnce(&mut Self) -> Result<(), RenderError>,
+        draw: impl FnOnce(&mut Self, &MainTarget<'_>) -> Result<(), RenderError>,
     ) -> Result<RenderTarget, RenderError> {
         let out = self.gpu.acquire_target(w, h, Format::Rgba8)?;
         let msaa = if self.msaa_samples >= 2 && self.gpu.caps().max_samples >= 2 {
@@ -446,7 +446,12 @@ impl Renderer {
             None => self.gpu.bind_target(Some(&out), (w, h)),
         }
         self.gpu.clear([0.0; 4]);
-        let result = draw(self);
+        let lm = MainTarget {
+            target: Some(&out),
+            msaa: msaa.as_ref(),
+            size: (w, h),
+        };
+        let result = draw(self, &lm);
         if let Some(m) = msaa {
             self.gpu.resolve(&m, Some(&out));
             self.gpu.release_msaa_target(m);
@@ -483,8 +488,20 @@ pub(super) struct LayerArea {
 /// The target the frame composites into, so layered elements can rebind it.
 pub(super) struct MainTarget<'a> {
     pub(super) target: Option<&'a RenderTarget>,
+    /// Drawing goes here (resolved into `target` at the end) when multisampling.
+    pub(super) msaa: Option<&'a MsaaTarget>,
     pub(super) size: (u32, u32),
-    pub(super) multisampled: bool,
+}
+
+impl MainTarget<'_> {
+    /// The surface to copy backdrops from.
+    pub(super) fn surface(&self) -> mz_gpu::fx::Surface<'_> {
+        match (self.msaa, self.target) {
+            (Some(m), _) => mz_gpu::fx::Surface::Msaa(m),
+            (None, Some(t)) => mz_gpu::fx::Surface::Target(t),
+            _ => mz_gpu::fx::Surface::Window,
+        }
+    }
 }
 
 /// Whether an element needs an offscreen layer (decorations computed from its alpha).
@@ -493,7 +510,10 @@ pub(super) fn needs_layer(el: &Element) -> bool {
     // Erasers cut the drawing's own strokes, never what lies below it.
     let erases = matches!(&el.content, Content::Drawing(dr)
         if dr.strokes.iter().any(|s| s.tool == BrushTool::Eraser));
+    // A group composited as one image keeps its children's blend modes inside it.
+    let isolated = matches!(&el.content, Content::Group(g) if g.precompose == Precompose::Dynamic);
     erases
+        || isolated
         || el.clip_to_below
         || el.blend != BlendMode::Normal
         || el.effects.iter().any(|e| e.enabled)
@@ -637,6 +657,8 @@ pub(super) fn shader_blend(b: BlendMode) -> mz_gpu::fx::ShaderBlend {
         // The fixed-function MIN/MAX equations would also compare alpha, turning the backdrop
         // around the layer transparent.
         BlendMode::Darken => S::Darken,
+        // Fixed-function multiply drops the source over transparent backdrops.
+        BlendMode::Multiply => S::Multiply,
         BlendMode::Lighten => S::Lighten,
         // Luminosity, and the fixed-function modes never reach here.
         _ => S::Luminosity,

@@ -237,6 +237,7 @@ pub enum ShaderBlend {
     Luminosity = 20,
     Darken = 21,
     Lighten = 22,
+    Multiply = 23,
 }
 
 /// Blends a premultiplied layer over a backdrop with W3C compositing formulas: the mode mixes
@@ -295,6 +296,7 @@ vec3 mixfn(vec3 b, vec3 s) {
     if (u_mode == 20) return set_lum(b, lum(s));
     if (u_mode == 21) return min(b, s);
     if (u_mode == 22) return max(b, s);
+    if (u_mode == 23) return b * s;
     return s;
 }
 void main() {

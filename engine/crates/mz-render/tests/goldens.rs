@@ -1451,3 +1451,128 @@ fn time_effects_echo_and_hold_frames() {
     assert_eq!(a.pixels, b.pixels);
     assert!(a.get(20, 60)[0] > 230, "held at the start position");
 }
+
+#[test]
+fn nested_scenes_in_every_precompose_mode() {
+    use mz_model::content::{GroupContent, Precompose, Retime};
+    use mz_model::paint::BlendMode;
+    let ctx = EglContext::new(Target::Headless).unwrap();
+    let gpu = unsafe { Gpu::new(|n| ctx.get_proc_address(n)) }.unwrap();
+    let mut r = Renderer::new(gpu);
+    // The nested scene: a moving bar and a multiplying circle, on a transparent canvas.
+    let nested = |w: u32, h: u32| {
+        let mut s = Scene::new(w, h, FrameRate::FPS_30, 2000);
+        s.background = Color::rgba(0.2, 0.2, 0.25, 0.0);
+        let (fw, fh) = (w as f32, h as f32);
+        let mut bar = shape(
+            "bar",
+            Geometry::Rect {
+                size: Track::fixed(Vec2::new(fw * 0.2, fh * 0.8)),
+                radius: Track::fixed(0.0),
+            },
+            (0.0, fh / 2.0),
+            Color::rgba(1.0, 0.8, 0.25, 1.0),
+        );
+        bar.transform.position = Track::keyed(vec![
+            Keyframe::new(0.0, Vec3::new(fw * 0.15, fh / 2.0, 0.0)),
+            Keyframe::new(1.0, Vec3::new(fw * 0.85, fh / 2.0, 0.0)),
+        ]);
+        let mut dot = shape(
+            "dot",
+            Geometry::Ellipse {
+                size: Track::fixed(Vec2::new(fh * 0.7, fh * 0.7)),
+            },
+            (fw / 2.0, fh / 2.0),
+            Color::rgba(0.3, 0.6, 1.0, 1.0),
+        );
+        dot.blend = BlendMode::Multiply;
+        s.elements = vec![Arc::new(bar), Arc::new(dot)];
+        Arc::new(s)
+    };
+    let group = |name: &str, scene: Arc<Scene>, precompose: Precompose, at: (f32, f32)| {
+        let mut e = Element::new(
+            name,
+            Lifespan::new(0, 2000),
+            Content::Group(GroupContent {
+                scene,
+                precompose,
+                retime: Retime::default(),
+                timing: ClipTiming::default(),
+                show_background: false,
+            }),
+        );
+        e.transform.position = Track::fixed(Vec3::new(at.0, at.1, 0.0));
+        e
+    };
+    let mut doc = Document::new("groups", 480, 270, FrameRate::FPS_30, 2000, 0, "test");
+    doc.root.background = Color::rgba(0.9, 0.9, 0.85, 1.0);
+    // Stripes behind the groups show whether the multiply blend reaches outside the group.
+    let mut els: Vec<Arc<Element>> = (0..6)
+        .map(|i| {
+            Arc::new(shape(
+                "stripe",
+                Geometry::Rect {
+                    size: Track::fixed(Vec2::new(480.0, 18.0)),
+                    radius: Track::fixed(0.0),
+                },
+                (240.0, 20.0 + i as f32 * 45.0),
+                Color::rgba(0.9, 0.3, 0.4, 1.0),
+            ))
+        })
+        .collect();
+    els.push(Arc::new(group(
+        "off",
+        nested(140, 90),
+        Precompose::Off,
+        (85.0, 70.0),
+    )));
+    els.push(Arc::new(group(
+        "dynamic",
+        nested(140, 90),
+        Precompose::Dynamic,
+        (240.0, 70.0),
+    )));
+    // Fixed: a quarter-size canvas scaled up 2×, so it shows coarser edges.
+    let mut fixed = group("fixed", nested(70, 45), Precompose::Fixed, (395.0, 70.0));
+    fixed.transform.scale = Track::fixed(Vec2::new(2.0, 2.0));
+    els.push(Arc::new(fixed));
+    // Two levels deep: a group whose scene holds a group.
+    let mut outer = Scene::new(200, 110, FrameRate::FPS_30, 2000);
+    outer.background = Color::TRANSPARENT;
+    outer.elements = vec![Arc::new(group(
+        "inner",
+        nested(140, 90),
+        Precompose::Dynamic,
+        (100.0, 55.0),
+    ))];
+    let mut deep = group("deep", Arc::new(outer), Precompose::Dynamic, (240.0, 200.0));
+    deep.transform.rotation = Track::fixed(-8.0);
+    els.push(Arc::new(deep));
+    doc.root.elements = els;
+    let req = RenderRequest {
+        document: &doc,
+        scene: &doc.root,
+        time: 1000.0,
+        output: (480, 270),
+    };
+    let px = r.render_to_rgba8(&req, &mut Checker).unwrap();
+    r.gpu.check_error("groups").unwrap();
+    let img = Rgba8Image {
+        width: 480,
+        height: 270,
+        pixels: px,
+    };
+    assert_golden(
+        Path::new(env!("CARGO_MANIFEST_DIR")),
+        "host",
+        "groups",
+        &img,
+        Tolerance::EXACT_ISH,
+    );
+    // Passthrough multiplies the circle into the stripe below it (dark); an isolated group
+    // multiplies onto its own transparent canvas, so the circle shows its own blue.
+    let off_stripe = img.get(62, 65);
+    let dyn_stripe = img.get(217, 65);
+    assert!(off_stripe[2] < 120, "{off_stripe:?}");
+    assert!(dyn_stripe[2] > 200 && dyn_stripe[0] < 120, "{dyn_stripe:?}");
+}
