@@ -168,7 +168,7 @@ class ProjectsTabState extends State<ProjectsTab> {
                 ),
                 SliverToBoxAdapter(
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                     child: MzSearchField(
                       key: const Key('projectsSearch'),
                       hint: l.searchProjects,
@@ -180,12 +180,11 @@ class ProjectsTabState extends State<ProjectsTab> {
                 ),
                 SliverToBoxAdapter(
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+                    padding: const EdgeInsets.fromLTRB(16, 0, 8, 8),
                     child: Row(
                       children: [
                         Expanded(
                           child: MzSegmented<String>(
-                            height: 52,
                             dense: true,
                             segments: [
                               MzSegment(
@@ -208,12 +207,11 @@ class ProjectsTabState extends State<ProjectsTab> {
                             onChanged: _setFilter,
                           ),
                         ),
-                        const SizedBox(width: 8),
                         MzIconButton(
                           key: const Key('sort'),
                           icon: Icons.swap_vert,
                           tooltip: l.sortBy(_sortLabel(_sort)),
-                          size: 52,
+                          size: MzSize.regular,
                           onPressed: _nextSort,
                         ),
                       ],
@@ -227,12 +225,12 @@ class ProjectsTabState extends State<ProjectsTab> {
                     if (elements.isNotEmpty)
                       SliverToBoxAdapter(
                         child: Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
+                          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
                           child: _DashedTile(
                             key: const Key('newElement'),
                             icon: Icons.widgets_outlined,
                             label: l.newElement,
-                            height: 64,
+                            height: 48,
                             onTap: () =>
                                 createProjectFlow(context, kind: 'element'),
                           ),
@@ -370,13 +368,13 @@ class ProjectsTabState extends State<ProjectsTab> {
             _ResultRow(
               key: Key('result-group-${g.id}'),
               leading: Container(
-                width: 56,
-                height: 56,
+                width: 40,
+                height: 40,
                 decoration: BoxDecoration(
                   color: p.raised,
                   borderRadius: const BorderRadius.all(Radius.circular(12)),
                 ),
-                child: Icon(Icons.folder, color: p.accent),
+                child: Icon(Icons.folder, size: MzSize.iconM, color: p.accent),
               ),
               title: highlight(g.name, q, p),
               subtitle: l.projectsInGroup(library.inGroup(g.id).length),
@@ -398,8 +396,8 @@ class ProjectsTabState extends State<ProjectsTab> {
               _ResultRow(
                 key: Key('result-${pr.id}'),
                 leading: SizedBox(
-                  width: 56,
-                  height: 72,
+                  width: 36,
+                  height: 48,
                   child: ProjectCover(
                     project: pr,
                     library: library,
@@ -604,7 +602,7 @@ class ProjectsTabState extends State<ProjectsTab> {
         key: const Key('newGroup'),
         icon: Icons.create_new_folder_outlined,
         label: l.newGroup,
-        height: 128,
+        height: 104,
         onTap: () => _newGroup(library),
       ),
     ];
@@ -616,12 +614,12 @@ class ProjectsTabState extends State<ProjectsTab> {
       );
       rows.add(
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(child: pair[0]),
-              const SizedBox(width: 12),
+              const SizedBox(width: 8),
               Expanded(child: pair.length > 1 ? pair[1] : const SizedBox()),
             ],
           ),
@@ -685,17 +683,21 @@ class _DashedTile extends StatelessWidget {
         child: Container(
           height: height,
           decoration: BoxDecoration(
-            border: Border.all(color: p.line, width: 2),
-            borderRadius: const BorderRadius.all(Radius.circular(14)),
+            border: Border.all(color: p.line, width: 1.5),
+            borderRadius: const BorderRadius.all(MzRadius.m),
           ),
-          child: Column(
+          // Short tiles put the icon beside the label instead of above it.
+          child: Flex(
+            direction: height < 72 ? Axis.horizontal : Axis.vertical,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, color: p.accent),
-              const SizedBox(height: 6),
+              Icon(icon, size: MzSize.iconM, color: p.accent),
+              const SizedBox(width: 8, height: 4),
               Text(
                 label,
                 textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
                 style: MzType.body(
                   size: 11,
                   color: p.textMuted,
@@ -858,29 +860,36 @@ class _ImportButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = MzPalette.of(context);
-    return Material(
-      color: p.card,
-      borderRadius: const BorderRadius.all(Radius.circular(14)),
-      child: InkWell(
+    // Drawn 36 tall; the tap area keeps the 48 dp minimum.
+    return Semantics(
+      button: true,
+      child: GestureDetector(
         key: const Key('projectsImport'),
-        borderRadius: const BorderRadius.all(Radius.circular(14)),
+        behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 14, 14, 14),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.download, size: 20, color: p.accent),
-              const SizedBox(width: 6),
-              Text(
-                context.l10n.importShort,
-                style: MzType.body(
-                  size: 13,
-                  color: p.text,
-                  weight: FontWeight.w800,
+        child: MzTapTarget(
+          child: Container(
+            height: 36,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            decoration: BoxDecoration(
+              color: p.card,
+              borderRadius: const BorderRadius.all(MzRadius.m),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.download, size: MzSize.iconM, color: p.accent),
+                const SizedBox(width: 6),
+                Text(
+                  context.l10n.importShort,
+                  style: MzType.body(
+                    size: 12,
+                    color: p.text,
+                    weight: FontWeight.w800,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -961,8 +970,8 @@ class FolderCard extends StatelessWidget {
             curve: MzMotion.settle,
             left: left,
             top: 6 + lift,
-            width: 104,
-            height: 80,
+            width: 88,
+            height: 64,
             child: Transform.rotate(
               angle: open ? angle * 2 : angle,
               child: ProjectCover(
@@ -985,7 +994,7 @@ class FolderCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SizedBox(
-              height: 128,
+              height: 104,
               child: Stack(
                 clipBehavior: Clip.none,
                 children: [
@@ -1023,7 +1032,7 @@ class FolderCard extends StatelessWidget {
                     left: 0,
                     right: 0,
                     bottom: 0,
-                    height: 80,
+                    height: 56,
                     child: AnimatedContainer(
                       duration: MzMotion.of(context, MzMotion.medium),
                       padding: const EdgeInsets.fromLTRB(12, 0, 10, 10),
@@ -1041,12 +1050,13 @@ class FolderCard extends StatelessWidget {
                         children: [
                           Icon(
                             open ? Icons.folder_open : Icons.folder,
+                            size: MzSize.iconM,
                             color: open ? p.onAccent : p.accent,
                           ),
                           const Spacer(),
                           Icon(
                             open ? Icons.expand_less : Icons.expand_more,
-                            size: 20,
+                            size: MzSize.iconM,
                             color: open ? p.onAccent : p.textMuted,
                           ),
                         ],
@@ -1056,7 +1066,7 @@ class FolderCard extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
             Row(
               children: [
                 Expanded(
@@ -1065,7 +1075,7 @@ class FolderCard extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: MzType.body(
-                      size: 14,
+                      size: 13,
                       color: open ? p.accentText : p.text,
                       weight: FontWeight.w700,
                     ),
@@ -1152,12 +1162,12 @@ class _ResultRow extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: MzType.body(
-                      size: 15,
+                      size: 14,
                       color: p.text,
                       weight: FontWeight.w700,
                     ),
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 2),
                   Text(
                     subtitle,
                     maxLines: 1,

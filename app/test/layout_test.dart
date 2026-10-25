@@ -48,5 +48,31 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('newProject')), findsOneWidget);
     });
+
+    testWidgets('projects, groups and search fit a ${device.name} phone', (
+      tester,
+    ) async {
+      deviceView(tester, device, text: 1.3);
+      await tester.pumpWidget(
+        shellApp(tabs, backend: await seeded(), initial: ShellTab.projects),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('filter-groups')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('filter-elements')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('projectsSearch')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('projectsSearch')), 'o');
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('templates fit a ${device.name} phone', (tester) async {
+      deviceView(tester, device, text: 1.3);
+      await tester.pumpWidget(
+        shellApp(tabs, backend: await seeded(), initial: ShellTab.templates),
+      );
+      await tester.pumpAndSettle();
+    });
   }
 }

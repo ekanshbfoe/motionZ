@@ -84,6 +84,15 @@ void main() {
     (t) => shot(t, 'projects_dark', tab: ShellTab.projects),
   );
   testWidgets(
+    'projects · small phone',
+    (t) => shot(
+      t,
+      'projects_small',
+      tab: ShellTab.projects,
+      device: MzDevice.small,
+    ),
+  );
+  testWidgets(
     'projects · light',
     (t) => shot(
       t,

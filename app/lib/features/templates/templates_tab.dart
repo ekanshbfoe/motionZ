@@ -35,7 +35,7 @@ class TemplatesTab extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                 child: Text(
                   l.templatesHint,
-                  style: MzType.body(color: p.textMuted),
+                  style: MzType.body(size: 12, color: p.textMuted),
                 ),
               ),
             ),
@@ -44,22 +44,22 @@ class TemplatesTab extends StatelessWidget {
               sliver: SliverGrid.builder(
                 gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: 2,
-                  crossAxisSpacing: 12,
-                  mainAxisSpacing: 12,
-                  childAspectRatio: 0.9,
+                  crossAxisSpacing: 8,
+                  mainAxisSpacing: 8,
+                  childAspectRatio: 1.1,
                 ),
                 itemCount: starters.length,
                 itemBuilder: (context, i) {
                   final s = starters[i];
                   return Material(
                     color: p.card,
-                    borderRadius: const BorderRadius.all(MzRadius.xl),
+                    borderRadius: const BorderRadius.all(MzRadius.l),
                     child: InkWell(
                       key: Key('template-${s.id}'),
-                      borderRadius: const BorderRadius.all(MzRadius.xl),
+                      borderRadius: const BorderRadius.all(MzRadius.l),
                       onTap: () => _start(context, s),
                       child: Padding(
-                        padding: const EdgeInsets.all(16),
+                        padding: const EdgeInsets.all(12),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -68,17 +68,21 @@ class TemplatesTab extends StatelessWidget {
                                 child: FrameShape(
                                   width: s.width,
                                   height: s.height,
-                                  box: 80,
+                                  box: 48,
                                 ),
                               ),
                             ),
                             Text(
                               s.title,
-                              style: MzType.title(size: 16, color: p.text),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: MzType.title(size: 14, color: p.text),
                             ),
                             Text(
                               '${aspectLabel(s.width, s.height)} · '
                               '${resolutionLabel(s.width, s.height)}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: MzType.body(size: 12, color: p.textMuted),
                             ),
                           ],
