@@ -103,6 +103,7 @@ class _PlainSlider extends StatelessWidget {
     required this.min,
     required this.max,
     required this.onChanged,
+    required this.onChangeEnd,
   });
   final String k;
   final String label;
@@ -110,6 +111,9 @@ class _PlainSlider extends StatelessWidget {
   final double min;
   final double max;
   final ValueChanged<double> onChanged;
+
+  /// Ends the drag's undo step: every change of one drag is a single step.
+  final VoidCallback onChangeEnd;
 
   @override
   Widget build(BuildContext context) => Row(
@@ -125,6 +129,7 @@ class _PlainSlider extends StatelessWidget {
           min: min,
           max: max,
           onChanged: onChanged,
+          onChangeEnd: (_) => onChangeEnd(),
         ),
       ),
       SizedBox(
@@ -230,8 +235,11 @@ class _Camera extends StatelessWidget {
 
   Json get cam => s.style['camera'] as Json;
 
-  void _set(String key, Object? value) =>
-      s.c.setStyle(s.id, {'camera': withKey(cam, key, value)});
+  void _set(String key, Object? value, {bool gesture = false}) => s.c.setStyle(
+    s.id,
+    {'camera': withKey(cam, key, value)},
+    gesture: gesture,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -281,7 +289,9 @@ class _Camera extends StatelessWidget {
             value: trackDouble(fog['far']) ?? 2000,
             min: 100,
             max: 8000,
-            onChanged: (v) => _set('fog', withKey(fog, 'far', fixed(v))),
+            onChanged: (v) =>
+                _set('fog', withKey(fog, 'far', fixed(v)), gesture: true),
+            onChangeEnd: s.c.endGesture,
           ),
         _Toggle(
           'Depth of field',
@@ -305,8 +315,12 @@ class _Camera extends StatelessWidget {
             value: trackDouble(focus['distance']) ?? 0,
             min: -1000,
             max: 4000,
-            onChanged: (v) =>
-                _set('focus', withKey(focus, 'distance', fixed(v))),
+            onChanged: (v) => _set(
+              'focus',
+              withKey(focus, 'distance', fixed(v)),
+              gesture: true,
+            ),
+            onChangeEnd: s.c.endGesture,
           ),
           _PlainSlider(
             k: 'cameraFocusStrength',
@@ -314,8 +328,12 @@ class _Camera extends StatelessWidget {
             value: trackDouble(focus['strength']) ?? 1,
             min: 0,
             max: 5,
-            onChanged: (v) =>
-                _set('focus', withKey(focus, 'strength', fixed(v))),
+            onChanged: (v) => _set(
+              'focus',
+              withKey(focus, 'strength', fixed(v)),
+              gesture: true,
+            ),
+            onChangeEnd: s.c.endGesture,
           ),
         ],
       ],
@@ -391,8 +409,11 @@ class _Timing extends StatelessWidget {
 
   Json get timing => s.style['timing'] as Json;
 
-  void _set(String key, Object? value) =>
-      s.c.setStyle(s.id, {'timing': withKey(timing, key, value)});
+  void _set(String key, Object? value, {bool gesture = false}) => s.c.setStyle(
+    s.id,
+    {'timing': withKey(timing, key, value)},
+    gesture: gesture,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -411,7 +432,9 @@ class _Timing extends StatelessWidget {
             value: speed.toDouble(),
             min: 0.1,
             max: 8,
-            onChanged: (v) => _set('speed', (v * 20).round() / 20),
+            onChanged: (v) =>
+                _set('speed', (v * 20).round() / 20, gesture: true),
+            onChangeEnd: s.c.endGesture,
           ),
         if (!held && !remapped) ...[
           _Toggle(
@@ -518,7 +541,8 @@ class _Animators extends StatelessWidget {
     for (final a in (s.style['animators'] as List? ?? const [])) a as Json,
   ];
 
-  void _put(List<Json> a) => s.c.setStyle(s.id, {'animators': a});
+  void _put(List<Json> a, {bool gesture = false}) =>
+      s.c.setStyle(s.id, {'animators': a}, gesture: gesture);
 
   @override
   Widget build(BuildContext context) {
@@ -574,8 +598,9 @@ class _Animators extends StatelessWidget {
                 'selector',
                 withKey(sel, 'amount', fixed(v)),
               );
-              _put(next);
+              _put(next, gesture: true);
             },
+            onChangeEnd: s.c.endGesture,
           ),
         ],
       ],
@@ -670,6 +695,7 @@ class _MotionState extends State<_Motion> {
             min: 0,
             max: 150,
             onChanged: (v) => _setShake(strength: v),
+            onChangeEnd: s.c.endGesture,
           ),
           _PlainSlider(
             k: 'shakeTwist',
@@ -678,6 +704,7 @@ class _MotionState extends State<_Motion> {
             min: 0,
             max: 45,
             onChanged: (v) => _setShake(twist: v),
+            onChangeEnd: s.c.endGesture,
           ),
           _PlainSlider(
             k: 'shakeSpeed',
@@ -686,6 +713,7 @@ class _MotionState extends State<_Motion> {
             min: 1,
             max: 30,
             onChanged: (v) => _setShake(speed: v),
+            onChangeEnd: s.c.endGesture,
           ),
           _PlainSlider(
             k: 'shakeSettle',
@@ -694,6 +722,7 @@ class _MotionState extends State<_Motion> {
             min: 0,
             max: 5,
             onChanged: (v) => _setShake(settle: v),
+            onChangeEnd: s.c.endGesture,
           ),
         ],
         Row(

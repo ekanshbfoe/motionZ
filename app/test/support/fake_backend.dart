@@ -572,7 +572,7 @@ class FakeBackend implements EditorBackend {
     Map<String, Object?> patch, {
     bool gesture = false,
   }) async {
-    calls.add('setStyle ${patch.keys.join(',')}');
+    calls.add('setStyle ${patch.keys.join(',')}${gesture ? ' gesture' : ''}');
     patches.add(patch);
     final e = p.elements.firstWhere((e) => e.id == id);
     for (final MapEntry(:key, :value) in patch.entries) {
