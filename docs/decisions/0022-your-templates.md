@@ -10,8 +10,13 @@ projects into it, and the Templates tab shows it next to the starters.
 
 ## Decision
 - **Kind.** `Header.kind` gains `template`. A template is a document in the project store like
-  projects and elements, so it reuses thumbnails, packages and media de-duplication. Projects
-  and elements lists leave templates out.
+  projects and elements, so it reuses thumbnails, packages and media de-duplication. The
+  Elements list leaves templates out.
+- **Workspace (amended 2026-10-25).** Templates are listed with projects in the Projects tab
+  feed and the Home Recent strip, tagged "Template". Sorting by recency counts when a template
+  was added as well as when it was opened or edited, so a new or edited template is first.
+  Tapping one opens the template itself for editing; *Use* in Your templates still starts a
+  copy. Templates can be moved into groups but not saved as templates again.
 - **Index.** `library.json` (ADR-0020) gains `templates`: template id → where it came from
   (`imported`, or `saved` with the source project's title) and when it was added. Missing on
   older files, it reads as empty.
