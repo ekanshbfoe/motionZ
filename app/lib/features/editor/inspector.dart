@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../design/tokens.dart';
 import 'editor_controller.dart';
 import 'compose/compose_sections.dart';
+import 'dock.dart' show canHaveEffects;
 import 'effects/effects_section.dart';
 import 'inspector_widgets.dart';
 import 'style/style_sections.dart';
@@ -185,7 +186,7 @@ class Inspector extends StatelessWidget {
                 style: style,
                 page: page,
               ),
-            if (e.kind != 'audio' && _on('effects'))
+            if (canHaveEffects(e.kind) && _on('effects'))
               EffectsSection(c: controller, id: e.id, onAddEffect: onAddEffect),
           ],
         );

@@ -109,6 +109,10 @@ class AddDock extends StatelessWidget {
   }
 }
 
+/// Whether the engine lets a layer of this kind carry effects.
+bool canHaveEffects(String kind) =>
+    kind != 'audio' && kind != 'camera' && kind != 'null';
+
 /// The inspector pages a layer offers, in tile order.
 List<(String, IconData, String)> pagesFor(BuildContext context, ElementInfo e) {
   final l = context.l10n;
@@ -125,7 +129,7 @@ List<(String, IconData, String)> pagesFor(BuildContext context, ElementInfo e) {
     if (k == 'camera') ('camera', Icons.videocam_outlined, l.propCamera),
     if (k != 'audio' && k != 'camera') ('blend', Icons.layers, l.propBlend),
     if (k != 'audio') ('motion', Icons.animation, l.propMotion),
-    if (k != 'audio') ('effects', Icons.auto_awesome, l.propEffects),
+    if (canHaveEffects(k)) ('effects', Icons.auto_awesome, l.propEffects),
   ];
 }
 
