@@ -169,4 +169,15 @@ void main() {
     expect(find.byKey(const Key('notMzp')), findsNothing);
     expect(find.textContaining('No space left'), findsOneWidget);
   });
+
+  testWidgets('the incoming copy is removed once imported', (tester) async {
+    final dir = Directory('${Directory.systemTemp.path}/mz-cache/incoming')
+      ..createSync(recursive: true);
+    final copy = File('${dir.path}/42-neon.mzp')..writeAsBytesSync([1]);
+    addTearDown(() => dir.parent.deleteSync(recursive: true));
+    await open(tester, picks: [copy.path]);
+    await tester.tap(find.byKey(const Key('importMzp')));
+    await tester.pumpAndSettle();
+    expect(copy.existsSync(), isFalse);
+  });
 }

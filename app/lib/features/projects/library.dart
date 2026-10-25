@@ -94,8 +94,20 @@ class ProjectLibrary extends ChangeNotifier {
   /// Imports a `.mzp` package; returns the new project's id.
   Future<String> importPackage(String path) async {
     final id = await backend.importPackage(path);
+    _dropCopy(path);
     await refresh();
     return id;
+  }
+
+  /// Packages handed over by other apps or the picker are copied into `cache/incoming/` first;
+  /// once imported, their media lives in the store and the copy only takes space.
+  static void _dropCopy(String path) {
+    if (!path.contains('/incoming/')) return;
+    try {
+      File(path).deleteSync();
+    } on FileSystemException {
+      // Only space: the cache is cleared from Settings too.
+    }
   }
 
   /// Lets the user pick a `.mzp` package and keeps it in Your templates; returns the template's
@@ -115,6 +127,7 @@ class ProjectLibrary extends ChangeNotifier {
       if (isPackageError(e)) throw NotAPackage(name);
       rethrow;
     }
+    _dropCopy(path);
     await refresh();
     return id;
   }
