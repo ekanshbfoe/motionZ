@@ -470,6 +470,15 @@ impl Session {
         Ok(())
     }
 
+    /// Renames the project itself.
+    pub fn set_title(&mut self, title: &str) -> Result<()> {
+        self.editor.transact("Rename project", None, |d, _| {
+            d.header.title = title.to_owned();
+            Ok(())
+        })?;
+        Ok(())
+    }
+
     pub fn rename(&mut self, id: Id, name: &str) -> Result<()> {
         self.editor.transact("Rename", None, |d, _| {
             ops::element_mut(d, id)?.name = name.to_owned();

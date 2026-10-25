@@ -373,6 +373,10 @@ pub fn projects_delete(project_id: String) -> Result<()> {
 
 pub fn projects_duplicate(project_id: String, title: String) -> Result<String> {
     with(|st| {
+        // The copy includes edits the open editor has not saved yet.
+        if let Some(s) = st.session.as_mut().filter(|s| s.id() == project_id) {
+            s.save()?;
+        }
         Ok(st
             .store
             .duplicate(&project_id, &title, now_ms())?
@@ -477,7 +481,15 @@ pub fn templates_use(template_id: String) -> Result<String> {
 }
 
 pub fn projects_rename(project_id: String, title: String) -> Result<()> {
-    with(|st| Ok(st.store.rename(&project_id, &title, now_ms())?))
+    with(|st| {
+        // Renaming the file under an open editor would be undone by its next save.
+        if let Some(s) = st.session.as_mut().filter(|s| s.id() == project_id) {
+            s.set_title(&title)?;
+            s.save()?;
+            return Ok(());
+        }
+        Ok(st.store.rename(&project_id, &title, now_ms())?)
+    })
 }
 
 /// Opens a project for editing (saving any previously open one) and shows it in the preview.
@@ -1096,6 +1108,33 @@ pub(crate) mod tests {
         // The project still saves and opens.
         project_close().unwrap();
         project_open(pid, 8).unwrap();
+        project_close().unwrap();
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn rename_and_duplicate_see_unsaved_edits() {
+        let _serial = SERIAL.lock().unwrap_or_else(|p| p.into_inner());
+        let root = std::env::temp_dir().join(format!("mz-ffi-rename-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        projects_init(
+            root.join("users/local").to_string_lossy().into(),
+            root.join("cache").to_string_lossy().into(),
+            "dev".into(),
+        )
+        .unwrap();
+        let a = projects_create("A".into(), 100, 100, 30.0, 2000, 0, "project".into()).unwrap();
+        project_open(a.clone(), 8).unwrap();
+        edit_add_shape("rectangle".into(), 0).unwrap();
+        let copy = projects_duplicate(a.clone(), "A copy".into()).unwrap();
+        projects_rename(a.clone(), "Renamed".into()).unwrap();
+        // The next autosave keeps the new title.
+        edit_add_shape("ellipse".into(), 0).unwrap();
+        project_close().unwrap();
+        let list = projects_list().unwrap();
+        let title = |id: &str| list.iter().find(|p| p.id == id).unwrap().title.clone();
+        assert_eq!(title(&a), "Renamed");
+        assert_eq!(project_open(copy, 8).unwrap().elements.len(), 1);
         project_close().unwrap();
         let _ = std::fs::remove_dir_all(&root);
     }
