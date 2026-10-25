@@ -110,11 +110,19 @@ fn respan_keeping_keys(el: &mut Element, new: Lifespan) {
 }
 
 /// Moves the media in-point so the frame shown at timeline time `t` stays the same after the
-/// clip's start moves to `t`.
-fn shift_in_point(timing: &mut ClipTiming, span: Lifespan, t: Ms) {
+/// clip's start moves to `t`. A reversed clip plays from its out point backwards, so it is the
+/// out point that moves (`media_duration` stands in for a missing one).
+fn shift_in_point(timing: &mut ClipTiming, span: Lifespan, t: Ms, media_duration: Option<Ms>) {
     let delta_s = (t - span.start) as f64 / 1000.0;
     let media_s = timing.time_map().source_at(delta_s);
     let mut new_in = (media_s * 1000.0).round() as Ms;
+    if timing.reversed && !timing.looped {
+        if let Some(out) = timing.out_point.or(media_duration) {
+            let played = (new_in - timing.in_point).max(0);
+            timing.out_point = Some((out - played).max(timing.in_point + 1));
+            return;
+        }
+    }
     if timing.looped {
         if let Some(out) = timing.out_point {
             let len = (out - timing.in_point).max(1);
@@ -122,6 +130,24 @@ fn shift_in_point(timing: &mut ClipTiming, span: Lifespan, t: Ms) {
         }
     }
     timing.in_point = new_in.max(0);
+}
+
+/// Media lengths by id, taken before the document is borrowed for editing.
+fn doc_media(doc: &Document) -> HashMap<Id, Option<Ms>> {
+    doc.media
+        .iter()
+        .map(|(id, m)| (*id, m.duration_ms))
+        .collect()
+}
+
+/// How long the media (or nested scene) behind a clip runs.
+fn media_length(media: &HashMap<Id, Option<Ms>>, el: &Element) -> Option<Ms> {
+    match &el.content {
+        Content::Media(m) => media.get(&m.media).copied().flatten(),
+        Content::Audio(a) => media.get(&a.media).copied().flatten(),
+        Content::Group(g) => Some(g.scene.duration),
+        _ => None,
+    }
 }
 
 // ------------------------------------------------------------------ operations
@@ -181,14 +207,16 @@ pub fn move_by(doc: &mut Document, ids: &BTreeSet<Id>, delta: Ms) -> Result<(), 
 /// Moves the start edge. Keyframes stay where they are on the timeline and the media keeps
 /// showing the same frames at the same timeline times (spec 05 §6.6).
 pub fn trim_start(doc: &mut Document, id: Id, new_start: Ms) -> Result<(), EditError> {
+    let media_table = doc_media(doc);
     let el = element_mut(doc, id)?;
     let new_start = new_start.max(0);
     if el.span.end - new_start < MIN_DURATION {
         return Err(EditError::Invalid("clip would be shorter than 1 ms".into()));
     }
     let span = el.span;
+    let media = media_length(&media_table, el);
     for t in clip_timings(el) {
-        shift_in_point(t, span, new_start);
+        shift_in_point(t, span, new_start, media);
     }
     respan_keeping_keys(el, Lifespan::new(new_start, span.end));
     Ok(())
@@ -207,6 +235,7 @@ pub fn trim_end(doc: &mut Document, id: Id, new_end: Ms) -> Result<(), EditError
 
 /// Splits an element at timeline time `t` into two adjacent elements. Returns the new right part.
 pub fn split(doc: &mut Document, id: Id, t: Ms) -> Result<Id, EditError> {
+    let media_table = doc_media(doc);
     let scope = scope_of(doc, id)?;
     let scene = scene_mut(doc, &scope)?;
     let idx = scene.index_of(id).ok_or(EditError::NotFound(id))?;
@@ -219,8 +248,9 @@ pub fn split(doc: &mut Document, id: Id, t: Ms) -> Result<Id, EditError> {
     let mut left = original.clone();
     respan_keeping_keys(&mut left, Lifespan::new(original.span.start, t));
     let mut right = fresh_copy(&original, &mut HashMap::new());
+    let media = media_length(&media_table, &original);
     for timing in clip_timings(&mut right) {
-        shift_in_point(timing, original.span, t);
+        shift_in_point(timing, original.span, t, media);
     }
     respan_keeping_keys(&mut right, Lifespan::new(t, original.span.end));
     let right_id = right.id;
@@ -612,6 +642,31 @@ mod tests {
         let right = split(&mut d, id, 1000).unwrap();
         assert!((shown(&d, right, 3000.0) - before).abs() < 1e-3);
         assert!((shown(&d, id, 500.0) - 500.0).abs() < 1e-3);
+    }
+
+    #[test]
+    fn reversed_clips_split_and_trim_without_a_jump() {
+        let mut v = video(0, 4000);
+        if let Content::Media(m) = &mut v.content {
+            m.timing.reversed = true;
+            m.timing.out_point = Some(4000);
+        }
+        let id = v.id;
+        let mut d = doc_with(vec![v]);
+        let shown = |d: &Document, id: Id, t: f64| match &d.root.get(id).unwrap().content {
+            Content::Media(m) => m
+                .timing
+                .media_time(d.root.get(id).unwrap().span, Some(5000), t),
+            _ => unreachable!(),
+        };
+        let at = |t| shown(&d, id, t);
+        let (before_1500, before_3000) = (at(1500.0), at(3000.0));
+        let right = split(&mut d, id, 1000).unwrap();
+        assert!((shown(&d, right, 1500.0) - before_1500).abs() < 1e-3);
+        assert!((shown(&d, right, 3000.0) - before_3000).abs() < 1e-3);
+        let before = shown(&d, right, 3000.0);
+        trim_start(&mut d, right, 2000).unwrap();
+        assert!((shown(&d, right, 3000.0) - before).abs() < 1e-3);
     }
 
     #[test]
