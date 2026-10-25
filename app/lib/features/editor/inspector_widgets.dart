@@ -69,6 +69,9 @@ class PropSlider extends StatelessWidget {
       onExpression: showKey ? () => _editExpression(context) : null,
       onKeyframe: showKey ? () => c.toggleKeyframe(id, prop, keyed) : null,
       onValueTap: () async {
+        // Previews are one gesture; OK keeps it as one undo step, while Cancel or an unchanged
+        // value takes it back out of the history.
+        var previewed = false;
         final v = await showMzKeypad(
           context,
           label: label,
@@ -77,9 +80,19 @@ class PropSlider extends StatelessWidget {
           min: min,
           max: max,
           step: decimals == 0 ? 1 : 0.1,
-          onPreview: (x) => c.setProperty(id, prop, pack(x)),
+          onPreview: (x) {
+            previewed = true;
+            c.setProperty(id, prop, pack(x));
+          },
         );
-        await c.setProperty(id, prop, pack(v ?? value), gesture: false);
+        if (v == null || v == value) {
+          if (previewed) {
+            c.endGesture();
+            await c.undo();
+          }
+          return;
+        }
+        await c.setProperty(id, prop, pack(v));
         c.endGesture();
       },
     );

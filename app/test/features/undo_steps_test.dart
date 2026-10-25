@@ -89,4 +89,39 @@ void main() {
     expect(find.byKey(const Key('drawingDone')), findsNothing);
     expect(find.byKey(const Key('addDock')), findsOneWidget);
   });
+
+  testWidgets('the keypad adds no step for an unchanged value', (tester) async {
+    final backend = await editor(tester);
+    await addFromDock(tester, 'add-rectangle', inspect: false);
+    await openPage(tester, 'transform');
+    final value = find.byWidgetPredicate(
+      (w) =>
+          w.key is ValueKey<String> &&
+          (w.key! as ValueKey<String>).value.startsWith('value-opacity'),
+    );
+    await reveal(tester, value.first);
+    Future<void> keypad(List<String> keys) async {
+      await tester.tap(value.first);
+      await tester.pumpAndSettle();
+      for (final k in keys) {
+        await tester.tap(find.byKey(Key('keypad-$k')));
+        await tester.pump();
+      }
+      await tester.ensureVisible(find.byKey(const Key('keypad-✓')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('keypad-✓')));
+      await tester.pumpAndSettle();
+    }
+
+    backend.calls.clear();
+    await keypad(const []);
+    expect(
+      backend.calls.where((c) => c.startsWith('set ') || c == 'undo'),
+      isEmpty,
+      reason: 'OK on an untouched value changes nothing',
+    );
+    await keypad(const ['⌫', '⌫', '⌫', '⌫', '⌫', '0', '.', '5']);
+    expect(backend.calls.where((c) => c == 'undo'), isEmpty);
+    expect(backend.calls.last, 'endGesture');
+  });
 }
