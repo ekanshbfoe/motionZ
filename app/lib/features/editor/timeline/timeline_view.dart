@@ -140,8 +140,7 @@ class _TimelineViewState extends State<TimelineView> {
     _lastTrimMs = null;
     switch (hit.region) {
       case TimelineRegion.ruler:
-        _mode = _Mode.scrub;
-        _scrubFrom = c.playheadMs.toDouble();
+        _startScrub();
       case TimelineRegion.body:
         _mode = _Mode.move;
         _dragId = hit.element!.id;
@@ -152,9 +151,16 @@ class _TimelineViewState extends State<TimelineView> {
         _mode = _Mode.trimEnd;
         _dragId = hit.element!.id;
       case TimelineRegion.empty:
-        _mode = _Mode.scrub;
-        _scrubFrom = c.playheadMs.toDouble();
+        _startScrub();
     }
+  }
+
+  /// Scrubbing takes over the playhead: playback stops, or its clock would keep pulling the
+  /// playhead away from the finger.
+  void _startScrub() {
+    if (c.playing) c.pause();
+    _mode = _Mode.scrub;
+    _scrubFrom = c.playheadMs.toDouble();
   }
 
   void _onUpdate(ScaleUpdateDetails d, double width) {

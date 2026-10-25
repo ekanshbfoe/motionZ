@@ -319,6 +319,34 @@ void main() {
     expect(hit.element?.id, 'a');
   });
 
+  testWidgets('scrubbing while playing pauses and follows the finger', (
+    tester,
+  ) async {
+    final c = await tester.runAsync(controller);
+    addTearDown(c!.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 800,
+            height: 220,
+            child: TimelineView(controller: c),
+          ),
+        ),
+      ),
+    );
+    c.seek(3000);
+    c.play();
+    // Below the rows: empty timeline.
+    await tester.dragFrom(
+      tester.getTopLeft(find.byType(TimelineView)) + const Offset(400, 200),
+      const Offset(-120, 0),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(c.playing, isFalse);
+    expect(c.playheadMs, closeTo(4000, 40), reason: '120 px at 120 px/s');
+  });
+
   test('ruler steps stay readable', () {
     expect(rulerStepMs(120), 1000);
     expect(rulerStepMs(1000), 100);
