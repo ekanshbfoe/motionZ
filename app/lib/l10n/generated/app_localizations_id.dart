@@ -1221,4 +1221,10 @@ class AppLocalizationsId extends AppLocalizations {
   String editFailed(String reason) {
     return 'Tidak bisa dilakukan: $reason';
   }
+
+  @override
+  String get libraryLoadFailed => 'Proyek Anda tidak dapat dimuat';
+
+  @override
+  String get retry => 'Coba lagi';
 }

@@ -1220,4 +1220,10 @@ class AppLocalizationsHi extends AppLocalizations {
   String editFailed(String reason) {
     return 'यह नहीं हो सका: $reason';
   }
+
+  @override
+  String get libraryLoadFailed => 'आपके प्रोजेक्ट लोड नहीं हो सके';
+
+  @override
+  String get retry => 'फिर से कोशिश करें';
 }

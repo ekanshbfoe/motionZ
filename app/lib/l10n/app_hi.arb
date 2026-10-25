@@ -366,5 +366,7 @@
   "viewTemplates": "देखें",
   "templatesTabEmptyHint": "या अपने किसी प्रोजेक्ट को टेम्पलेट के रूप में सेव करें",
   "templateTag": "टेम्पलेट",
-  "editFailed": "यह नहीं हो सका: {reason}"
+  "editFailed": "यह नहीं हो सका: {reason}",
+  "libraryLoadFailed": "आपके प्रोजेक्ट लोड नहीं हो सके",
+  "retry": "फिर से कोशिश करें"
 }

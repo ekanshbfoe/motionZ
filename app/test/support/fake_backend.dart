@@ -107,11 +107,15 @@ class FakeBackend implements EditorBackend {
   @override
   Future<List<ProjectInfo>> list() async {
     lists++;
+    if (listFails) throw Exception('storage unreadable');
     return _list();
   }
 
   /// How many times the library was read.
   var lists = 0;
+
+  /// Makes reading the library fail.
+  bool listFails = false;
 
   /// Holds `close` until completed, like a slow save.
   Completer<void>? closeGate;

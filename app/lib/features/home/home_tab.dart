@@ -11,6 +11,7 @@ import '../../design/tokens.dart';
 import '../../l10n/l10n.dart';
 import '../projects/create_flow.dart';
 import '../projects/formats.dart';
+import '../projects/library_error.dart';
 import '../projects/project_actions.dart';
 import '../projects/project_card.dart';
 import '../shell/app_shell.dart';
@@ -205,7 +206,12 @@ class _HomeTabState extends State<HomeTab> {
                   actionKey: const Key('viewAll'),
                   onAction: () => shell.goTo(ShellTab.projects),
                 ),
-                if (recent.isEmpty)
+                if (recent.isEmpty && library.error != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+                    child: LibraryErrorNote(library: library),
+                  )
+                else if (recent.isEmpty)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
                     child: Container(

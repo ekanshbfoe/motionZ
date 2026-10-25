@@ -366,5 +366,7 @@
   "viewTemplates": "Ver",
   "templatesTabEmptyHint": "Ou salve um dos seus projetos como modelo",
   "templateTag": "Modelo",
-  "editFailed": "Não foi possível: {reason}"
+  "editFailed": "Não foi possível: {reason}",
+  "libraryLoadFailed": "Não foi possível carregar seus projetos",
+  "retry": "Tentar de novo"
 }

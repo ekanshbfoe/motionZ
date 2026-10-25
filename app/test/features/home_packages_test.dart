@@ -119,4 +119,26 @@ void main() {
     expect(backend.packages.values.single, endsWith('b.mzp'));
     expect(platform.calls, contains('share application/x-motionz'));
   });
+
+  testWidgets('a library that fails to load says so and can retry', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    final backend = FakeBackend()..listFails = true;
+    await tester.pumpWidget(
+      shellApp({
+        ShellTab.home: (_) => HomeTab(incoming: _Incoming()),
+      }, library: ProjectLibrary(backend: backend)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('libraryError')), findsOneWidget);
+    expect(find.byKey(const Key('noProjects')), findsNothing);
+    backend.listFails = false;
+    await tester.tap(find.byKey(const Key('libraryRetry')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('libraryError')), findsNothing);
+    expect(find.byKey(const Key('noProjects')), findsOneWidget);
+  });
 }

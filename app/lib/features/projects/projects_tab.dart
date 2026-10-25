@@ -11,6 +11,7 @@ import '../templates/your_templates_page.dart';
 import 'create_flow.dart';
 import 'formats.dart';
 import 'library.dart';
+import 'library_error.dart';
 import 'project_actions.dart';
 import 'project_card.dart';
 import 'time_ago.dart';
@@ -421,6 +422,14 @@ class ProjectsTabState extends State<ProjectsTab> {
     final l = context.l10n;
     final p = MzPalette.of(context);
     final elementsView = _filter == 'elements';
+    if (items.isEmpty && library.error != null) {
+      return [
+        SliverPadding(
+          padding: const EdgeInsets.all(16),
+          sliver: SliverToBoxAdapter(child: LibraryErrorNote(library: library)),
+        ),
+      ];
+    }
     if (items.isEmpty) {
       return [
         SliverToBoxAdapter(

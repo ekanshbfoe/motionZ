@@ -2309,6 +2309,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t do that: {reason}'**
   String editFailed(String reason);
+
+  /// No description provided for @libraryLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load your projects'**
+  String get libraryLoadFailed;
+
+  /// No description provided for @retry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get retry;
 }
 
 class _AppLocalizationsDelegate

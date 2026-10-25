@@ -1216,4 +1216,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String editFailed(String reason) {
     return 'Couldn\'t do that: $reason';
   }
+
+  @override
+  String get libraryLoadFailed => 'Couldn\'t load your projects';
+
+  @override
+  String get retry => 'Retry';
 }

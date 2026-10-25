@@ -366,5 +366,7 @@
   "viewTemplates": "Voir",
   "templatesTabEmptyHint": "Ou enregistrez un de vos projets comme modèle",
   "templateTag": "Modèle",
-  "editFailed": "Action impossible : {reason}"
+  "editFailed": "Action impossible : {reason}",
+  "libraryLoadFailed": "Impossible de charger vos projets",
+  "retry": "Réessayer"
 }

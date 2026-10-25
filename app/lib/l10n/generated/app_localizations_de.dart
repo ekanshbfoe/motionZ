@@ -1225,4 +1225,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String editFailed(String reason) {
     return 'Das ging nicht: $reason';
   }
+
+  @override
+  String get libraryLoadFailed => 'Deine Projekte konnten nicht geladen werden';
+
+  @override
+  String get retry => 'Erneut versuchen';
 }

@@ -1227,4 +1227,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String editFailed(String reason) {
     return 'Action impossible : $reason';
   }
+
+  @override
+  String get libraryLoadFailed => 'Impossible de charger vos projets';
+
+  @override
+  String get retry => 'Réessayer';
 }

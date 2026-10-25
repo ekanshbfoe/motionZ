@@ -366,5 +366,7 @@
   "viewTemplates": "Ver",
   "templatesTabEmptyHint": "O guarda uno de tus proyectos como plantilla",
   "templateTag": "Plantilla",
-  "editFailed": "No se pudo hacer: {reason}"
+  "editFailed": "No se pudo hacer: {reason}",
+  "libraryLoadFailed": "No se pudieron cargar tus proyectos",
+  "retry": "Reintentar"
 }

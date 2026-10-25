@@ -366,5 +366,7 @@
   "viewTemplates": "Ansehen",
   "templatesTabEmptyHint": "Oder speichere eines deiner Projekte als Vorlage",
   "templateTag": "Vorlage",
-  "editFailed": "Das ging nicht: {reason}"
+  "editFailed": "Das ging nicht: {reason}",
+  "libraryLoadFailed": "Deine Projekte konnten nicht geladen werden",
+  "retry": "Erneut versuchen"
 }

@@ -1219,4 +1219,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String editFailed(String reason) {
     return 'Não foi possível: $reason';
   }
+
+  @override
+  String get libraryLoadFailed => 'Não foi possível carregar seus projetos';
+
+  @override
+  String get retry => 'Tentar de novo';
 }

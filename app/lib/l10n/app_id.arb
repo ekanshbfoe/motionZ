@@ -366,5 +366,7 @@
   "viewTemplates": "Lihat",
   "templatesTabEmptyHint": "Atau simpan salah satu proyek Anda sebagai template",
   "templateTag": "Template",
-  "editFailed": "Tidak bisa dilakukan: {reason}"
+  "editFailed": "Tidak bisa dilakukan: {reason}",
+  "libraryLoadFailed": "Proyek Anda tidak dapat dimuat",
+  "retry": "Coba lagi"
 }
