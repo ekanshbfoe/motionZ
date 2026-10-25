@@ -107,18 +107,18 @@ class _FeedbackPageState extends State<FeedbackPage> {
                   selected: _kind,
                   onChanged: (k) => setState(() => _kind = k),
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 8),
                 TextField(
                   key: const Key('feedbackText'),
                   controller: _text,
-                  minLines: 6,
-                  maxLines: 12,
+                  minLines: 5,
+                  maxLines: 10,
                   onChanged: (_) => setState(() {}),
-                  style: MzType.body(size: 15, color: p.text),
+                  style: MzType.body(color: p.text),
                   decoration: InputDecoration(hintText: l.feedbackHint),
                 ),
                 if (widget.device != null) ...[
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 8),
                   MzGroup(
                     children: [
                       MzRow(
@@ -138,7 +138,7 @@ class _FeedbackPageState extends State<FeedbackPage> {
           SafeArea(
             top: false,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
               child: MzSlabButton(
                 key: const Key('sendFeedback'),
                 label: l.send,

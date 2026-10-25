@@ -60,22 +60,26 @@ class _LegalPageState extends State<LegalPage> {
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
           Container(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
               color: p.raised,
               border: Border.all(color: p.accent, width: 1.5),
-              borderRadius: const BorderRadius.all(MzRadius.xl),
+              borderRadius: const BorderRadius.all(MzRadius.l),
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.shield_outlined, color: p.accent),
-                const SizedBox(width: 12),
+                Icon(
+                  Icons.shield_outlined,
+                  size: MzSize.iconM,
+                  color: p.accent,
+                ),
+                const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     l.privacySummary,
                     style: MzType.body(
-                      size: 14,
+                      size: 13,
                       color: p.text,
                       weight: FontWeight.w600,
                     ),
@@ -84,7 +88,7 @@ class _LegalPageState extends State<LegalPage> {
               ],
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 8),
           MzSegmented<String>(
             segments: [
               MzSegment('privacy', l.privacy, key: const Key('doc-privacy')),
@@ -116,7 +120,7 @@ class _LegalPageState extends State<LegalPage> {
         padding: const EdgeInsets.only(top: 16, bottom: 4),
         child: Text(
           line.substring(3),
-          style: MzType.title(size: 16, color: p.text),
+          style: MzType.title(size: 15, color: p.text),
         ),
       );
     }
@@ -125,7 +129,7 @@ class _LegalPageState extends State<LegalPage> {
         padding: const EdgeInsets.only(top: 14, bottom: 4),
         child: Text(
           line.substring(2).toUpperCase(),
-          style: MzType.display(22, color: p.text),
+          style: MzType.display(18, color: p.text),
         ),
       );
     }

@@ -173,7 +173,7 @@ class _SettingsPageState extends State<SettingsPage> {
                         if (k != 'system') const SizedBox(width: 8),
                         Expanded(
                           child: SizedBox(
-                            height: 86,
+                            height: 64,
                             child: MzTile(
                               key: Key('theme-$k'),
                               label: name,
@@ -187,7 +187,7 @@ class _SettingsPageState extends State<SettingsPage> {
                     ],
                   ),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
                 _group([
                   MzRow(
                     key: const Key('keepEditorDark'),
@@ -230,7 +230,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
                   child: Text(
                     '${previews[s.preview]?.$2 ?? ''}\n${l.previewNote}',
                     style: MzType.body(size: 12, color: p.textMuted),
@@ -286,7 +286,7 @@ class _SettingsPageState extends State<SettingsPage> {
                     ),
                 ]),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                   child: Row(
                     children: [
                       Expanded(
@@ -381,7 +381,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   ),
                 ]),
                 Padding(
-                  padding: const EdgeInsets.all(20),
+                  padding: const EdgeInsets.all(16),
                   child: Text(
                     'motionZ · ${l.version(appVersion)}',
                     key: const Key('version'),
@@ -421,10 +421,10 @@ class _StudioCard extends StatelessWidget {
     final l = context.l10n;
     return Container(
       key: const Key('studioCard'),
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
         color: p.accent,
-        borderRadius: const BorderRadius.all(MzRadius.xl),
+        borderRadius: const BorderRadius.all(MzRadius.l),
       ),
       child: Row(
         children: [
@@ -434,13 +434,17 @@ class _StudioCard extends StatelessWidget {
               children: [
                 Text(
                   l.yourStudio.toUpperCase(),
-                  style: MzType.display(22, color: p.onAccent),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: MzType.display(16, color: p.onAccent),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 2),
                 Text(
                   l.studioCounts(projects, elements),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: MzType.body(
-                    size: 13,
+                    size: 12,
                     color: p.onAccent,
                     weight: FontWeight.w700,
                   ),
@@ -448,9 +452,10 @@ class _StudioCard extends StatelessWidget {
               ],
             ),
           ),
+          const SizedBox(width: 8),
           Text(
             formatBytes(bytes),
-            style: MzType.display(20, color: p.onAccent),
+            style: MzType.display(16, color: p.onAccent),
           ),
         ],
       ),
@@ -480,7 +485,7 @@ class _StorageBar extends StatelessWidget {
     return ClipRRect(
       borderRadius: const BorderRadius.all(MzRadius.pill),
       child: SizedBox(
-        height: 14,
+        height: 8,
         child: total == 0
             ? ColoredBox(color: p.raised)
             : Row(
@@ -531,6 +536,8 @@ class _CacheRow extends StatelessWidget {
               children: [
                 Text(
                   name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: MzType.body(
                     size: 14,
                     color: p.text,

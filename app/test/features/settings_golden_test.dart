@@ -9,6 +9,7 @@ import 'package:motionz/features/settings/legal_page.dart';
 import 'package:motionz/features/settings/settings_page.dart';
 import 'package:motionz/features/shell/app_shell.dart';
 
+import '../support/devices.dart';
 import '../support/golden_fonts.dart';
 import '../support/shell_host.dart';
 
@@ -34,7 +35,7 @@ void main() {
     String name,
     MzPalette palette,
   ) async {
-    phoneView(tester);
+    deviceView(tester, MzDevice.small);
     await tester.pumpWidget(
       shellApp(
         {

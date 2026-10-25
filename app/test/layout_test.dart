@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:motionz/data/settings/app_settings.dart';
 import 'package:motionz/design/scale.dart';
 import 'package:motionz/design/theme.dart';
 import 'package:motionz/features/editor/editor_page.dart';
 import 'package:motionz/features/home/home_tab.dart';
 import 'package:motionz/features/projects/projects_tab.dart';
+import 'package:motionz/features/settings/settings_page.dart';
 import 'package:motionz/features/shell/app_shell.dart';
 import 'package:motionz/features/templates/templates_tab.dart';
 
@@ -12,6 +14,16 @@ import 'support/devices.dart';
 import 'support/editor_helpers.dart';
 import 'support/fake_backend.dart';
 import 'support/shell_host.dart';
+
+class _Caches implements CacheInspector {
+  @override
+  Future<Map<String, int>> sizes() async => {
+    'proxies': 812 * 1024 * 1024,
+    'exports': 3 * 1024 * 1024 * 1024,
+  };
+  @override
+  Future<void> clear(String key) async {}
+}
 
 /// Every screen at the stress size with a 130% phone font: an overflow anywhere fails the test.
 void main() {
@@ -41,6 +53,12 @@ void main() {
     ShellTab.home: (_) => const HomeTab(),
     ShellTab.projects: (_) => const ProjectsTab(),
     ShellTab.templates: (_) => const TemplatesTab(),
+    ShellTab.settings: (_) => SettingsPage(
+      settings: AppSettings(),
+      caches: _Caches(),
+      shareDiagnostics: () async {},
+      replayIntro: () {},
+    ),
   };
 
   for (final device in [MzDevice.tiny, MzDevice.small]) {
@@ -80,6 +98,16 @@ void main() {
       await tester.tap(find.byKey(const Key('mode-element')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('mode-project')));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('settings fits a ${device.name} phone', (tester) async {
+      deviceView(tester, device, text: 1.3);
+      await tester.pumpWidget(
+        shellApp(tabs, backend: await seeded(), initial: ShellTab.settings),
+      );
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(ListView).first, const Offset(0, -3000));
       await tester.pumpAndSettle();
     });
 
