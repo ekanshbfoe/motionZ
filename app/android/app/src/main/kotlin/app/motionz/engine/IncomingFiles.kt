@@ -19,13 +19,18 @@ import java.io.File
  * picker limited to the types a `.mzp` arrives as and returns the copied file's path, or null
  * when the user backs out (ADR-0022).
  */
-class IncomingFiles(private val activity: Activity, messenger: BinaryMessenger) :
+class IncomingFiles(
+    private val activity: Activity,
+    messenger: BinaryMessenger,
+    launchFileHandled: Boolean = false,
+) :
     MethodChannel.MethodCallHandler {
 
     private val channel = MethodChannel(messenger, "motionz/incoming").also { it.setMethodCallHandler(this) }
     /** The launch file, copied off the UI thread: a package with video can be hundreds of MB. */
-    private val initial = java.util.concurrent.FutureTask { copy(activity.intent) }
-        .also { Thread(it).start() }
+    private val initial = java.util.concurrent.FutureTask {
+        if (launchFileHandled) null else copy(activity.intent)
+    }.also { Thread(it).start() }
     private var initialTaken = false
     private var picking: MethodChannel.Result? = null
 
