@@ -171,8 +171,17 @@ class EditorController extends ChangeNotifier {
     await _run(() => backend.split(e.id, playheadMs));
   }
 
-  Future<void> undo() => _run(() => backend.undo());
-  Future<void> redo() => _run(() => backend.redo());
+  /// Counts undos and redos: fields holding their own copy of a value (text) reload then.
+  int history = 0;
+
+  Future<void> undo() => _run(() {
+    history++;
+    return backend.undo();
+  });
+  Future<void> redo() => _run(() {
+    history++;
+    return backend.redo();
+  });
 
   // ------------------------------------------------------------ timeline gestures
 

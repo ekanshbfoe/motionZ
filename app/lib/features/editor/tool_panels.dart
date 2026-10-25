@@ -295,10 +295,28 @@ class _TextPanelState extends State<TextPanel> {
         '',
   );
 
+  late int _history = widget.c.history;
+
   @override
   void dispose() {
     _text.dispose();
     super.dispose();
+  }
+
+  /// After undo or redo the field shows the layer's text again; typing would otherwise send
+  /// the undone text straight back.
+  void _reloadAfterUndo() {
+    if (widget.c.history == _history) return;
+    _history = widget.c.history;
+    final t =
+        widget.c.elements.where((e) => e.id == widget.id).firstOrNull?.text ??
+        '';
+    if (t != _text.text) {
+      _text.value = TextEditingValue(
+        text: t,
+        selection: TextSelection.collapsed(offset: t.length),
+      );
+    }
   }
 
   static const _aligns = ['left', 'center', 'right', 'justify'];
@@ -308,6 +326,7 @@ class _TextPanelState extends State<TextPanel> {
     final p = MzPalette.of(context);
     final l = context.l10n;
     final c = widget.c;
+    _reloadAfterUndo();
     final props = c.propsOf(widget.id);
     final style = c.styleOf(widget.id) ?? const {};
     final family =

@@ -83,6 +83,7 @@ class Inspector extends StatelessWidget {
               _TextField(
                 key: ValueKey('text-${e.id}'),
                 initial: e.text ?? '',
+                history: controller.history,
                 onChanged: (t) => controller.setText(e.id, t),
               ),
             if (_on('transform')) ...[
@@ -196,8 +197,16 @@ class Inspector extends StatelessWidget {
 }
 
 class _TextField extends StatefulWidget {
-  const _TextField({super.key, required this.initial, required this.onChanged});
+  const _TextField({
+    super.key,
+    required this.initial,
+    required this.history,
+    required this.onChanged,
+  });
   final String initial;
+
+  /// The controller's undo count: the field reloads `initial` when it changes.
+  final int history;
   final ValueChanged<String> onChanged;
 
   @override
@@ -206,6 +215,17 @@ class _TextField extends StatefulWidget {
 
 class _TextFieldState extends State<_TextField> {
   late final _c = TextEditingController(text: widget.initial);
+
+  @override
+  void didUpdateWidget(_TextField old) {
+    super.didUpdateWidget(old);
+    if (widget.history != old.history && widget.initial != _c.text) {
+      _c.value = TextEditingValue(
+        text: widget.initial,
+        selection: TextSelection.collapsed(offset: widget.initial.length),
+      );
+    }
+  }
 
   @override
   void dispose() {

@@ -57,4 +57,24 @@ void main() {
     expect(styles, everyElement(endsWith(' gesture')));
     expect(backend.calls.last, 'endGesture');
   });
+
+  testWidgets('text fields follow undo', (tester) async {
+    final backend = await editor(tester);
+    await tester.tap(find.byKey(const Key('add-text')));
+    await tester.pumpAndSettle();
+    final field = find.descendant(
+      of: find.byKey(const Key('textEditor')),
+      matching: find.byType(EditableText),
+    );
+    await tester.enterText(field, 'Hello world');
+    await tester.pumpAndSettle();
+    // The engine's undo restores the old text.
+    final e = backend.p.elements.last;
+    expect(e.text, 'Hello world');
+    e.text = 'Text';
+    backend.p.history.add([...backend.p.elements]);
+    await tester.tap(find.byKey(const Key('undo')));
+    await tester.pumpAndSettle();
+    expect(tester.widget<EditableText>(field).controller.text, 'Text');
+  });
 }
