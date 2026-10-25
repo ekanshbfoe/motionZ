@@ -229,10 +229,16 @@ impl ScriptHost {
 
     /// The function an expression is compiled into (shared with the engine benchmark).
     pub fn wrap(source: &str) -> String {
-        let body = if source.contains("return") {
-            source.to_owned()
-        } else {
+        Self::wrap_as(source, !has_return_statement(source))
+    }
+
+    /// `expression` wraps the source as one expression (`return (…)`); otherwise it is a
+    /// function body with its own `return`.
+    fn wrap_as(source: &str, expression: bool) -> String {
+        let body = if expression {
             format!("return ({source}\n);")
+        } else {
+            source.to_owned()
         };
         format!(
             r#"(function (time, value, index, fps, duration, seed, keys) {{
@@ -253,13 +259,24 @@ impl ScriptHost {
         if let Some(p) = self.programs.get(source) {
             return p.clone();
         }
-        let wrapped = Self::wrap(source);
-        let p = self
-            .ctx
-            .with(|ctx| match ctx.eval::<Function, _>(wrapped.as_str()) {
-                Ok(f) => Ok(Persistent::save(&ctx, f)),
-                Err(e) => Err(exception(&ctx, e)),
-            });
+        // A source is tried as an expression first: "return" may only appear in a name or a
+        // nested function. The guess from the source decides whose error is shown.
+        let guess = !has_return_statement(source);
+        let try_form = |expression: bool| {
+            let wrapped = Self::wrap_as(source, expression);
+            self.ctx
+                .with(|ctx| match ctx.eval::<Function, _>(wrapped.as_str()) {
+                    Ok(f) => Ok(Persistent::save(&ctx, f)),
+                    Err(e) => Err(exception(&ctx, e)),
+                })
+        };
+        let p = match try_form(true) {
+            Ok(f) => Ok(f),
+            Err(expression_err) => match try_form(false) {
+                Ok(f) => Ok(f),
+                Err(body_err) => Err(if guess { expression_err } else { body_err }),
+            },
+        };
         self.programs.insert(source.to_owned(), p.clone());
         p
     }
@@ -339,9 +356,48 @@ fn to_numbers(v: &Value<'_>) -> Result<Vec<f64>, ScriptError> {
     ))
 }
 
+/// Whether `source` uses `return` as a word (not inside a longer name such as `returned`).
+fn has_return_statement(source: &str) -> bool {
+    let ident = |c: char| c.is_alphanumeric() || c == '_' || c == '$';
+    source.match_indices("return").any(|(i, _)| {
+        let before = source[..i].chars().next_back();
+        let after = source[i + 6..].chars().next();
+        !before.is_some_and(ident) && !after.is_some_and(ident)
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn return_inside_a_name_is_still_an_expression() {
+        assert!(!has_return_statement("Math.max(value, returned)"));
+        assert!(!has_return_statement("myreturn + 1"));
+        assert!(has_return_statement("var x = 2; return x;"));
+        let mut h = ScriptHost::new(Limits::default()).unwrap();
+        let input = |v: &'static [f64]| Input {
+            time: 0.0,
+            value: v,
+            index: 0,
+            fps: 30.0,
+            duration: 1.0,
+            seed: 0,
+            keys: &[],
+            value_at: &|_| vec![0.0],
+        };
+        let out = h
+            .eval(
+                "(function (returned) { return returned * 2; })(value)",
+                &input(&[3.0]),
+            )
+            .unwrap();
+        assert_eq!(out, vec![6.0]);
+        assert_eq!(
+            h.eval("var a = 4; return a;", &input(&[0.0])).unwrap(),
+            vec![4.0]
+        );
+    }
 
     fn input<'a>(
         time: f64,
