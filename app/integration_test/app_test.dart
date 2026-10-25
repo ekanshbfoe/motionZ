@@ -980,7 +980,9 @@ void main() {
         report['error'] = err.toString();
         rethrow;
       } finally {
-        await Report.write(binding, 'export', report);
+        // Not 'export': that report belongs to the demo export test above, and sharing the name
+        // overwrote its JSON on the device.
+        await Report.write(binding, 'formats', report);
       }
     },
   );
