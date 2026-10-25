@@ -1,3 +1,4 @@
+import 'app/orientation.dart';
 import 'data/platform/incoming_files.dart';
 
 import 'dart:async';
@@ -52,6 +53,12 @@ bool _engineReady = false;
 /// so the test framework keeps its own error handlers.
 Future<AppServices> start({Widget? home}) async {
   WidgetsFlutterBinding.ensureInitialized();
+  final view = PlatformDispatcher.instance.views.firstOrNull;
+  if (view != null) {
+    await SystemChrome.setPreferredOrientations(
+      orientationsFor(view.physicalSize / view.devicePixelRatio),
+    );
+  }
   LicenseRegistry.addLicense(() async* {
     yield LicenseEntryWithLineBreaks(const [
       'Archivo',
