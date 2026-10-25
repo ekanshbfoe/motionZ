@@ -102,7 +102,8 @@ impl Editor {
         let mut next = (*self.doc).clone();
         let mut sel = self.selection.clone();
         let out = f(&mut next, &mut sel)?;
-        crate::ops::fit_duration(&mut next);
+        // Deleting the last clip leaves a project of the standard empty length.
+        crate::ops::fit_duration(&mut next, Some(crate::ops::EMPTY_DURATION));
         next.header.revision = self.doc.header.revision + 1;
         next.header.modified_at = (self.clock)();
         let merging =

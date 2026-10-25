@@ -202,7 +202,16 @@ impl ProjectStore {
             return Err(StoreError::NotFound(id.to_owned()));
         }
         let _ = clean_stale_temps(&self.project_dir(id));
-        Ok(load_project(&path)?)
+        let (mut doc, from_backup) = load_project(&path)?;
+        // Documents saved before ADR-0023 kept the length they were created with.
+        // An empty project keeps the length it was created with.
+        if mz_edit::ops::fit_duration(&mut doc, None) {
+            if let Some(mut summary) = self.read_summary(id) {
+                summary.duration_ms = doc.root.duration;
+                let _ = self.write_summary(id, &summary);
+            }
+        }
+        Ok((doc, from_backup))
     }
 
     /// Every project, most recently modified first. Unreadable entries are skipped.
@@ -327,6 +336,26 @@ pub(crate) mod tests {
             duration_ms: 5000,
             background: Color::BLACK,
         }
+    }
+
+    #[test]
+    fn old_documents_open_with_the_length_of_their_content() {
+        let s = temp_store("fit-on-open");
+        let mut doc = s.create(&new("Clip"), 1).unwrap();
+        // As saved before ADR-0023: a 25 s clip in a 10 s project.
+        doc.root
+            .elements
+            .push(std::sync::Arc::new(mz_model::Element::new(
+                "clip",
+                mz_time::Lifespan::new(0, 25_000),
+                mz_model::content::Content::Null,
+            )));
+        s.save(&doc).unwrap();
+        let id = doc.header.id.to_string();
+        assert_eq!(s.list()[0].duration_ms, 5000);
+        assert_eq!(s.open(&id).unwrap().0.root.duration, 25_000);
+        assert_eq!(s.list()[0].duration_ms, 25_000, "the card shows it too");
+        fs::remove_dir_all(s.root()).unwrap();
     }
 
     #[test]

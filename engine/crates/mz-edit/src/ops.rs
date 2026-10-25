@@ -18,13 +18,13 @@ pub const MIN_DURATION: Ms = 1;
 pub const EMPTY_DURATION: Ms = 10_000;
 
 /// Makes every scene last exactly until the end of its last element (ADR-0023). An empty root
-/// lasts [`EMPTY_DURATION`]; an empty nested scene keeps its length. Returns whether anything
-/// changed.
-pub fn fit_duration(doc: &mut Document) -> bool {
-    if !needs_fit(&doc.root, Some(EMPTY_DURATION)) {
+/// lasts `empty_root` (its own length when `None`); an empty nested scene keeps its length.
+/// Returns whether anything changed.
+pub fn fit_duration(doc: &mut Document, empty_root: Option<Ms>) -> bool {
+    if !needs_fit(&doc.root, empty_root) {
         return false;
     }
-    fit_scene(&mut doc.root, Some(EMPTY_DURATION));
+    fit_scene(&mut doc.root, empty_root);
     true
 }
 
@@ -471,22 +471,25 @@ mod tests {
         let mut d = doc_with(vec![animated_box(0, 25_000)]);
         let id = d.root.elements[0].id;
         assert!(
-            fit_duration(&mut d),
+            fit_duration(&mut d, Some(EMPTY_DURATION)),
             "a clip past the end grows the project"
         );
         assert_eq!(d.root.duration, 25_000);
-        assert!(!fit_duration(&mut d), "nothing to do twice");
+        assert!(
+            !fit_duration(&mut d, Some(EMPTY_DURATION)),
+            "nothing to do twice"
+        );
 
         trim_end(&mut d, id, 3_000).unwrap();
-        fit_duration(&mut d);
+        fit_duration(&mut d, Some(EMPTY_DURATION));
         assert_eq!(d.root.duration, 3_000, "no 10 s minimum");
 
         move_by(&mut d, &BTreeSet::from([id]), 1_500).unwrap();
-        fit_duration(&mut d);
+        fit_duration(&mut d, Some(EMPTY_DURATION));
         assert_eq!(d.root.duration, 4_500);
 
         remove_elements(&mut d, &BTreeSet::from([id])).unwrap();
-        fit_duration(&mut d);
+        fit_duration(&mut d, Some(EMPTY_DURATION));
         assert_eq!(
             d.root.duration, EMPTY_DURATION,
             "an empty project keeps a timeline"
@@ -498,7 +501,7 @@ mod tests {
         let mut d = doc_with(vec![animated_box(1_000, 4_000), animated_box(2_000, 6_000)]);
         let ids: BTreeSet<Id> = d.root.elements.iter().map(|e| e.id).collect();
         let g = group(&mut d, &ids, "g").unwrap();
-        fit_duration(&mut d);
+        fit_duration(&mut d, Some(EMPTY_DURATION));
         let inner = |d: &Document| match &d.root.get(g).unwrap().content {
             Content::Group(c) => c.scene.clone(),
             _ => unreachable!(),
@@ -507,7 +510,7 @@ mod tests {
         // Lengthen a clip inside the group: its scene grows, the group's own clip does not.
         let child = inner(&d).elements[1].id;
         trim_end(&mut d, child, 9_000).unwrap();
-        assert!(fit_duration(&mut d));
+        assert!(fit_duration(&mut d, Some(EMPTY_DURATION)));
         assert_eq!(inner(&d).duration, 9_000);
         assert_eq!(d.root.get(g).unwrap().span, Lifespan::new(1_000, 6_000));
         assert_eq!(d.root.duration, 6_000);

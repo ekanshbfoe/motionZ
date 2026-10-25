@@ -11,8 +11,9 @@ at 10 s and export stopped there. There was no way to change the length at all.
 ## Decision
 - A scene lasts exactly until the end of its last element. Adding, moving, trimming, splitting
   or deleting clips grows or shrinks it; there is no minimum (a 3 s text project is 3 s long).
-- An empty project lasts 10 s, so a new project still has a timeline to place things on.
-  An empty nested scene keeps its length.
+- A new project keeps the length it was created with (10 s from the new-project sheet) until
+  something is added, so it has a timeline to place things on. Deleting the last clip leaves a
+  10 s empty project. An empty nested scene keeps its length.
 - Nested scenes (groups, inserted elements) follow the same rule inside their own scene; the
   group's clip on the parent timeline is unchanged.
 - The length is recomputed inside every edit transaction (`mz-edit`), so it is part of the
