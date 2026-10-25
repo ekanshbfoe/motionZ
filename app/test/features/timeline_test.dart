@@ -99,6 +99,26 @@ void main() {
     expect(c.playheadMs, at);
   });
 
+  test('pausing lands the preview and the playhead on one frame', () async {
+    final b = FakeBackend();
+    final id = await b.create(
+      title: 'P',
+      width: 1080,
+      height: 1920,
+      fps: 30,
+      durationMs: 10000,
+      backgroundRgba: 0,
+    );
+    final playback = FakePlayback();
+    final c = EditorController(backend: b, projectId: id, playback: playback);
+    await c.open();
+    c.play();
+    playback.time = 1234.5;
+    c.pause();
+    expect(c.playheadMs, 1234, reason: 'the start of frame 37');
+    expect(playback.time, c.playheadMs, reason: 'the preview shows that frame');
+  });
+
   test('frame steps land on every frame at common rates', () async {
     for (final fps in [24.0, 25.0, 29.97, 30.0, 60.0]) {
       final b = FakeBackend();

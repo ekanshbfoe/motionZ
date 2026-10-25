@@ -126,8 +126,9 @@ class EditorController extends ChangeNotifier {
     playback.pause();
     playing = false;
     _clock?.cancel();
-    playheadMs = playback.timeMs().round();
-    notifyListeners();
+    // The engine reports the time of the last frame it drew, which can lag the pause by a
+    // frame; seeking to it makes the preview, the timecode and edits agree on one frame.
+    seek(playback.timeMs().round());
   }
 
   /// Moves the playhead to the frame containing `ms`.
