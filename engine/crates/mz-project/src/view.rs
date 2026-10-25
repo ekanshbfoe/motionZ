@@ -38,26 +38,15 @@ pub struct DocView {
 }
 
 fn keyframe_times(e: &Element) -> Vec<i64> {
+    // Every track on the layer's own timeline: fills, strokes, shadows, effects and the rest,
+    // not only the transform.
     let mut set = BTreeSet::new();
-    let mut push = |ts: Vec<f64>| {
-        for p in ts {
+    let mut copy = e.clone();
+    mz_model::visit::visit_tracks(&mut copy, &mut |t| {
+        for p in t.key_times() {
             set.insert(e.span.time_at(p));
         }
-    };
-    let t = &e.transform;
-    push(t.position.keys().iter().map(|k| k.t).collect());
-    push(t.anchor.keys().iter().map(|k| k.t).collect());
-    push(t.scale.keys().iter().map(|k| k.t).collect());
-    push(t.rotation.keys().iter().map(|k| k.t).collect());
-    push(t.tilt.keys().iter().map(|k| k.t).collect());
-    push(t.skew.keys().iter().map(|k| k.t).collect());
-    push(t.opacity.keys().iter().map(|k| k.t).collect());
-    match &e.content {
-        Content::Text(x) => push(x.style.size.keys().iter().map(|k| k.t).collect()),
-        Content::Audio(a) => push(a.volume.keys().iter().map(|k| k.t).collect()),
-        Content::Media(m) => push(m.volume.keys().iter().map(|k| k.t).collect()),
-        _ => {}
-    }
+    });
     set.into_iter().collect()
 }
 
@@ -354,4 +343,27 @@ pub fn element_props(doc: &Document, id: Id, at_ms: i64) -> Option<PropsView> {
         keyed_here: keyed,
         animated,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn keyframe_marks_cover_every_animated_track() {
+        use mz_model::paint::Shadow;
+        use mz_model::{Color, Keyframe, Track, Vec2};
+        let mut e = Element::new(
+            "s",
+            mz_time::Lifespan::new(0, 1000),
+            mz_model::content::Content::Null,
+        );
+        e.decorations.shadow = Some(Shadow {
+            color: Track::fixed(Color::BLACK),
+            offset: Track::fixed(Vec2::new(0.0, 0.0)),
+            blur: Track::keyed(vec![Keyframe::new(0.25, 0.0), Keyframe::new(0.75, 10.0)]),
+            spread: Track::fixed(0.0),
+        });
+        assert_eq!(keyframe_times(&e), vec![250, 750]);
+    }
 }
