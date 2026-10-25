@@ -254,11 +254,9 @@ pub fn nested_copy(source: &Document, at: Ms, width: u32, height: u32) -> Elemen
     let fit = (width as f32 / scene.width.max(1) as f32)
         .min(height as f32 / scene.height.max(1) as f32)
         .min(1.0);
+    // A nested scene's canvas is centred on the group's origin (as the renderer draws it), so
+    // the anchor stays at zero.
     g.transform = Transform::at(Vec3::new(width as f32 / 2.0, height as f32 / 2.0, 0.0));
-    g.transform.anchor = Track::fixed(Vec2::new(
-        scene.width as f32 / 2.0,
-        scene.height as f32 / 2.0,
-    ));
     g.transform.scale = Track::fixed(Vec2::new(fit, fit));
     fresh_copy(&g, &mut HashMap::new())
 }
@@ -316,8 +314,9 @@ pub fn group(doc: &mut Document, ids: &BTreeSet<Id>, name: &str) -> Result<Id, E
             show_background: false,
         }),
     );
+    // The nested canvas is centred on the group's origin (how the renderer, bounds and outlines
+    // place it), so a group at the scene centre with no anchor shows its children unmoved.
     g.transform = Transform::at(Vec3::new(centre.x, centre.y, 0.0));
-    g.transform.anchor = Track::fixed(centre);
     let gid = g.id;
     let removed_below = members.iter().filter(|(i, _)| *i < top).count();
     scene.elements.retain(|e| !ids.contains(&e.id));
@@ -341,9 +340,12 @@ pub fn ungroup(doc: &mut Document, id: Id) -> Result<Vec<Id>, EditError> {
         return Err(EditError::Invalid("not a group".into()));
     };
     let tv = el.transform.sample(el.ctx_at(el.span.start as f64));
+    // Children keep their place when the nested canvas (centred on the group's origin) lands
+    // exactly on the parent scene: position − anchor is the nested scene's centre.
+    let (cx, cy) = (g.scene.width as f32 / 2.0, g.scene.height as f32 / 2.0);
     let identity = !el.transform.is_animated()
-        && (tv.position.xy().x - tv.anchor.x).abs() < 1e-3
-        && (tv.position.xy().y - tv.anchor.y).abs() < 1e-3
+        && (tv.position.xy().x - tv.anchor.x - cx).abs() < 1e-3
+        && (tv.position.xy().y - tv.anchor.y - cy).abs() < 1e-3
         && tv.scale == Vec2::ONE
         && tv.rotation == 0.0
         && tv.skew == Vec2::ZERO
@@ -538,6 +540,17 @@ mod tests {
         assert_eq!(d.root.elements[0].id, cid);
         let g = d.root.get(gid).unwrap();
         assert_eq!(g.span, Lifespan::new(500, 3000));
+        // The renderer centres the nested canvas on the group's origin: children stay put.
+        let to_parent = g
+            .transform
+            .sample(g.ctx_at(500.0))
+            .matrix()
+            .then_after(mz_model::Affine2::translate(-500.0, -500.0));
+        let p = to_parent.apply(Vec2::new(120.0, 340.0));
+        assert!(
+            (p.x - 120.0).abs() < 1e-3 && (p.y - 340.0).abs() < 1e-3,
+            "{p:?}"
+        );
         assert!(
             (rotation_at(&d, bid, 1500) - before).abs() < 1e-3,
             "inner times shift by the group start"

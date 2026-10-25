@@ -1442,6 +1442,19 @@ mod tests {
         );
         // 2000 px wide into a 1000 px canvas: scaled to half.
         assert_eq!(g.transform.scale.keyframed(0.0), Vec2::new(0.5, 0.5));
+        // The renderer centres the nested canvas on the layer's origin: the piece's centre
+        // lands on the canvas centre.
+        let to_parent = g
+            .transform
+            .sample(g.ctx_at(1000.0))
+            .matrix()
+            .then_after(mz_model::Affine2::translate(-1000.0, -250.0));
+        let c = to_parent.apply(Vec2::new(1000.0, 250.0));
+        let (w, h) = (doc.root.width as f32, doc.root.height as f32);
+        assert!(
+            (c.x - w / 2.0).abs() < 1e-3 && (c.y - h / 2.0).abs() < 1e-3,
+            "{c:?}"
+        );
         assert!(s.editor().selection().elements.contains(&id));
 
         // Inserting twice gives independent copies.
