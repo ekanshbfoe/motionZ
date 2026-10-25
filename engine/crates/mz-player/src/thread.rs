@@ -33,6 +33,11 @@ pub enum PlayerError {
     Stopped,
 }
 
+/// The longest a preview frame waits on a silent video decoder before it gives up (and backs
+/// off); exports wait longer.
+#[cfg(target_os = "android")]
+const PREVIEW_DECODE_STALL: Duration = Duration::from_millis(1500);
+
 impl std::fmt::Display for PlayerError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
@@ -508,9 +513,9 @@ impl Loop {
             }
             match mz_gpu::android_image::HardwareBufferImporter::new(&self.ctx) {
                 Ok(importer) => {
-                    self.android_media = Some(mz_media::android::AndroidMediaProvider::new(
-                        importer, paths,
-                    ));
+                    let mut media = mz_media::android::AndroidMediaProvider::new(importer, paths);
+                    media.set_stall(PREVIEW_DECODE_STALL);
+                    self.android_media = Some(media);
                     return;
                 }
                 Err(e) => {

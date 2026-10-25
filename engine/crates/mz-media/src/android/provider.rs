@@ -19,6 +19,8 @@ pub struct AndroidMediaProvider {
     uploads: HashMap<Id, (Texture, Vec<u8>)>,
     /// Video that failed to open or decode, retried only after a pause.
     backoff: crate::retry::Backoff<Id>,
+    /// The longest a frame request may wait on a silent decoder (see [`VideoDecoder::stall`]).
+    stall: Option<std::time::Duration>,
     pub errors: Vec<String>,
 }
 
@@ -31,7 +33,18 @@ impl AndroidMediaProvider {
             importer,
             uploads: HashMap::new(),
             backoff: Default::default(),
+            stall: None,
             errors: Vec::new(),
+        }
+    }
+
+    /// Caps how long a frame may wait on a decoder. The preview sets a short cap: it renders on
+    /// the thread that also takes commands, and a stalled decoder would hold it for seconds.
+    /// Exports keep the decoder's own, longer patience.
+    pub fn set_stall(&mut self, stall: std::time::Duration) {
+        self.stall = Some(stall);
+        for d in self.decoders.values_mut() {
+            d.stall = stall;
         }
     }
 
@@ -91,7 +104,10 @@ impl ImageProvider for AndroidMediaProvider {
         if !self.decoders.contains_key(&media) {
             let path = self.paths.get(&media)?;
             match VideoDecoder::open(path) {
-                Ok(d) => {
+                Ok(mut d) => {
+                    if let Some(s) = self.stall {
+                        d.stall = s;
+                    }
                     self.decoders.insert(media, d);
                 }
                 Err(e) => {

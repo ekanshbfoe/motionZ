@@ -148,6 +148,8 @@ pub struct VideoDecoder {
     setup_count: usize,
     /// A frame has reached the reader at least once (the setup works on this device).
     produced: bool,
+    /// How long one request may wait on a silent decoder before it fails.
+    pub stall: Duration,
 }
 
 impl Drop for VideoDecoder {
@@ -250,6 +252,7 @@ impl VideoDecoder {
             setup: index,
             setup_count: all.len(),
             produced: false,
+            stall: MAX_STALL,
         }))
     }
 
@@ -274,12 +277,14 @@ impl VideoDecoder {
                 Ok(_) => return Ok(self.current.as_ref().unwrap()),
                 Err(e) => {
                     let path = self.path.clone();
+                    let stall = self.stall;
                     *self = Self::open_from(&path, self.setup + 1)
                         .map_err(|e2| MediaError(format!("{}; fallback: {}", e.0, e2.0)))?;
+                    self.stall = stall;
                 }
             }
         }
-        self.decode_to(t_us, MAX_STALL)
+        self.decode_to(t_us, self.stall)
     }
 
     fn decode_to(&mut self, t_us: i64, max_stall: Duration) -> Result<&DecodedFrame, MediaError> {
