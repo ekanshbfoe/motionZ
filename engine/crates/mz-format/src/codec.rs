@@ -69,7 +69,7 @@ mod tests {
     }
 
     #[test]
-    fn kind_defaults_to_project_and_elements_round_trip() {
+    fn kind_defaults_to_project_and_other_kinds_round_trip() {
         let doc = sample_document();
         let bytes = encode(&doc);
         let v: Value = serde_json::from_slice(&bytes).unwrap();
@@ -83,6 +83,12 @@ mod tests {
         el.header.kind = ProjectKind::Element;
         let back = decode(&encode(&el)).unwrap();
         assert_eq!(back.header.kind, ProjectKind::Element);
+
+        el.header.kind = ProjectKind::Template;
+        let bytes = encode(&el);
+        let v: Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(v["header"]["kind"], "template");
+        assert_eq!(decode(&bytes).unwrap().header.kind, ProjectKind::Template);
     }
 
     #[test]

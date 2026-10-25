@@ -30,7 +30,8 @@ pub struct Header {
     /// Timeline position used for the project thumbnail.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub thumbnail_at: Option<Ms>,
-    /// A project, or an element kept to be inserted into projects (ADR-0020).
+    /// A project, an element kept to be inserted into projects (ADR-0020) or a template
+    /// (ADR-0022).
     #[serde(default, skip_serializing_if = "ProjectKind::is_project")]
     pub kind: ProjectKind,
 }
@@ -43,6 +44,8 @@ pub enum ProjectKind {
     Project,
     /// A reusable piece (a logo sting, a lower third) inserted into projects as a nested scene.
     Element,
+    /// Kept in Your templates; new projects are copied from it (ADR-0022).
+    Template,
 }
 
 impl ProjectKind {

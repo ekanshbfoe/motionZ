@@ -256,6 +256,7 @@ fn kind_name(k: ProjectKind) -> &'static str {
     match k {
         ProjectKind::Project => "project",
         ProjectKind::Element => "element",
+        ProjectKind::Template => "template",
     }
 }
 
