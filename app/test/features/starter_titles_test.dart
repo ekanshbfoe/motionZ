@@ -28,4 +28,10 @@ void main() {
       'Promo copy',
     );
   });
+
+  test('file names keep titles in any script', () {
+    expect(safeFileName('दिवाली प्रोमो'), 'दिवाली प्रोमो');
+    expect(safeFileName('Año nuevo'), 'Año nuevo');
+    expect(safeFileName('a/b: c?'), 'ab c');
+  });
 }

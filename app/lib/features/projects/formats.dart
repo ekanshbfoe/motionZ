@@ -54,3 +54,8 @@ String starterTitle(AppLocalizations l, StarterInfo s) => switch (s.id) {
   'lower-third' => l.starterLowerThird,
   _ => s.title,
 };
+
+/// A title made safe for a file name: only characters file systems refuse are dropped, so a
+/// Hindi or accented title keeps its name (an ASCII-only filter emptied it).
+String safeFileName(String title) =>
+    title.replaceAll(RegExp(r'[\\/:*?"<>|\x00-\x1f]'), '').trim();

@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import '../../data/export/export_platform.dart';
 import '../../data/platform/incoming_files.dart';
 import '../../data/projects/editor_backend.dart';
+import 'formats.dart' show safeFileName;
 
 /// The user's projects, groups and elements as the Home, Projects and Templates tabs see them
 /// (ADR-0020), with the actions they share: import, share as a package, duplicate, delete,
@@ -173,7 +174,7 @@ class ProjectLibrary extends ChangeNotifier {
             () async =>
                 Directory('${(await getTemporaryDirectory()).path}/exports')
                     .create(recursive: true))();
-    final safe = p.title.replaceAll(RegExp(r'[^\w\- ]'), '').trim();
+    final safe = safeFileName(p.title);
     final path = '${dir.path}/${safe.isEmpty ? 'project' : safe}.mzp';
     await backend.exportPackage(p.id, path);
     await (exportPlatform ?? MethodChannelExportPlatform()).share(

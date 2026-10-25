@@ -11,6 +11,7 @@ import '../../data/settings/app_settings.dart';
 import '../../design/components/components.dart';
 import '../../design/tokens.dart';
 import '../../l10n/l10n.dart';
+import '../projects/formats.dart' show safeFileName;
 import '../../src/rust/api/export.dart' as rust_export;
 import 'export_options.dart';
 import 'render_bay.dart';
@@ -168,7 +169,7 @@ class _ExportPageState extends State<ExportPage> {
     final id = widget.projectId;
     if (id == null) return;
     final dir = await widget.exportsDir();
-    final safe = widget.title.replaceAll(RegExp(r'[^\w\- ]'), '').trim();
+    final safe = safeFileName(widget.title);
     final path = '${dir.path}/${safe.isEmpty ? 'project' : safe}.mzp';
     try {
       await widget.backend.exportPackage(id, path);
@@ -329,7 +330,7 @@ class _ExportPageState extends State<ExportPage> {
 
   String get _fileName {
     final ext = outPath?.split('.').last ?? 'mp4';
-    final safe = widget.title.replaceAll(RegExp(r'[^\w\- ]'), '').trim();
+    final safe = safeFileName(widget.title);
     return '${safe.isEmpty ? 'motionZ' : safe}.$ext';
   }
 
