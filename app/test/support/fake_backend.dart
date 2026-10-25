@@ -289,10 +289,15 @@ class FakeBackend implements EditorBackend {
     projects[projectId]!.group = groupId;
   }
 
-  /// No covers in tests: card thumbnails show their placeholder.
+  /// No covers in tests unless set: card thumbnails show their placeholder.
+  String? thumbnailPath;
+  var thumbnails = 0;
+
   @override
-  Future<String> thumbnail(String projectId, int maxSide) async =>
-      throw Exception('no thumbnails in tests');
+  Future<String> thumbnail(String projectId, int maxSide) async {
+    thumbnails++;
+    return thumbnailPath ?? (throw Exception('no thumbnails in tests'));
+  }
 
   @override
   Future<String> duplicate(String id, String title) async => create(

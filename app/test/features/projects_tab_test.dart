@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:motionz/data/settings/app_settings.dart';
 import 'package:motionz/features/editor/editor_page.dart';
+import 'package:motionz/features/projects/library.dart';
 import 'package:motionz/features/projects/projects_tab.dart';
 import 'package:motionz/features/shell/app_shell.dart';
 
@@ -198,6 +199,24 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('School'), findsOneWidget);
   });
+
+  test(
+    'covers that failed are tried again; cleared ones are forgotten',
+    () async {
+      final backend = await seeded();
+      final library = ProjectLibrary(backend: backend);
+      await library.refresh();
+      final p = library.projects.first;
+      expect(await library.thumbnail(p), isNull);
+      backend.thumbnailPath = '/cache/thumbnails/a.png';
+      expect(await library.thumbnail(p), '/cache/thumbnails/a.png');
+      expect(await library.thumbnail(p), '/cache/thumbnails/a.png');
+      expect(backend.thumbnails, 2, reason: 'a cover that worked is kept');
+      library.forgetThumbnails();
+      await library.thumbnail(p);
+      expect(backend.thumbnails, 3);
+    },
+  );
 
   testWidgets('a double tap opens one editor', (tester) async {
     tester.view.physicalSize = const Size(1080, 2400);

@@ -70,6 +70,10 @@ class _SettingsPageState extends State<SettingsPage> {
     for (final k in keys) {
       if ((sizes?[k] ?? 0) > 0) await widget.caches.clear(k);
     }
+    // Cards hold the paths of the covers just deleted.
+    if (keys.contains('thumbnails') && mounted) {
+      ShellScope.maybeOf(context)?.library.forgetThumbnails();
+    }
     await _measure();
   }
 

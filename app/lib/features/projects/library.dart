@@ -205,13 +205,28 @@ class ProjectLibrary extends ChangeNotifier {
   final _thumbs = <String, Future<String?>>{};
 
   /// The path of the project's cover, rendered once per edit; null when it cannot be made.
-  Future<String?> thumbnail(ProjectInfo p, {int maxSide = 360}) =>
-      _thumbs.putIfAbsent(
-        '${p.id}-${p.modifiedAt}-$maxSide',
-        () => backend
-            .thumbnail(p.id, maxSide)
-            .then<String?>((v) => v, onError: (Object _) => null),
-      );
+  /// A failure is not remembered: the next look tries again.
+  Future<String?> thumbnail(ProjectInfo p, {int maxSide = 360}) {
+    final key = '${p.id}-${p.modifiedAt}-$maxSide';
+    return _thumbs.putIfAbsent(
+      key,
+      () => backend
+          .thumbnail(p.id, maxSide)
+          .then<String?>(
+            (v) => v,
+            onError: (Object _) {
+              _thumbs.remove(key);
+              return null;
+            },
+          ),
+    );
+  }
+
+  /// Forgets every cover path, after their files were deleted (Settings → Clear thumbnails).
+  void forgetThumbnails() {
+    _thumbs.clear();
+    notifyListeners();
+  }
 }
 
 /// A picked file that is not a motionZ package (or a damaged one).
