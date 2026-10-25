@@ -92,7 +92,8 @@ class ExportPlugin(private val activity: Activity, messenger: BinaryMessenger) :
             if (!info.isEncoder) continue
             for (mime in info.supportedTypes) {
                 if (mime.lowercase() !in wanted) continue
-                val caps = info.getCapabilitiesForType(mime)
+                // Some vendors' codecs throw here; skip that one rather than lose the list.
+                val caps = runCatching { info.getCapabilitiesForType(mime) }.getOrNull() ?: continue
                 val video = caps.videoCapabilities
                 val tenBit = mime.equals("video/hevc", true) && caps.profileLevels.any {
                     it.profile == MediaCodecInfo.CodecProfileLevel.HEVCProfileMain10
