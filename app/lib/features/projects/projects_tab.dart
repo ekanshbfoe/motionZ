@@ -568,10 +568,13 @@ class ProjectsTabState extends State<ProjectsTab> {
             ),
             ListTile(
               key: const Key('group-delete'),
-              leading: const Icon(Icons.delete_outline, color: MzColors.danger),
+              leading: Icon(
+                Icons.delete_outline,
+                color: MzPalette.of(context).danger,
+              ),
               title: Text(
                 l.deleteGroup,
-                style: const TextStyle(color: MzColors.danger),
+                style: TextStyle(color: MzPalette.of(context).danger),
               ),
               onTap: () => Navigator.pop(c, 'delete'),
             ),

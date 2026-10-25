@@ -1193,8 +1193,8 @@ class _ExportPageState extends State<ExportPage> {
           child: Container(
             width: 48,
             height: 48,
-            decoration: const BoxDecoration(
-              color: MzColors.danger,
+            decoration: BoxDecoration(
+              color: MzPalette.of(context).danger,
               shape: BoxShape.circle,
             ),
             child: Icon(Icons.priority_high, size: 28, color: p.onAccent),

@@ -179,7 +179,7 @@ class EditDock extends StatelessWidget {
                   Icon(
                     icon,
                     size: MzSize.iconM,
-                    color: danger ? MzColors.danger : p.text,
+                    color: danger ? MzPalette.of(context).danger : p.text,
                   ),
                   const SizedBox(width: 6),
                   Flexible(
@@ -190,7 +190,7 @@ class EditDock extends StatelessWidget {
                       softWrap: false,
                       style: MzType.body(
                         size: 12,
-                        color: danger ? MzColors.danger : p.text,
+                        color: danger ? MzPalette.of(context).danger : p.text,
                         weight: FontWeight.w700,
                       ),
                     ),

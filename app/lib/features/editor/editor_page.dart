@@ -531,7 +531,7 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
                   child: c.error != null
                       ? Text(
                           c.error!,
-                          style: const TextStyle(color: MzColors.danger),
+                          style: TextStyle(color: MzPalette.of(context).danger),
                         )
                       : const CircularProgressIndicator(),
                 )

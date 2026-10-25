@@ -145,7 +145,9 @@ class _ExpressionSheetState extends State<ExpressionSheet> {
               key: const Key('exprStatus'),
               style: TextStyle(
                 fontSize: 12,
-                color: _error != null ? MzColors.danger : MzColors.textMuted,
+                color: _error != null
+                    ? MzPalette.of(context).danger
+                    : MzColors.textMuted,
               ),
             ),
             const SizedBox(height: MzSpace.m),

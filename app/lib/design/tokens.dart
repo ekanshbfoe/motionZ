@@ -14,6 +14,7 @@ class MzPalette extends ThemeExtension<MzPalette> {
     required this.text,
     required this.textMuted,
     required this.accentText,
+    required this.danger,
   });
 
   final Brightness brightness;
@@ -38,6 +39,9 @@ class MzPalette extends ThemeExtension<MzPalette> {
   /// The accent used as text or a link: darker on light backgrounds so it stays readable.
   final Color accentText;
 
+  /// Destructive actions and errors, readable on this theme's surfaces.
+  final Color danger;
+
   /// Accent fills are the same in both themes.
   Color get accent => MzColors.accent;
   Color get accentPressed => MzColors.accentPressed;
@@ -55,6 +59,7 @@ class MzPalette extends ThemeExtension<MzPalette> {
     text: Color(0xFFF4EFE9),
     textMuted: Color(0xFFA8A097),
     accentText: Color(0xFFFF9A4D),
+    danger: Color(0xFFFF6B6B),
   );
 
   static const light = MzPalette(
@@ -67,6 +72,8 @@ class MzPalette extends ThemeExtension<MzPalette> {
     text: Color(0xFF1B1714),
     textMuted: Color(0xFF6B635B),
     accentText: Color(0xFFC2410C),
+    // #FF6B6B is about 2.8:1 on white; this is above 4.5:1.
+    danger: Color(0xFFB42318),
   );
 
   static MzPalette of(BuildContext context) =>
@@ -82,6 +89,7 @@ class MzPalette extends ThemeExtension<MzPalette> {
     Color? text,
     Color? textMuted,
     Color? accentText,
+    Color? danger,
   }) => MzPalette(
     brightness: brightness,
     background: background ?? this.background,
@@ -92,6 +100,7 @@ class MzPalette extends ThemeExtension<MzPalette> {
     text: text ?? this.text,
     textMuted: textMuted ?? this.textMuted,
     accentText: accentText ?? this.accentText,
+    danger: danger ?? this.danger,
   );
 
   @override
@@ -108,6 +117,7 @@ class MzPalette extends ThemeExtension<MzPalette> {
       text: c(text, other.text),
       textMuted: c(textMuted, other.textMuted),
       accentText: c(accentText, other.accentText),
+      danger: c(danger, other.danger),
     );
   }
 }

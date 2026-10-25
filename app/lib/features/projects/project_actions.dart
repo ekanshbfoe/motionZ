@@ -28,13 +28,16 @@ Future<void> showProjectActions(
         bool danger = false,
       }) => ListTile(
         key: Key('action-$key'),
-        leading: Icon(icon, color: danger ? MzColors.danger : null),
+        leading: Icon(
+          icon,
+          color: danger ? MzPalette.of(context).danger : null,
+        ),
         title: Text(
           title,
           style: MzType.body(
             size: 15,
             weight: FontWeight.w600,
-            color: danger ? MzColors.danger : null,
+            color: danger ? MzPalette.of(context).danger : null,
           ),
         ),
         onTap: () => Navigator.pop(c, key),

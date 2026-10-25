@@ -100,7 +100,7 @@ class _YourTemplatesPageState extends State<YourTemplatesPage> {
         context: context,
         builder: (c) => AlertDialog(
           key: const Key('notMzp'),
-          icon: const Icon(Icons.block, color: MzColors.danger),
+          icon: Icon(Icons.block, color: MzPalette.of(context).danger),
           title: Text(c.l10n.notMzpTitle),
           content: Text(c.l10n.notMzpBody(e.name)),
           actions: [
@@ -235,7 +235,7 @@ class _YourTemplatesPageState extends State<YourTemplatesPage> {
                   'remove',
                   Icons.delete_outline,
                   l.removeFromLibrary,
-                  color: MzColors.danger,
+                  color: MzPalette.of(context).danger,
                   hint: l.removeFromLibraryHint,
                 ),
               ],
