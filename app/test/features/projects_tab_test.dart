@@ -196,6 +196,50 @@ void main() {
     expect(find.text('School'), findsOneWidget);
   });
 
+  testWidgets('a project saves as a template from its menu', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    final backend = await seeded();
+    await tester.pumpWidget(
+      shellApp(
+        {ShellTab.projects: (_) => const ProjectsTab()},
+        backend: backend,
+        initial: ShellTab.projects,
+      ),
+    );
+    await tester.pumpAndSettle();
+    final logo = backend.projects.values.firstWhere(
+      (p) => p.title == 'Logo reveal',
+    );
+    await tester.tap(find.byKey(Key('menu-${logo.id}')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('action-template')));
+    await tester.pumpAndSettle();
+    expect(backend.calls, contains('saveAsTemplate ${logo.id}'));
+    final t = backend.projects.values.singleWhere((p) => p.kind == 'template');
+    expect(t.templateFrom, 'Logo reveal');
+    expect(find.text('Logo reveal saved to your templates'), findsOneWidget);
+    expect(logo.kind, 'project', reason: 'the project itself stays');
+
+    // View opens Your templates with the new one in it.
+    await tester.tap(find.text('View'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('importMzp')), findsOneWidget);
+    expect(find.byKey(Key('yourTemplate-${t.id}')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('templatesBack')));
+    await tester.pumpAndSettle();
+
+    // Elements have no Save as template.
+    await tester.tap(find.byKey(const Key('filter-elements')));
+    await tester.pumpAndSettle();
+    final sting = backend.projects.values.firstWhere((p) => p.title == 'Sting');
+    await tester.tap(find.byKey(Key('menu-${sting.id}')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('action-duplicate')), findsOneWidget);
+    expect(find.byKey(const Key('action-template')), findsNothing);
+  });
+
   testWidgets('the Home search button opens the Projects search', (
     tester,
   ) async {

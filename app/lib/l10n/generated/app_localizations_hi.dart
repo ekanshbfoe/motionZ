@@ -1205,4 +1205,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get searchTemplates => 'Search templates';
+
+  @override
+  String get viewTemplates => 'View';
 }

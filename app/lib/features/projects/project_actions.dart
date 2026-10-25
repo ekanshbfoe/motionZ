@@ -4,9 +4,11 @@ import '../../data/projects/editor_backend.dart';
 import '../../design/tokens.dart';
 import '../../l10n/l10n.dart';
 import '../shell/app_shell.dart';
+import '../templates/your_templates_page.dart';
 import 'library.dart';
 
-/// The ⋯ menu of a project card: open, rename, duplicate, share as a package, delete.
+/// The ⋯ menu of a project card: open, rename, duplicate, save as a template, share as a
+/// package, delete.
 Future<void> showProjectActions(
   BuildContext context,
   ProjectLibrary library,
@@ -53,6 +55,8 @@ Future<void> showProjectActions(
             if (project.kind == 'project')
               row('group', Icons.drive_file_move_outline, l.moveToGroup),
             row('duplicate', Icons.copy_all_outlined, l.duplicate),
+            if (project.kind == 'project')
+              row('template', Icons.bookmark_add_outlined, l.saveAsTemplate),
             row('package', Icons.ios_share, l.sharePackage),
             row('delete', Icons.delete_outline, l.delete, danger: true),
           ],
@@ -76,6 +80,28 @@ Future<void> showProjectActions(
         await _moveToGroup(context, library, project);
       case 'duplicate':
         await library.duplicate(project, '${project.title} copy');
+      case 'template':
+        await library.saveAsTemplate(project);
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              key: const Key('savedAsTemplate'),
+              // A snackbar with an action stays until dismissed unless told otherwise.
+              persist: false,
+              duration: const Duration(seconds: 4),
+              content: Text(l.savedAsTemplate(project.title)),
+              action: shell == null
+                  ? null
+                  : SnackBarAction(
+                      label: l.viewTemplates,
+                      onPressed: () {
+                        if (context.mounted) openYourTemplates(context);
+                      },
+                    ),
+            ),
+          );
       case 'package':
         await library.sharePackage(project);
       case 'delete':

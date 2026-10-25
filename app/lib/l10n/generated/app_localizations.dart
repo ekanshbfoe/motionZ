@@ -2285,6 +2285,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Search templates'**
   String get searchTemplates;
+
+  /// No description provided for @viewTemplates.
+  ///
+  /// In en, this message translates to:
+  /// **'View'**
+  String get viewTemplates;
 }
 
 class _AppLocalizationsDelegate
