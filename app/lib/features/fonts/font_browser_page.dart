@@ -129,7 +129,7 @@ class _FontBrowserPageState extends State<FontBrowserPage> {
             key: const Key('importFont'),
             icon: Icons.upload_file,
             tooltip: 'Import a font file',
-            size: 40,
+            size: MzSize.compact,
             onPressed: _importFile,
           ),
           const SizedBox(width: 4),

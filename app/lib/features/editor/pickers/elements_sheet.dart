@@ -50,7 +50,7 @@ class ElementsSheet extends StatelessWidget {
       body: elements.isEmpty
           ? ListView(
               controller: scroll,
-              padding: const EdgeInsets.all(24),
+              padding: const EdgeInsets.all(16),
               children: [
                 Text(
                   l.noElements,
@@ -69,10 +69,10 @@ class ElementsSheet extends StatelessWidget {
               controller: scroll,
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
               gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                mainAxisSpacing: 14,
-                crossAxisSpacing: 10,
-                childAspectRatio: 1.05,
+                crossAxisCount: 3,
+                mainAxisSpacing: 8,
+                crossAxisSpacing: 8,
+                childAspectRatio: 0.8,
               ),
               itemCount: elements.length,
               itemBuilder: (context, i) {

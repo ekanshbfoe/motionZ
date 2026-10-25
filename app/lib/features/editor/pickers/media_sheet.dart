@@ -22,53 +22,56 @@ class MediaSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = MzPalette.of(context);
     final l = context.l10n;
-    Widget option(
-      String key,
-      IconData icon,
-      String title,
-      String sub,
-    ) => Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-      child: Material(
-        color: p.card,
-        borderRadius: const BorderRadius.all(MzRadius.xl),
-        child: InkWell(
-          key: Key('media-$key'),
-          borderRadius: const BorderRadius.all(MzRadius.xl),
-          onTap: () => Navigator.of(context).pop(key),
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Row(
-              children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: p.raised,
-                    borderRadius: const BorderRadius.all(Radius.circular(14)),
-                  ),
-                  child: Icon(icon, color: p.accent),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(title, style: MzType.title(size: 15, color: p.text)),
-                      Text(
-                        sub,
-                        style: MzType.body(size: 12, color: p.textMuted),
+    Widget option(String key, IconData icon, String title, String sub) =>
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          child: Material(
+            color: p.card,
+            borderRadius: const BorderRadius.all(MzRadius.l),
+            child: InkWell(
+              key: Key('media-$key'),
+              borderRadius: const BorderRadius.all(MzRadius.l),
+              onTap: () => Navigator.of(context).pop(key),
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: p.raised,
+                        borderRadius: const BorderRadius.all(MzRadius.m),
                       ),
-                    ],
-                  ),
+                      child: Icon(icon, size: MzSize.iconM, color: p.accent),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: MzType.title(size: 14, color: p.text),
+                          ),
+                          Text(
+                            sub,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: MzType.body(size: 12, color: p.textMuted),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Icon(Icons.chevron_right, color: p.textMuted),
+                  ],
                 ),
-                Icon(Icons.chevron_right, color: p.textMuted),
-              ],
+              ),
             ),
           ),
-        ),
-      ),
-    );
+        );
     return MzSheet(
       title: l.addMedia,
       body: ListView(

@@ -154,7 +154,6 @@ class EffectsSection extends StatelessWidget {
               key: const Key('addEffect'),
               label: 'Add effect',
               icon: Icons.add,
-              height: 56,
               onTap: onAddEffect,
             ),
           ),

@@ -157,6 +157,17 @@ void main() {
         );
         expect(share, greaterThanOrEqualTo(0.4499));
       });
+      testWidgets('picker sheets fit at 130% text', (tester) async {
+        for (final k in ['add-shape', 'add-media', 'add-elements']) {
+          await canvasShare(
+            tester,
+            device,
+            text: 1.3,
+            then: () => addFromDock(tester, k, inspect: false),
+          );
+          expect(find.byType(BottomSheet), findsOneWidget, reason: k);
+        }
+      });
       testWidgets('with the pen, drawing and text panels', (tester) async {
         for (final k in ['add-pen', 'add-drawing']) {
           final share = await canvasShare(

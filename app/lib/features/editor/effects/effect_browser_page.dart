@@ -145,20 +145,25 @@ class _EffectBrowserState extends State<EffectBrowser> {
               children: [
                 Expanded(
                   child: Container(
-                    height: 58,
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    height: MzSize.prominent,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
                     decoration: BoxDecoration(
                       color: p.card,
                       borderRadius: const BorderRadius.all(MzRadius.l),
                     ),
                     child: Row(
                       children: [
-                        Icon(Icons.visibility, color: p.accent),
-                        const SizedBox(width: 10),
+                        Icon(
+                          Icons.visibility,
+                          size: MzSize.iconM,
+                          color: p.accent,
+                        ),
+                        const SizedBox(width: 8),
                         Expanded(
                           child: Text(
                             '$previewName\npreviewing live',
                             maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
                             style: MzType.body(
                               size: 12,
                               color: p.text,
@@ -170,14 +175,13 @@ class _EffectBrowserState extends State<EffectBrowser> {
                     ),
                   ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 8),
                 SizedBox(
-                  width: 130,
+                  width: 112,
                   child: MzSlabButton(
                     key: const Key('effectAdd'),
                     label: 'Add',
                     icon: Icons.add,
-                    height: 58,
                     onTap: () => Navigator.of(context).pop(_previewing),
                   ),
                 ),
@@ -193,9 +197,9 @@ class _EffectBrowserState extends State<EffectBrowser> {
     padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
     gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
       crossAxisCount: 2,
-      mainAxisSpacing: 10,
-      crossAxisSpacing: 10,
-      childAspectRatio: 1.9,
+      mainAxisSpacing: 8,
+      crossAxisSpacing: 8,
+      childAspectRatio: 2.4,
     ),
     itemCount: _categories.length,
     itemBuilder: (context, i) {
@@ -234,7 +238,9 @@ class _EffectBrowserState extends State<EffectBrowser> {
                     Expanded(
                       child: Text(
                         cat.toUpperCase(),
-                        style: MzType.display(16, color: MzColors.onImage),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: MzType.display(14, color: MzColors.onImage),
                       ),
                     ),
                     Text(

@@ -81,9 +81,9 @@ class _ShapeSheetState extends State<ShapeSheet> {
       title: 'Shapes',
       actions: [
         SizedBox(
-          width: 170,
+          width: 160,
           child: MzSegmented<bool>(
-            height: 40,
+            height: MzSize.compact + 4,
             dense: true,
             segments: const [
               MzSegment(false, 'Filled', key: Key('shapesFilled')),
@@ -98,10 +98,10 @@ class _ShapeSheetState extends State<ShapeSheet> {
       body: GridView.count(
         key: const Key('shapePicker'),
         controller: widget.scroll,
-        crossAxisCount: 4,
-        mainAxisSpacing: 10,
+        crossAxisCount: 5,
+        mainAxisSpacing: 8,
         crossAxisSpacing: 8,
-        childAspectRatio: 0.82,
+        childAspectRatio: 0.78,
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
         children: [
           for (final (key, id, label, add) in tiles)
@@ -114,23 +114,21 @@ class _ShapeSheetState extends State<ShapeSheet> {
                     child: Container(
                       decoration: BoxDecoration(
                         color: p.card,
-                        borderRadius: const BorderRadius.all(
-                          Radius.circular(18),
-                        ),
+                        borderRadius: const BorderRadius.all(MzRadius.m),
                       ),
                       child: Center(
                         child: _outline
                             ? Icon(
                                 _shapeIcon(id),
-                                size: 34,
+                                size: 28,
                                 color: p.text,
                                 fill: 0,
                               )
-                            : Icon(_shapeIcon(id), size: 34, color: p.text),
+                            : Icon(_shapeIcon(id), size: 28, color: p.text),
                       ),
                     ),
                   ),
-                  const SizedBox(height: 5),
+                  const SizedBox(height: 4),
                   Text(
                     label,
                     maxLines: 1,
