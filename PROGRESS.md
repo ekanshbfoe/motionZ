@@ -52,6 +52,8 @@ Collected from your phone tests; acted on in the P15 UI redesign, apart from rea
 - P15 density pass: whole-app scale, compact 8-point components, canvas keeps 45% of the editor, Interface scale slider in Settings (APK sent for phone testing; P15 stays open).
 - Your templates (ADR-0022): `.mzp` packages and saved projects in a library; strict package picker on Android plus a check of the picked file; "Upload XML file" placeholder.
 - Test Lab: the day's queue ran on the P15 build; the three failures it found are fixed and queued for a rerun.
+- Your phone test found playback and export stopping at 10 s: a project's length was fixed at creation. Fixed: the length follows the content with no minimum, inside the undo step, and older projects are fitted when opened (ADR-0023).
+- Your templates finished: Save as template in the project menu, Templates tab with Starters and Your templates, goldens in dark and light, every language. APK `motionZ-P15-templates-length` sent for testing.
 ### 2026-10-24
 - First sideloaded build tested on your phone: installs and runs; usability notes recorded for P15.
 - Added the P15 UI redesign phase (later phases renumbered); autonomous work runs through P14.
