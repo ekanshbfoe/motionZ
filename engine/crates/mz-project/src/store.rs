@@ -217,7 +217,14 @@ impl ProjectStore {
         }
         // Documents saved before ADR-0023 kept the length they were created with.
         // An empty project keeps the length it was created with.
-        if mz_edit::ops::fit_duration(&mut doc, None) {
+        let fitted = mz_edit::ops::fit_duration(&mut doc, None);
+        // The card is written after the document; a crash between the two leaves an old card.
+        let stale = self
+            .read_summary(id)
+            .is_none_or(|s| s.revision != doc.header.revision || s.title != doc.header.title);
+        if stale {
+            let _ = self.save(&doc);
+        } else if fitted {
             if let Some(mut summary) = self.read_summary(id) {
                 summary.duration_ms = doc.root.duration;
                 let _ = self.write_summary(id, &summary);
@@ -421,6 +428,21 @@ pub(crate) mod tests {
         assert_eq!(s.list()[0].duration_ms, 5000);
         assert_eq!(s.open(&id).unwrap().0.root.duration, 25_000);
         assert_eq!(s.list()[0].duration_ms, 25_000, "the card shows it too");
+        fs::remove_dir_all(s.root()).unwrap();
+    }
+
+    #[test]
+    fn a_card_left_behind_by_a_crash_is_rebuilt_on_open() {
+        let s = temp_store("stale-card");
+        let mut doc = s.create(&new("Before"), 1).unwrap();
+        let id = doc.header.id.to_string();
+        // As if the app died between writing the document and its card.
+        doc.header.title = "After".into();
+        doc.header.revision += 1;
+        mz_format::fsio::save_project(&s.document_path(&id), &doc).unwrap();
+        assert_eq!(s.list()[0].title, "Before");
+        s.open(&id).unwrap();
+        assert_eq!(s.list()[0].title, "After");
         fs::remove_dir_all(s.root()).unwrap();
     }
 
