@@ -367,7 +367,17 @@ pub fn projects_delete(project_id: String) -> Result<()> {
         if st.session.as_ref().is_some_and(|s| s.id() == project_id) {
             st.session = None;
         }
-        Ok(st.store.delete(&project_id)?)
+        st.store.delete(&project_id)?;
+        // Media only the deleted project used goes too (the open project's, saved or not, stays).
+        let keep = st.session.as_ref().map_or_else(Default::default, |s| {
+            s.document()
+                .media
+                .values()
+                .map(|m| m.sha256.clone())
+                .collect()
+        });
+        st.store.reclaim_media(&keep);
+        Ok(())
     })
 }
 

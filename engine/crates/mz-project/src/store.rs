@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -256,6 +257,48 @@ impl ProjectStore {
         self.forget_member(id)
     }
 
+    /// Deletes media files no project uses any more; returns the bytes freed. `keep` holds the
+    /// hashes an open, not yet saved project uses. Files written in the last hour are left
+    /// alone, as an import may be under way.
+    pub fn reclaim_media(&self, keep: &BTreeSet<String>) -> u64 {
+        self.reclaim_media_older_than(keep, std::time::Duration::from_secs(3600))
+    }
+
+    fn reclaim_media_older_than(&self, keep: &BTreeSet<String>, fresh: std::time::Duration) -> u64 {
+        let mut used = keep.clone();
+        if let Ok(dir) = fs::read_dir(self.projects_dir()) {
+            for e in dir.flatten() {
+                let id = e.file_name().to_string_lossy().into_owned();
+                // A project that cannot be read keeps everything: never guess.
+                let Ok((doc, _)) = load_project(&self.document_path(&id)) else {
+                    return 0;
+                };
+                used.extend(doc.media.values().map(|m| m.sha256.clone()));
+            }
+        }
+        let Ok(media) = fs::read_dir(self.media_dir()) else {
+            return 0;
+        };
+        let mut freed = 0;
+        for f in media.flatten() {
+            let path = f.path();
+            let Some(sha) = path.file_stem().and_then(|s| s.to_str()) else {
+                continue;
+            };
+            let Ok(meta) = f.metadata() else { continue };
+            let young = meta
+                .modified()
+                .ok()
+                .and_then(|t| t.elapsed().ok())
+                .is_none_or(|age| age < fresh);
+            let partial = path.extension().is_some_and(|e| e == "part");
+            if !used.contains(sha) && !young && !partial && fs::remove_file(&path).is_ok() {
+                freed += meta.len();
+            }
+        }
+        freed
+    }
+
     /// Copies a project under a new id and title.
     pub fn duplicate(&self, id: &str, title: &str, now_ms: i64) -> Result<Document, StoreError> {
         let (mut doc, _) = self.open(id)?;
@@ -378,6 +421,38 @@ pub(crate) mod tests {
         assert_eq!(s.list()[0].duration_ms, 5000);
         assert_eq!(s.open(&id).unwrap().0.root.duration, 25_000);
         assert_eq!(s.list()[0].duration_ms, 25_000, "the card shows it too");
+        fs::remove_dir_all(s.root()).unwrap();
+    }
+
+    #[test]
+    fn media_no_project_uses_is_reclaimed() {
+        let s = temp_store("reclaim");
+        fs::create_dir_all(s.media_dir()).unwrap();
+        let mut a = s.create(&new("A"), 1).unwrap();
+        let b = s.create(&new("B"), 2).unwrap();
+        let mut item = mz_model::fixtures::sample_document()
+            .media
+            .into_values()
+            .next()
+            .unwrap();
+        item.sha256 = "aa".into();
+        a.media.insert(item.id, item.clone());
+        s.save(&a).unwrap();
+        let used = s.media_path(&item);
+        fs::write(&used, b"a").unwrap();
+        let orphan = s.media_dir().join("bb.mp4");
+        fs::write(&orphan, b"b").unwrap();
+        let unsaved = s.media_dir().join("cc.mp4");
+        fs::write(&unsaved, b"c").unwrap();
+        s.delete(&b.header.id.to_string()).unwrap();
+        let keep = BTreeSet::from(["cc".to_string()]);
+        // Freshly written files are left alone.
+        assert_eq!(s.reclaim_media(&keep), 0);
+        assert_eq!(
+            s.reclaim_media_older_than(&keep, std::time::Duration::ZERO),
+            1
+        );
+        assert!(used.exists() && unsaved.exists() && !orphan.exists());
         fs::remove_dir_all(s.root()).unwrap();
     }
 
