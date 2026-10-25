@@ -15,7 +15,7 @@ class MzSectionLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = MzPalette.of(context);
     return Padding(
-      padding: padding ?? const EdgeInsets.fromLTRB(16, 14, 16, 8),
+      padding: padding ?? const EdgeInsets.fromLTRB(16, 16, 16, 8),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.baseline,
         textBaseline: TextBaseline.alphabetic,
@@ -58,13 +58,13 @@ class MzToggle extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: onChanged == null ? null : () => onChanged!(!value),
         child: SizedBox(
-          width: mzMinTouch + 4,
+          width: mzMinTouch,
           height: mzMinTouch,
           child: Center(
             child: AnimatedContainer(
               duration: MzMotion.of(context, MzMotion.fast),
-              width: 50,
-              height: 30,
+              width: 40,
+              height: 24,
               padding: const EdgeInsets.all(3),
               alignment: value ? Alignment.centerRight : Alignment.centerLeft,
               decoration: BoxDecoration(
@@ -72,8 +72,8 @@ class MzToggle extends StatelessWidget {
                 borderRadius: const BorderRadius.all(MzRadius.pill),
               ),
               child: Container(
-                width: 24,
-                height: 24,
+                width: 18,
+                height: 18,
                 decoration: BoxDecoration(
                   color: value ? p.onAccent : p.textMuted,
                   shape: BoxShape.circle,
@@ -118,14 +118,14 @@ class MzRow extends StatelessWidget {
       child: InkWell(
         onTap: toggle != null ? () => onToggle?.call(!toggle!) : onTap,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 56),
+          constraints: const BoxConstraints(minHeight: mzMinTouch),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
             child: Row(
               children: [
                 if (icon != null) ...[
-                  Icon(icon, size: 22, color: p.textMuted),
-                  const SizedBox(width: 14),
+                  Icon(icon, size: MzSize.iconM, color: p.textMuted),
+                  const SizedBox(width: 12),
                 ],
                 Expanded(
                   child: Column(
@@ -134,8 +134,10 @@ class MzRow extends StatelessWidget {
                     children: [
                       Text(
                         title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
                         style: MzType.body(
-                          size: 15,
+                          size: 14,
                           color: p.text,
                           weight: FontWeight.w600,
                         ),
@@ -145,6 +147,8 @@ class MzRow extends StatelessWidget {
                           padding: const EdgeInsets.only(top: 2),
                           child: Text(
                             subtitle!,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
                             style: MzType.body(size: 12, color: p.textMuted),
                           ),
                         ),
@@ -152,17 +156,25 @@ class MzRow extends StatelessWidget {
                   ),
                 ),
                 if (value != null)
-                  Padding(
-                    padding: const EdgeInsets.only(left: 8),
-                    child: Text(
-                      value!,
-                      style: MzType.body(size: 13, color: p.textMuted),
+                  Flexible(
+                    child: Padding(
+                      padding: const EdgeInsets.only(left: 8),
+                      child: Text(
+                        value!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: MzType.body(size: 12, color: p.textMuted),
+                      ),
                     ),
                   ),
                 if (toggle != null)
                   MzToggle(value: toggle!, onChanged: onToggle)
                 else if (onTap != null)
-                  Icon(Icons.chevron_right, size: 20, color: p.textMuted),
+                  Icon(
+                    Icons.chevron_right,
+                    size: MzSize.iconM,
+                    color: p.textMuted,
+                  ),
               ],
             ),
           ),
@@ -182,7 +194,7 @@ class MzGroup extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = MzPalette.of(context);
     return ClipRRect(
-      borderRadius: const BorderRadius.all(Radius.circular(22)),
+      borderRadius: const BorderRadius.all(MzRadius.l),
       child: ColoredBox(
         color: p.card,
         child: Column(
@@ -198,14 +210,14 @@ class MzGroup extends StatelessWidget {
   }
 }
 
-/// A square icon button on a card colour (44 dp drawn, 48 dp to tap).
+/// A square icon button on a card colour (36 dp drawn, 48 dp to tap).
 class MzIconButton extends StatelessWidget {
   const MzIconButton({
     super.key,
     required this.icon,
     required this.tooltip,
     this.onPressed,
-    this.size = 44,
+    this.size = 36,
     this.filled = false,
   });
 
@@ -243,7 +255,7 @@ class MzIconButton extends StatelessWidget {
                 ),
                 child: Icon(
                   icon,
-                  size: size * 0.5,
+                  size: (size * 0.55).clamp(16.0, 24.0),
                   color: filled
                       ? p.onAccent
                       : (onPressed == null ? p.textMuted : p.text),
@@ -275,7 +287,7 @@ class MzSwatchRow extends StatelessWidget {
     required this.selected,
     required this.onPick,
     this.onCustom,
-    this.size = 40,
+    this.size = MzSize.compact,
   });
 
   final List<MzSwatch> swatches;
@@ -350,7 +362,11 @@ class MzSwatchRow extends StatelessWidget {
                       shape: BoxShape.circle,
                       border: Border.all(color: p.line, width: 2),
                     ),
-                    child: Icon(Icons.colorize, size: 20, color: p.textMuted),
+                    child: Icon(
+                      Icons.colorize,
+                      size: MzSize.iconS,
+                      color: p.textMuted,
+                    ),
                   ),
                 ),
               ),

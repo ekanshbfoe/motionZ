@@ -16,7 +16,7 @@ class MzTile extends StatelessWidget {
     this.onTap,
     this.onLongPress,
     this.width,
-    this.height = 80,
+    this.height = 72,
   });
 
   final String label;
@@ -52,7 +52,7 @@ class MzTile extends StatelessWidget {
           height: height,
           decoration: BoxDecoration(
             color: selected ? p.accent : p.card,
-            borderRadius: const BorderRadius.all(MzRadius.xl),
+            borderRadius: const BorderRadius.all(MzRadius.l),
           ),
           child: Stack(
             children: [
@@ -65,8 +65,8 @@ class MzTile extends StatelessWidget {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        picture ?? Icon(icon, size: 26, color: fg),
-                        const SizedBox(height: 6),
+                        picture ?? Icon(icon, size: MzSize.iconL, color: fg),
+                        const SizedBox(height: 4),
                         Text(
                           label,
                           maxLines: 2,
@@ -124,15 +124,15 @@ class MzTile extends StatelessWidget {
   }
 }
 
-/// The massive orange button: New Project on Home, Create in the Build Sheet, Export. Its label
-/// is display type; an optional line underneath says what it will do.
+/// The orange main-action button: New Project on Home, Create in the Build Sheet, Export. Its
+/// label is display type; an optional line underneath says what it will do.
 class MzSlabButton extends StatelessWidget {
   const MzSlabButton({
     super.key,
     required this.label,
     this.caption,
     this.icon = Icons.arrow_forward,
-    this.height = 64,
+    this.height = MzSize.prominent,
     this.onTap,
     this.onLongPress,
     this.trailingDisc = false,
@@ -160,10 +160,10 @@ class MzSlabButton extends StatelessWidget {
       children: [
         Text(
           label.toUpperCase(),
-          style: MzType.display(trailingDisc ? 34 : 20, color: p.onAccent),
+          style: MzType.display(trailingDisc ? 22 : 16, color: p.onAccent),
         ),
         if (caption != null) ...[
-          const SizedBox(height: 8),
+          const SizedBox(height: 4),
           Text(
             caption!,
             style: MzType.body(
@@ -188,17 +188,17 @@ class MzSlabButton extends StatelessWidget {
           opacity: enabled ? 1 : 0.4,
           child: Container(
             height: height,
-            padding: EdgeInsets.symmetric(horizontal: trailingDisc ? 22 : 16),
+            padding: const EdgeInsets.symmetric(horizontal: 16),
             decoration: BoxDecoration(
               color: p.accent,
               borderRadius: BorderRadius.all(
-                trailingDisc ? MzRadius.xxl : const Radius.circular(22),
+                trailingDisc ? MzRadius.xl : MzRadius.l,
               ),
               boxShadow: [
                 BoxShadow(
-                  color: p.accent.withValues(alpha: 0.2),
-                  blurRadius: 30,
-                  offset: const Offset(0, 10),
+                  color: p.accent.withValues(alpha: 0.18),
+                  blurRadius: 16,
+                  offset: const Offset(0, 6),
                 ),
               ],
             ),
@@ -213,13 +213,13 @@ class MzSlabButton extends StatelessWidget {
                         ),
                       ),
                       Container(
-                        width: 72,
-                        height: 72,
+                        width: 40,
+                        height: 40,
                         decoration: BoxDecoration(
                           color: p.onAccent,
                           shape: BoxShape.circle,
                         ),
-                        child: Icon(icon, size: 40, color: p.accent),
+                        child: Icon(icon, size: MzSize.iconL, color: p.accent),
                       ),
                     ],
                   )
@@ -229,8 +229,8 @@ class MzSlabButton extends StatelessWidget {
                       Flexible(
                         child: FittedBox(fit: BoxFit.scaleDown, child: text),
                       ),
-                      const SizedBox(width: 10),
-                      Icon(icon, size: 26, color: p.onAccent),
+                      const SizedBox(width: 8),
+                      Icon(icon, size: MzSize.iconM, color: p.onAccent),
                     ],
                   ),
           ),

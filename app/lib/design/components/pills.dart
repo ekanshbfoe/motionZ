@@ -21,7 +21,7 @@ class MzSegmented<T> extends StatelessWidget {
     required this.segments,
     required this.selected,
     required this.onChanged,
-    this.height = mzMinTouch,
+    this.height = MzSize.regular,
     this.dense = false,
   });
 
@@ -36,26 +36,42 @@ class MzSegmented<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = MzPalette.of(context);
-    // The vertical inset sits inside each pill's tap area, so the whole bar height is tappable.
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-      decoration: BoxDecoration(
-        color: p.card,
-        borderRadius: const BorderRadius.all(MzRadius.pill),
-      ),
-      child: Row(
+    // The bar is drawn [height] tall; each pill's tap area is the full 48 dp row around it.
+    final tap = height < mzMinTouch ? mzMinTouch : height;
+    return SizedBox(
+      height: tap,
+      child: Stack(
         children: [
-          for (final s in segments)
-            Expanded(
-              child: _Pill(
-                key: s.key,
-                segment: s,
-                on: s.value == selected,
-                height: height - 8,
-                dense: dense,
-                onTap: onChanged == null ? null : () => onChanged!(s.value),
+          Positioned.fill(
+            top: (tap - height) / 2,
+            bottom: (tap - height) / 2,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: p.card,
+                borderRadius: const BorderRadius.all(MzRadius.pill),
               ),
             ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Row(
+              children: [
+                for (final s in segments)
+                  Expanded(
+                    child: _Pill(
+                      key: s.key,
+                      segment: s,
+                      on: s.value == selected,
+                      height: height - 8,
+                      dense: dense,
+                      onTap: onChanged == null
+                          ? null
+                          : () => onChanged!(s.value),
+                    ),
+                  ),
+              ],
+            ),
+          ),
         ],
       ),
     );
@@ -88,8 +104,7 @@ class _Pill<T> extends StatelessWidget {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Center(
           child: AnimatedContainer(
             duration: MzMotion.of(context, MzMotion.fast),
             height: height,
@@ -103,7 +118,7 @@ class _Pill<T> extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (segment.icon != null) ...[
-                  Icon(segment.icon, size: 18, color: fg),
+                  Icon(segment.icon, size: MzSize.iconS, color: fg),
                   const SizedBox(width: 6),
                 ],
                 Flexible(
@@ -112,7 +127,7 @@ class _Pill<T> extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: MzType.body(
-                      size: dense ? 12 : 13,
+                      size: dense ? 11 : 12,
                       color: fg,
                       weight: on ? FontWeight.w900 : FontWeight.w700,
                     ),
@@ -179,7 +194,7 @@ class MzChip extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
         onLongPress: onLongPress,
-        // The chip is 40 tall; the tap area keeps the 48 dp minimum.
+        // The chip is 32 tall; the tap area keeps the 48 dp minimum.
         child: SizedBox(
           height: mzMinTouch,
           child: Center(widthFactor: 1, child: _chip(context, p, fg)),
@@ -191,8 +206,8 @@ class MzChip extends StatelessWidget {
   Widget _chip(BuildContext context, MzPalette p, Color fg) =>
       AnimatedContainer(
         duration: MzMotion.of(context, MzMotion.fast),
-        height: 40,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
+        height: MzSize.compact,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
         decoration: BoxDecoration(
           color: selected ? p.accent : (dashed ? null : p.card),
           border: dashed ? Border.all(color: p.line, width: 1.5) : null,
@@ -202,13 +217,14 @@ class MzChip extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (icon != null) ...[
-              Icon(icon, size: 18, color: fg),
+              Icon(icon, size: MzSize.iconS, color: fg),
               const SizedBox(width: 6),
             ],
             Text(
               label,
+              maxLines: 1,
               style: MzType.body(
-                size: 13,
+                size: 12,
                 color: fg,
                 weight: selected ? FontWeight.w900 : FontWeight.w700,
               ),

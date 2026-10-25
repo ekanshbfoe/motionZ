@@ -297,7 +297,7 @@ class _KeypadState extends State<_Keypad> {
                       .pop(_value == null ? null : _clamp(_value!))
                 : _key(k),
             child: SizedBox(
-              height: 52,
+              height: 44,
               child: Center(
                 child: icon != null
                     ? Icon(icon, color: fg ?? p.text, size: k == '✓' ? 30 : 24)
@@ -354,7 +354,7 @@ class _KeypadState extends State<_Keypad> {
                 child: Text(
                   _text.isEmpty ? '0' : _text,
                   key: const Key('keypad-value'),
-                  style: MzType.display(34, color: p.text),
+                  style: MzType.display(28, color: p.text),
                 ),
               ),
             ),

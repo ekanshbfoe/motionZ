@@ -38,15 +38,15 @@ class MzSearchField extends StatelessWidget {
       onTap: onTap,
       onChanged: onChanged,
       cursorColor: p.accent,
-      style: MzType.body(size: 15, color: p.text, weight: FontWeight.w600),
+      style: MzType.body(color: p.text, weight: FontWeight.w600),
       decoration: InputDecoration(
         hintText: hint,
-        hintStyle: MzType.body(size: 15, color: p.textMuted),
-        prefixIcon: Icon(Icons.search, color: p.textMuted),
+        hintStyle: MzType.body(color: p.textMuted),
+        prefixIcon: Icon(Icons.search, size: MzSize.iconM, color: p.textMuted),
         filled: true,
         fillColor: p.card,
         isDense: true,
-        contentPadding: const EdgeInsets.symmetric(vertical: 16),
+        contentPadding: const EdgeInsets.symmetric(vertical: 14),
         border: const OutlineInputBorder(
           borderRadius: BorderRadius.all(MzRadius.pill),
           borderSide: BorderSide.none,
@@ -80,7 +80,7 @@ class MzCategoryTabs extends StatelessWidget {
       scrollDirection: Axis.horizontal,
       padding: const EdgeInsets.symmetric(horizontal: 16),
       itemCount: labels.length,
-      separatorBuilder: (_, _) => const SizedBox(width: 6),
+      separatorBuilder: (_, _) => const SizedBox(width: 8),
       itemBuilder: (_, i) => MzChip(
         key: Key('tab-${labels[i]}'),
         label: labels[i],
@@ -137,14 +137,14 @@ class MzSheet extends StatelessWidget {
           Container(
             width: 36,
             height: 4,
-            margin: const EdgeInsets.only(top: 10, bottom: 6),
+            margin: const EdgeInsets.only(top: 8, bottom: 4),
             decoration: BoxDecoration(
               color: p.line,
               borderRadius: const BorderRadius.all(MzRadius.pill),
             ),
           ),
           Padding(
-            padding: EdgeInsets.fromLTRB(onBack == null ? 16 : 4, 0, 8, 6),
+            padding: EdgeInsets.fromLTRB(onBack == null ? 16 : 4, 0, 4, 4),
             child: Row(
               children: [
                 if (onBack != null)
@@ -157,7 +157,7 @@ class MzSheet extends StatelessWidget {
                 Expanded(
                   child: Text(
                     title.toUpperCase(),
-                    style: MzType.display(20, color: p.text),
+                    style: MzType.display(18, color: p.text),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -166,7 +166,7 @@ class MzSheet extends StatelessWidget {
                 MzIconButton(
                   icon: Icons.close,
                   tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
-                  size: 38,
+                  size: MzSize.compact,
                   onPressed: () => Navigator.of(context).maybePop(),
                 ),
               ],
@@ -193,7 +193,7 @@ class MzSheet extends StatelessWidget {
               child: SafeArea(
                 top: false,
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                   child: footer,
                 ),
               ),
