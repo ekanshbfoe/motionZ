@@ -141,4 +141,14 @@ void main() {
     expect(find.byKey(const Key('libraryError')), findsNothing);
     expect(find.byKey(const Key('noProjects')), findsOneWidget);
   });
+
+  testWidgets('a starter that cannot be made says why', (tester) async {
+    final (backend, _, _) = await home(tester);
+    backend.listFails = true;
+    await tester.ensureVisible(find.byKey(const Key('starter-story')));
+    await tester.tap(find.byKey(const Key('starter-story')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('startFailed')), findsOneWidget);
+    expect(find.text("Couldn't do that: storage unreadable"), findsOneWidget);
+  });
 }

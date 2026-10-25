@@ -67,11 +67,13 @@ class _HomeTabState extends State<HomeTab> {
 
   Future<void> _create() => createProjectFlow(context);
 
-  Future<void> _fromStarter(StarterInfo s) async {
+  Future<void> _fromStarter(StarterInfo s) {
     final shell = _shell;
-    final id = await shell.library.backend.createStarter(s.id);
-    await shell.library.refresh();
-    await shell.openEditor(id);
+    return reportFailure(context, () async {
+      final id = await shell.library.backend.createStarter(s.id);
+      await shell.library.refresh();
+      await shell.openEditor(id);
+    });
   }
 
   Future<void> _slabMenu() async {

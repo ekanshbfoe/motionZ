@@ -153,6 +153,7 @@ class FakeBackend implements EditorBackend {
   @override
   Future<String> createStarter(String starterId) async {
     calls.add('createStarter $starterId');
+    if (listFails) throw Exception('storage unreadable');
     final s = starters().firstWhere((s) => s.id == starterId);
     return create(
       title: s.title,

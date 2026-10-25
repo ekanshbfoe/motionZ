@@ -9,6 +9,7 @@ import '../projects/formats.dart';
 import '../projects/project_actions.dart';
 import '../projects/project_card.dart';
 import '../shell/app_shell.dart';
+import '../projects/create_flow.dart' show reportFailure;
 import 'your_templates_page.dart';
 
 /// The Templates tab: a strip of Your templates (ADR-0022) over every starter project, the
@@ -19,17 +20,21 @@ class TemplatesTab extends StatelessWidget {
   /// How many of Your templates the strip shows; View all has the rest.
   static const stripLength = 8;
 
-  Future<void> _start(BuildContext context, StarterInfo s) async {
+  Future<void> _start(BuildContext context, StarterInfo s) {
     final shell = ShellScope.of(context);
-    final id = await shell.library.backend.createStarter(s.id);
-    await shell.library.refresh();
-    await shell.openEditor(id);
+    return reportFailure(context, () async {
+      final id = await shell.library.backend.createStarter(s.id);
+      await shell.library.refresh();
+      await shell.openEditor(id);
+    });
   }
 
-  Future<void> _use(BuildContext context, ProjectInfo t) async {
+  Future<void> _use(BuildContext context, ProjectInfo t) {
     final shell = ShellScope.of(context);
-    final id = await shell.library.useTemplate(t);
-    await shell.openEditor(id);
+    return reportFailure(context, () async {
+      final id = await shell.library.useTemplate(t);
+      await shell.openEditor(id);
+    });
   }
 
   @override

@@ -11,6 +11,7 @@ import '../projects/project_actions.dart';
 import '../projects/project_card.dart';
 import '../projects/time_ago.dart';
 import '../shell/app_shell.dart';
+import '../projects/create_flow.dart' show reportFailure;
 
 /// Opens Your templates from anywhere inside the shell.
 Future<void> openYourTemplates(BuildContext context) {
@@ -133,10 +134,10 @@ class _YourTemplatesPageState extends State<YourTemplatesPage> {
     );
   }
 
-  Future<void> _use(ProjectInfo t) async {
+  Future<void> _use(ProjectInfo t) => reportFailure(context, () async {
     final id = await _library.useTemplate(t);
     await widget.openEditor(id);
-  }
+  });
 
   Future<void> _menu(ProjectInfo t) async {
     final l = context.l10n;
