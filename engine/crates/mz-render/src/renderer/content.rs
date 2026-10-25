@@ -290,9 +290,14 @@ impl Renderer {
                     let mt = timing.media_time(el.span, item.duration_ms, req.time);
                     images.video_frame(&mut self.gpu, *media, mt)
                 } else {
-                    if !self.images.contains_key(media) {
+                    if !self.images.contains_key(media) && !self.failed_images.contains(media) {
                         if let Some((iw, ih, px)) = images.image(*media) {
-                            let tex = self.gpu.upload_rgba8(iw, ih, &px, false)?;
+                            // A failed upload (too large for this GPU) is not retried: decoding
+                            // and resizing a big photo again every frame stalls the preview.
+                            let tex =
+                                self.gpu.upload_rgba8(iw, ih, &px, false).inspect_err(|_| {
+                                    self.failed_images.insert(*media);
+                                })?;
                             self.images.insert(*media, tex);
                             stats.textures_uploaded += 1;
                         }

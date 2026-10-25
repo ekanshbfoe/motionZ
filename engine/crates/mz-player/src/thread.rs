@@ -238,6 +238,8 @@ impl Loop {
         ctx.set_swap_interval(1);
         let gpu = unsafe { Gpu::new(|n| ctx.get_proc_address(n)) }.map_err(|e| e.to_string())?;
         let mut renderer = Renderer::new(gpu);
+        // A broken layer must not blank the whole preview.
+        renderer.keep_going = true;
         let offscreen = match offscreen_size {
             Some((w, h)) => Some(
                 renderer
@@ -444,7 +446,9 @@ impl Loop {
         } else {
             1.0
         };
-        let result = self.render_scaled(&doc, t, scale);
+        let result = self
+            .render_scaled(&doc, t, scale)
+            .and_then(|_| self.renderer.take_layer_error().map_or(Ok(()), Err));
         if let Err(e) = &result {
             if let Ok(mut s) = self.stats.lock() {
                 s.last_error = Some(e.clone());

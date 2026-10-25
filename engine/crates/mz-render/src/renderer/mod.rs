@@ -77,11 +77,20 @@ pub struct RenderRequest<'a> {
 pub struct FrameStats {
     pub layers_drawn: u32,
     pub textures_uploaded: u32,
+    /// Layers skipped because they failed to draw (only with [`Renderer::keep_going`]).
+    pub layers_failed: u32,
 }
 
 pub struct Renderer {
     pub gpu: Gpu,
+    /// Skip a layer that fails to draw instead of failing the frame. The preview wants the
+    /// rest of the picture; an export must stop rather than leave a layer out silently.
+    pub keep_going: bool,
+    /// Why the last skipped layer failed (see [`Renderer::take_layer_error`]).
+    layer_error: Option<String>,
     images: HashMap<Id, Texture>,
+    /// Stills that failed to load or upload; not retried until their media is evicted.
+    failed_images: std::collections::HashSet<Id>,
     /// Uploaded LUT strips and their sizes, by media id.
     luts: HashMap<Id, (Texture, u32)>,
     /// Tessellated drawing strokes per element, keyed by a hash of the strokes and tolerance.
@@ -111,7 +120,10 @@ impl Renderer {
     pub fn new(gpu: Gpu) -> Self {
         Renderer {
             gpu,
+            keep_going: false,
+            layer_error: None,
             images: HashMap::new(),
+            failed_images: Default::default(),
             drawings: HashMap::new(),
             luts: HashMap::new(),
             msaa_samples: 4,
@@ -289,7 +301,8 @@ impl Renderer {
                 clip_base: None,
             };
             if matches!(el.content, Content::Adjustment) {
-                self.draw_adjustment(el, req, o, &frame, main, images, stats)?;
+                let r = self.draw_adjustment(el, req, o, &frame, main, images, stats);
+                self.skip_failed(r, main, stats)?;
                 continue;
             }
             if !el.content.is_visual() {
@@ -308,19 +321,45 @@ impl Renderer {
             };
             if let Some(cam) = &cam {
                 if clip_base.is_none() {
-                    self.draw_3d(el, req, cam, parent_of(el), base, o, main, images, stats)?;
+                    let r = self.draw_3d(el, req, cam, parent_of(el), base, o, main, images, stats);
+                    self.skip_failed(r, main, stats)?;
                     continue;
                 }
             }
             let m = base.then_after(w.matrix);
-            if needs_layer(el) {
+            let r = if needs_layer(el) {
                 let frame = Frame { clip_base, ..frame };
-                self.draw_layered(el, req, m, o, &frame, main, images, stats)?;
+                self.draw_layered(el, req, m, o, &frame, main, images, stats)
             } else {
-                self.draw_element(el, req, m, o, Pass::All, main, images, stats)?;
-            }
+                self.draw_element(el, req, m, o, Pass::All, main, images, stats)
+            };
+            self.skip_failed(r, main, stats)?;
         }
         Ok(())
+    }
+
+    /// With [`Renderer::keep_going`], records a layer's failure and carries on drawing on the
+    /// main target; otherwise passes the failure on.
+    fn skip_failed(
+        &mut self,
+        r: Result<(), RenderError>,
+        main: &MainTarget<'_>,
+        stats: &mut FrameStats,
+    ) -> Result<(), RenderError> {
+        match r {
+            Err(e) if self.keep_going => {
+                stats.layers_failed += 1;
+                self.layer_error = Some(e.to_string());
+                self.bind_main(main);
+                Ok(())
+            }
+            r => r,
+        }
+    }
+
+    /// Why a layer was last skipped, once.
+    pub fn take_layer_error(&mut self) -> Option<String> {
+        self.layer_error.take()
     }
 
     fn bind_main(&mut self, main: &MainTarget<'_>) {
@@ -348,6 +387,7 @@ impl Renderer {
 
     /// Frees GPU copies of media no longer in use.
     pub fn evict_images(&mut self, keep: impl Fn(&Id) -> bool) {
+        self.failed_images.retain(|id| keep(id));
         let drop: Vec<Id> = self.images.keys().filter(|id| !keep(id)).copied().collect();
         for id in drop {
             if let Some(t) = self.images.remove(&id) {
