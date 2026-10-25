@@ -107,6 +107,7 @@ class PenPanel extends StatelessWidget {
     required this.editing,
     required this.onUndoPoint,
     required this.onNudge,
+    this.onNudgeEnd,
   });
 
   final bool editing;
@@ -114,6 +115,9 @@ class PenPanel extends StatelessWidget {
 
   /// Moves the last point by a canvas-pixel delta (already scaled down for precision).
   final ValueChanged<Offset>? onNudge;
+
+  /// A nudge is one undo step: this ends it when the finger lifts.
+  final VoidCallback? onNudgeEnd;
 
   @override
   Widget build(BuildContext context) {
@@ -153,6 +157,7 @@ class PenPanel extends StatelessWidget {
               onPanUpdate: onNudge == null
                   ? null
                   : (d) => onNudge!(d.delta / 4),
+              onPanEnd: onNudgeEnd == null ? null : (_) => onNudgeEnd!(),
               child: Container(
                 decoration: BoxDecoration(
                   color: p.card,

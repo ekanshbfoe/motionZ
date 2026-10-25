@@ -159,13 +159,15 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
     });
   }
 
-  void _penChanged(List<PenPoint> points, bool closed) {
+  void _penChanged(List<PenPoint> points, bool closed, {bool gesture = false}) {
     _penClosed = closed;
     final id = _penEditing;
     if (id != null) {
       final maps = _layerMaps(id);
       if (maps != null) {
-        c.setStyle(id, {'geometry': pathGeometry(points, closed, maps.$2)});
+        c.setStyle(id, {
+          'geometry': pathGeometry(points, closed, maps.$2),
+        }, gesture: gesture);
       }
     }
     setState(() {});
@@ -377,8 +379,9 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
               : (d) {
                   final last = _pen!.last;
                   last.pos += d;
-                  _penChanged(_pen!, _penClosed);
+                  _penChanged(_pen!, _penClosed, gesture: true);
                 },
+          onNudgeEnd: c.endGesture,
         ),
       );
     }

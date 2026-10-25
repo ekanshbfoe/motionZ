@@ -107,6 +107,21 @@ void main() {
     await drag.up();
     await tester.pumpAndSettle();
     expect(backend.patches.last.keys, ['geometry']);
+
+    // A nudge on the precision pad is one undo step.
+    backend.calls.clear();
+    final pad = await tester.startGesture(
+      tester.getCenter(find.byKey(const Key('precisionPad'))),
+    );
+    for (var i = 0; i < 5; i++) {
+      await pad.moveBy(const Offset(8, 0));
+    }
+    await pad.up();
+    await tester.pumpAndSettle();
+    final nudges = backend.calls.where((c) => c.startsWith('setStyle'));
+    expect(nudges.length, greaterThan(1));
+    expect(nudges, everyElement(endsWith(' gesture')));
+    expect(backend.calls.last, 'endGesture');
     await tester.tap(find.byKey(const Key('penDone')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('penOverlay')), findsNothing);
