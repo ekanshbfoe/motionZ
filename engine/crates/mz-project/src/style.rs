@@ -294,6 +294,9 @@ pub fn apply_style(e: &mut Element, p: &StylePatch) -> Result<(), String> {
         } {
             t.speed = mz_model::timing::Speed::Constant(sp.clamp(0.01, 100.0));
         }
+        if t.in_point < 0 || t.out_point.is_some_and(|o| o <= t.in_point) {
+            return Err("the clip must end after it starts".into());
+        }
         match &mut e.content {
             Content::Media(m) => m.timing = t,
             Content::Audio(a) => a.timing = t,
@@ -381,6 +384,29 @@ mod tests {
         let only: StylePatch = serde_json::from_str(r#"{"glow":null}"#).unwrap();
         assert_eq!(only.glow, Some(None));
         assert_eq!(only.shadow, None);
+    }
+
+    #[test]
+    fn clip_timing_must_end_after_it_starts() {
+        let mut e = mz_model::fixtures::sample_document()
+            .root
+            .elements
+            .iter()
+            .find(|e| matches!(e.content, Content::Audio(_)))
+            .map(|e| (**e).clone())
+            .unwrap();
+        let bad = |in_point, out_point| StylePatch {
+            timing: Some(ClipTiming {
+                in_point,
+                out_point,
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        assert!(apply_style(&mut e, &bad(500, Some(500))).is_err());
+        assert!(apply_style(&mut e, &bad(0, Some(0))).is_err());
+        assert!(apply_style(&mut e, &bad(-1, None)).is_err());
+        assert!(apply_style(&mut e, &bad(500, Some(501))).is_ok());
     }
 
     #[test]

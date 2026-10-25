@@ -23,6 +23,8 @@ pub enum Issue {
     InvalidSize { scene: Id },
     /// Scene duration was not positive and was reset.
     InvalidDuration { scene: Id },
+    /// A clip's in point was negative or its out point was not after it; both were reset.
+    BadClipTiming { element: Id },
 }
 
 /// Validates `doc`, repairing in place. Returns every problem found.
@@ -69,6 +71,19 @@ fn repair_scene(scene: &mut Scene, seen: &mut HashSet<Id>, issues: &mut Vec<Issu
         if e.span.end <= e.span.start {
             e.span.end = e.span.start + 1;
             issues.push(Issue::EmptySpan { element: e.id });
+        }
+        let timing = match &mut e.content {
+            Content::Media(m) => Some(&mut m.timing),
+            Content::Audio(a) => Some(&mut a.timing),
+            Content::Group(g) => Some(&mut g.timing),
+            _ => None,
+        };
+        if let Some(t) = timing {
+            if t.in_point < 0 || t.out_point.is_some_and(|o| o <= t.in_point.max(0)) {
+                t.in_point = t.in_point.max(0);
+                t.out_point = None;
+                issues.push(Issue::BadClipTiming { element: e.id });
+            }
         }
         if let Content::Group(g) = &mut e.content {
             repair_scene(Arc::make_mut(&mut g.scene), seen, issues);
@@ -152,6 +167,30 @@ mod tests {
         assert_eq!(validate_and_repair(&mut doc), vec![]);
         let ids: HashSet<Id> = doc.root.elements.iter().map(|e| e.id).collect();
         assert_eq!(ids.len(), doc.root.elements.len());
+    }
+
+    #[test]
+    fn repairs_clip_timing_that_ends_before_it_starts() {
+        let mut doc = sample_document();
+        let i = doc
+            .root
+            .elements
+            .iter()
+            .position(|e| matches!(e.content, Content::Media(_)))
+            .expect("fixture has media");
+        let id = doc.root.elements[i].id;
+        if let Content::Media(m) = &mut Arc::make_mut(&mut doc.root.elements[i]).content {
+            m.timing.in_point = 400;
+            m.timing.out_point = Some(0);
+        }
+        assert_eq!(
+            validate_and_repair(&mut doc),
+            vec![Issue::BadClipTiming { element: id }]
+        );
+        let Content::Media(m) = &doc.root.elements[i].content else {
+            unreachable!()
+        };
+        assert_eq!((m.timing.in_point, m.timing.out_point), (400, None));
     }
 
     #[test]
