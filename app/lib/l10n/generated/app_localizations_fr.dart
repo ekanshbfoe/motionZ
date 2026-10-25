@@ -1101,122 +1101,122 @@ class AppLocalizationsFr extends AppLocalizations {
   String get interfaceScaleReset => 'Réinitialiser';
 
   @override
-  String get yourTemplates => 'Your templates';
+  String get yourTemplates => 'Vos modèles';
 
   @override
   String get yourTemplatesHint =>
-      'Projects you imported or saved. Tap one to start a new project from it.';
+      'Les projets que vous avez importés ou enregistrés. Touchez-en un pour démarrer un nouveau projet à partir de celui-ci.';
 
   @override
-  String get noTemplates => 'No templates yet';
+  String get noTemplates => 'Aucun modèle pour l’instant';
 
   @override
   String get noTemplatesHint =>
-      'Import a .mzp file someone shared with you, or save one of your projects as a template from its ••• menu.';
+      'Importez un fichier .mzp qu’on vous a partagé, ou enregistrez un de vos projets comme modèle depuis son menu •••.';
 
   @override
-  String get importMzp => 'Import .mzp';
+  String get importMzp => 'Importer un .mzp';
 
   @override
-  String get importMzpHint => 'motionZ files only';
+  String get importMzpHint => 'Fichiers motionZ uniquement';
 
   @override
-  String get uploadXml => 'Upload XML file';
+  String get uploadXml => 'Importer un fichier XML';
 
   @override
-  String get uploadXmlHint => 'Converts to .mzp';
+  String get uploadXmlHint => 'Converti en .mzp';
 
   @override
-  String get comingSoonBadge => 'SOON';
+  String get comingSoonBadge => 'BIENTÔT';
 
   @override
-  String get xmlComingSoon => 'XML import is coming soon';
+  String get xmlComingSoon => 'L’import XML arrive bientôt';
 
   @override
-  String get templatesAll => 'All';
+  String get templatesAll => 'Tous';
 
   @override
-  String get templatesImported => 'Imported';
+  String get templatesImported => 'Importés';
 
   @override
-  String get templatesSaved => 'Saved';
+  String get templatesSaved => 'Enregistrés';
 
   @override
-  String get recentlyAdded => 'Recently added';
+  String get recentlyAdded => 'Ajoutés récemment';
 
   @override
   String templateImportedWhen(String when) {
-    return 'Imported · $when';
+    return 'Importé · $when';
   }
 
   @override
   String templateSavedFrom(String title) {
-    return 'Saved · from $title';
+    return 'Enregistré · depuis $title';
   }
 
   @override
   String templateSavedWhen(String when) {
-    return 'Saved · $when';
+    return 'Enregistré · $when';
   }
 
   @override
   String templateAdded(String name) {
-    return '$name added to your templates';
+    return '$name ajouté à vos modèles';
   }
 
   @override
-  String get useTemplate => 'Use';
+  String get useTemplate => 'Utiliser';
 
   @override
-  String get notMzpTitle => 'Not a motionZ file';
+  String get notMzpTitle => 'Pas un fichier motionZ';
 
   @override
   String notMzpBody(String name) {
-    return '“$name” isn’t a .mzp package, so it can’t be imported. Only .mzp files exported from motionZ work here.';
+    return '« $name » n’est pas un paquet .mzp et ne peut donc pas être importé. Seuls les fichiers .mzp exportés depuis motionZ fonctionnent ici.';
   }
 
   @override
-  String get chooseAnother => 'Choose another';
+  String get chooseAnother => 'En choisir un autre';
 
   @override
-  String get newProjectFromTemplate => 'Start new project from it';
+  String get newProjectFromTemplate => 'Démarrer un nouveau projet avec';
 
   @override
-  String get shareMzp => 'Share .mzp file';
+  String get shareMzp => 'Partager le fichier .mzp';
 
   @override
-  String get removeFromLibrary => 'Remove from library';
+  String get removeFromLibrary => 'Retirer de la bibliothèque';
 
   @override
   String get removeFromLibraryHint =>
-      'Projects you made from it stay as they are';
+      'Les projets créés à partir de lui restent inchangés';
 
   @override
   String removeTemplateTitle(String name) {
-    return 'Remove “$name” from your templates?';
+    return 'Retirer « $name » de vos modèles ?';
   }
 
   @override
-  String get remove => 'Remove';
+  String get remove => 'Retirer';
 
   @override
-  String get saveAsTemplate => 'Save as template';
+  String get saveAsTemplate => 'Enregistrer comme modèle';
 
   @override
   String savedAsTemplate(String name) {
-    return '$name saved to your templates';
+    return '$name enregistré dans vos modèles';
   }
 
   @override
-  String get starters => 'Starters';
+  String get starters => 'Pour commencer';
 
   @override
-  String get searchTemplates => 'Search templates';
+  String get searchTemplates => 'Rechercher des modèles';
 
   @override
-  String get viewTemplates => 'View';
+  String get viewTemplates => 'Voir';
 
   @override
   String get templatesTabEmptyHint =>
-      'Or save one of your projects as a template';
+      'Ou enregistrez un de vos projets comme modèle';
 }

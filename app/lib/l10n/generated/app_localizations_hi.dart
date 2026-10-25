@@ -1094,122 +1094,122 @@ class AppLocalizationsHi extends AppLocalizations {
   String get interfaceScaleReset => 'रीसेट करें';
 
   @override
-  String get yourTemplates => 'Your templates';
+  String get yourTemplates => 'आपके टेम्पलेट';
 
   @override
   String get yourTemplatesHint =>
-      'Projects you imported or saved. Tap one to start a new project from it.';
+      'आपके इंपोर्ट या सेव किए गए प्रोजेक्ट। किसी पर टैप करके उससे नया प्रोजेक्ट शुरू करें।';
 
   @override
-  String get noTemplates => 'No templates yet';
+  String get noTemplates => 'अभी कोई टेम्पलेट नहीं';
 
   @override
   String get noTemplatesHint =>
-      'Import a .mzp file someone shared with you, or save one of your projects as a template from its ••• menu.';
+      'किसी की शेयर की गई .mzp फ़ाइल इंपोर्ट करें, या अपने किसी प्रोजेक्ट को उसके ••• मेनू से टेम्पलेट के रूप में सेव करें।';
 
   @override
-  String get importMzp => 'Import .mzp';
+  String get importMzp => '.mzp इंपोर्ट करें';
 
   @override
-  String get importMzpHint => 'motionZ files only';
+  String get importMzpHint => 'सिर्फ़ motionZ फ़ाइलें';
 
   @override
-  String get uploadXml => 'Upload XML file';
+  String get uploadXml => 'XML फ़ाइल अपलोड करें';
 
   @override
-  String get uploadXmlHint => 'Converts to .mzp';
+  String get uploadXmlHint => '.mzp में बदल जाती है';
 
   @override
-  String get comingSoonBadge => 'SOON';
+  String get comingSoonBadge => 'जल्द';
 
   @override
-  String get xmlComingSoon => 'XML import is coming soon';
+  String get xmlComingSoon => 'XML इंपोर्ट जल्द आ रहा है';
 
   @override
-  String get templatesAll => 'All';
+  String get templatesAll => 'सभी';
 
   @override
-  String get templatesImported => 'Imported';
+  String get templatesImported => 'इंपोर्ट किए';
 
   @override
-  String get templatesSaved => 'Saved';
+  String get templatesSaved => 'सेव किए';
 
   @override
-  String get recentlyAdded => 'Recently added';
+  String get recentlyAdded => 'हाल ही में जोड़े गए';
 
   @override
   String templateImportedWhen(String when) {
-    return 'Imported · $when';
+    return 'इंपोर्ट किया · $when';
   }
 
   @override
   String templateSavedFrom(String title) {
-    return 'Saved · from $title';
+    return 'सेव किया · $title से';
   }
 
   @override
   String templateSavedWhen(String when) {
-    return 'Saved · $when';
+    return 'सेव किया · $when';
   }
 
   @override
   String templateAdded(String name) {
-    return '$name added to your templates';
+    return '$name आपके टेम्पलेट में जोड़ा गया';
   }
 
   @override
-  String get useTemplate => 'Use';
+  String get useTemplate => 'इस्तेमाल करें';
 
   @override
-  String get notMzpTitle => 'Not a motionZ file';
+  String get notMzpTitle => 'यह motionZ फ़ाइल नहीं है';
 
   @override
   String notMzpBody(String name) {
-    return '“$name” isn’t a .mzp package, so it can’t be imported. Only .mzp files exported from motionZ work here.';
+    return '“$name” .mzp पैकेज नहीं है, इसलिए इसे इंपोर्ट नहीं किया जा सकता। यहाँ सिर्फ़ motionZ से एक्सपोर्ट की गई .mzp फ़ाइलें काम करती हैं।';
   }
 
   @override
-  String get chooseAnother => 'Choose another';
+  String get chooseAnother => 'दूसरी चुनें';
 
   @override
-  String get newProjectFromTemplate => 'Start new project from it';
+  String get newProjectFromTemplate => 'इससे नया प्रोजेक्ट शुरू करें';
 
   @override
-  String get shareMzp => 'Share .mzp file';
+  String get shareMzp => '.mzp फ़ाइल शेयर करें';
 
   @override
-  String get removeFromLibrary => 'Remove from library';
+  String get removeFromLibrary => 'लाइब्रेरी से हटाएँ';
 
   @override
   String get removeFromLibraryHint =>
-      'Projects you made from it stay as they are';
+      'इससे बनाए गए प्रोजेक्ट जैसे हैं वैसे ही रहेंगे';
 
   @override
   String removeTemplateTitle(String name) {
-    return 'Remove “$name” from your templates?';
+    return '“$name” को अपने टेम्पलेट से हटाएँ?';
   }
 
   @override
-  String get remove => 'Remove';
+  String get remove => 'हटाएँ';
 
   @override
-  String get saveAsTemplate => 'Save as template';
+  String get saveAsTemplate => 'टेम्पलेट के रूप में सेव करें';
 
   @override
   String savedAsTemplate(String name) {
-    return '$name saved to your templates';
+    return '$name आपके टेम्पलेट में सेव हुआ';
   }
 
   @override
-  String get starters => 'Starters';
+  String get starters => 'शुरुआती';
 
   @override
-  String get searchTemplates => 'Search templates';
+  String get searchTemplates => 'टेम्पलेट खोजें';
 
   @override
-  String get viewTemplates => 'View';
+  String get viewTemplates => 'देखें';
 
   @override
   String get templatesTabEmptyHint =>
-      'Or save one of your projects as a template';
+      'या अपने किसी प्रोजेक्ट को टेम्पलेट के रूप में सेव करें';
 }
