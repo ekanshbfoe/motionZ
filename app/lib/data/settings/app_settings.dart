@@ -83,6 +83,7 @@ class AppSettings extends ChangeNotifier {
   String _theme = 'dark';
   bool _keepEditorDark = true;
   bool _reduceMotion = false;
+  double _interfaceScale = 1;
   bool _rememberLastUsed = true;
   ProjectFormat _defaultFormat = const ProjectFormat();
   ProjectFormat? _lastFormat;
@@ -107,6 +108,11 @@ class AppSettings extends ChangeNotifier {
 
   /// Cuts transitions and physics (the phone's own setting does too).
   bool get reduceMotion => _reduceMotion;
+
+  /// How much bigger or smaller than normal the whole interface is drawn.
+  double get interfaceScale => _interfaceScale;
+  static const minInterfaceScale = 0.8;
+  static const maxInterfaceScale = 1.3;
 
   /// New projects start with the last format used instead of [defaultFormat].
   bool get rememberLastUsed => _rememberLastUsed;
@@ -144,6 +150,10 @@ class AppSettings extends ChangeNotifier {
             : 'dark';
         _keepEditorDark = read('keepEditorDark', true);
         _reduceMotion = read('reduceMotion', false);
+        _interfaceScale = read<num>(
+          'interfaceScale',
+          1,
+        ).toDouble().clamp(minInterfaceScale, maxInterfaceScale);
         _rememberLastUsed = read('rememberLastUsed', true);
         _defaultFormat =
             ProjectFormat.fromJson(j['defaultFormat']) ?? const ProjectFormat();
@@ -176,6 +186,7 @@ class AppSettings extends ChangeNotifier {
     'theme': _theme,
     'keepEditorDark': _keepEditorDark,
     'reduceMotion': _reduceMotion,
+    'interfaceScale': _interfaceScale,
     'rememberLastUsed': _rememberLastUsed,
     'defaultFormat': _defaultFormat.toJson(),
     'lastFormat': _lastFormat?.toJson(),
@@ -215,6 +226,9 @@ class AppSettings extends ChangeNotifier {
   Future<void> setTheme(String t) => _change(() => _theme = t);
   Future<void> setKeepEditorDark(bool v) => _change(() => _keepEditorDark = v);
   Future<void> setReduceMotion(bool v) => _change(() => _reduceMotion = v);
+  Future<void> setInterfaceScale(double v) => _change(
+    () => _interfaceScale = v.clamp(minInterfaceScale, maxInterfaceScale),
+  );
   Future<void> setRememberLastUsed(bool v) =>
       _change(() => _rememberLastUsed = v);
   Future<void> setDefaultFormat(ProjectFormat f) =>

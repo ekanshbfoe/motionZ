@@ -21,10 +21,15 @@ Widget shellApp(
   ShellTab initial = ShellTab.home,
   Locale? locale,
 }) {
+  final s = settings ?? AppSettings();
   final app = MaterialApp(
     debugShowCheckedModeBanner: false,
     theme: motionZTheme(palette),
-    builder: (_, child) => MzScaledApp(child: child!),
+    builder: (_, child) => ListenableBuilder(
+      listenable: s,
+      builder: (_, _) =>
+          MzScaledApp(userScale: s.interfaceScale, child: child!),
+    ),
     locale: locale,
     localizationsDelegates: const [
       AppLocalizations.delegate,
@@ -40,5 +45,5 @@ Widget shellApp(
       initial: initial,
     ),
   );
-  return SettingsScope(settings: settings ?? AppSettings(), child: app);
+  return SettingsScope(settings: s, child: app);
 }

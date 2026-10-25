@@ -8,7 +8,7 @@ import 'package:flutter/widgets.dart';
 class MzScaledApp extends StatelessWidget {
   const MzScaledApp({super.key, this.userScale = 1, required this.child});
 
-  /// The Interface scale from Settings (0.8–1.3).
+  /// The Interface scale from Settings.
   final double userScale;
   final Widget child;
 
@@ -18,9 +18,6 @@ class MzScaledApp extends StatelessWidget {
   /// The phone's own font size counts up to this; the Interface scale covers anything bigger.
   static const maxTextScale = 1.3;
 
-  static const minUserScale = 0.8;
-  static const maxUserScale = 1.3;
-
   /// Small phones draw a little smaller and tablets a little bigger, never more than 10%.
   static double screenFactor(Size size) =>
       (size.shortestSide / designWidth).clamp(0.9, 1.1);
@@ -28,9 +25,7 @@ class MzScaledApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final mq = MediaQuery.of(context);
-    final s =
-        screenFactor(mq.size) *
-        userScale.clamp(minUserScale, maxUserScale).toDouble();
+    final s = screenFactor(mq.size) * userScale;
     return MzScale(
       factor: s,
       child: MediaQuery(

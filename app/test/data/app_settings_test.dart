@@ -62,4 +62,23 @@ void main() {
     expect((bad.theme, bad.reduceMotion), ('dark', false));
     expect(bad.exportPresets, isEmpty);
   });
+
+  test('the interface scale persists and stays in range', () async {
+    final f = File('${dir.path}/settings.json');
+    final s = AppSettings(file: f);
+    expect(s.interfaceScale, 1);
+    await s.setInterfaceScale(1.15);
+    final again = AppSettings(file: f);
+    await again.load();
+    expect(again.interfaceScale, closeTo(1.15, 1e-9));
+    await again.setInterfaceScale(3);
+    expect(again.interfaceScale, AppSettings.maxInterfaceScale);
+    f.writeAsStringSync(jsonEncode({'interfaceScale': 0.1}));
+    await again.load();
+    expect(again.interfaceScale, AppSettings.minInterfaceScale);
+    f.writeAsStringSync(jsonEncode({'interfaceScale': 'big'}));
+    final bad = AppSettings(file: f);
+    await bad.load();
+    expect(bad.interfaceScale, 1);
+  });
 }

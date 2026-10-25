@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:motionz/data/settings/app_settings.dart';
 import 'package:motionz/design/scale.dart';
+import 'package:motionz/features/shell/app_shell.dart';
+
+import '../support/shell_host.dart';
 
 void main() {
   Future<BuildContext> pump(
@@ -77,5 +81,28 @@ void main() {
   testWidgets('the phone font size is capped at 130%', (tester) async {
     final c = await pump(tester, logical: const Size(390, 844), text: 2);
     expect(MediaQuery.textScalerOf(c).scale(10), closeTo(13, 0.01));
+  });
+
+  testWidgets('the app follows the interface scale setting live', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 2;
+    tester.view.physicalSize = const Size(780, 1688);
+    addTearDown(tester.view.reset);
+    final settings = AppSettings();
+    late BuildContext ctx;
+    await tester.pumpWidget(
+      shellApp({
+        ShellTab.home: (c) {
+          ctx = c;
+          return const SizedBox();
+        },
+      }, settings: settings),
+    );
+    expect(MzScale.of(ctx), closeTo(1, 1e-9));
+    await settings.setInterfaceScale(1.2);
+    await tester.pump();
+    expect(MzScale.of(ctx), closeTo(1.2, 1e-9));
+    expect(MediaQuery.sizeOf(ctx).width, closeTo(325, 0.01));
   });
 }

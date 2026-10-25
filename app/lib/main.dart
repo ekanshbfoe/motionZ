@@ -166,6 +166,7 @@ class MotionZApp extends StatelessWidget {
       darkTheme: motionZTheme(MzPalette.dark),
       themeMode: themeModeOf(s?.theme ?? 'dark'),
       builder: (context, child) => MzScaledApp(
+        userScale: s?.interfaceScale ?? 1,
         child: MzReduceMotion(reduce: s?.reduceMotion ?? false, child: child!),
       ),
       locale: language == null ? null : Locale(language),
