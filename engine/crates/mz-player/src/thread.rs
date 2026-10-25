@@ -305,6 +305,15 @@ impl Loop {
         }
     }
 
+    /// Whether the playhead follows a running audio stream.
+    fn audio_clock(&self) -> bool {
+        #[cfg(target_os = "android")]
+        if self.playing && self.audio.is_some() {
+            return true;
+        }
+        false
+    }
+
     fn now_ms(&self) -> f64 {
         #[cfg(target_os = "android")]
         if let (true, Some(a)) = (self.playing, &self.audio) {
@@ -365,7 +374,9 @@ impl Loop {
                 }
             }
             Cmd::Pause => {
-                self.base_ms = self.now_ms();
+                // The audio clock keeps counting through loops; the playhead is inside the project.
+                let duration = self.doc.as_ref().map_or(1, |d| d.root.duration.max(1)) as f64;
+                self.base_ms = self.now_ms() % duration;
                 self.playing = false;
                 self.dirty = true;
                 self.stop_audio();
@@ -431,15 +442,18 @@ impl Loop {
         let mut t = self.now_ms();
         if t >= duration {
             if self.playing {
-                // Loop playback.
+                // Loop playback. A running audio stream loops by itself (its clock keeps
+                // counting), so only the wall clock is wound back.
                 t %= duration;
-                self.anchor = Instant::now();
+                if !self.audio_clock() {
+                    self.base_ms = t;
+                    self.anchor = Instant::now();
+                }
             } else {
                 // Paused at or past the end: show the last frame, not the first.
                 t = (duration - 1.0).max(0.0);
+                self.base_ms = t;
             }
-            self.base_ms = t;
-            self.restart_audio();
         }
         if let Some((w, h)) = self.ctx.surface_size() {
             self.size = (w as u32, h as u32);

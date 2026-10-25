@@ -19,7 +19,7 @@ use ndk::audio::{
     AudioStream, AudioStreamBuilder, Clockid,
 };
 
-use crate::audio_clock::{heard_timeline_ms, written_timeline_ms, DeviceTimestamp};
+use crate::audio_clock::{heard_timeline_ms, looped_block, written_timeline_ms, DeviceTimestamp};
 
 /// Frames the producer keeps queued ahead of the device (≈ 60 ms).
 const AHEAD: usize = 2880;
@@ -56,7 +56,9 @@ extern "C" {
     fn clock_gettime(clk: i32, ts: *mut libc_timespec) -> i32;
 }
 
-/// Renders mixer blocks into the ring while it has room.
+/// Renders mixer blocks into the ring while it has room. Playback loops, so past the project's
+/// end the stream simply carries on from its start: the stream (and the clock it gives) keeps
+/// running through the loop instead of being reopened with a gap.
 fn fill(
     doc: &Document,
     tx: &mut rtrb::Producer<f32>,
@@ -65,12 +67,15 @@ fn fill(
     block: &mut [f32],
     provider: &mut PcmFileProvider,
 ) {
+    let loop_frames = doc.root.duration.max(1) * RATE as i64 / 1000;
     while tx.slots() >= BLOCK * CHANNELS {
-        mixer.render(doc, *next, block, provider);
-        if let Ok(chunk) = tx.write_chunk_uninit(BLOCK * CHANNELS) {
-            chunk.fill_from_iter(block.iter().copied());
+        let (at, n) = looped_block(*next, loop_frames, BLOCK);
+        let part = &mut block[..n * CHANNELS];
+        mixer.render(doc, at, part, provider);
+        if let Ok(chunk) = tx.write_chunk_uninit(n * CHANNELS) {
+            chunk.fill_from_iter(part.iter().copied());
         }
-        *next += BLOCK as i64;
+        *next += n as i64;
     }
 }
 

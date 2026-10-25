@@ -28,9 +28,29 @@ pub fn written_timeline_ms(
     (start_frame + (frames_read_by_device - buffered_frames).max(0)) as f64 * 1000.0 / RATE as f64
 }
 
+/// The next block for a looping project: where on the timeline to render and how many frames,
+/// so a block never runs past the loop point. `next` counts frames since playback started and
+/// keeps growing; `loop_frames` is the project length (0 = no loop).
+pub fn looped_block(next: i64, loop_frames: i64, block: usize) -> (i64, usize) {
+    if loop_frames <= 0 {
+        return (next, block);
+    }
+    let pos = next.rem_euclid(loop_frames);
+    (pos, block.min((loop_frames - pos) as usize))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn blocks_stop_at_the_loop_point_and_carry_on_from_zero() {
+        assert_eq!(looped_block(100, 0, 480), (100, 480));
+        assert_eq!(looped_block(1000, 48_000, 480), (1000, 480));
+        assert_eq!(looped_block(47_800, 48_000, 480), (47_800, 200));
+        assert_eq!(looped_block(48_000, 48_000, 480), (0, 480));
+        assert_eq!(looped_block(96_100, 48_000, 480), (100, 480));
+    }
 
     #[test]
     fn extrapolates_from_the_timestamp() {
