@@ -200,10 +200,7 @@ pub(crate) fn push_preview(s: &Session, cache: &Path) {
         }
     }
     preview_state::with(|p| {
-        p.document = Some(doc);
-        p.media_paths = media;
-        p.audio_sources = audio;
-        preview_state::sync_player(p);
+        preview_state::update(p, doc, media, audio);
     });
 }
 

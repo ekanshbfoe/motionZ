@@ -1,8 +1,10 @@
 //! Process-wide preview state shared by the JNI surface bridge and the Dart API.
 
+use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use mz_model::Document;
+use mz_model::{Document, Id};
 use mz_player::Player;
 
 #[derive(Default)]
@@ -53,6 +55,31 @@ pub fn with<R>(f: impl FnOnce(&mut PreviewState) -> R) -> R {
     f(g.get_or_insert_with(PreviewState::default))
 }
 
+/// Shows an edited document: the media tables go to the player only when they changed, since
+/// each one makes it revisit its decoders and restart audio. Returns which tables were sent.
+pub fn update(
+    s: &mut PreviewState,
+    doc: Arc<Document>,
+    media: HashMap<Id, PathBuf>,
+    audio: HashMap<Id, PathBuf>,
+) -> (bool, bool) {
+    let media_changed = media != s.media_paths;
+    let audio_changed = audio != s.audio_sources;
+    s.document = Some(doc.clone());
+    s.media_paths = media;
+    s.audio_sources = audio;
+    if let Some(p) = &s.player {
+        let _ = p.set_document(doc);
+        if media_changed {
+            let _ = p.set_media_paths(s.media_paths.clone());
+        }
+        if audio_changed {
+            let _ = p.set_audio_sources(s.audio_sources.clone());
+        }
+    }
+    (media_changed, audio_changed)
+}
+
 /// Pushes the current document and play state to a freshly started player.
 pub fn sync_player(s: &PreviewState) {
     if let Some(p) = &s.player {
@@ -69,6 +96,31 @@ pub fn sync_player(s: &PreviewState) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn media_tables_are_sent_only_when_they_change() {
+        let mut s = PreviewState::default();
+        let doc = Arc::new(Document::new(
+            "P",
+            100,
+            100,
+            mz_time::FrameRate::FPS_30,
+            1000,
+            0,
+            "dev",
+        ));
+        let media = HashMap::from([(Id::from_u128(1), PathBuf::from("a.mp4"))]);
+        assert_eq!(
+            update(&mut s, doc.clone(), media.clone(), HashMap::new()),
+            (true, false)
+        );
+        assert_eq!(
+            update(&mut s, doc.clone(), media, HashMap::new()),
+            (false, false)
+        );
+        let audio = HashMap::from([(Id::from_u128(1), PathBuf::from("a.pcm"))]);
+        assert_eq!(update(&mut s, doc, HashMap::new(), audio), (true, true));
+    }
 
     #[test]
     fn tracks_holder_and_releases_on_exit() {
