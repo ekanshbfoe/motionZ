@@ -28,12 +28,15 @@ class AddActions {
   final VoidCallback text;
 }
 
-/// Nothing selected: every way to add a layer, as big tiles in two swipeable rows (P15).
+/// Nothing selected: every way to add a layer, as one swipeable row of tiles (P15). About 96 dp
+/// tall, so the canvas keeps the room.
 class AddDock extends StatelessWidget {
   const AddDock({super.key, required this.c, required this.actions});
 
   final EditorController c;
   final AddActions actions;
+
+  static const tileSize = 64.0;
 
   @override
   Widget build(BuildContext context) {
@@ -52,40 +55,55 @@ class AddDock extends StatelessWidget {
       ('add-adjustment', Icons.tune, l.addAdjustment, c.addAdjustment),
     ];
     return Column(
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
           child: Row(
             children: [
               Expanded(
                 child: Text(
                   l.add.toUpperCase(),
-                  style: MzType.display(15, color: p.text),
+                  maxLines: 1,
+                  style: MzType.label(color: p.textMuted),
                 ),
               ),
-              Text(
-                l.swipeForMore,
-                style: MzType.body(size: 11, color: p.textMuted),
+              Flexible(
+                child: Text(
+                  l.swipeForMore,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: MzType.body(size: 11, color: p.textMuted),
+                ),
               ),
             ],
           ),
         ),
         SizedBox(
-          height: 170,
-          child: GridView.count(
+          height: AddDock.tileSize,
+          child: SingleChildScrollView(
             key: const Key('addDock'),
             scrollDirection: Axis.horizontal,
-            crossAxisCount: 2,
-            mainAxisSpacing: 10,
-            crossAxisSpacing: 10,
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            children: [
-              for (final (key, icon, label, onTap) in tiles)
-                MzTile(key: Key(key), label: label, icon: icon, onTap: onTap),
-            ],
+            child: Row(
+              children: [
+                for (final (i, (key, icon, label, onTap)) in tiles.indexed) ...[
+                  if (i > 0) const SizedBox(width: 8),
+                  MzTile(
+                    key: Key(key),
+                    label: label,
+                    icon: icon,
+                    width: AddDock.tileSize,
+                    height: AddDock.tileSize,
+                    onTap: onTap,
+                  ),
+                ],
+              ],
+            ),
           ),
         ),
+        const SizedBox(height: 8),
       ],
     );
   }
@@ -111,7 +129,8 @@ List<(String, IconData, String)> pagesFor(BuildContext context, ElementInfo e) {
   ];
 }
 
-/// A layer (or several) selected: its name, quick actions and property tiles (P15).
+/// A layer (or several) selected: its name, quick actions and one swipeable row of property
+/// tiles (P15).
 class EditDock extends StatelessWidget {
   const EditDock({
     super.key,
@@ -140,13 +159,13 @@ class EditDock extends StatelessWidget {
       bool danger = false,
     }) => Expanded(
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 2),
         child: Material(
           color: p.card,
-          borderRadius: const BorderRadius.all(Radius.circular(14)),
+          borderRadius: const BorderRadius.all(MzRadius.m),
           child: InkWell(
             key: Key(key),
-            borderRadius: const BorderRadius.all(Radius.circular(14)),
+            borderRadius: const BorderRadius.all(MzRadius.m),
             onTap: onTap,
             child: SizedBox(
               height: mzMinTouch,
@@ -155,7 +174,7 @@ class EditDock extends StatelessWidget {
                 children: [
                   Icon(
                     icon,
-                    size: 19,
+                    size: MzSize.iconM,
                     color: danger ? MzColors.danger : p.text,
                   ),
                   const SizedBox(width: 6),
@@ -187,7 +206,7 @@ class EditDock extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 10, 8),
+          padding: const EdgeInsets.fromLTRB(16, 0, 8, 4),
           child: Row(
             children: [
               if (e != null) ...[KindDot(e.kind), const SizedBox(width: 8)],
@@ -205,14 +224,14 @@ class EditDock extends StatelessWidget {
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: MzType.title(size: 15, color: p.text),
+                  style: MzType.title(size: 14, color: p.text),
                 ),
               ),
               MzIconButton(
                 key: const Key('deselect'),
                 icon: Icons.close,
                 tooltip: l.deselect,
-                size: 36,
+                size: MzSize.compact,
                 onPressed: () => c.select(const []),
               ),
             ],
@@ -263,27 +282,32 @@ class EditDock extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 8),
         if (pages.isNotEmpty)
-          Expanded(
-            child: GridView.count(
-              crossAxisCount: 3,
-              mainAxisSpacing: 8,
-              crossAxisSpacing: 8,
-              childAspectRatio: 2.1,
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-              children: [
-                for (final (id, icon, label) in pages)
-                  _PropTile(
-                    key: Key('prop-$id'),
-                    icon: icon,
-                    label: label,
-                    badge: id == 'effects' && effects > 0 ? '$effects' : null,
-                    onTap: () => onOpenPage(id),
-                  ),
-              ],
+          SizedBox(
+            height: mzMinTouch,
+            child: SingleChildScrollView(
+              key: const Key('propRow'),
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final (i, (id, icon, label)) in pages.indexed) ...[
+                    if (i > 0) const SizedBox(width: 6),
+                    _PropTile(
+                      key: Key('prop-$id'),
+                      icon: icon,
+                      label: label,
+                      badge: id == 'effects' && effects > 0 ? '$effects' : null,
+                      onTap: () => onOpenPage(id),
+                    ),
+                  ],
+                ],
+              ),
             ),
           ),
+        const SizedBox(height: 8),
       ],
     );
   }
@@ -308,22 +332,25 @@ class _PropTile extends StatelessWidget {
     final p = MzPalette.of(context);
     return Material(
       color: p.card,
-      borderRadius: const BorderRadius.all(MzRadius.l),
+      borderRadius: const BorderRadius.all(MzRadius.m),
       child: InkWell(
-        borderRadius: const BorderRadius.all(MzRadius.l),
+        borderRadius: const BorderRadius.all(MzRadius.m),
         onTap: onTap,
         child: Stack(
+          alignment: Alignment.center,
           children: [
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10),
+              padding: EdgeInsets.fromLTRB(10, 0, badge == null ? 12 : 26, 0),
               child: Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(icon, size: 22, color: p.accent),
-                  const SizedBox(width: 8),
-                  Expanded(
+                  Icon(icon, size: MzSize.iconM, color: p.accent),
+                  const SizedBox(width: 6),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 96),
                     child: Text(
                       label,
-                      maxLines: 2,
+                      maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: MzType.body(
                         size: 12,
@@ -338,7 +365,7 @@ class _PropTile extends StatelessWidget {
             if (badge != null)
               Positioned(
                 right: 6,
-                top: 6,
+                top: 15,
                 child: Container(
                   constraints: const BoxConstraints(minWidth: 18),
                   height: 18,
@@ -403,7 +430,7 @@ class InspectorPanel extends StatelessWidget {
                   if (v > 200) onFull!(false);
                 },
           child: SizedBox(
-            height: 18,
+            height: 12,
             width: double.infinity,
             child: Center(
               child: Container(
@@ -418,21 +445,21 @@ class InspectorPanel extends StatelessWidget {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(4, 0, 12, 4),
+          padding: const EdgeInsets.fromLTRB(4, 0, 12, 0),
           child: Row(
             children: [
               IconButton(
                 key: const Key('pageBack'),
                 tooltip: MaterialLocalizations.of(context).backButtonTooltip,
                 onPressed: onBack,
-                icon: Icon(Icons.arrow_back, color: p.text),
+                icon: Icon(Icons.arrow_back, size: MzSize.iconM, color: p.text),
               ),
               Expanded(
                 child: Text(
                   title.toUpperCase(),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: MzType.display(16, color: p.text),
+                  style: MzType.display(14, color: p.text),
                 ),
               ),
               if (onFull != null)
@@ -442,6 +469,7 @@ class InspectorPanel extends StatelessWidget {
                   onPressed: () => onFull!(!full),
                   icon: Icon(
                     full ? Icons.unfold_less : Icons.unfold_more,
+                    size: MzSize.iconM,
                     color: p.textMuted,
                   ),
                 ),

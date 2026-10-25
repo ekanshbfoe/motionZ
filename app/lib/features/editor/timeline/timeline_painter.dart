@@ -87,7 +87,7 @@ class TimelinePainter extends CustomPainter {
     for (var t = math.max(0, first); l.x(t) < size.width; t += step) {
       final x = l.x(t);
       canvas.drawLine(
-        Offset(x, TimelineLayout.rulerHeight - 8),
+        Offset(x, TimelineLayout.rulerHeight - 6),
         Offset(x, TimelineLayout.rulerHeight),
         tick,
       );
@@ -95,10 +95,10 @@ class TimelinePainter extends CustomPainter {
         text: TextSpan(text: formatTime(t), style: _label),
         textDirection: TextDirection.ltr,
       )..layout();
-      tp.paint(canvas, Offset(x + 3, 4));
+      tp.paint(canvas, Offset(x + 3, 2));
       final half = t + step / 2;
       canvas.drawLine(
-        Offset(l.x(half), TimelineLayout.rulerHeight - 4),
+        Offset(l.x(half), TimelineLayout.rulerHeight - 3),
         Offset(l.x(half), TimelineLayout.rulerHeight),
         tick,
       );
@@ -108,16 +108,16 @@ class TimelinePainter extends CustomPainter {
   void _clip(Canvas canvas, Size size, int row) {
     final l = layout;
     final e = l.rows[row];
-    final top = l.rowTop(row) + 4;
+    final top = l.rowTop(row) + 3;
     final rect = Rect.fromLTRB(
       l.x(e.startMs),
       top,
       l.x(e.endMs),
-      top + TimelineLayout.rowHeight - 8,
+      top + TimelineLayout.rowHeight - 6,
     );
     if (rect.right < 0 || rect.left > size.width) return;
     final base = MzColors.clip(e.kind);
-    final rr = RRect.fromRectAndRadius(rect, const Radius.circular(9));
+    final rr = RRect.fromRectAndRadius(rect, const Radius.circular(6));
     canvas.drawRRect(
       rr,
       Paint()
@@ -160,7 +160,7 @@ class TimelinePainter extends CustomPainter {
         text: name,
         style: const TextStyle(
           color: MzColors.onImage,
-          fontSize: 11,
+          fontSize: 10,
           fontWeight: FontWeight.w600,
         ),
       ),
@@ -168,17 +168,17 @@ class TimelinePainter extends CustomPainter {
       maxLines: 1,
       ellipsis: '…',
     )..layout(maxWidth: math.max(0, rect.width - 14));
-    tp.paint(canvas, Offset(math.max(rect.left, 0) + 8, rect.top + 4));
-    final cy = rect.bottom - 8;
+    tp.paint(canvas, Offset(math.max(rect.left, 0) + 8, rect.top + 2));
+    final cy = rect.bottom - 5;
     final kf = Paint()..color = MzColors.keyframe;
     for (final t in e.keyframesMs) {
       final x = l.x(t.toInt());
       canvas.drawPath(
         Path()
-          ..moveTo(x, cy - 4)
-          ..lineTo(x + 4, cy)
-          ..lineTo(x, cy + 4)
-          ..lineTo(x - 4, cy)
+          ..moveTo(x, cy - 3)
+          ..lineTo(x + 3, cy)
+          ..lineTo(x, cy + 3)
+          ..lineTo(x - 3, cy)
           ..close(),
         kf,
       );
@@ -189,16 +189,16 @@ class TimelinePainter extends CustomPainter {
   void _ghosts(Canvas canvas, Size size) {
     final l = layout;
     for (var i = 0; i < ghosts.length; i++) {
-      final top = l.rowTop(i) + 6;
+      final top = l.rowTop(i) + 4;
       final rect = Rect.fromLTRB(
         l.x(playheadMs) + 2,
         top,
         size.width - 12,
-        top + TimelineLayout.rowHeight - 10,
+        top + TimelineLayout.rowHeight - 8,
       );
       if (rect.width < 40) continue;
       final path = Path()
-        ..addRRect(RRect.fromRectAndRadius(rect, const Radius.circular(10)));
+        ..addRRect(RRect.fromRectAndRadius(rect, const Radius.circular(6)));
       final dash = Paint()
         ..color = palette.line
         ..style = PaintingStyle.stroke
@@ -213,13 +213,13 @@ class TimelinePainter extends CustomPainter {
           children: [
             TextSpan(
               text: '+  ',
-              style: TextStyle(color: palette.accent, fontSize: 15),
+              style: TextStyle(color: palette.accent, fontSize: 13),
             ),
             TextSpan(
               text: ghosts[i],
               style: TextStyle(
                 color: palette.textMuted,
-                fontSize: 12,
+                fontSize: 11,
                 fontWeight: FontWeight.w700,
               ),
             ),

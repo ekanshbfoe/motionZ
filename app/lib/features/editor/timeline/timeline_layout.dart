@@ -9,8 +9,8 @@ class TimelineLayout {
     required this.width,
   });
 
-  static const rulerHeight = 28.0;
-  static const rowHeight = 40.0;
+  static const rulerHeight = 20.0;
+  static const rowHeight = 32.0;
   static const leftPad = 16.0;
   static const edgeGrab = 12.0;
 

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:motionz/data/settings/app_settings.dart';
 import 'package:motionz/design/theme.dart';
+import 'package:motionz/design/tokens.dart';
 import 'package:motionz/features/editor/editor_page.dart';
 import 'package:motionz/features/export/export_page.dart';
 import 'package:motionz/features/home/home_tab.dart';
@@ -25,6 +26,17 @@ class _Caches implements CacheInspector {
 
 Future<void> _guidelines(WidgetTester tester) async {
   await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+  await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+}
+
+/// The editor's top bar and transport use 44 dp tap areas so the canvas gets the room.
+const _editorTapTargets = MinimumTapTargetGuideline(
+  size: Size(mzEditorTouch, mzEditorTouch),
+  link: 'P15: 44 dp tap areas in the editor bars',
+);
+
+Future<void> _editorGuidelines(WidgetTester tester) async {
+  await expectLater(tester, meetsGuideline(_editorTapTargets));
   await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
 }
 
@@ -101,7 +113,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await _guidelines(tester);
+    await _editorGuidelines(tester);
     await tester.tap(find.byKey(const Key('export')));
     await tester.pumpAndSettle();
     expect(find.byType(ExportPage), findsOneWidget);

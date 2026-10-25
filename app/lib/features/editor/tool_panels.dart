@@ -4,6 +4,7 @@ import '../../design/components/components.dart';
 import '../../design/tokens.dart';
 import '../../l10n/l10n.dart';
 import 'drawing/drawing_overlay.dart';
+import 'editor_chrome.dart';
 import 'editor_controller.dart';
 
 /// In a tool mode the top bar becomes this (P15): ✕ cancel, the mode's name over the layer's,
@@ -27,7 +28,7 @@ class ModeBar extends StatelessWidget implements PreferredSizeWidget {
   final Key? cancelKey;
 
   @override
-  Size get preferredSize => const Size.fromHeight(60);
+  Size get preferredSize => const Size.fromHeight(48);
 
   @override
   Widget build(BuildContext context) {
@@ -37,14 +38,15 @@ class ModeBar extends StatelessWidget implements PreferredSizeWidget {
       child: SafeArea(
         bottom: false,
         child: SizedBox(
-          height: 60,
+          height: 48,
           child: Row(
             children: [
-              IconButton(
+              const SizedBox(width: 2),
+              EditorIconButton(
                 key: cancelKey,
+                icon: Icons.close,
                 tooltip: MaterialLocalizations.of(context).cancelButtonLabel,
                 onPressed: onCancel ?? onDone,
-                icon: Icon(Icons.close, color: p.text),
               ),
               Expanded(
                 child: Column(
@@ -53,7 +55,9 @@ class ModeBar extends StatelessWidget implements PreferredSizeWidget {
                   children: [
                     Text(
                       mode.toUpperCase(),
-                      style: MzType.display(17, color: p.text),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: MzType.display(14, color: p.text),
                     ),
                     if (layer.isNotEmpty)
                       Text(
@@ -66,20 +70,21 @@ class ModeBar extends StatelessWidget implements PreferredSizeWidget {
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.only(right: 12),
+                padding: const EdgeInsets.only(right: 8),
                 child: FilledButton.icon(
                   key: doneKey,
                   style: FilledButton.styleFrom(
                     backgroundColor: p.accent,
                     foregroundColor: p.onAccent,
-                    minimumSize: const Size(0, 44),
+                    minimumSize: const Size(0, MzSize.compact),
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
                   ),
                   onPressed: onDone,
-                  icon: const Icon(Icons.check, size: 20),
+                  icon: const Icon(Icons.check, size: MzSize.iconS),
                   label: Text(
                     context.l10n.done,
                     style: MzType.body(
-                      size: 14,
+                      size: 13,
                       color: p.onAccent,
                       weight: FontWeight.w900,
                     ),
@@ -115,17 +120,19 @@ class PenPanel extends StatelessWidget {
     final p = MzPalette.of(context);
     final l = context.l10n;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
-              Icon(Icons.gesture, color: p.accent),
-              const SizedBox(width: 10),
+              Icon(Icons.gesture, size: MzSize.iconM, color: p.accent),
+              const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   editing ? l.penEditHint : l.penHint,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                   style: MzType.body(size: 12, color: p.textMuted),
                 ),
               ),
@@ -138,7 +145,7 @@ class PenPanel extends StatelessWidget {
                 ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           Expanded(
             child: GestureDetector(
               key: const Key('precisionPad'),
@@ -150,18 +157,26 @@ class PenPanel extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: p.card,
                   border: Border.all(color: p.line, width: 1.5),
-                  borderRadius: const BorderRadius.all(MzRadius.xl),
+                  borderRadius: const BorderRadius.all(MzRadius.l),
                 ),
                 child: Center(
-                  child: Column(
+                  child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.touch_app, color: p.accent),
-                      const SizedBox(height: 6),
-                      Text(
-                        l.precisionPad,
-                        textAlign: TextAlign.center,
-                        style: MzType.body(size: 12, color: p.textMuted),
+                      Icon(
+                        Icons.touch_app,
+                        size: MzSize.iconM,
+                        color: p.accent,
+                      ),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          l.precisionPad,
+                          textAlign: TextAlign.center,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: MzType.body(size: 12, color: p.textMuted),
+                        ),
                       ),
                     ],
                   ),
@@ -192,12 +207,11 @@ class DrawPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = MzPalette.of(context);
     final l = context.l10n;
     return ListenableBuilder(
       listenable: settings,
       builder: (context, _) => ListView(
-        padding: const EdgeInsets.fromLTRB(0, 0, 0, 12),
+        padding: const EdgeInsets.fromLTRB(0, 0, 0, 8),
         children: [
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -227,7 +241,7 @@ class DrawPanel extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
             child: MzSwatchRow(
-              size: 32,
+              size: 28,
               swatches: [
                 for (final (i, c) in colours.indexed)
                   MzSwatch(c, label: 'brushColour-$i'),
@@ -245,8 +259,6 @@ class DrawPanel extends StatelessWidget {
               },
             ),
           ),
-          SizedBox(height: MediaQuery.paddingOf(context).bottom),
-          Divider(color: p.line, height: 1),
         ],
       ),
     );
@@ -307,10 +319,10 @@ class _TextPanelState extends State<TextPanel> {
       double? width,
     }) => Material(
       color: p.card,
-      borderRadius: const BorderRadius.all(Radius.circular(12)),
+      borderRadius: const BorderRadius.all(MzRadius.m),
       child: InkWell(
         key: key,
-        borderRadius: const BorderRadius.all(Radius.circular(12)),
+        borderRadius: const BorderRadius.all(MzRadius.m),
         onTap: onTap,
         child: SizedBox(
           height: mzMinTouch,
@@ -323,7 +335,7 @@ class _TextPanelState extends State<TextPanel> {
       ),
     );
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -430,7 +442,7 @@ class _TextPanelState extends State<TextPanel> {
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           TextField(
             key: const Key('textEditor'),
             controller: _text,
@@ -439,11 +451,16 @@ class _TextPanelState extends State<TextPanel> {
             maxLines: 3,
             cursorColor: p.accent,
             style: MzType.body(
-              size: 16,
+              size: 15,
               color: p.text,
               weight: FontWeight.w700,
             ),
             decoration: InputDecoration(
+              isDense: true,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 14,
+              ),
               filled: true,
               fillColor: p.card,
               enabledBorder: OutlineInputBorder(

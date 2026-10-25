@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:motionz/design/scale.dart';
+import 'package:motionz/design/theme.dart';
+import 'package:motionz/features/editor/editor_page.dart';
 import 'package:motionz/features/home/home_tab.dart';
 import 'package:motionz/features/projects/projects_tab.dart';
 import 'package:motionz/features/shell/app_shell.dart';
 import 'package:motionz/features/templates/templates_tab.dart';
 
 import 'support/devices.dart';
+import 'support/editor_helpers.dart';
 import 'support/fake_backend.dart';
 import 'support/shell_host.dart';
 
@@ -85,6 +89,94 @@ void main() {
         shellApp(tabs, backend: await seeded(), initial: ShellTab.templates),
       );
       await tester.pumpAndSettle();
+    });
+  }
+
+  /// The editor on `device`; returns the canvas's share of the editor's height after `then`.
+  Future<double> canvasShare(
+    WidgetTester tester,
+    MzDevice device, {
+    double text = 1,
+    Future<void> Function()? then,
+  }) async {
+    deviceView(tester, device, text: text);
+    final b = FakeBackend();
+    final id = await b.create(
+      title: 'A project with a rather long name that will not fit',
+      width: 1080,
+      height: 1920,
+      fps: 30,
+      durationMs: 10000,
+      backgroundRgba: 0,
+    );
+    // A fresh editor each time, not the last one's state.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: motionZTheme(),
+        builder: (_, child) => MzScaledApp(child: child!),
+        home: EditorPage(
+          backend: b,
+          projectId: id,
+          playback: FakePlayback(),
+          showPreview: false,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await then?.call();
+    await tester.pumpAndSettle();
+    final stage = tester.getRect(find.byKey(const Key('stage')));
+    final dock = tester.getRect(find.byKey(const Key('dock')));
+    return stage.height / (dock.bottom - stage.top);
+  }
+
+  for (final device in [MzDevice.tiny, MzDevice.small, MzDevice.standard]) {
+    group('the canvas keeps 45% of the editor on a ${device.name} phone', () {
+      testWidgets('with the Add dock', (tester) async {
+        expect(
+          await canvasShare(tester, device, text: 1.3),
+          greaterThanOrEqualTo(0.4499),
+        );
+      });
+      testWidgets('with a layer selected', (tester) async {
+        final share = await canvasShare(
+          tester,
+          device,
+          text: 1.3,
+          then: () => addFromDock(tester, 'add-rectangle', inspect: false),
+        );
+        expect(share, greaterThanOrEqualTo(0.4499));
+      });
+      testWidgets('with an inspector page, even shown in full', (tester) async {
+        final share = await canvasShare(
+          tester,
+          device,
+          text: 1.3,
+          then: () => addFromDock(tester, 'add-rectangle'),
+        );
+        expect(share, greaterThanOrEqualTo(0.4499));
+      });
+      testWidgets('with the pen, drawing and text panels', (tester) async {
+        for (final k in ['add-pen', 'add-drawing']) {
+          final share = await canvasShare(
+            tester,
+            device,
+            then: () => addFromDock(tester, k, inspect: false),
+          );
+          expect(share, greaterThanOrEqualTo(0.4499), reason: k);
+        }
+        final share = await canvasShare(
+          tester,
+          device,
+          then: () async {
+            await tester.ensureVisible(find.byKey(const Key('add-text')));
+            await tester.pumpAndSettle();
+            await tester.tap(find.byKey(const Key('add-text')));
+          },
+        );
+        expect(share, greaterThanOrEqualTo(0.4499), reason: 'text');
+      });
     });
   }
 }

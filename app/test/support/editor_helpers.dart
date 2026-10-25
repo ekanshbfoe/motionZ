@@ -23,14 +23,8 @@ Future<void> addFromDock(
   }.contains(key);
   Future<void> tapTile(String k) async {
     final f = find.byKey(Key(k));
-    if (f.evaluate().isEmpty) {
-      await tester.dragUntilVisible(
-        f,
-        find.byKey(const Key('addDock')),
-        const Offset(-150, 0),
-      );
-      await tester.pumpAndSettle();
-    }
+    await tester.ensureVisible(f);
+    await tester.pumpAndSettle();
     await tester.tap(f);
     await tester.pumpAndSettle();
   }
@@ -71,6 +65,8 @@ Future<void> openPage(WidgetTester tester, [String? page]) async {
         )
       : find.byKey(Key('prop-$page'));
   if (f.evaluate().isEmpty) return;
+  await tester.ensureVisible(f.first);
+  await tester.pumpAndSettle();
   await tester.tap(f.first);
   await tester.pumpAndSettle();
   if (page == null) {

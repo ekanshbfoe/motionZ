@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:motionz/design/scale.dart';
 import 'package:motionz/design/theme.dart';
 import 'package:motionz/features/editor/editor_page.dart';
 
+import '../support/devices.dart';
 import '../support/editor_helpers.dart';
 import '../support/fake_backend.dart';
 import '../support/golden_fonts.dart';
@@ -10,8 +12,8 @@ import '../support/golden_fonts.dart';
 void main() {
   setUpAll(loadGoldenFonts);
 
-  Future<FakeBackend> editor(WidgetTester tester) async {
-    phoneView(tester);
+  Future<FakeBackend> editor(WidgetTester tester, {MzDevice? device}) async {
+    device == null ? phoneView(tester) : deviceView(tester, device);
     final backend = FakeBackend();
     final id = await backend.create(
       title: 'Summer promo',
@@ -25,6 +27,7 @@ void main() {
       MaterialApp(
         debugShowCheckedModeBanner: false,
         theme: motionZTheme(),
+        builder: (_, child) => MzScaledApp(child: child!),
         home: EditorPage(
           backend: backend,
           projectId: id,
@@ -38,13 +41,24 @@ void main() {
   }
 
   Future<void> shot(WidgetTester tester, String name) => expectLater(
-    find.byType(EditorPage),
+    find.byType(MzScaledApp),
     matchesGoldenFile('goldens/editor_$name.png'),
   );
 
   testWidgets('editor · empty', (tester) async {
     await editor(tester);
     await shot(tester, 'empty');
+  });
+
+  testWidgets('editor · small phone', (tester) async {
+    await editor(tester, device: MzDevice.small);
+    await shot(tester, 'small');
+  });
+
+  testWidgets('editor · small phone, layer selected', (tester) async {
+    await editor(tester, device: MzDevice.small);
+    await addFromDock(tester, 'add-rectangle', inspect: false);
+    await shot(tester, 'small_selected');
   });
 
   testWidgets('editor · layer selected', (tester) async {
