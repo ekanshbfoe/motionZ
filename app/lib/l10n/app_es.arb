@@ -368,5 +368,6 @@
   "templateTag": "Plantilla",
   "editFailed": "No se pudo hacer: {reason}",
   "libraryLoadFailed": "No se pudieron cargar tus proyectos",
-  "retry": "Reintentar"
+  "retry": "Reintentar",
+  "studioTemplates": "{count} plantillas"
 }

@@ -181,8 +181,13 @@ class _SettingsPageState extends State<SettingsPage> {
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: _StudioCard(
-                      projects: library.projects.length,
+                      // The library's project list includes templates; the card counts
+                      // them on their own.
+                      projects: library.projects
+                          .where((p) => p.kind == 'project')
+                          .length,
                       elements: library.elements.length,
+                      templates: library.templates.length,
                       bytes: [
                         for (final pr in library.all ?? const <ProjectInfo>[])
                           pr.sizeBytes.toInt(),
@@ -442,11 +447,13 @@ class _StudioCard extends StatelessWidget {
   const _StudioCard({
     required this.projects,
     required this.elements,
+    this.templates = 0,
     required this.bytes,
   });
 
   final int projects;
   final int elements;
+  final int templates;
   final int bytes;
 
   @override
@@ -474,7 +481,10 @@ class _StudioCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  l.studioCounts(projects, elements),
+                  [
+                    l.studioCounts(projects, elements),
+                    if (templates > 0) l.studioTemplates(templates),
+                  ].join(' · '),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: MzType.body(

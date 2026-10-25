@@ -368,5 +368,6 @@
   "templateTag": "Modelo",
   "editFailed": "Não foi possível: {reason}",
   "libraryLoadFailed": "Não foi possível carregar seus projetos",
-  "retry": "Tentar de novo"
+  "retry": "Tentar de novo",
+  "studioTemplates": "{count} modelos"
 }

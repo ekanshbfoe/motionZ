@@ -1233,4 +1233,9 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get retry => 'Réessayer';
+
+  @override
+  String studioTemplates(int count) {
+    return '$count modèles';
+  }
 }

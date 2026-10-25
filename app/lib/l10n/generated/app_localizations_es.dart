@@ -1231,4 +1231,9 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get retry => 'Reintentar';
+
+  @override
+  String studioTemplates(int count) {
+    return '$count plantillas';
+  }
 }

@@ -1222,4 +1222,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get retry => 'Retry';
+
+  @override
+  String studioTemplates(int count) {
+    return '$count templates';
+  }
 }

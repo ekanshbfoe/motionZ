@@ -1227,4 +1227,9 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get retry => 'Coba lagi';
+
+  @override
+  String studioTemplates(int count) {
+    return '$count template';
+  }
 }

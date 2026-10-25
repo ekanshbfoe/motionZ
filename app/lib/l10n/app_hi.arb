@@ -368,5 +368,6 @@
   "templateTag": "टेम्पलेट",
   "editFailed": "यह नहीं हो सका: {reason}",
   "libraryLoadFailed": "आपके प्रोजेक्ट लोड नहीं हो सके",
-  "retry": "फिर से कोशिश करें"
+  "retry": "फिर से कोशिश करें",
+  "studioTemplates": "{count} टेम्पलेट"
 }

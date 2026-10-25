@@ -704,5 +704,13 @@
     }
   },
   "libraryLoadFailed": "Couldn't load your projects",
-  "retry": "Retry"
+  "retry": "Retry",
+  "studioTemplates": "{count} templates",
+  "@studioTemplates": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

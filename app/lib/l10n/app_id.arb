@@ -368,5 +368,6 @@
   "templateTag": "Template",
   "editFailed": "Tidak bisa dilakukan: {reason}",
   "libraryLoadFailed": "Proyek Anda tidak dapat dimuat",
-  "retry": "Coba lagi"
+  "retry": "Coba lagi",
+  "studioTemplates": "{count} template"
 }

@@ -368,5 +368,6 @@
   "templateTag": "Modèle",
   "editFailed": "Action impossible : {reason}",
   "libraryLoadFailed": "Impossible de charger vos projets",
-  "retry": "Réessayer"
+  "retry": "Réessayer",
+  "studioTemplates": "{count} modèles"
 }

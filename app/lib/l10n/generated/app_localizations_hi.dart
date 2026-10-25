@@ -1226,4 +1226,9 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get retry => 'फिर से कोशिश करें';
+
+  @override
+  String studioTemplates(int count) {
+    return '$count टेम्पलेट';
+  }
 }

@@ -280,4 +280,38 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('5.0 MB', skipOffstage: false), findsWidgets);
   });
+
+  testWidgets('the studio card counts templates on their own', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    final settings = AppSettings();
+    final backend = FakeBackend();
+    final p = await backend.create(
+      title: 'P',
+      width: 1080,
+      height: 1920,
+      fps: 30,
+      durationMs: 1000,
+      backgroundRgba: 0,
+    );
+    await backend.saveAsTemplate(p);
+    await backend.importTemplate('/x/t.mzp');
+    await tester.pumpWidget(
+      shellApp(
+        {
+          ShellTab.settings: (_) => SettingsPage(
+            settings: settings,
+            caches: _Caches(),
+            shareDiagnostics: () async {},
+          ),
+        },
+        backend: backend,
+        settings: settings,
+        initial: ShellTab.settings,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('1 projects · 0 elements · 2 templates'), findsOneWidget);
+  });
 }

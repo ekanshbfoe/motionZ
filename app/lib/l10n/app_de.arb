@@ -368,5 +368,6 @@
   "templateTag": "Vorlage",
   "editFailed": "Das ging nicht: {reason}",
   "libraryLoadFailed": "Deine Projekte konnten nicht geladen werden",
-  "retry": "Erneut versuchen"
+  "retry": "Erneut versuchen",
+  "studioTemplates": "{count} Vorlagen"
 }

@@ -1225,4 +1225,9 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get retry => 'Tentar de novo';
+
+  @override
+  String studioTemplates(int count) {
+    return '$count modelos';
+  }
 }
