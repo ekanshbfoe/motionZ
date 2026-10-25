@@ -10,12 +10,19 @@ use jni::objects::JString;
 
 use crate::{perf_state, preview_state};
 
-fn detach(s: &mut preview_state::PreviewState) {
+/// Takes the player and its window out of the preview state. Stopping a player joins its
+/// render thread, which can be busy for a while (a stalled decoder), so that happens after the
+/// preview lock is released: every preview call from the UI waits on that lock.
+fn take(s: &mut preview_state::PreviewState) -> (Option<Player>, usize) {
+    let window = std::mem::take(&mut s.window);
+    (s.player.take(), window)
+}
+
+fn stop((player, window): (Option<Player>, usize)) {
     // Stop the render thread (it owns the EGL surface) before releasing the window.
-    s.player = None;
-    if s.window != 0 {
-        unsafe { ndk_sys::ANativeWindow_release(s.window as *mut ndk_sys::ANativeWindow) };
-        s.window = 0;
+    drop(player);
+    if window != 0 {
+        unsafe { ndk_sys::ANativeWindow_release(window as *mut ndk_sys::ANativeWindow) };
     }
 }
 
@@ -36,8 +43,8 @@ pub extern "system" fn Java_app_motionz_engine_PreviewBridge_nativeAttach(
         });
         return JNI_FALSE;
     }
+    stop(preview_state::with(take));
     let attached = preview_state::with(|s| {
-        detach(s);
         let size = (width.max(1) as u32, height.max(1) as u32);
         match Player::spawn(Output::Window(window.cast()), size) {
             Ok(p) => {
@@ -67,7 +74,7 @@ pub extern "system" fn Java_app_motionz_engine_PreviewBridge_nativeDetach(
     _env: JNIEnv,
     _class: JClass,
 ) {
-    preview_state::with(detach);
+    stop(preview_state::with(take));
 }
 
 #[no_mangle]
