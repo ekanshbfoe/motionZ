@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -509,8 +511,15 @@ class _BuildSheetState extends State<BuildSheet> {
                     ],
                     selected: _frame < 0 ? null : _short,
                     onChanged: (v) => setState(() {
-                      if (_frame < 0) _frame = 0;
                       _short = v;
+                      // A custom frame keeps its shape and takes the new short side.
+                      if (_frame < 0) {
+                        final k = v / math.min(_customW, _customH);
+                        _customW = _even((_customW * k).round());
+                        _customH = _even((_customH * k).round());
+                        _w.text = '$_customW';
+                        _h.text = '$_customH';
+                      }
                     }),
                   ),
                 ),

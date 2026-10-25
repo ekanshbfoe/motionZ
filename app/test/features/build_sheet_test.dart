@@ -85,6 +85,15 @@ void main() {
     await tester.tap(find.byKey(const Key('swapSize')));
     await tester.pump();
     expect(find.textContaining('3640 × 2048'), findsWidgets);
+    // A resolution keeps the custom shape and changes its size.
+    await reveal(tester, find.byKey(const Key('res-1080p')));
+    await tester.tap(find.byKey(const Key('res-1080p')));
+    await tester.pump();
+    expect(find.textContaining('1920 × 1080'), findsWidgets);
+    expect(find.byKey(const Key('customSize')), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('customW')), '3640');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
 
     await reveal(tester, find.byKey(const Key('fps-60')));
     await tester.tap(find.byKey(const Key('fps-60')));
