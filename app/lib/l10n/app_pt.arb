@@ -560,5 +560,6 @@
   "widthShort": "L",
   "heightShort": "A",
   "unitPx": "px",
-  "unitFps": "fps"
+  "unitFps": "fps",
+  "gifAsStill": "GIFs entram como imagem estática: o primeiro quadro"
 }

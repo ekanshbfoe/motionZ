@@ -1831,4 +1831,8 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get unitFps => 'fps';
+
+  @override
+  String get gifAsStill =>
+      'GIFs werden als Standbild importiert: das erste Bild';
 }

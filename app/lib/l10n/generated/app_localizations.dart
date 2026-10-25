@@ -3473,6 +3473,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'fps'**
   String get unitFps;
+
+  /// No description provided for @gifAsStill.
+  ///
+  /// In en, this message translates to:
+  /// **'GIFs come in as a still image: the first frame'**
+  String get gifAsStill;
 }
 
 class _AppLocalizationsDelegate

@@ -1826,4 +1826,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get unitFps => 'fps';
+
+  @override
+  String get gifAsStill => 'GIF स्थिर इमेज के रूप में आता है: पहला फ़्रेम';
 }

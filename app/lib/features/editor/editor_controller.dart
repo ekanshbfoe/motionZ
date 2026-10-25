@@ -158,7 +158,7 @@ class EditorController extends ChangeNotifier {
       _run(() => backend.addShape(kind, playheadMs));
   Future<void> addText([String text = 'Text']) =>
       _run(() => backend.addText(text, playheadMs));
-  Future<void> importMedia(String path, String name) =>
+  Future<bool> importMedia(String path, String name) =>
       _run(() => backend.importMedia(path, name, playheadMs));
   Future<void> deleteSelected() =>
       _run(() => backend.delete_(selected.map((e) => e.id).toList()));

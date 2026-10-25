@@ -1827,4 +1827,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get unitFps => 'fps';
+
+  @override
+  String get gifAsStill => 'GIF masuk sebagai gambar diam: frame pertama';
 }

@@ -560,5 +560,6 @@
   "widthShort": "L",
   "heightShort": "H",
   "unitPx": "px",
-  "unitFps": "i/s"
+  "unitFps": "i/s",
+  "gifAsStill": "Les GIF sont importés en image fixe : la première image"
 }

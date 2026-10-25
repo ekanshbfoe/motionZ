@@ -560,5 +560,6 @@
   "widthShort": "B",
   "heightShort": "H",
   "unitPx": "px",
-  "unitFps": "fps"
+  "unitFps": "fps",
+  "gifAsStill": "GIFs werden als Standbild importiert: das erste Bild"
 }

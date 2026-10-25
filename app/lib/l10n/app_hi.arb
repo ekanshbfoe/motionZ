@@ -560,5 +560,6 @@
   "widthShort": "चौ",
   "heightShort": "ऊँ",
   "unitPx": "px",
-  "unitFps": "fps"
+  "unitFps": "fps",
+  "gifAsStill": "GIF स्थिर इमेज के रूप में आता है: पहला फ़्रेम"
 }

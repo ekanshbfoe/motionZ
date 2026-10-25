@@ -290,7 +290,16 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
       path = temp.path;
     }
     try {
-      await c.importMedia(path, f.name);
+      final ok = await c.importMedia(path, f.name);
+      // Animated GIFs are not played (decision D4): say so rather than surprise.
+      if (ok && f.name.toLowerCase().endsWith('.gif') && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            key: const Key('gifAsStill'),
+            content: Text(context.l10n.gifAsStill),
+          ),
+        );
+      }
     } finally {
       if (temp != null && await temp.exists()) await temp.delete();
     }

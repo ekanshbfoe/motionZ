@@ -989,5 +989,6 @@
   "widthShort": "W",
   "heightShort": "H",
   "unitPx": "px",
-  "unitFps": "fps"
+  "unitFps": "fps",
+  "gifAsStill": "GIFs come in as a still image: the first frame"
 }

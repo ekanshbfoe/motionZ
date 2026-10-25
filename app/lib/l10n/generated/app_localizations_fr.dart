@@ -1833,4 +1833,8 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get unitFps => 'i/s';
+
+  @override
+  String get gifAsStill =>
+      'Les GIF sont importés en image fixe : la première image';
 }

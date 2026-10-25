@@ -1820,4 +1820,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get unitFps => 'fps';
+
+  @override
+  String get gifAsStill => 'GIFs come in as a still image: the first frame';
 }

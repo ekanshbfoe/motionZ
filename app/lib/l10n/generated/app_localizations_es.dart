@@ -1831,4 +1831,8 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get unitFps => 'fps';
+
+  @override
+  String get gifAsStill =>
+      'Los GIF se importan como imagen fija: el primer fotograma';
 }

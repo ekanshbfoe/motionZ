@@ -1825,4 +1825,8 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get unitFps => 'fps';
+
+  @override
+  String get gifAsStill =>
+      'GIFs entram como imagem estática: o primeiro quadro';
 }
