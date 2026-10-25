@@ -32,6 +32,21 @@ impl AndroidMediaProvider {
         }
     }
 
+    /// Takes a new media table, keeping the decoders and imports of media whose file did not
+    /// change. Every edit sends the table again; reopening every decoder froze video previews.
+    pub fn set_paths(&mut self, gpu: &Gpu, paths: HashMap<Id, PathBuf>) {
+        for id in crate::paths::stale(&self.paths, &paths) {
+            self.decoders.remove(&id);
+            if let Some(f) = self.imported.remove(&id) {
+                self.importer.release(gpu, f);
+            }
+            if let Some((t, _)) = self.uploads.remove(&id) {
+                unsafe { glow::HasContext::delete_texture(gpu.gl(), raw_of(&t)) };
+            }
+        }
+        self.paths = paths;
+    }
+
     /// Frees GPU imports (call before dropping the GL context).
     pub fn release(&mut self, gpu: &Gpu) {
         for (_, f) in self.imported.drain() {

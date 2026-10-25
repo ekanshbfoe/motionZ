@@ -5,6 +5,7 @@
 
 pub mod images;
 mod info;
+pub mod paths;
 pub mod proxy;
 pub mod select;
 pub mod yuv;

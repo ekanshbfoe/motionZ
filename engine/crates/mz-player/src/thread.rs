@@ -502,8 +502,9 @@ impl Loop {
     fn set_media_provider(&mut self, paths: HashMap<Id, PathBuf>) {
         #[cfg(target_os = "android")]
         {
-            if let Some(old) = self.android_media.as_mut() {
-                old.release(&self.renderer.gpu);
+            if let Some(media) = self.android_media.as_mut() {
+                media.set_paths(&self.renderer.gpu, paths);
+                return;
             }
             match mz_gpu::android_image::HardwareBufferImporter::new(&self.ctx) {
                 Ok(importer) => {
