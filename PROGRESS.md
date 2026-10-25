@@ -54,6 +54,8 @@ Collected from your phone tests; acted on in the P15 UI redesign, apart from rea
 - Test Lab: the day's queue ran on the P15 build; the three failures it found are fixed and queued for a rerun.
 - Your phone test found playback and export stopping at 10 s: a project's length was fixed at creation. Fixed: the length follows the content with no minimum, inside the undo step, and older projects are fitted when opened (ADR-0023).
 - Your templates finished: Save as template in the project menu, Templates tab with Starters and Your templates, goldens in dark and light, every language. APK `motionZ-P15-templates-length` sent for testing.
+- Full audit by seven read-only auditors: the Master Bug Report lists 6 P0, 17 P1, 42 P2 and about 70 P3 issues, fixed in seven batches on the branch `fix/master-bug-sweep`.
+- Sweep batch 1 (data safety, 12 commits): no panic on media without a length; out points after in points; a failed save keeps the project open; non-finite numbers refused and null numbers read back; documents repaired on open and import; effects only on layers that take them, and a failed preview never undoes an edit; image and audio exports written to `.part`; resume only in the export's own project; one editor at a time, closed by id. APK `motionZ-sweep-b1`.
 ### 2026-10-24
 - First sideloaded build tested on your phone: installs and runs; usability notes recorded for P15.
 - Added the P15 UI redesign phase (later phases renumbered); autonomous work runs through P14.
