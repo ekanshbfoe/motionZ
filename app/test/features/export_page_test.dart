@@ -82,12 +82,13 @@ void main() {
   Future<(FakeBackend, FakeExportPlatform)> open(
     WidgetTester tester, {
     MemoryPendingExports? pending,
+    FakeExportPlatform? platform,
   }) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.5;
     addTearDown(tester.view.reset);
     final backend = FakeBackend();
-    final platform = FakeExportPlatform();
+    platform ??= FakeExportPlatform();
     final id = await backend.create(
       title: 'Promo',
       width: 1080,
@@ -299,6 +300,29 @@ void main() {
     await tester.pumpAndSettle();
     expect(backend.exports, hasLength(1));
     expect(find.byKey(const Key('exportDone')), findsOneWidget);
+  });
+
+  testWidgets('60 fps is offered where the encoder can do it', (tester) async {
+    await open(tester);
+    expect(find.byKey(const Key('fps-60.0')), findsOneWidget);
+  });
+
+  testWidgets('60 fps is not offered where the encoder tops out lower', (
+    tester,
+  ) async {
+    final platform = FakeExportPlatform()
+      ..list = const [
+        EncoderInfo(
+          mime: 'video/avc',
+          name: 'hw.avc',
+          hardware: true,
+          maxWidth: 1920,
+          maxHeight: 1088,
+          maxFps1080: 30,
+        ),
+      ];
+    await open(tester, platform: platform);
+    expect(find.byKey(const Key('fps-60.0')), findsNothing);
   });
 
   testWidgets('a double tap on Save saves once', (tester) async {

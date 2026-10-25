@@ -94,13 +94,17 @@ class _ExportPageState extends State<ExportPage> {
         setState(() => interrupted = p);
       }
     });
-    widget.platform.encoders().then((e) {
-      if (!mounted) return;
-      setState(() {
-        encoders = e;
-        _fixCodec();
-      });
-    });
+    widget.platform
+        .encoders()
+        .then((e) {
+          if (!mounted) return;
+          setState(() {
+            encoders = e;
+            _fixCodec();
+          });
+        })
+        // Without the list every codec stays on offer, as before it arrives.
+        .catchError((Object _) {});
   }
 
   @override
@@ -319,6 +323,13 @@ class _ExportPageState extends State<ExportPage> {
 
   String get _mime => package ? 'application/x-motionz' : mimeOf(outPath ?? '');
 
+  /// Whether this phone can encode `codec` at 60 fps (in 1080p); unknown counts as yes.
+  bool _sixtyFps(String codec) {
+    final list = encodersFor(encoders, codec);
+    return list.isEmpty ||
+        list.any((e) => e.maxFps1080 == 0 || e.maxFps1080 >= 59);
+  }
+
   /// A save is under way: a second tap would save a second copy to the gallery.
   bool _saving = false;
 
@@ -534,7 +545,7 @@ class _ExportPageState extends State<ExportPage> {
       },
       24.0: '24',
       30.0: '30',
-      if (c.kind == ExportKind.video) 60.0: '60',
+      if (c.kind == ExportKind.video && _sixtyFps(c.codec)) 60.0: '60',
     };
     final codecs = encoders.isEmpty
         ? containerCodecs[c.container]!
