@@ -429,6 +429,7 @@ class _ExportPageState extends State<ExportPage> {
                     durationMs: widget.durationMs,
                     aspect: widget.width / widget.height,
                     turbo: turbo,
+                    audioOnly: choice.kind == ExportKind.audio,
                     onTurbo: (v) {
                       setState(() => turbo = v);
                       widget.backend.exportSetPreview(v ? 0 : 270);

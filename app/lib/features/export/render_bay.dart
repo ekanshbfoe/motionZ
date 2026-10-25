@@ -25,6 +25,7 @@ class RenderBay extends StatelessWidget {
     required this.turbo,
     required this.onTurbo,
     required this.onCancel,
+    this.audioOnly = false,
   });
 
   final rust_export.ExportStatus? status;
@@ -37,6 +38,9 @@ class RenderBay extends StatelessWidget {
   final bool turbo;
   final ValueChanged<bool> onTurbo;
   final VoidCallback onCancel;
+
+  /// Audio exports count per mille, not frames: frame and speed figures are hidden.
+  final bool audioOnly;
 
   @override
   Widget build(BuildContext context) {
@@ -91,11 +95,12 @@ class RenderBay extends StatelessWidget {
                           Center(
                             child: Icon(Icons.bolt, size: 32, color: p.accent),
                           ),
-                        Positioned(
-                          right: 8,
-                          top: 8,
-                          child: _Badge('FRAME ${s?.done ?? 0}'),
-                        ),
+                        if (!audioOnly)
+                          Positioned(
+                            right: 8,
+                            top: 8,
+                            child: _Badge('FRAME ${s?.done ?? 0}'),
+                          ),
                       ],
                     ),
                   ),
@@ -130,8 +135,10 @@ class RenderBay extends StatelessWidget {
             ),
             child: Row(
               children: [
-                _Stat('${s?.done ?? 0}/${s?.total ?? 0}', l.frames),
-                _Stat('${(s?.fps ?? 0).round()} fps', l.speed),
+                if (!audioOnly) ...[
+                  _Stat('${s?.done ?? 0}/${s?.total ?? 0}', l.frames),
+                  _Stat('${(s?.fps ?? 0).round()} fps', l.speed),
+                ],
                 _Stat(left == null ? '–' : formatSeconds(left), l.timeLeft),
                 _Stat(formatBytes((s?.bytes ?? 0).toInt()), l.soFar),
               ],

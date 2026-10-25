@@ -301,6 +301,22 @@ void main() {
     expect(find.byKey(const Key('exportDone')), findsOneWidget);
   });
 
+  testWidgets('audio exports show no frame counts', (tester) async {
+    await open(tester);
+    await tester.tap(find.byKey(const Key('kind-audio')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('startExport')));
+    await tester.tap(find.byKey(const Key('startExport')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.byKey(const Key('exportPercent')), findsOneWidget);
+    expect(find.textContaining('FRAME'), findsNothing);
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('an identical export is reused', (tester) async {
     final (backend, _) = await open(tester);
     await tester.tap(find.byKey(const Key('kind-gif')));
