@@ -39,10 +39,24 @@ void main() {
     expect(MzMotion.reduced(ctx), isTrue);
   });
 
-  test('display type is wide and heavy', () {
+  test('display type is heavy at normal width', () {
     final s = MzType.display(30);
     expect(s.fontFamily, 'Archivo');
-    expect(s.fontVariations, contains(const FontVariation('wdth', 115)));
+    expect(s.fontVariations, contains(const FontVariation('wdth', 100)));
     expect(MzPalette.dark.lerp(MzPalette.light, 1).text, MzPalette.light.text);
+  });
+
+  testWidgets('tap targets pad out without growing what is drawn', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const Center(
+        child: MzTapTarget(
+          child: SizedBox(key: Key('dot'), width: 20, height: 20),
+        ),
+      ),
+    );
+    expect(tester.getSize(find.byType(MzTapTarget)), const Size(48, 48));
+    expect(tester.getSize(find.byKey(const Key('dot'))), const Size(20, 20));
   });
 }

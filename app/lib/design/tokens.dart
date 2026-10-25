@@ -161,25 +161,26 @@ abstract final class MzColors {
   };
 }
 
-/// Type styles (ADR-0021). Display text is Archivo set wide and extra-bold; screens upper-case
-/// display strings themselves (Flutter has no text transform).
+/// Type styles (ADR-0021). Display text is Archivo set heavy; screens upper-case display strings
+/// themselves (Flutter has no text transform). The scale: display 24 / 20, title 16, body 14,
+/// caption 12, label 11. Bigger display sizes only where there is room (intro, export percent).
 abstract final class MzType {
   static const family = 'Archivo';
 
   static TextStyle display(double size, {Color? color}) => TextStyle(
     fontFamily: family,
     fontSize: size,
-    fontWeight: FontWeight.w900,
+    fontWeight: FontWeight.w800,
     fontVariations: const [
-      FontVariation('wght', 850),
-      FontVariation('wdth', 115),
+      FontVariation('wght', 750),
+      FontVariation('wdth', 100),
     ],
     height: 0.95,
     letterSpacing: -0.01 * size,
     color: color,
   );
 
-  static TextStyle title({double size = 17, Color? color}) => TextStyle(
+  static TextStyle title({double size = 16, Color? color}) => TextStyle(
     fontFamily: family,
     fontSize: size,
     fontWeight: FontWeight.w800,
@@ -218,25 +219,62 @@ abstract final class MzType {
   );
 }
 
+/// Spacing on the 8-point grid (4 for fine steps).
 abstract final class MzSpace {
   static const xs = 4.0;
   static const s = 8.0;
   static const m = 12.0;
   static const l = 16.0;
   static const xl = 24.0;
+  static const xxl = 32.0;
+}
+
+/// Drawn sizes of controls and icons. These are what the eye sees; the tap area around a control
+/// is padded out separately by [MzTapTarget].
+abstract final class MzSize {
+  /// Chips, small pills, toolbar buttons.
+  static const compact = 32.0;
+
+  /// Segmented bars, fields, ordinary buttons.
+  static const regular = 40.0;
+
+  /// The one main action of a screen.
+  static const prominent = 48.0;
+
+  static const iconS = 16.0;
+  static const iconM = 20.0;
+  static const iconL = 24.0;
 }
 
 abstract final class MzRadius {
-  static const s = Radius.circular(6);
-  static const m = Radius.circular(10);
+  static const s = Radius.circular(8);
+  static const m = Radius.circular(12);
   static const l = Radius.circular(16);
   static const xl = Radius.circular(20);
-  static const xxl = Radius.circular(28);
+  static const xxl = Radius.circular(24);
   static const pill = Radius.circular(999);
 }
 
-/// Touch targets: nothing tappable is smaller than this (48 dp).
+/// Touch targets: nothing tappable has a smaller tap area than this (48 dp). It is a tap area,
+/// not a drawn size.
 const double mzMinTouch = 48;
+
+/// The editor's top bar and transport use 44 dp tap areas so the canvas gets the room.
+const double mzEditorTouch = 44;
+
+/// Pads [child] out to a tap area of at least [size] without changing how big it looks.
+class MzTapTarget extends StatelessWidget {
+  const MzTapTarget({super.key, this.size = mzMinTouch, required this.child});
+
+  final double size;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: BoxConstraints(minWidth: size, minHeight: size),
+    child: Center(widthFactor: 1, heightFactor: 1, child: child),
+  );
+}
 
 /// Motion (ADR-0021): springs that overshoot slightly and settle. Everything is cut when the
 /// phone's "Remove animations" or our Reduce motion setting is on.
