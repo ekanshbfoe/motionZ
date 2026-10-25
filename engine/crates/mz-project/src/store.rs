@@ -9,6 +9,14 @@ use mz_model::{Color, Document, Id, MediaItem, ProjectKind};
 use crate::templates::TemplateEntry;
 use mz_time::{FrameRate, Ms};
 
+/// Repairs what can be repaired safely (duplicate ids, empty spans, parent loops, bad sizes;
+/// see `mz_format::validate`). Returns whether the document changed.
+fn repair(doc: &mut Document) -> bool {
+    mz_format::validate_and_repair(doc)
+        .iter()
+        .any(|i| !matches!(i, mz_format::Issue::MissingMedia { .. }))
+}
+
 /// Listing entry, stored next to each project so the home screen never parses whole documents.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ProjectSummary {
@@ -203,6 +211,9 @@ impl ProjectStore {
         }
         let _ = clean_stale_temps(&self.project_dir(id));
         let (mut doc, from_backup) = load_project(&path)?;
+        if repair(&mut doc) {
+            self.save(&doc)?;
+        }
         // Documents saved before ADR-0023 kept the length they were created with.
         // An empty project keeps the length it was created with.
         if mz_edit::ops::fit_duration(&mut doc, None) {
@@ -289,6 +300,7 @@ impl ProjectStore {
             &self.media_dir(),
         )?;
         let mut doc = imported.document;
+        repair(&mut doc);
         if doc.header.kind == ProjectKind::Template {
             doc.header.kind = ProjectKind::Project;
         }
@@ -355,6 +367,43 @@ pub(crate) mod tests {
         assert_eq!(s.list()[0].duration_ms, 5000);
         assert_eq!(s.open(&id).unwrap().0.root.duration, 25_000);
         assert_eq!(s.list()[0].duration_ms, 25_000, "the card shows it too");
+        fs::remove_dir_all(s.root()).unwrap();
+    }
+
+    #[test]
+    fn damaged_documents_are_repaired_on_open_and_import() {
+        use mz_model::content::Content;
+        use mz_model::Element;
+        use std::sync::Arc;
+        let s = temp_store("repair");
+        let mut doc = s.create(&new("Broken"), 1).unwrap();
+        let a = Element::new("a", mz_time::Lifespan::new(0, 1000), Content::Null);
+        let mut b = Element::new("b", mz_time::Lifespan::new(2000, 2000), Content::Null);
+        b.id = a.id;
+        doc.root.elements.push(Arc::new(a));
+        doc.root.elements.push(Arc::new(b));
+        s.save(&doc).unwrap();
+        let id = doc.header.id.to_string();
+        let check = |doc: &Document| {
+            let [a, b] = [&doc.root.elements[0], &doc.root.elements[1]];
+            assert_ne!(a.id, b.id, "ids made unique");
+            assert!(b.span.end > b.span.start, "span made non-empty");
+        };
+        check(&s.open(&id).unwrap().0);
+        let (on_disk, _) = load_project(&s.document_path(&id)).unwrap();
+        check(&on_disk);
+
+        // A package carrying the damage is repaired as it comes in.
+        let mut doc = s.create(&new("Pkg"), 2).unwrap();
+        let a = Element::new("a", mz_time::Lifespan::new(0, 1000), Content::Null);
+        let mut b = Element::new("b", mz_time::Lifespan::new(500, 100), Content::Null);
+        b.id = a.id;
+        doc.root.elements.push(Arc::new(a));
+        doc.root.elements.push(Arc::new(b));
+        let pkg = s.root().join("broken.mzp");
+        let file = fs::File::create(&pkg).unwrap();
+        mz_format::package::write_package(&doc, file, |_| None).unwrap();
+        check(&s.import_package(&pkg, 3).unwrap());
         fs::remove_dir_all(s.root()).unwrap();
     }
 
