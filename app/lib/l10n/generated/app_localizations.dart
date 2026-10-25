@@ -3431,6 +3431,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Reset'**
   String get resetValue;
+
+  /// A frame size in pixels without a unit, e.g. “1080 × 1920”.
+  ///
+  /// In en, this message translates to:
+  /// **'{width} × {height}'**
+  String dimensions(int width, int height);
+
+  /// A short length in seconds, e.g. “5 s” for a new element.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} s'**
+  String durationSeconds(int n);
+
+  /// No description provided for @widthByHeight.
+  ///
+  /// In en, this message translates to:
+  /// **'W × H'**
+  String get widthByHeight;
+
+  /// No description provided for @widthShort.
+  ///
+  /// In en, this message translates to:
+  /// **'W'**
+  String get widthShort;
+
+  /// No description provided for @heightShort.
+  ///
+  /// In en, this message translates to:
+  /// **'H'**
+  String get heightShort;
+
+  /// No description provided for @unitPx.
+  ///
+  /// In en, this message translates to:
+  /// **'px'**
+  String get unitPx;
+
+  /// No description provided for @unitFps.
+  ///
+  /// In en, this message translates to:
+  /// **'fps'**
+  String get unitFps;
 }
 
 class _AppLocalizationsDelegate

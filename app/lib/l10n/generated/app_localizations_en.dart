@@ -1795,4 +1795,29 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get resetValue => 'Reset';
+
+  @override
+  String dimensions(int width, int height) {
+    return '$width × $height';
+  }
+
+  @override
+  String durationSeconds(int n) {
+    return '$n s';
+  }
+
+  @override
+  String get widthByHeight => 'W × H';
+
+  @override
+  String get widthShort => 'W';
+
+  @override
+  String get heightShort => 'H';
+
+  @override
+  String get unitPx => 'px';
+
+  @override
+  String get unitFps => 'fps';
 }

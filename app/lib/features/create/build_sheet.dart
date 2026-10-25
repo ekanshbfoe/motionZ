@@ -338,7 +338,7 @@ class _BuildSheetState extends State<BuildSheet> {
             widget.groups.where((g) => g.id == _group).firstOrNull?.name ?? '',
           );
     final summary = [
-      '$w × $h',
+      l.dimensions(w, h),
       l.fps(_fps.round()),
       _bgName(_bg),
       if (widget.defaults)
@@ -346,7 +346,7 @@ class _BuildSheetState extends State<BuildSheet> {
       else if (_kind == 'project')
         groupLabel
       else
-        '5 s',
+        l.durationSeconds(5),
     ].nonNulls.join(' · ');
     return Material(
       color: p.surface,
@@ -487,7 +487,7 @@ class _BuildSheetState extends State<BuildSheet> {
                         label: l.frameCustom,
                         sublabel: _frame < 0
                             ? aspectLabel(_customW, _customH)
-                            : 'W × H',
+                            : l.widthByHeight,
                         icon: Icons.edit,
                         selected: _frame < 0,
                         width: 72,
@@ -523,7 +523,7 @@ class _BuildSheetState extends State<BuildSheet> {
                     }),
                   ),
                 ),
-                MzSectionLabel(l.frameRate, caption: 'fps'),
+                MzSectionLabel(l.frameRate, caption: l.unitFps),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: MzSegmented<double>(
@@ -645,7 +645,7 @@ class _BuildSheetState extends State<BuildSheet> {
         style: MzType.body(size: 15, color: p.text, weight: FontWeight.w800),
         decoration: InputDecoration(
           prefixText: '$label  ',
-          suffixText: 'px',
+          suffixText: l.unitPx,
           filled: true,
           fillColor: p.raised,
           isDense: true,
@@ -686,7 +686,7 @@ class _BuildSheetState extends State<BuildSheet> {
           children: [
             Row(
               children: [
-                field('W', _w, const Key('customW'), true),
+                field(l.widthShort, _w, const Key('customW'), true),
                 IconButton(
                   key: const Key('lockRatio'),
                   tooltip: l.lockRatio,
@@ -698,7 +698,7 @@ class _BuildSheetState extends State<BuildSheet> {
                   icon: Icon(_lock ? Icons.link : Icons.link_off),
                   onPressed: () => setState(() => _lock = !_lock),
                 ),
-                field('H', _h, const Key('customH'), false),
+                field(l.heightShort, _h, const Key('customH'), false),
                 IconButton(
                   key: const Key('swapSize'),
                   tooltip: l.swapOrientation,

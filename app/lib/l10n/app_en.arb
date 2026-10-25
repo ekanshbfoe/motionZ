@@ -963,5 +963,31 @@
   "coloursInProject": "In this project",
   "coloursSaved": "Saved",
   "saveColour": "Save colour",
-  "resetValue": "Reset"
+  "resetValue": "Reset",
+  "dimensions": "{width} × {height}",
+  "@dimensions": {
+    "description": "A frame size in pixels without a unit, e.g. “1080 × 1920”.",
+    "placeholders": {
+      "width": {
+        "type": "int"
+      },
+      "height": {
+        "type": "int"
+      }
+    }
+  },
+  "durationSeconds": "{n} s",
+  "@durationSeconds": {
+    "description": "A short length in seconds, e.g. “5 s” for a new element.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "widthByHeight": "W × H",
+  "widthShort": "W",
+  "heightShort": "H",
+  "unitPx": "px",
+  "unitFps": "fps"
 }
