@@ -692,5 +692,6 @@
   },
   "starters": "Starters",
   "searchTemplates": "Search templates",
-  "viewTemplates": "View"
+  "viewTemplates": "View",
+  "templatesTabEmptyHint": "Or save one of your projects as a template"
 }

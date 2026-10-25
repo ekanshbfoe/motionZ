@@ -129,10 +129,25 @@ void main() {
 
     testWidgets('templates fit a ${device.name} phone', (tester) async {
       deviceView(tester, device, text: 1.3);
+      final b = await seeded();
       await tester.pumpWidget(
-        shellApp(tabs, backend: await seeded(), initial: ShellTab.templates),
+        shellApp(tabs, backend: b, initial: ShellTab.templates),
       );
       await tester.pumpAndSettle();
+      expect(find.byKey(const Key('templatesEmptyImport')), findsOneWidget);
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -3000));
+      await tester.pumpAndSettle();
+
+      // With templates the strip takes the empty card's place.
+      await b.saveAsTemplate((await b.list()).first.id);
+      await b.importTemplate('/x/A template with a long name.mzp');
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(
+        shellApp(tabs, backend: b, initial: ShellTab.templates),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('templatesViewAll')), findsOneWidget);
+      expect(find.byKey(const Key('templatesEmptyImport')), findsNothing);
     });
 
     testWidgets('your templates fit a ${device.name} phone', (tester) async {

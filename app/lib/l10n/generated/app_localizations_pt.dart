@@ -1207,4 +1207,8 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get viewTemplates => 'View';
+
+  @override
+  String get templatesTabEmptyHint =>
+      'Or save one of your projects as a template';
 }

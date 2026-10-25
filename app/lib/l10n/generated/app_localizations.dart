@@ -2291,6 +2291,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'View'**
   String get viewTemplates;
+
+  /// No description provided for @templatesTabEmptyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Or save one of your projects as a template'**
+  String get templatesTabEmptyHint;
 }
 
 class _AppLocalizationsDelegate
