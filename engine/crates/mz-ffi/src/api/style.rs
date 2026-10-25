@@ -154,26 +154,24 @@ pub fn project_fonts_needed() -> Result<Vec<FontNeed>> {
     let store = fonts_state::current();
     with_session(|s, _| {
         let mut out: Vec<FontNeed> = Vec::new();
-        let mut visit = |els: &[std::sync::Arc<mz_model::Element>]| {
-            for e in els {
-                if let Content::Text(t) = &e.content {
-                    let f = &t.style.font;
-                    if f.source == FontSource::Google
-                        && !store.has_family(&f.family)
-                        && !out
-                            .iter()
-                            .any(|n| n.family == f.family && n.weight == f.weight)
-                    {
-                        out.push(FontNeed {
-                            family: f.family.clone(),
-                            weight: f.weight,
-                            italic: f.italic,
-                        });
-                    }
+        // Text inside groups (and inserted elements) needs its fonts as much as top-level text.
+        s.document().root.walk(&mut |e, _| {
+            if let Content::Text(t) = &e.content {
+                let f = &t.style.font;
+                if f.source == FontSource::Google
+                    && !store.has_family(&f.family)
+                    && !out
+                        .iter()
+                        .any(|n| n.family == f.family && n.weight == f.weight)
+                {
+                    out.push(FontNeed {
+                        family: f.family.clone(),
+                        weight: f.weight,
+                        italic: f.italic,
+                    });
                 }
             }
-        };
-        visit(&s.document().root.elements);
+        });
         Ok(out)
     })
 }
