@@ -784,7 +784,10 @@ pub(crate) fn decode_audio(_src: &Path, _dst: &Path) -> Result<()> {
 /// project opens, missing decodes are redone in the background and handed to the preview as
 /// they finish.
 #[cfg(target_os = "android")]
-fn rebuild_missing_audio(s: &Session, cache: &Path) {
+pub(crate) fn rebuild_missing_audio(s: &Session, cache: &Path) {
+    /// Decodes under way, so pressing play again does not start the same one twice.
+    static BUSY: Mutex<BTreeSet<PathBuf>> = Mutex::new(BTreeSet::new());
+    let mut busy = BUSY.lock().unwrap_or_else(|p| p.into_inner());
     let missing: Vec<(Id, PathBuf, PathBuf)> = s
         .document()
         .media
@@ -793,9 +796,11 @@ fn rebuild_missing_audio(s: &Session, cache: &Path) {
         .filter_map(|(id, m)| {
             let dst = pcm_cache(cache, &m.sha256);
             let src = s.media_path(*id)?;
-            (!dst.exists() && src.exists()).then_some((*id, src, dst))
+            (!dst.exists() && src.exists() && !busy.contains(&dst)).then_some((*id, src, dst))
         })
         .collect();
+    busy.extend(missing.iter().map(|m| m.2.clone()));
+    drop(busy);
     if missing.is_empty() {
         return;
     }
@@ -805,10 +810,11 @@ fn rebuild_missing_audio(s: &Session, cache: &Path) {
             for (id, src, dst) in missing {
                 let Some(dir) = dst.parent() else { continue };
                 let tmp = dst.with_extension("part");
-                if std::fs::create_dir_all(dir).is_err()
-                    || mz_media::android::decode_audio_to_pcm(&src, &tmp).is_err()
-                    || std::fs::rename(&tmp, &dst).is_err()
-                {
+                let ok = std::fs::create_dir_all(dir).is_ok()
+                    && mz_media::android::decode_audio_to_pcm(&src, &tmp).is_ok()
+                    && std::fs::rename(&tmp, &dst).is_ok();
+                BUSY.lock().unwrap_or_else(|p| p.into_inner()).remove(&dst);
+                if !ok {
                     let _ = std::fs::remove_file(&tmp);
                     continue;
                 }
@@ -826,7 +832,7 @@ fn rebuild_missing_audio(s: &Session, cache: &Path) {
 }
 
 #[cfg(not(target_os = "android"))]
-fn rebuild_missing_audio(_s: &Session, _cache: &Path) {}
+pub(crate) fn rebuild_missing_audio(_s: &Session, _cache: &Path) {}
 
 pub fn edit_add_shape(kind: String, at_ms: i64) -> Result<ProjectView> {
     let k = match kind.as_str() {

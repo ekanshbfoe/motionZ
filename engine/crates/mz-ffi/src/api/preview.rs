@@ -68,6 +68,11 @@ pub fn preview_load_av_sync(cache_dir: String, seconds: i64) -> anyhow::Result<(
 
 #[flutter_rust_bridge::frb(sync)]
 pub fn preview_play() {
+    // The audio cache may have been cleared while editing: decode again what went missing.
+    let _ = crate::api::project::with_session(|s, cache| {
+        crate::api::project::rebuild_missing_audio(s, cache);
+        Ok(())
+    });
     preview_state::with(|s| {
         s.playing = true;
         if let Some(p) = &s.player {
