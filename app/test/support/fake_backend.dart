@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show VoidCallback;
@@ -75,7 +76,10 @@ class FakeBackend implements EditorBackend {
     width: p.width,
     height: p.height,
     fps: p.fps,
-    durationMs: p.durationMs,
+    // The length follows the content, as in the engine (ADR-0023).
+    durationMs: p.elements.isEmpty
+        ? p.durationMs
+        : p.elements.map((e) => e.end).reduce(math.max),
     elements: [
       for (final e in p.elements)
         ElementInfo(
@@ -336,9 +340,12 @@ class FakeBackend implements EditorBackend {
 
   @override
   Future<ProjectView> importMedia(String path, String name, int atMs) async {
-    _add(name, 'media', atMs);
+    _add(name, 'media', atMs).end = atMs + mediaMs;
     return _view();
   }
+
+  /// How long imported media lasts.
+  int mediaMs = 3000;
 
   @override
   ProjectView select(List<String> ids) {

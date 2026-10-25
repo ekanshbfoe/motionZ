@@ -35,6 +35,37 @@ void main() {
     return c;
   }
 
+  test(
+    'the playhead reaches the end of media longer than the old length',
+    () async {
+      final b = FakeBackend()..mediaMs = 25000;
+      final id = await b.create(
+        title: 'T',
+        width: 1080,
+        height: 1920,
+        fps: 30,
+        durationMs: 10000,
+        backgroundRgba: 0,
+      );
+      final c = EditorController(
+        backend: b,
+        projectId: id,
+        playback: FakePlayback(),
+      );
+      await c.open();
+      await c.importMedia('/long.mp4', 'long.mp4');
+      expect(c.durationMs, 25000);
+      c.seek(20000);
+      expect(c.playheadMs, 20000);
+      c.seek(40000);
+      expect(
+        c.playheadMs,
+        closeTo(25000, 34),
+        reason: 'clamped at the content end',
+      );
+    },
+  );
+
   testWidgets('timeline paints clips, selection, keyframes and the playhead', (
     tester,
   ) async {
