@@ -88,7 +88,8 @@ impl Editor {
     }
 
     /// Runs `f` on a copy of the document. On success the copy becomes current, the revision
-    /// increases and the previous state is pushed for undo. On error nothing changes.
+    /// increases and the previous state is pushed for undo. On error nothing changes. Scene
+    /// lengths are refitted to the content as part of the same step (ADR-0023).
     ///
     /// Successive calls with the same `coalesce` key replace the top undo step instead of adding
     /// one (continuous gestures). Pass `None` for discrete edits.
@@ -101,6 +102,7 @@ impl Editor {
         let mut next = (*self.doc).clone();
         let mut sel = self.selection.clone();
         let out = f(&mut next, &mut sel)?;
+        crate::ops::fit_duration(&mut next);
         next.header.revision = self.doc.header.revision + 1;
         next.header.modified_at = (self.clock)();
         let merging =
@@ -264,6 +266,22 @@ mod tests {
 
     fn editor() -> Editor {
         Editor::new(sample_document(), 1 << 20, || 42)
+    }
+
+    #[test]
+    fn length_is_part_of_the_undo_step() {
+        let mut ed = editor();
+        let before = ed.document().root.duration;
+        ed.transact("Lengthen", None, |d, _| {
+            let id = d.root.elements[0].id;
+            crate::ops::trim_end(d, id, 25_000)
+        })
+        .unwrap();
+        assert_eq!(ed.document().root.duration, 25_000);
+        assert!(ed.undo());
+        assert_eq!(ed.document().root.duration, before);
+        assert!(ed.redo());
+        assert_eq!(ed.document().root.duration, 25_000);
     }
 
     #[test]

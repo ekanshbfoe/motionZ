@@ -14,6 +14,57 @@ use crate::editor::EditError;
 /// Shortest allowed element, ms.
 pub const MIN_DURATION: Ms = 1;
 
+/// How long an empty project lasts (ADR-0023).
+pub const EMPTY_DURATION: Ms = 10_000;
+
+/// Makes every scene last exactly until the end of its last element (ADR-0023). An empty root
+/// lasts [`EMPTY_DURATION`]; an empty nested scene keeps its length. Returns whether anything
+/// changed.
+pub fn fit_duration(doc: &mut Document) -> bool {
+    if !needs_fit(&doc.root, Some(EMPTY_DURATION)) {
+        return false;
+    }
+    fit_scene(&mut doc.root, Some(EMPTY_DURATION));
+    true
+}
+
+fn content_length(scene: &Scene, empty: Option<Ms>) -> Ms {
+    let end = if scene.elements.is_empty() {
+        empty.unwrap_or(scene.duration)
+    } else {
+        scene.content_end()
+    };
+    end.max(MIN_DURATION)
+}
+
+fn nested(e: &Element) -> Option<&Scene> {
+    match &e.content {
+        Content::Group(g) => Some(&g.scene),
+        _ => None,
+    }
+}
+
+fn needs_fit(scene: &Scene, empty: Option<Ms>) -> bool {
+    content_length(scene, empty) != scene.duration
+        || scene
+            .elements
+            .iter()
+            .any(|e| nested(e).is_some_and(|n| needs_fit(n, None)))
+}
+
+fn fit_scene(scene: &mut Scene, empty: Option<Ms>) {
+    for e in &mut scene.elements {
+        if !nested(e).is_some_and(|n| needs_fit(n, None)) {
+            continue;
+        }
+        // Copy-on-write only the branches that change.
+        if let Content::Group(g) = &mut Arc::make_mut(e).content {
+            fit_scene(Arc::make_mut(&mut g.scene), None);
+        }
+    }
+    scene.duration = content_length(scene, empty);
+}
+
 // ------------------------------------------------------------------ navigation
 
 /// The scene at `scope` (a path of group element ids from the root), for mutation.
@@ -413,6 +464,53 @@ mod tests {
         e.transform.rotation =
             Track::keyed(vec![Keyframe::new(0.0, 0.0), Keyframe::new(1.0, 100.0)]);
         e
+    }
+
+    #[test]
+    fn length_follows_content_with_no_minimum() {
+        let mut d = doc_with(vec![animated_box(0, 25_000)]);
+        let id = d.root.elements[0].id;
+        assert!(
+            fit_duration(&mut d),
+            "a clip past the end grows the project"
+        );
+        assert_eq!(d.root.duration, 25_000);
+        assert!(!fit_duration(&mut d), "nothing to do twice");
+
+        trim_end(&mut d, id, 3_000).unwrap();
+        fit_duration(&mut d);
+        assert_eq!(d.root.duration, 3_000, "no 10 s minimum");
+
+        move_by(&mut d, &BTreeSet::from([id]), 1_500).unwrap();
+        fit_duration(&mut d);
+        assert_eq!(d.root.duration, 4_500);
+
+        remove_elements(&mut d, &BTreeSet::from([id])).unwrap();
+        fit_duration(&mut d);
+        assert_eq!(
+            d.root.duration, EMPTY_DURATION,
+            "an empty project keeps a timeline"
+        );
+    }
+
+    #[test]
+    fn nested_scenes_fit_their_own_content() {
+        let mut d = doc_with(vec![animated_box(1_000, 4_000), animated_box(2_000, 6_000)]);
+        let ids: BTreeSet<Id> = d.root.elements.iter().map(|e| e.id).collect();
+        let g = group(&mut d, &ids, "g").unwrap();
+        fit_duration(&mut d);
+        let inner = |d: &Document| match &d.root.get(g).unwrap().content {
+            Content::Group(c) => c.scene.clone(),
+            _ => unreachable!(),
+        };
+        assert_eq!(inner(&d).duration, 5_000);
+        // Lengthen a clip inside the group: its scene grows, the group's own clip does not.
+        let child = inner(&d).elements[1].id;
+        trim_end(&mut d, child, 9_000).unwrap();
+        assert!(fit_duration(&mut d));
+        assert_eq!(inner(&d).duration, 9_000);
+        assert_eq!(d.root.get(g).unwrap().span, Lifespan::new(1_000, 6_000));
+        assert_eq!(d.root.duration, 6_000);
     }
 
     fn rotation_at(doc: &Document, id: Id, t: Ms) -> f32 {
