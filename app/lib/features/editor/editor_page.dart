@@ -320,6 +320,9 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
   /// The open inspector page (by tile id), or null for the dock's tiles.
   String? _page;
 
+  /// The layer the dock shows; another selection closes the page, which may not exist for it.
+  String? _pageLayer;
+
   /// The page is dragged up to show every section.
   /// The share of the editor's height the canvas always keeps.
   static const canvasShare = 0.45;
@@ -345,6 +348,11 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
   /// The dock for the current mode, never taller than `max` (what the canvas leaves).
   Widget _dock(BuildContext context, double max, double screen) {
     final e = c.single;
+    if (e?.id != _pageLayer) {
+      _pageLayer = e?.id;
+      _page = null;
+      _full = false;
+    }
     final page = e == null ? null : _page;
     Widget fit(double h, Widget child) =>
         SizedBox(height: math.min(h, max), child: child);
