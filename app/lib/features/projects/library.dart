@@ -96,12 +96,6 @@ class ProjectLibrary extends ChangeNotifier {
     return id;
   }
 
-  /// Lets the user pick a package and imports it; null when they backed out.
-  Future<String?> pickAndImport() async {
-    final path = await (pickPackage ?? _pickPackage)();
-    return path == null ? null : importPackage(path);
-  }
-
   /// Lets the user pick a `.mzp` package and keeps it in Your templates; returns the template's
   /// id, or null when they backed out. Anything that is not a package throws [NotAPackage].
   Future<String?> pickTemplate() async {

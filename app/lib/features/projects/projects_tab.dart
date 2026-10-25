@@ -7,6 +7,7 @@ import '../../design/components/components.dart';
 import '../../design/tokens.dart';
 import '../../l10n/l10n.dart';
 import '../shell/app_shell.dart';
+import '../templates/your_templates_page.dart';
 import 'create_flow.dart';
 import 'formats.dart';
 import 'library.dart';
@@ -95,18 +96,7 @@ class ProjectsTabState extends State<ProjectsTab> {
     SettingsScope.maybeOf(context)?.setProjectsSort(s);
   }
 
-  Future<void> _import() async {
-    final shell = ShellScope.of(context);
-    try {
-      final id = await shell.library.pickAndImport();
-      if (id != null && mounted) await shell.openEditor(id);
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(context.l10n.notAPackage)));
-      }
-    }
-  }
+  Future<void> _import() => openYourTemplates(context);
 
   String _sortLabel(String s) => switch (s) {
     'name' => context.l10n.sortName,

@@ -233,6 +233,11 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('emptyImport')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('emptyImport')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('importMzp')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('templatesBack')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('filter-elements')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('emptyNewElement')));

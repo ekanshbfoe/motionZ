@@ -14,6 +14,7 @@ import '../projects/formats.dart';
 import '../projects/project_actions.dart';
 import '../projects/project_card.dart';
 import '../shell/app_shell.dart';
+import '../templates/your_templates_page.dart';
 
 /// Home (P15): quick-start squares, the big New Project slab and the Recent strip whose
 /// "View all" switches to the Projects tab.
@@ -61,14 +62,7 @@ class _HomeTabState extends State<HomeTab> {
     }
   }
 
-  Future<void> _pickAndImport() async {
-    try {
-      final id = await _shell.library.pickAndImport();
-      if (id != null && mounted) await _shell.openEditor(id);
-    } catch (_) {
-      if (mounted) _toast(context.l10n.notAPackage);
-    }
-  }
+  Future<void> _pickAndImport() => openYourTemplates(context);
 
   Future<void> _create() => createProjectFlow(context);
 

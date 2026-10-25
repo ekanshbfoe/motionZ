@@ -80,15 +80,22 @@ void main() {
       await tester.tap(find.byKey(const Key('closeEditor')));
       await tester.pumpAndSettle();
 
+      // The import button opens Your templates, where the picked package is kept.
       await tester.tap(find.byKey(const Key('importPackage')));
       await tester.pumpAndSettle();
-      expect(backend.calls, contains('importPackage /sdcard/Download/b.mzp'));
-      await tester.tap(find.byKey(const Key('closeEditor')));
+      await tester.tap(find.byKey(const Key('importMzp')));
+      await tester.pumpAndSettle();
+      expect(backend.calls, contains('importTemplate /sdcard/Download/b.mzp'));
+      expect(find.text('b added to your templates'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('templatesBack')));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 5));
       await tester.pumpAndSettle();
 
       // Not a package: a message, no project.
       incoming.ctrl.add('/cache/incoming/2-notes.txt');
       await tester.pumpAndSettle();
+
       expect(find.text('That file is not a motionZ package'), findsOneWidget);
 
       // Share the first project as a package from its card menu.
