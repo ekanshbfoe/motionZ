@@ -147,7 +147,7 @@ class _ExpressionSheetState extends State<ExpressionSheet> {
                 fontSize: 12,
                 color: _error != null
                     ? MzPalette.of(context).danger
-                    : MzColors.textMuted,
+                    : MzPalette.of(context).textMuted,
               ),
             ),
             const SizedBox(height: MzSpace.m),

@@ -318,7 +318,11 @@ class _ParamEditor extends StatelessWidget {
     _ => [0],
   };
 
-  Widget _labelled(Widget child, {bool keyframeable = false}) {
+  Widget _labelled(
+    BuildContext context,
+    Widget child, {
+    bool keyframeable = false,
+  }) {
     final keyed = p['keyedHere'] == true;
     final animated = p['animated'] == true;
     final expression = p['expression'] as String?;
@@ -341,7 +345,7 @@ class _ParamEditor extends StatelessWidget {
                 Icons.functions,
                 size: 18,
                 color: expression == null
-                    ? MzColors.textMuted
+                    ? MzPalette.of(context).textMuted
                     : MzColors.accent,
               ),
               onPressed: () async {
@@ -365,7 +369,9 @@ class _ParamEditor extends StatelessWidget {
             icon: Icon(
               keyed ? Icons.diamond : Icons.diamond_outlined,
               size: 18,
-              color: keyed || animated ? MzColors.keyframe : MzColors.textMuted,
+              color: keyed || animated
+                  ? MzColors.keyframe
+                  : MzPalette.of(context).textMuted,
             ),
             onPressed: () => c.toggleEffectKeyframe(id, fxId, name, keyed),
           ),
@@ -418,6 +424,7 @@ class _ParamEditor extends StatelessWidget {
           _ => '',
         };
         return _labelled(
+          context,
           _slider(
             (v as num?)?.toDouble() ?? min,
             min,
@@ -429,6 +436,7 @@ class _ParamEditor extends StatelessWidget {
         );
       case 'int':
         return _labelled(
+          context,
           _slider(
             (v as num?)?.toDouble() ?? min,
             min,
@@ -439,6 +447,7 @@ class _ParamEditor extends StatelessWidget {
         );
       case 'bool':
         return _labelled(
+          context,
           Align(
             alignment: Alignment.centerLeft,
             child: Switch(
@@ -450,6 +459,7 @@ class _ParamEditor extends StatelessWidget {
         );
       case 'color':
         return _labelled(
+          context,
           ColourRow(
             rowKey: 'fxColour-$fxId-$name',
             onPick: (s) => _set('color', [s.r, s.g, s.b, s.a]),
@@ -461,6 +471,7 @@ class _ParamEditor extends StatelessWidget {
             (v as List?)?.map((e) => (e as num).toDouble()).toList() ??
             [0.5, 0.5];
         return _labelled(
+          context,
           Column(
             children: [
               _slider(
@@ -482,6 +493,7 @@ class _ParamEditor extends StatelessWidget {
       case 'choice':
         final options = (p['options'] as List? ?? const []).cast<String>();
         return _labelled(
+          context,
           DropdownButton<String>(
             key: Key('fxChoice-$fxId-$name'),
             isExpanded: true,
@@ -498,6 +510,7 @@ class _ParamEditor extends StatelessWidget {
         );
       case 'lut':
         return _labelled(
+          context,
           Align(
             alignment: Alignment.centerLeft,
             child: TextButton.icon(
@@ -522,6 +535,7 @@ class _ParamEditor extends StatelessWidget {
         final layers = c.elements.where((e) => e.id != id).toList();
         final current = layers.any((e) => e.id == v) ? v as String : null;
         return _labelled(
+          context,
           DropdownButton<String?>(
             key: Key('fxLayer-$fxId-$name'),
             isExpanded: true,

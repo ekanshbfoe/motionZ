@@ -41,10 +41,10 @@ class Inspector extends StatelessWidget {
       builder: (context, _) {
         final e = controller.single;
         if (e == null) {
-          return const Center(
+          return Center(
             child: Text(
               'Select a layer',
-              style: TextStyle(color: MzColors.textMuted),
+              style: TextStyle(color: MzPalette.of(context).textMuted),
             ),
           );
         }
@@ -68,9 +68,12 @@ class Inspector extends StatelessWidget {
                       style: Theme.of(context).textTheme.titleSmall,
                     ),
                   ),
-                  const Text(
+                  Text(
                     'Auto-key',
-                    style: TextStyle(color: MzColors.textMuted, fontSize: 12),
+                    style: TextStyle(
+                      color: MzPalette.of(context).textMuted,
+                      fontSize: 12,
+                    ),
                   ),
                   Switch(
                     key: const Key('autoKey'),
