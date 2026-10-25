@@ -74,11 +74,11 @@ class _OnboardingPageState extends State<OnboardingPage>
     }
     final rnd = math.Random(7);
     for (final (i, label) in labels.indexed) {
-      final w = 36.0 + label.length * 8.5;
+      final w = 32.0 + label.length * 7.5;
       pills.add(
         _Pill(
           label,
-          Size(w, 44),
+          Size(w, 36),
           Offset(
             rnd.nextDouble() * math.max(1, area.width - w),
             -60.0 - i * 70,
@@ -103,7 +103,7 @@ class _OnboardingPageState extends State<OnboardingPage>
       x += p.size.width + 8;
     }
     for (final row in rows) {
-      y -= 52;
+      y -= 44;
       var rx = 0.0;
       for (final p in row) {
         p.pos = Offset(rx, y);
@@ -208,7 +208,7 @@ class _OnboardingPageState extends State<OnboardingPage>
         child: Column(
           children: [
             SizedBox(
-              height: 52,
+              height: 48,
               child: Align(
                 alignment: Alignment.centerRight,
                 child: AnimatedOpacity(
@@ -223,7 +223,7 @@ class _OnboardingPageState extends State<OnboardingPage>
               ),
             ),
             SizedBox(
-              height: 230,
+              height: 184,
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
@@ -233,19 +233,23 @@ class _OnboardingPageState extends State<OnboardingPage>
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(24, 18, 24, 0),
+              padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
               child: Text(
                 l.introTitle.toUpperCase(),
                 textAlign: TextAlign.center,
-                style: MzType.display(34, color: p.text),
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: MzType.display(26, color: p.text),
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(28, 10, 28, 0),
+              padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
               child: Text(
                 l.introBody,
                 textAlign: TextAlign.center,
-                style: MzType.body(size: 14, color: p.textMuted),
+                maxLines: 4,
+                overflow: TextOverflow.ellipsis,
+                style: MzType.body(size: 13, color: p.textMuted),
               ),
             ),
             Expanded(
@@ -286,12 +290,11 @@ class _OnboardingPageState extends State<OnboardingPage>
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
               child: MzSlabButton(
                 key: const Key('introStart'),
                 label: l.introStart,
                 icon: Icons.arrow_forward,
-                height: 66,
                 onTap: _start,
               ),
             ),
@@ -338,7 +341,7 @@ class _PillView extends StatelessWidget {
           pill.label,
           maxLines: 1,
           style: MzType.body(
-            size: 14,
+            size: 13,
             color: pill.accent ? p.onAccent : p.text,
             weight: FontWeight.w800,
           ),
@@ -377,18 +380,18 @@ class _FloatingCard extends StatelessWidget {
           ..rotateY(-yaw)
           ..rotateX(pitch),
         child: Container(
-          width: index == 1 ? 132 : 108,
-          height: index == 1 ? 200 : 164,
+          width: index == 1 ? 104 : 84,
+          height: index == 1 ? 160 : 128,
           margin: const EdgeInsets.symmetric(horizontal: 4),
           decoration: BoxDecoration(
             color: p.card,
-            borderRadius: const BorderRadius.all(MzRadius.xl),
+            borderRadius: const BorderRadius.all(MzRadius.l),
             border: Border.all(color: p.line),
             boxShadow: [
               BoxShadow(
                 color: MzColors.shadow,
-                blurRadius: 24,
-                offset: const Offset(0, 14),
+                blurRadius: 16,
+                offset: const Offset(0, 8),
               ),
             ],
           ),

@@ -5,6 +5,7 @@ import 'package:motionz/design/scale.dart';
 import 'package:motionz/design/theme.dart';
 import 'package:motionz/features/editor/editor_page.dart';
 import 'package:motionz/features/home/home_tab.dart';
+import 'package:motionz/features/onboarding/onboarding_page.dart';
 import 'package:motionz/features/projects/projects_tab.dart';
 import 'package:motionz/features/settings/settings_page.dart';
 import 'package:motionz/features/shell/app_shell.dart';
@@ -109,6 +110,20 @@ void main() {
       await tester.pumpAndSettle();
       await tester.drag(find.byType(ListView).first, const Offset(0, -3000));
       await tester.pumpAndSettle();
+    });
+
+    testWidgets('the intro fits a ${device.name} phone', (tester) async {
+      deviceView(tester, device, text: 1.3);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: motionZTheme(),
+          builder: (_, child) => MzScaledApp(child: child!),
+          home: OnboardingPage(onDone: () {}),
+        ),
+      );
+      await tester.pump(const Duration(seconds: 2));
+      expect(find.byKey(const Key('introStart')), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
     });
 
     testWidgets('templates fit a ${device.name} phone', (tester) async {
