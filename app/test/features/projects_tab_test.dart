@@ -6,6 +6,7 @@ import 'package:motionz/data/settings/app_settings.dart';
 import 'package:motionz/features/editor/editor_page.dart';
 import 'package:motionz/data/platform/incoming_files.dart';
 import 'package:motionz/features/home/home_tab.dart';
+import 'package:motionz/design/tokens.dart';
 import 'package:motionz/features/projects/library.dart';
 import 'package:motionz/features/projects/projects_tab.dart';
 import 'package:motionz/features/shell/app_shell.dart';
@@ -200,6 +201,12 @@ void main() {
     await tester.tap(find.byKey(const Key('saveName')));
     await tester.pumpAndSettle();
     expect(find.text('School'), findsOneWidget);
+  });
+
+  test('search highlights survive characters that change length', () {
+    final span = highlight('İstanbul promo', 'promo', MzPalette.dark);
+    expect(span.children![1].toPlainText(), 'promo');
+    expect(highlight('Logo', 'x', MzPalette.dark).toPlainText(), 'Logo');
   });
 
   test(
