@@ -134,11 +134,20 @@ class ExportPlugin(private val activity: Activity, messenger: BinaryMessenger) :
             }
             val resolver = activity.contentResolver
             val uri = resolver.insert(collection, values) ?: throw IllegalStateException("MediaStore refused the file")
-            resolver.openOutputStream(uri)!!.use { out -> file.inputStream().use { it.copyTo(out) } }
-            values.clear()
-            values.put(MediaStore.MediaColumns.IS_PENDING, 0)
-            resolver.update(uri, values, null, null)
-            result.success(uri.toString())
+            // A 4K export is hundreds of MB: copy off the UI thread, and never leave a hidden
+            // pending entry behind when the copy fails.
+            Thread {
+                try {
+                    resolver.openOutputStream(uri)!!.use { out -> file.inputStream().use { it.copyTo(out) } }
+                    values.clear()
+                    values.put(MediaStore.MediaColumns.IS_PENDING, 0)
+                    resolver.update(uri, values, null, null)
+                    activity.runOnUiThread { result.success(uri.toString()) }
+                } catch (e: Exception) {
+                    runCatching { resolver.delete(uri, null, null) }
+                    activity.runOnUiThread { result.error("save", e.message, null) }
+                }
+            }.start()
         } else {
             // No shared-storage write without a permission before Android 10: let the user pick.
             pendingSave = file to result
@@ -161,12 +170,14 @@ class ExportPlugin(private val activity: Activity, messenger: BinaryMessenger) :
             result.success(null)
             return true
         }
-        try {
-            activity.contentResolver.openOutputStream(uri)!!.use { out -> file.inputStream().use { it.copyTo(out) } }
-            result.success(uri.toString())
-        } catch (e: Exception) {
-            result.error("save", e.message, null)
-        }
+        Thread {
+            try {
+                activity.contentResolver.openOutputStream(uri)!!.use { out -> file.inputStream().use { it.copyTo(out) } }
+                activity.runOnUiThread { result.success(uri.toString()) }
+            } catch (e: Exception) {
+                activity.runOnUiThread { result.error("save", e.message, null) }
+            }
+        }.start()
         return true
     }
 
