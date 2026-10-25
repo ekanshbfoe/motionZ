@@ -102,8 +102,10 @@ impl Editor {
         let mut next = (*self.doc).clone();
         let mut sel = self.selection.clone();
         let out = f(&mut next, &mut sel)?;
-        // Deleting the last clip leaves a project of the standard empty length.
-        crate::ops::fit_duration(&mut next, Some(crate::ops::EMPTY_DURATION));
+        // Deleting the last clip leaves a project of the standard empty length; a project that
+        // was empty already (a font or LUT imported) keeps the length it was created with.
+        let emptied = !self.doc.root.elements.is_empty();
+        crate::ops::fit_duration(&mut next, emptied.then_some(crate::ops::EMPTY_DURATION));
         next.header.revision = self.doc.header.revision + 1;
         next.header.modified_at = (self.clock)();
         let merging =
@@ -283,6 +285,25 @@ mod tests {
         assert_eq!(ed.document().root.duration, before);
         assert!(ed.redo());
         assert_eq!(ed.document().root.duration, 25_000);
+    }
+
+    #[test]
+    fn an_empty_project_keeps_its_length_until_it_has_content() {
+        let mut doc = sample_document();
+        doc.root.elements.clear();
+        doc.root.duration = 5_000;
+        let mut ed = Editor::new(doc, 1 << 20, || 42);
+        // Importing a font or LUT adds no layer: the created length stays.
+        ed.transact("Import font", None, |_, _| Ok(())).unwrap();
+        assert_eq!(ed.document().root.duration, 5_000);
+        // A project that loses its last clip gets the standard empty length.
+        let mut ed = editor();
+        ed.transact("Delete all", None, |d, _| {
+            d.root.elements.clear();
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(ed.document().root.duration, crate::ops::EMPTY_DURATION);
     }
 
     #[test]
