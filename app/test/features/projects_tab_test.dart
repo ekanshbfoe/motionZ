@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:motionz/data/settings/app_settings.dart';
+import 'package:motionz/features/editor/editor_page.dart';
 import 'package:motionz/features/projects/projects_tab.dart';
 import 'package:motionz/features/shell/app_shell.dart';
 
@@ -194,6 +197,32 @@ void main() {
     await tester.tap(find.byKey(const Key('saveName')));
     await tester.pumpAndSettle();
     expect(find.text('School'), findsOneWidget);
+  });
+
+  testWidgets('a double tap opens one editor', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    final backend = await seeded();
+    await tester.pumpWidget(
+      shellApp(
+        {ShellTab.projects: (_) => const ProjectsTab()},
+        backend: backend,
+        initial: ShellTab.projects,
+      ),
+    );
+    await tester.pumpAndSettle();
+    final logo = backend.projects.values.firstWhere(
+      (p) => p.title == 'Logo reveal',
+    );
+    // Two opens before the first editor is up, as a fast double tap or a file arriving does.
+    final shell = ShellScope.of(
+      tester.element(find.byKey(Key('project-${logo.id}'))),
+    );
+    unawaited(shell.openEditor(logo.id));
+    unawaited(shell.openEditor(logo.id));
+    await tester.pumpAndSettle();
+    expect(find.byType(EditorPage, skipOffstage: false), findsOneWidget);
   });
 
   testWidgets('a project saves as a template from its menu', (tester) async {

@@ -96,7 +96,21 @@ class AppShellState extends State<AppShell> {
     if (search) searchRequests.value++;
   }
 
+  /// One editor at a time: the engine has a single open project, so a second editor (a double
+  /// tap, or a file arriving while editing) would close the first one's project under it.
+  bool _editing = false;
+
   Future<void> openEditor(String id) async {
+    if (_editing) return;
+    _editing = true;
+    try {
+      await _pushEditor(id);
+    } finally {
+      _editing = false;
+    }
+  }
+
+  Future<void> _pushEditor(String id) async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => EditorTheme(
