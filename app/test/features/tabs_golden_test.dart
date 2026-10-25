@@ -84,6 +84,15 @@ void main() {
     (t) => shot(t, 'projects_dark', tab: ShellTab.projects),
   );
   testWidgets(
+    'build sheet · small phone',
+    (t) => shot(
+      t,
+      'build_sheet_small',
+      device: MzDevice.small,
+      then: (_) => t.tap(find.byKey(const Key('newProject'))),
+    ),
+  );
+  testWidgets(
     'projects · small phone',
     (t) => shot(
       t,

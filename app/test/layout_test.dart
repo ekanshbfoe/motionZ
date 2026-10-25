@@ -67,6 +67,18 @@ void main() {
       await tester.pumpAndSettle();
     });
 
+    testWidgets('the build sheet fits a ${device.name} phone', (tester) async {
+      deviceView(tester, device, text: 1.3);
+      await tester.pumpWidget(shellApp(tabs, backend: await seeded()));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('newProject')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('mode-element')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('mode-project')));
+      await tester.pumpAndSettle();
+    });
+
     testWidgets('templates fit a ${device.name} phone', (tester) async {
       deviceView(tester, device, text: 1.3);
       await tester.pumpWidget(

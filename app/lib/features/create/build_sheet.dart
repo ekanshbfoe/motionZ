@@ -358,7 +358,7 @@ class _BuildSheetState extends State<BuildSheet> {
           Container(
             width: 36,
             height: 4,
-            margin: const EdgeInsets.only(top: 10, bottom: 12),
+            margin: const EdgeInsets.only(top: 8, bottom: 8),
             decoration: BoxDecoration(
               color: p.line,
               borderRadius: const BorderRadius.all(MzRadius.pill),
@@ -372,13 +372,14 @@ class _BuildSheetState extends State<BuildSheet> {
                   Expanded(
                     child: Text(
                       l.defaultFormat.toUpperCase(),
-                      style: MzType.display(22, color: p.text),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: MzType.display(18, color: p.text),
                     ),
                   )
                 else
                   Expanded(
                     child: MzSegmented<String>(
-                      height: 54,
                       segments: [
                         MzSegment(
                           'project',
@@ -395,11 +396,10 @@ class _BuildSheetState extends State<BuildSheet> {
                       onChanged: _setKind,
                     ),
                   ),
-                const SizedBox(width: 6),
                 MzIconButton(
                   icon: Icons.close,
                   tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
-                  size: 48,
+                  size: MzSize.compact,
                   onPressed: () => Navigator.of(context).maybePop(),
                 ),
               ],
@@ -419,15 +419,20 @@ class _BuildSheetState extends State<BuildSheet> {
                       controller: _title,
                       onChanged: (_) => _titleEdited = true,
                       style: MzType.body(
-                        size: 17,
+                        size: 15,
                         color: p.text,
                         weight: FontWeight.w700,
                       ),
                       decoration: InputDecoration(
+                        isDense: true,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 14,
+                        ),
                         filled: true,
                         fillColor: p.card,
                         border: const OutlineInputBorder(
-                          borderRadius: BorderRadius.all(MzRadius.l),
+                          borderRadius: BorderRadius.all(MzRadius.m),
                           borderSide: BorderSide.none,
                         ),
                         suffixIcon: IconButton(
@@ -448,7 +453,7 @@ class _BuildSheetState extends State<BuildSheet> {
                   ),
                 MzSectionLabel(l.frame),
                 SizedBox(
-                  height: 112,
+                  height: 80,
                   child: ListView(
                     scrollDirection: Axis.horizontal,
                     padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -467,11 +472,11 @@ class _BuildSheetState extends State<BuildSheet> {
                               width: framePresets[i].$2,
                               height: framePresets[i].$3,
                               on: _frame == i,
-                              box: 40,
+                              box: 28,
                             ),
                             selected: _frame == i,
-                            width: 88,
-                            height: 108,
+                            width: 72,
+                            height: 80,
                             onTap: () => setState(() => _frame = i),
                           ),
                         ),
@@ -483,8 +488,8 @@ class _BuildSheetState extends State<BuildSheet> {
                             : 'W × H',
                         icon: Icons.edit,
                         selected: _frame < 0,
-                        width: 88,
-                        height: 108,
+                        width: 72,
+                        height: 80,
                         onTap: _openCustom,
                       ),
                     ],
@@ -546,16 +551,20 @@ class _BuildSheetState extends State<BuildSheet> {
                   _groupChips(p, l),
                 ] else
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
                     child: Container(
-                      padding: const EdgeInsets.all(14),
+                      padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
                         color: p.card,
                         borderRadius: const BorderRadius.all(MzRadius.l),
                       ),
                       child: Row(
                         children: [
-                          Icon(Icons.widgets_outlined, color: p.accent),
+                          Icon(
+                            Icons.widgets_outlined,
+                            size: MzSize.iconM,
+                            color: p.accent,
+                          ),
                           const SizedBox(width: 12),
                           Expanded(
                             child: Text(
@@ -573,7 +582,7 @@ class _BuildSheetState extends State<BuildSheet> {
           SafeArea(
             top: false,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -581,13 +590,15 @@ class _BuildSheetState extends State<BuildSheet> {
                     summary,
                     key: const Key('newProjectSummary'),
                     textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                     style: MzType.body(
                       size: 12,
                       color: p.textMuted,
                       weight: FontWeight.w700,
                     ),
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 8),
                   MzSlabButton(
                     key: const Key('createProject'),
                     label: widget.defaults
@@ -596,7 +607,6 @@ class _BuildSheetState extends State<BuildSheet> {
                         ? l.createElementButton
                         : l.createProjectButton,
                     icon: widget.defaults ? Icons.check : Icons.add,
-                    height: 66,
                     onTap: _submit,
                   ),
                 ],
@@ -623,7 +633,7 @@ class _BuildSheetState extends State<BuildSheet> {
           FilteringTextInputFormatter.digitsOnly,
           LengthLimitingTextInputFormatter(4),
         ],
-        style: MzType.body(size: 17, color: p.text, weight: FontWeight.w800),
+        style: MzType.body(size: 15, color: p.text, weight: FontWeight.w800),
         decoration: InputDecoration(
           prefixText: '$label  ',
           suffixText: 'px',
@@ -631,11 +641,11 @@ class _BuildSheetState extends State<BuildSheet> {
           fillColor: p.raised,
           isDense: true,
           border: const OutlineInputBorder(
-            borderRadius: BorderRadius.all(Radius.circular(14)),
+            borderRadius: BorderRadius.all(MzRadius.m),
             borderSide: BorderSide.none,
           ),
           focusedBorder: OutlineInputBorder(
-            borderRadius: const BorderRadius.all(Radius.circular(14)),
+            borderRadius: const BorderRadius.all(MzRadius.m),
             borderSide: BorderSide(color: p.accent, width: 2),
           ),
         ),
@@ -655,13 +665,13 @@ class _BuildSheetState extends State<BuildSheet> {
       ),
     );
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
       child: Container(
         key: const Key('customSize'),
-        padding: const EdgeInsets.all(10),
+        padding: const EdgeInsets.all(8),
         decoration: BoxDecoration(
           color: p.card,
-          borderRadius: const BorderRadius.all(MzRadius.xl),
+          borderRadius: const BorderRadius.all(MzRadius.l),
         ),
         child: Column(
           children: [
@@ -701,6 +711,8 @@ class _BuildSheetState extends State<BuildSheet> {
                     _lock
                         ? l.ratioLocked(aspectLabel(_customW, _customH))
                         : l.ratioFree,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                     style: MzType.body(size: 11, color: p.textMuted),
                   ),
                 ),
