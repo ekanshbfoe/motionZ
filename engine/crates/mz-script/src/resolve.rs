@@ -22,7 +22,7 @@ pub struct Resolved {
 pub struct FrameResolver {
     host: ScriptHost,
     /// Which document the index below belongs to (address and revision).
-    indexed: Option<(usize, u64)>,
+    indexed: Option<(usize, mz_model::Id, u64)>,
     /// Elements with expressions, and groups whose scenes have some.
     with_expressions: HashSet<Id>,
 }
@@ -73,7 +73,13 @@ impl FrameResolver {
     }
 
     pub fn resolve(&mut self, doc: &Document, time_ms: f64) -> Resolved {
-        let key = (doc as *const Document as usize, doc.header.revision);
+        // The project's id too: after one project closes, another document can land at the
+        // same address with the same revision.
+        let key = (
+            doc as *const Document as usize,
+            doc.header.id,
+            doc.header.revision,
+        );
         if self.indexed != Some(key) {
             self.with_expressions.clear();
             index(&doc.root, &mut self.with_expressions);
