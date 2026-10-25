@@ -51,6 +51,9 @@ class FakeProject {
   String? group;
   int openedAt = 0;
   int modifiedAt = 0;
+  String? templateSource;
+  String? templateFrom;
+  int addedAt = 0;
   final elements = <FakeElement>[];
   final history = <List<FakeElement>>[];
 }
@@ -112,6 +115,9 @@ class FakeBackend implements EditorBackend {
         group: x.group,
         openedAt: x.openedAt,
         sizeBytes: 1000 + 100 * x.elements.length,
+        templateSource: x.templateSource,
+        templateFrom: x.templateFrom,
+        addedAt: x.addedAt,
       ),
   ];
 
@@ -154,6 +160,46 @@ class FakeBackend implements EditorBackend {
       height: 1080,
       fps: 30,
       durationMs: 3000,
+      backgroundRgba: 0,
+    );
+  }
+
+  @override
+  Future<String> importTemplate(String path) async {
+    calls.add('importTemplate $path');
+    if (!path.endsWith('.mzp')) throw Exception('not a package');
+    final name = path.split('/').last.replaceAll('.mzp', '');
+    return _template(name, 'imported', null);
+  }
+
+  @override
+  Future<String> saveAsTemplate(String projectId) async {
+    calls.add('saveAsTemplate $projectId');
+    final title = projects[projectId]!.title;
+    return _template(title, 'saved', title);
+  }
+
+  Future<String> _template(String title, String source, String? from) async {
+    final id = _id();
+    projects[id] = FakeProject(id, title, 1080, 1920, 30, 8000)
+      ..kind = 'template'
+      ..templateSource = source
+      ..templateFrom = from
+      ..addedAt = _next
+      ..modifiedAt = _next;
+    return id;
+  }
+
+  @override
+  Future<String> useTemplate(String templateId) async {
+    calls.add('useTemplate $templateId');
+    final t = projects[templateId]!;
+    return create(
+      title: t.title,
+      width: t.width,
+      height: t.height,
+      fps: t.fps,
+      durationMs: t.durationMs,
       backgroundRgba: 0,
     );
   }

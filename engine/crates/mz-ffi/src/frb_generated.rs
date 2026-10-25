@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1716118973;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -248582398;
 
 // Section: executor
 
@@ -4033,6 +4033,112 @@ fn wire__crate__api__style__shapes_library_impl(
         },
     )
 }
+fn wire__crate__api__project__templates_import_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "templates_import",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_path = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
+                    (move || {
+                        let output_ok = crate::api::project::templates_import(api_path)?;
+                        std::result::Result::Ok(output_ok)
+                    })(),
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__project__templates_save_project_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "templates_save_project",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_project_id = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
+                    (move || {
+                        let output_ok =
+                            crate::api::project::templates_save_project(api_project_id)?;
+                        std::result::Result::Ok(output_ok)
+                    })(),
+                )
+            }
+        },
+    )
+}
+fn wire__crate__api__project__templates_use_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "templates_use",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_template_id = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
+                    (move || {
+                        let output_ok = crate::api::project::templates_use(api_template_id)?;
+                        std::result::Result::Ok(output_ok)
+                    })(),
+                )
+            }
+        },
+    )
+}
 
 // Section: dart2rust
 
@@ -4687,6 +4793,9 @@ impl SseDecode for crate::api::project::ProjectInfo {
         let mut var_group = <Option<String>>::sse_decode(deserializer);
         let mut var_openedAt = <i64>::sse_decode(deserializer);
         let mut var_sizeBytes = <i64>::sse_decode(deserializer);
+        let mut var_templateSource = <Option<String>>::sse_decode(deserializer);
+        let mut var_templateFrom = <Option<String>>::sse_decode(deserializer);
+        let mut var_addedAt = <i64>::sse_decode(deserializer);
         return crate::api::project::ProjectInfo {
             id: var_id,
             title: var_title,
@@ -4700,6 +4809,9 @@ impl SseDecode for crate::api::project::ProjectInfo {
             group: var_group,
             opened_at: var_openedAt,
             size_bytes: var_sizeBytes,
+            template_source: var_templateSource,
+            template_from: var_templateFrom,
+            added_at: var_addedAt,
         };
     }
 }
@@ -4990,6 +5102,14 @@ fn pde_ffi_dispatcher_primary_impl(
         106 => wire__crate__api__project__projects_list_impl(port, ptr, rust_vec_len, data_len),
         107 => wire__crate__api__project__projects_rename_impl(port, ptr, rust_vec_len, data_len),
         109 => wire__crate__api__script__script_benchmark_impl(port, ptr, rust_vec_len, data_len),
+        112 => wire__crate__api__project__templates_import_impl(port, ptr, rust_vec_len, data_len),
+        113 => wire__crate__api__project__templates_save_project_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        114 => wire__crate__api__project__templates_use_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -5408,6 +5528,9 @@ impl flutter_rust_bridge::IntoDart for crate::api::project::ProjectInfo {
             self.group.into_into_dart().into_dart(),
             self.opened_at.into_into_dart().into_dart(),
             self.size_bytes.into_into_dart().into_dart(),
+            self.template_source.into_into_dart().into_dart(),
+            self.template_from.into_into_dart().into_dart(),
+            self.added_at.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -6019,6 +6142,9 @@ impl SseEncode for crate::api::project::ProjectInfo {
         <Option<String>>::sse_encode(self.group, serializer);
         <i64>::sse_encode(self.opened_at, serializer);
         <i64>::sse_encode(self.size_bytes, serializer);
+        <Option<String>>::sse_encode(self.template_source, serializer);
+        <Option<String>>::sse_encode(self.template_from, serializer);
+        <i64>::sse_encode(self.added_at, serializer);
     }
 }
 

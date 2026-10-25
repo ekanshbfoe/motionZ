@@ -79,7 +79,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => -1716118973;
+  int get rustContentHash => -248582398;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -555,6 +555,14 @@ abstract class RustLibApi extends BaseApi {
   });
 
   List<ShapeInfo> crateApiStyleShapesLibrary();
+
+  Future<String> crateApiProjectTemplatesImport({required String path});
+
+  Future<String> crateApiProjectTemplatesSaveProject({
+    required String projectId,
+  });
+
+  Future<String> crateApiProjectTemplatesUse({required String templateId});
 }
 
 class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
@@ -4074,6 +4082,95 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   TaskConstMeta get kCrateApiStyleShapesLibraryConstMeta =>
       const TaskConstMeta(debugName: "shapes_library", argNames: []);
 
+  @override
+  Future<String> crateApiProjectTemplatesImport({required String path}) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(path, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 112,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiProjectTemplatesImportConstMeta,
+        argValues: [path],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiProjectTemplatesImportConstMeta =>
+      const TaskConstMeta(debugName: "templates_import", argNames: ["path"]);
+
+  @override
+  Future<String> crateApiProjectTemplatesSaveProject({
+    required String projectId,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(projectId, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 113,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiProjectTemplatesSaveProjectConstMeta,
+        argValues: [projectId],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiProjectTemplatesSaveProjectConstMeta =>
+      const TaskConstMeta(
+        debugName: "templates_save_project",
+        argNames: ["projectId"],
+      );
+
+  @override
+  Future<String> crateApiProjectTemplatesUse({required String templateId}) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(templateId, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 114,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiProjectTemplatesUseConstMeta,
+        argValues: [templateId],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiProjectTemplatesUseConstMeta =>
+      const TaskConstMeta(debugName: "templates_use", argNames: ["templateId"]);
+
   @protected
   AnyhowException dco_decode_AnyhowException(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
@@ -4513,8 +4610,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ProjectInfo dco_decode_project_info(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 12)
-      throw Exception('unexpected arr length: expect 12 but see ${arr.length}');
+    if (arr.length != 15)
+      throw Exception('unexpected arr length: expect 15 but see ${arr.length}');
     return ProjectInfo(
       id: dco_decode_String(arr[0]),
       title: dco_decode_String(arr[1]),
@@ -4528,6 +4625,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       group: dco_decode_opt_String(arr[9]),
       openedAt: dco_decode_i_64(arr[10]),
       sizeBytes: dco_decode_i_64(arr[11]),
+      templateSource: dco_decode_opt_String(arr[12]),
+      templateFrom: dco_decode_opt_String(arr[13]),
+      addedAt: dco_decode_i_64(arr[14]),
     );
   }
 
@@ -5300,6 +5400,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_group = sse_decode_opt_String(deserializer);
     var var_openedAt = sse_decode_i_64(deserializer);
     var var_sizeBytes = sse_decode_i_64(deserializer);
+    var var_templateSource = sse_decode_opt_String(deserializer);
+    var var_templateFrom = sse_decode_opt_String(deserializer);
+    var var_addedAt = sse_decode_i_64(deserializer);
     return ProjectInfo(
       id: var_id,
       title: var_title,
@@ -5313,6 +5416,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       group: var_group,
       openedAt: var_openedAt,
       sizeBytes: var_sizeBytes,
+      templateSource: var_templateSource,
+      templateFrom: var_templateFrom,
+      addedAt: var_addedAt,
     );
   }
 
@@ -5976,6 +6082,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_String(self.group, serializer);
     sse_encode_i_64(self.openedAt, serializer);
     sse_encode_i_64(self.sizeBytes, serializer);
+    sse_encode_opt_String(self.templateSource, serializer);
+    sse_encode_opt_String(self.templateFrom, serializer);
+    sse_encode_i_64(self.addedAt, serializer);
   }
 
   @protected

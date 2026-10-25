@@ -104,6 +104,20 @@ Future<void> projectsExportPackage({
 Future<String> projectsImportPackage({required String path}) =>
     RustLib.instance.api.crateApiProjectProjectsImportPackage(path: path);
 
+/// Reads an `.mzp` package into Your templates (ADR-0022); returns the template's id.
+Future<String> templatesImport({required String path}) =>
+    RustLib.instance.api.crateApiProjectTemplatesImport(path: path);
+
+/// Copies a project into Your templates (saving it first when it is open); returns the id.
+Future<String> templatesSaveProject({required String projectId}) => RustLib
+    .instance
+    .api
+    .crateApiProjectTemplatesSaveProject(projectId: projectId);
+
+/// Starts a new project from a template; returns the project's id.
+Future<String> templatesUse({required String templateId}) =>
+    RustLib.instance.api.crateApiProjectTemplatesUse(templateId: templateId);
+
 Future<void> projectsRename({
   required String projectId,
   required String title,
@@ -549,7 +563,7 @@ class ProjectInfo {
   final PlatformInt64 modifiedAt;
   final int elements;
 
-  /// `project` or `element` (ADR-0020).
+  /// `project`, `element` (ADR-0020) or `template` (ADR-0022).
   final String kind;
 
   /// The library group the project is in.
@@ -560,6 +574,15 @@ class ProjectInfo {
 
   /// The document plus the media it uses.
   final PlatformInt64 sizeBytes;
+
+  /// For a template: `imported` or `saved`.
+  final String? templateSource;
+
+  /// For a saved template: the title of the project it was copied from.
+  final String? templateFrom;
+
+  /// For a template: when it joined Your templates (epoch ms; 0 otherwise).
+  final PlatformInt64 addedAt;
 
   const ProjectInfo({
     required this.id,
@@ -574,6 +597,9 @@ class ProjectInfo {
     this.group,
     required this.openedAt,
     required this.sizeBytes,
+    this.templateSource,
+    this.templateFrom,
+    required this.addedAt,
   });
 
   @override
@@ -589,7 +615,10 @@ class ProjectInfo {
       kind.hashCode ^
       group.hashCode ^
       openedAt.hashCode ^
-      sizeBytes.hashCode;
+      sizeBytes.hashCode ^
+      templateSource.hashCode ^
+      templateFrom.hashCode ^
+      addedAt.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -607,7 +636,10 @@ class ProjectInfo {
           kind == other.kind &&
           group == other.group &&
           openedAt == other.openedAt &&
-          sizeBytes == other.sizeBytes;
+          sizeBytes == other.sizeBytes &&
+          templateSource == other.templateSource &&
+          templateFrom == other.templateFrom &&
+          addedAt == other.addedAt;
 }
 
 class ProjectView {

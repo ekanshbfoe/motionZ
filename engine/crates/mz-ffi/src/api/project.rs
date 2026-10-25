@@ -9,7 +9,7 @@ use anyhow::{anyhow, bail, Result};
 use mz_model::{Color, Id, MediaKind, ProjectKind, Vec2};
 use mz_project::session::{MediaFacts, Property, ShapeKind, Value};
 use mz_project::view::{doc_view, parse_ids};
-use mz_project::{NewProject, ProjectStore, Session};
+use mz_project::{NewProject, ProjectStore, Session, TemplateSource};
 use mz_time::FrameRate;
 
 use crate::preview_state;
@@ -23,7 +23,7 @@ pub struct ProjectInfo {
     pub duration_ms: i64,
     pub modified_at: i64,
     pub elements: u32,
-    /// `project` or `element` (ADR-0020).
+    /// `project`, `element` (ADR-0020) or `template` (ADR-0022).
     pub kind: String,
     /// The library group the project is in.
     pub group: Option<String>,
@@ -31,6 +31,12 @@ pub struct ProjectInfo {
     pub opened_at: i64,
     /// The document plus the media it uses.
     pub size_bytes: i64,
+    /// For a template: `imported` or `saved`.
+    pub template_source: Option<String>,
+    /// For a saved template: the title of the project it was copied from.
+    pub template_from: Option<String>,
+    /// For a template: when it joined Your templates (epoch ms; 0 otherwise).
+    pub added_at: i64,
 }
 
 /// A group of projects in the library (ADR-0020).
@@ -247,6 +253,15 @@ pub fn projects_list() -> Result<Vec<ProjectInfo>> {
                 group: p.group,
                 opened_at: p.opened_at,
                 size_bytes: p.bytes as i64,
+                template_source: p.template.as_ref().map(|t| {
+                    match t.source {
+                        TemplateSource::Imported => "imported",
+                        TemplateSource::Saved => "saved",
+                    }
+                    .into()
+                }),
+                template_from: p.template.as_ref().and_then(|t| t.from.clone()),
+                added_at: p.template.as_ref().map_or(0, |t| t.added_at),
             })
             .collect())
     })
@@ -409,6 +424,45 @@ pub fn projects_import_package(path: String) -> Result<String> {
         Ok(st
             .store
             .import_package(Path::new(&path), now_ms())?
+            .header
+            .id
+            .to_string())
+    })
+}
+
+/// Reads an `.mzp` package into Your templates (ADR-0022); returns the template's id.
+pub fn templates_import(path: String) -> Result<String> {
+    with(|st| {
+        Ok(st
+            .store
+            .import_template(Path::new(&path), now_ms())?
+            .header
+            .id
+            .to_string())
+    })
+}
+
+/// Copies a project into Your templates (saving it first when it is open); returns the id.
+pub fn templates_save_project(project_id: String) -> Result<String> {
+    with(|st| {
+        if let Some(s) = st.session.as_mut().filter(|s| s.id() == project_id) {
+            s.save()?;
+        }
+        Ok(st
+            .store
+            .save_as_template(&project_id, now_ms())?
+            .header
+            .id
+            .to_string())
+    })
+}
+
+/// Starts a new project from a template; returns the project's id.
+pub fn templates_use(template_id: String) -> Result<String> {
+    with(|st| {
+        Ok(st
+            .store
+            .use_template(&template_id, now_ms())?
             .header
             .id
             .to_string())

@@ -34,6 +34,12 @@ abstract interface class EditorBackend {
   Future<void> exportPackage(String projectId, String outPath);
   Future<String> importPackage(String path);
 
+  /// Your templates (ADR-0022): read a package into the library, copy a project into it, or
+  /// start a new project from a template. Each returns the new document's id.
+  Future<String> importTemplate(String path);
+  Future<String> saveAsTemplate(String projectId);
+  Future<String> useTemplate(String templateId);
+
   /// `kind` is `project` or `element` (ADR-0020).
   Future<String> create({
     required String title,
@@ -248,6 +254,18 @@ class EngineBackend implements EditorBackend {
   @override
   Future<String> importPackage(String path) =>
       rust.projectsImportPackage(path: path);
+
+  @override
+  Future<String> importTemplate(String path) =>
+      rust.templatesImport(path: path);
+
+  @override
+  Future<String> saveAsTemplate(String projectId) =>
+      rust.templatesSaveProject(projectId: projectId);
+
+  @override
+  Future<String> useTemplate(String templateId) =>
+      rust.templatesUse(templateId: templateId);
 
   @override
   Future<String> create({
