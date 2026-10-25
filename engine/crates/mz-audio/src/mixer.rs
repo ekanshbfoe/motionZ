@@ -1,7 +1,7 @@
 //! Timeline mixer: renders any range of the document's audio at [`RATE`](crate::RATE), stereo.
 
-use mz_model::content::Content;
-use mz_model::{ClipTiming, Document, Element, Id, Track};
+use mz_model::content::{Content, GroupContent};
+use mz_model::{ClipTiming, Document, Element, Id, Scene, Track};
 use mz_time::{Lifespan, Ms};
 
 use crate::limiter::Limiter;
@@ -29,16 +29,35 @@ struct Voice<'a> {
     fade_in_ms: u32,
     fade_out_ms: u32,
     media_duration: Option<Ms>,
+    /// The groups the clip sits in, outermost first: their timing maps timeline time to the
+    /// clip's own scene time.
+    groups: Vec<(&'a Element, &'a GroupContent)>,
 }
 
 fn voices(doc: &Document) -> Vec<Voice<'_>> {
     let mut out = Vec::new();
-    for e in &doc.root.elements {
+    collect(doc, &doc.root, &[], &mut out);
+    out
+}
+
+fn collect<'a>(
+    doc: &'a Document,
+    scene: &'a Scene,
+    groups: &[(&'a Element, &'a GroupContent)],
+    out: &mut Vec<Voice<'a>>,
+) {
+    for e in &scene.elements {
         if e.hidden {
             continue;
         }
         match &e.content {
+            Content::Group(g) => {
+                let mut inner = groups.to_vec();
+                inner.push((e, g));
+                collect(doc, &g.scene, &inner, out);
+            }
             Content::Audio(a) => out.push(Voice {
+                groups: groups.to_vec(),
                 element: e,
                 media: a.media,
                 timing: &a.timing,
@@ -51,6 +70,7 @@ fn voices(doc: &Document) -> Vec<Voice<'_>> {
                 if !m.muted && doc.media.get(&m.media).is_some_and(|i| i.has_audio) =>
             {
                 out.push(Voice {
+                    groups: groups.to_vec(),
                     element: e,
                     media: m.media,
                     timing: &m.timing,
@@ -63,7 +83,6 @@ fn voices(doc: &Document) -> Vec<Voice<'_>> {
             _ => {}
         }
     }
-    out
 }
 
 /// Smooth (sine-squared) fade factor.
@@ -73,13 +92,31 @@ fn fade(x: f64) -> f32 {
 }
 
 impl Voice<'_> {
+    /// Where the clip can sound on the timeline: inside its outermost group, if any.
     fn span(&self) -> Lifespan {
-        self.element.span
+        self.groups.first().map_or(self.element.span, |g| g.0.span)
+    }
+
+    /// The clip's own scene time at timeline time `t_ms`, through its groups' timing; `None`
+    /// where a group shows nothing.
+    fn local(&self, t_ms: f64) -> Option<f64> {
+        self.groups.iter().try_fold(t_ms, |t, (e, g)| {
+            if t < e.span.start as f64 || t >= e.span.end as f64 {
+                return None;
+            }
+            g.time_at(e.span, t)
+        })
     }
 
     /// Volume × fades at timeline time `t_ms` (0 once the media has run out).
     fn gain(&self, t_ms: f64) -> f32 {
-        let span = self.span();
+        let Some(t_ms) = self.local(t_ms) else {
+            return 0.0;
+        };
+        let span = self.element.span;
+        if t_ms < span.start as f64 || t_ms >= span.end as f64 {
+            return 0.0;
+        }
         if self.timing.is_exhausted(span, self.media_duration, t_ms) {
             return 0.0;
         }
@@ -100,8 +137,10 @@ impl Voice<'_> {
     }
 
     fn media_ms(&self, t_ms: f64) -> f64 {
-        self.timing
-            .media_time(self.span(), self.media_duration, t_ms)
+        self.local(t_ms).map_or(0.0, |t| {
+            self.timing
+                .media_time(self.element.span, self.media_duration, t)
+        })
     }
 }
 
@@ -312,6 +351,31 @@ mod tests {
         // 500 ms = frame 24000; the source starts at a zero crossing, so the first audible sample is just after.
         assert!((24_000..24_010).contains(&first), "{first}");
         assert!(out[..23_990 * 2].iter().all(|v| v.abs() < 1e-3));
+    }
+
+    #[test]
+    fn clips_inside_groups_are_heard_at_the_group_time() {
+        let (inner, mut src) = doc_with(vec![(Lifespan::new(0, 1000), audio(1))], 48_000, 1.0);
+        let mut scene = inner.root.clone();
+        scene.duration = 1000;
+        let group = Element::new(
+            "group",
+            Lifespan::new(2000, 3000),
+            Content::Group(GroupContent {
+                scene: Arc::new(scene),
+                precompose: Default::default(),
+                retime: Default::default(),
+                timing: ClipTiming::default(),
+                show_background: false,
+            }),
+        );
+        let mut doc = inner.clone();
+        doc.root.elements = vec![Arc::new(group)];
+        assert!(has_audio(&doc));
+        let out = render(&doc, &mut src, 0, 48_000 * 3);
+        let first = out.iter().step_by(2).position(|v| v.abs() > 1e-3).unwrap();
+        assert!((96_000..96_010).contains(&first), "{first}");
+        assert!(out[(144_000 - 100) * 2..].iter().any(|v| v.abs() > 1e-3));
     }
 
     #[test]
