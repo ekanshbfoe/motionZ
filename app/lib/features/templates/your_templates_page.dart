@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../data/projects/editor_backend.dart';
+import '../editor/editor_controller.dart' show EditorController;
 import '../../design/components/components.dart';
 import '../../design/tokens.dart';
 import '../../l10n/l10n.dart';
@@ -269,7 +270,18 @@ class _YourTemplatesPageState extends State<YourTemplatesPage> {
           if (ok == true) await _library.delete(t);
       }
     } catch (e) {
-      if (mounted) _snack(SnackBar(content: Text(l.packageFailed('$e'))));
+      final reason = EditorController.describeError(e);
+      if (mounted) {
+        _snack(
+          SnackBar(
+            content: Text(
+              action == 'share'
+                  ? l.packageFailed(reason)
+                  : l.editFailed(reason),
+            ),
+          ),
+        );
+      }
     }
   }
 

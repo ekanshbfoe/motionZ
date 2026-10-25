@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../data/projects/editor_backend.dart';
+import '../editor/editor_controller.dart' show EditorController;
 import '../../design/tokens.dart';
 import '../../l10n/l10n.dart';
 import '../shell/app_shell.dart';
@@ -127,8 +128,17 @@ Future<void> showProjectActions(
     }
   } catch (e) {
     if (context.mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(l.packageFailed('$e'))));
+      // Only sharing makes a package; every other action reports its own reason.
+      final reason = EditorController.describeError(e);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            action == 'package'
+                ? l.packageFailed(reason)
+                : l.editFailed(reason),
+          ),
+        ),
+      );
     }
   }
 }

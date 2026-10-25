@@ -253,6 +253,35 @@ void main() {
     expect(find.text('Sting'), findsNothing);
   });
 
+  testWidgets('a failed rename says so, not that packaging failed', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    final backend = await seeded();
+    await tester.pumpWidget(
+      shellApp(
+        {ShellTab.projects: (_) => const ProjectsTab()},
+        backend: backend,
+        initial: ShellTab.projects,
+      ),
+    );
+    await tester.pumpAndSettle();
+    final logo = backend.projects.values.firstWhere(
+      (p) => p.title == 'Logo reveal',
+    );
+    await tester.tap(find.byKey(Key('menu-${logo.id}')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('action-rename')));
+    await tester.pumpAndSettle();
+    backend.listFails = true;
+    await tester.enterText(find.byType(TextField).last, 'New name');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(find.text("Couldn't do that: storage unreadable"), findsOneWidget);
+  });
+
   testWidgets('a double tap opens one editor', (tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.5;

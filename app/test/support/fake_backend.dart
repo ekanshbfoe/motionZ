@@ -311,8 +311,10 @@ class FakeBackend implements EditorBackend {
   );
 
   @override
-  Future<void> rename(String id, String title) async =>
-      projects[id]!.title = title;
+  Future<void> rename(String id, String title) async {
+    if (listFails) throw Exception('storage unreadable');
+    projects[id]!.title = title;
+  }
 
   @override
   Future<ProjectView> open(String id) async {
