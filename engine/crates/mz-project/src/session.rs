@@ -368,8 +368,10 @@ impl Session {
             _ => (doc.root.width as f32, doc.root.height as f32),
         };
         let k = (doc.root.width as f32 / mw).min(doc.root.height as f32 / mh);
+        // Video and audio come in at their full length; stills get the default length.
         let len = match m.kind {
             MediaKind::Video => m.duration_ms.unwrap_or(5000),
+            MediaKind::Audio => m.duration_ms.unwrap_or_else(|| default_len(&doc)),
             _ => default_len(&doc),
         };
         let content = match m.kind {
@@ -1606,6 +1608,31 @@ mod tests {
         let doc = s.document().clone();
         let e = doc.root.get(layer).unwrap();
         assert_eq!(e.span, Lifespan::new(500, 3500));
+        // A song comes in at its full length, not the 5 s default.
+        let song_src = s.store.root().join("song.mp3");
+        std::fs::write(&song_src, b"fake song bytes").unwrap();
+        let song = s
+            .import_media(
+                &song_src,
+                "song.mp3",
+                MediaFacts {
+                    kind: MediaKind::Audio,
+                    mime: "audio/mpeg".into(),
+                    width: None,
+                    height: None,
+                    rotation: 0,
+                    duration_ms: Some(180_000),
+                    fps: None,
+                    has_audio: true,
+                    hdr: false,
+                },
+            )
+            .unwrap();
+        let track = s.add_media_layer(song, 0).unwrap();
+        assert_eq!(
+            s.document().root.get(track).unwrap().span,
+            Lifespan::new(0, 180_000)
+        );
         let Content::Media(m) = &e.content else {
             panic!()
         };
