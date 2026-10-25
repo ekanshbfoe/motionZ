@@ -28,7 +28,8 @@ ThemeData motionZTheme([MzPalette p = MzPalette.dark]) {
       );
   return ThemeData(
     useMaterial3: true,
-    // Standard density keeps Material controls at the 48 dp touch minimum.
+    // Standard density keeps Material controls at the 48 dp touch minimum; our own components
+    // draw smaller inside that.
     visualDensity: VisualDensity.standard,
     fontFamily: MzType.family,
     brightness: p.brightness,
@@ -37,22 +38,19 @@ ThemeData motionZTheme([MzPalette p = MzPalette.dark]) {
     scaffoldBackgroundColor: p.background,
     canvasColor: p.background,
     dividerColor: p.line,
-    appBarTheme: AppBarTheme(
-      backgroundColor: p.background,
-      foregroundColor: p.text,
-      elevation: 0,
-      centerTitle: false,
-    ),
     cardTheme: CardThemeData(color: p.card, margin: EdgeInsets.zero),
     bottomSheetTheme: BottomSheetThemeData(
       backgroundColor: p.surface,
       showDragHandle: true,
+      dragHandleSize: Size(32, 4),
     ),
     sliderTheme: SliderThemeData(
       trackHeight: 4,
       activeTrackColor: p.accent,
       thumbColor: p.text,
       inactiveTrackColor: p.raised,
+      thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 8),
+      overlayShape: const RoundSliderOverlayShape(overlayRadius: 18),
     ),
     // Material controls still used inside inspector sections look like the kit's.
     segmentedButtonTheme: SegmentedButtonThemeData(
@@ -84,9 +82,9 @@ ThemeData motionZTheme([MzPalette p = MzPalette.dark]) {
       selectedColor: p.accent,
       side: BorderSide.none,
       shape: const StadiumBorder(),
-      labelStyle: MzType.body(size: 13, color: p.text, weight: FontWeight.w700),
+      labelStyle: MzType.body(size: 12, color: p.text, weight: FontWeight.w700),
       secondaryLabelStyle: MzType.body(
-        size: 13,
+        size: 12,
         color: p.onAccent,
         weight: FontWeight.w800,
       ),
@@ -97,6 +95,7 @@ ThemeData motionZTheme([MzPalette p = MzPalette.dark]) {
         backgroundColor: p.accent,
         foregroundColor: p.onAccent,
         textStyle: MzType.body(weight: FontWeight.w800),
+        padding: const EdgeInsets.symmetric(horizontal: 16),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
@@ -108,20 +107,40 @@ ThemeData motionZTheme([MzPalette p = MzPalette.dark]) {
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: p.card,
+      isDense: true,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
       border: const OutlineInputBorder(
-        borderRadius: BorderRadius.all(Radius.circular(14)),
+        borderRadius: BorderRadius.all(MzRadius.m),
         borderSide: BorderSide.none,
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: const BorderRadius.all(Radius.circular(14)),
+        borderRadius: const BorderRadius.all(MzRadius.m),
         borderSide: BorderSide(color: p.accent, width: 2),
       ),
     ),
     dialogTheme: DialogThemeData(
       backgroundColor: p.surface,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.all(Radius.circular(24)),
+        borderRadius: BorderRadius.all(MzRadius.xl),
       ),
+      titleTextStyle: MzType.title(color: p.text),
+      contentTextStyle: MzType.body(color: p.textMuted),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+    ),
+    listTileTheme: ListTileThemeData(
+      dense: true,
+      minVerticalPadding: 8,
+      titleTextStyle: MzType.body(color: p.text, weight: FontWeight.w600),
+      subtitleTextStyle: MzType.body(size: 12, color: p.textMuted),
+      iconColor: p.textMuted,
+    ),
+    appBarTheme: AppBarTheme(
+      backgroundColor: p.background,
+      foregroundColor: p.text,
+      elevation: 0,
+      centerTitle: false,
+      toolbarHeight: 48,
+      titleTextStyle: MzType.title(color: p.text),
     ),
     snackBarTheme: SnackBarThemeData(
       backgroundColor: p.raised,
