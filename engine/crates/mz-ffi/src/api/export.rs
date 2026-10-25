@@ -485,7 +485,7 @@ pub fn export_start(options_json: String, out_path: String) -> Result<()> {
             failure: None,
         })
     });
-    std::thread::Builder::new()
+    let spawned = std::thread::Builder::new()
         .name("mz-export".into())
         .spawn(move || {
             let started = std::time::Instant::now();
@@ -548,7 +548,12 @@ pub fn export_start(options_json: String, out_path: String) -> Result<()> {
                     }
                 }
             });
-        })?;
+        });
+    if let Err(e) = spawned {
+        // Otherwise the job would read "running" forever and block every later export.
+        set_job(|j| *j = None);
+        return Err(e.into());
+    }
     Ok(())
 }
 
