@@ -25,10 +25,104 @@ pub fn decode(bytes: &[u8]) -> Result<Document, FormatError> {
         });
     }
     migrate::migrate_with(&mut value, migrate::STEPS, migrate::current_version())?;
-    serde_path_to_error::deserialize(value).map_err(|e| FormatError::Malformed {
-        path: e.path().to_string(),
-        message: e.inner().to_string(),
+    // Older builds saved NaN and infinity as `null`. A number that reads as null becomes 0 so
+    // the project still opens; validation then repairs what that leaves out of range.
+    for _ in 0..MAX_NULL_REPAIRS {
+        let e = match deserialize(&value) {
+            Ok(doc) => return Ok(doc),
+            Err(e) => e,
+        };
+        if !is_null_number(&e) || !repair_null(&mut value, e.path()) {
+            return Err(FormatError::Malformed {
+                path: e.path().to_string(),
+                message: e.inner().to_string(),
+            });
+        }
+    }
+    Err(FormatError::Malformed {
+        path: "$".into(),
+        message: "too many missing numbers".into(),
     })
+}
+
+const MAX_NULL_REPAIRS: usize = 1_000;
+
+type PathError = serde_path_to_error::Error<serde_json::Error>;
+
+fn deserialize(value: &Value) -> Result<Document, PathError> {
+    serde_path_to_error::deserialize(value.clone())
+}
+
+fn is_null_number(e: &PathError) -> bool {
+    e.inner().to_string().starts_with("invalid type: null")
+}
+
+/// Turns one null under the error's path into 0, choosing one that 0 fits. Errors inside
+/// tagged enums point at the enum, so the null can sit anywhere below it.
+fn repair_null(value: &mut Value, path: &serde_path_to_error::Path) -> bool {
+    let Some(base) = pointer(value, path) else {
+        return false;
+    };
+    let mut nulls = Vec::new();
+    collect_nulls(&base, value.pointer(&base), &mut nulls);
+    for at in nulls {
+        let mut trial = value.clone();
+        if let Some(v) = trial.pointer_mut(&at) {
+            *v = Value::from(0);
+        }
+        let fits = match deserialize(&trial) {
+            Ok(_) => true,
+            Err(e) => is_null_number(&e),
+        };
+        if fits {
+            *value = trial;
+            return true;
+        }
+    }
+    false
+}
+
+/// The JSON pointer a deserialisation path names, as far as the value lets it be followed.
+fn pointer(value: &Value, path: &serde_path_to_error::Path) -> Option<String> {
+    use serde_path_to_error::Segment;
+    let mut v = value;
+    let mut at = String::new();
+    for seg in path.iter() {
+        let key = match seg {
+            Segment::Seq { index } => index.to_string(),
+            Segment::Map { key } => key.clone(),
+            // Externally tagged variants nest under their name; internally tagged ones don't.
+            Segment::Enum { variant } if v.get(variant.as_str()).is_some() => variant.clone(),
+            Segment::Enum { .. } => continue,
+            Segment::Unknown => return None,
+        };
+        v = match v {
+            Value::Array(a) => a.get(key.parse::<usize>().ok()?)?,
+            Value::Object(o) => o.get(&key)?,
+            _ => return None,
+        };
+        at.push('/');
+        at.push_str(&key.replace('~', "~0").replace('/', "~1"));
+    }
+    Some(at)
+}
+
+fn collect_nulls(at: &str, v: Option<&Value>, out: &mut Vec<String>) {
+    match v {
+        Some(Value::Null) => out.push(at.to_owned()),
+        Some(Value::Array(a)) => {
+            for (i, x) in a.iter().enumerate() {
+                collect_nulls(&format!("{at}/{i}"), Some(x), out);
+            }
+        }
+        Some(Value::Object(o)) => {
+            for (k, x) in o {
+                let k = k.replace('~', "~0").replace('/', "~1");
+                collect_nulls(&format!("{at}/{k}"), Some(x), out);
+            }
+        }
+        _ => {}
+    }
 }
 
 #[cfg(test)]
@@ -89,6 +183,35 @@ mod tests {
         let v: Value = serde_json::from_slice(&bytes).unwrap();
         assert_eq!(v["header"]["kind"], "template");
         assert_eq!(decode(&bytes).unwrap().header.kind, ProjectKind::Template);
+    }
+
+    #[test]
+    fn numbers_saved_as_null_read_as_zero() {
+        fn first_fraction(v: &mut Value) -> Option<&mut Value> {
+            match v {
+                Value::Number(n) if n.as_f64().is_some_and(|f| f.fract() != 0.0) => Some(v),
+                Value::Array(a) => a.iter_mut().find_map(first_fraction),
+                // Keyframed values are where a NaN could land; clip timing is set from JSON.
+                Value::Object(o) => o
+                    .iter_mut()
+                    .filter(|(k, _)| k.as_str() != "timing")
+                    .find_map(|(_, v)| first_fraction(v)),
+                _ => None,
+            }
+        }
+        let mut v: Value = serde_json::from_slice(&encode(&sample_document())).unwrap();
+        let elements = &mut v["root"]["elements"];
+        *first_fraction(elements).expect("a fractional number") = Value::Null;
+        let bytes = serde_json::to_vec(&v).unwrap();
+        let doc = decode(&bytes).expect("still opens");
+        assert_eq!(
+            doc.root.elements.len(),
+            sample_document().root.elements.len()
+        );
+        // A null where an object belongs is still malformed.
+        let mut v: Value = serde_json::from_slice(&encode(&sample_document())).unwrap();
+        v["root"] = Value::Null;
+        assert!(decode(&serde_json::to_vec(&v).unwrap()).is_err());
     }
 
     #[test]
