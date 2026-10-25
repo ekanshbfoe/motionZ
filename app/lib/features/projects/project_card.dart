@@ -96,7 +96,8 @@ class ProjectCover extends StatelessWidget {
   }
 }
 
-/// A flat project card: cover, title, when it was last touched and (optionally) its group.
+/// A flat project card: cover, title, when it was last touched and (optionally) its group. The
+/// cover takes whatever height the text leaves, so big fonts shrink it instead of overflowing.
 class ProjectCard extends StatelessWidget {
   const ProjectCard({
     super.key,
@@ -104,7 +105,6 @@ class ProjectCard extends StatelessWidget {
     required this.library,
     required this.onOpen,
     required this.onMenu,
-    this.coverHeight = 128,
     this.showGroup = true,
   });
 
@@ -112,7 +112,6 @@ class ProjectCard extends StatelessWidget {
   final ProjectLibrary library;
   final VoidCallback onOpen;
   final VoidCallback onMenu;
-  final double coverHeight;
   final bool showGroup;
 
   @override
@@ -129,8 +128,7 @@ class ProjectCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SizedBox(
-              height: coverHeight,
+            Expanded(
               child: Stack(
                 fit: StackFit.expand,
                 children: [
@@ -144,15 +142,15 @@ class ProjectCard extends StatelessWidget {
                           .showMenuTooltip,
                       onPressed: onMenu,
                       icon: Container(
-                        width: 30,
-                        height: 30,
+                        width: 24,
+                        height: 24,
                         decoration: const BoxDecoration(
                           color: MzColors.scrim,
                           shape: BoxShape.circle,
                         ),
                         child: const Icon(
                           Icons.more_horiz,
-                          size: 18,
+                          size: MzSize.iconS,
                           color: MzColors.onImage,
                         ),
                       ),
@@ -161,7 +159,7 @@ class ProjectCard extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
             Row(
               children: [
                 Expanded(
@@ -170,7 +168,7 @@ class ProjectCard extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: MzType.body(
-                      size: 14,
+                      size: 13,
                       color: p.text,
                       weight: FontWeight.w700,
                     ),

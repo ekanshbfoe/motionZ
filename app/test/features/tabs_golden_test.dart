@@ -7,6 +7,7 @@ import 'package:motionz/features/projects/projects_tab.dart';
 import 'package:motionz/features/shell/app_shell.dart';
 import 'package:motionz/features/templates/templates_tab.dart';
 
+import '../support/devices.dart';
 import '../support/fake_backend.dart';
 import '../support/golden_fonts.dart';
 import '../support/shell_host.dart';
@@ -47,9 +48,12 @@ void main() {
     ShellTab tab = ShellTab.home,
     MzPalette palette = MzPalette.dark,
     bool tablet = false,
+    MzDevice? device,
     Future<void> Function(FakeBackend b)? then,
   }) async {
-    phoneView(tester, tablet: tablet);
+    device == null
+        ? phoneView(tester, tablet: tablet)
+        : deviceView(tester, device);
     final b = await _seeded();
     await tester.pumpWidget(
       shellApp(_tabs, backend: b, initial: tab, palette: palette),
@@ -71,6 +75,10 @@ void main() {
     (t) => shot(t, 'home_light', palette: MzPalette.light),
   );
   testWidgets('home · tablet', (t) => shot(t, 'home_tablet', tablet: true));
+  testWidgets(
+    'home · small phone',
+    (t) => shot(t, 'home_small', device: MzDevice.small),
+  );
   testWidgets(
     'projects · dark',
     (t) => shot(t, 'projects_dark', tab: ShellTab.projects),

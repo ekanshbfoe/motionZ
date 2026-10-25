@@ -182,13 +182,15 @@ class SectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = MzPalette.of(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 20, 8, 10),
+      padding: const EdgeInsets.fromLTRB(16, 16, 8, 4),
       child: Row(
         children: [
           Expanded(
             child: Text(
               title.toUpperCase(),
-              style: MzType.display(22, color: p.text),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: MzType.display(16, color: p.text),
             ),
           ),
           if (action != null)
@@ -201,13 +203,17 @@ class SectionHeader extends StatelessWidget {
                   Text(
                     action!,
                     style: MzType.body(
-                      size: 14,
+                      size: 12,
                       color: p.accentText,
                       weight: FontWeight.w800,
                     ),
                   ),
                   const SizedBox(width: 2),
-                  Icon(Icons.arrow_forward, size: 20, color: p.accentText),
+                  Icon(
+                    Icons.arrow_forward,
+                    size: MzSize.iconS,
+                    color: p.accentText,
+                  ),
                 ],
               ),
             ),
@@ -225,13 +231,15 @@ class PageTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 18, 12, 12),
+    padding: const EdgeInsets.fromLTRB(16, 16, 8, 8),
     child: Row(
       children: [
         Expanded(
           child: Text(
             title.toUpperCase(),
-            style: MzType.display(34, color: MzPalette.of(context).text),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: MzType.display(24, color: MzPalette.of(context).text),
           ),
         ),
         ...trailing,

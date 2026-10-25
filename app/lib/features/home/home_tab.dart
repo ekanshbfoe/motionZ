@@ -130,7 +130,7 @@ class _HomeTabState extends State<HomeTab> {
               ),
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 12, 4),
+                  padding: const EdgeInsets.fromLTRB(16, 8, 8, 0),
                   child: Row(
                     children: [
                       Expanded(
@@ -144,7 +144,7 @@ class _HomeTabState extends State<HomeTab> {
                               ),
                             ],
                           ),
-                          style: MzType.display(26, color: p.text),
+                          style: MzType.display(20, color: p.text),
                         ),
                       ),
                       MzIconButton(
@@ -154,7 +154,6 @@ class _HomeTabState extends State<HomeTab> {
                         onPressed: () =>
                             shell.goTo(ShellTab.projects, search: true),
                       ),
-                      const SizedBox(width: 4),
                       MzIconButton(
                         key: const Key('importPackage'),
                         icon: Icons.download,
@@ -166,28 +165,32 @@ class _HomeTabState extends State<HomeTab> {
                 ),
                 MzSectionLabel(l.quickStart),
                 SizedBox(
-                  height: 112,
+                  height: 88,
                   child: ListView.separated(
                     scrollDirection: Axis.horizontal,
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     itemCount: starters.length,
-                    separatorBuilder: (_, _) => const SizedBox(width: 10),
+                    separatorBuilder: (_, _) => const SizedBox(width: 8),
                     itemBuilder: (_, i) {
                       final s = starters[i];
                       return MzTile(
                         key: Key('starter-${s.id}'),
                         label: s.title,
                         sublabel: aspectLabel(s.width, s.height),
-                        picture: FrameShape(width: s.width, height: s.height),
-                        width: 112,
-                        height: 112,
+                        picture: FrameShape(
+                          width: s.width,
+                          height: s.height,
+                          box: 28,
+                        ),
+                        width: 88,
+                        height: 88,
                         onTap: () => _fromStarter(s),
                       );
                     },
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
                   child: MzSlabButton(
                     key: const Key('newProject'),
                     label: l.newProject,
@@ -197,7 +200,7 @@ class _HomeTabState extends State<HomeTab> {
                         '${l.fps(format.fps.round())}',
                     icon: Icons.add,
                     trailingDisc: true,
-                    height: 136,
+                    height: 80,
                     onTap: _create,
                     onLongPress: _slabMenu,
                   ),
@@ -213,7 +216,8 @@ class _HomeTabState extends State<HomeTab> {
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
                     child: Container(
                       key: const Key('noProjects'),
-                      height: 120,
+                      height: 96,
+                      padding: const EdgeInsets.all(16),
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
                         border: Border.all(color: p.line, width: 1.5),
@@ -221,20 +225,23 @@ class _HomeTabState extends State<HomeTab> {
                       ),
                       child: Text(
                         l.recentEmpty,
-                        style: MzType.body(color: p.textMuted),
+                        textAlign: TextAlign.center,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: MzType.body(size: 12, color: p.textMuted),
                       ),
                     ),
                   )
                 else
                   SizedBox(
-                    height: 190,
+                    height: 160,
                     child: ListView.separated(
                       scrollDirection: Axis.horizontal,
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       itemCount: recent.length,
-                      separatorBuilder: (_, _) => const SizedBox(width: 12),
+                      separatorBuilder: (_, _) => const SizedBox(width: 8),
                       itemBuilder: (_, i) => SizedBox(
-                        width: 150,
+                        width: 128,
                         child: ProjectCard(
                           project: recent[i],
                           library: library,

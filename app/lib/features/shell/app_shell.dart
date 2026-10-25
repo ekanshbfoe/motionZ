@@ -173,19 +173,19 @@ class _NavBar extends StatelessWidget {
     return SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
         child: Container(
-          height: 68,
-          padding: const EdgeInsets.symmetric(horizontal: 8),
+          height: 56,
+          padding: const EdgeInsets.symmetric(horizontal: 4),
           decoration: BoxDecoration(
             color: p.card,
             border: Border.all(color: p.line),
-            borderRadius: const BorderRadius.all(Radius.circular(24)),
+            borderRadius: const BorderRadius.all(MzRadius.xl),
             boxShadow: const [
               BoxShadow(
                 color: MzColors.shadow,
-                blurRadius: 30,
-                offset: Offset(0, 10),
+                blurRadius: 16,
+                offset: Offset(0, 6),
               ),
             ],
           ),
@@ -206,19 +206,18 @@ class _NavBar extends StatelessWidget {
                       child: AnimatedContainer(
                         duration: MzMotion.of(context, MzMotion.medium),
                         curve: MzMotion.standard,
-                        height: 50,
+                        height: MzSize.regular,
                         margin: const EdgeInsets.symmetric(horizontal: 2),
                         decoration: BoxDecoration(
                           color: t == tab ? p.accent : Colors.transparent,
-                          borderRadius: const BorderRadius.all(
-                            Radius.circular(18),
-                          ),
+                          borderRadius: const BorderRadius.all(MzRadius.l),
                         ),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             Icon(
                               t == tab ? active : icon,
+                              size: 22,
                               color: t == tab ? p.onAccent : p.textMuted,
                             ),
                             if (t == tab) ...[
@@ -230,7 +229,7 @@ class _NavBar extends StatelessWidget {
                                   overflow: TextOverflow.fade,
                                   softWrap: false,
                                   style: MzType.body(
-                                    size: 13,
+                                    size: 12,
                                     color: p.onAccent,
                                     weight: FontWeight.w800,
                                   ),
@@ -267,7 +266,7 @@ class ComingSoonTab extends StatelessWidget {
             children: [
               Text(
                 title.toUpperCase(),
-                style: MzType.display(30, color: p.text),
+                style: MzType.display(24, color: p.text),
               ),
               const SizedBox(height: 8),
               Text(
