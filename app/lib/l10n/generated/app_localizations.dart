@@ -2699,6 +2699,294 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Border'**
   String get styleBorder;
+
+  /// No description provided for @composeThreeD.
+  ///
+  /// In en, this message translates to:
+  /// **'3D'**
+  String get composeThreeD;
+
+  /// No description provided for @composeDepth.
+  ///
+  /// In en, this message translates to:
+  /// **'Depth'**
+  String get composeDepth;
+
+  /// No description provided for @composeTiltX.
+  ///
+  /// In en, this message translates to:
+  /// **'Tilt X'**
+  String get composeTiltX;
+
+  /// No description provided for @composeTiltY.
+  ///
+  /// In en, this message translates to:
+  /// **'Tilt Y'**
+  String get composeTiltY;
+
+  /// No description provided for @cameraPerspective.
+  ///
+  /// In en, this message translates to:
+  /// **'Perspective'**
+  String get cameraPerspective;
+
+  /// No description provided for @cameraFlat.
+  ///
+  /// In en, this message translates to:
+  /// **'Flat'**
+  String get cameraFlat;
+
+  /// No description provided for @cameraLens.
+  ///
+  /// In en, this message translates to:
+  /// **'Lens'**
+  String get cameraLens;
+
+  /// No description provided for @cameraFog.
+  ///
+  /// In en, this message translates to:
+  /// **'Fog'**
+  String get cameraFog;
+
+  /// No description provided for @cameraFogFar.
+  ///
+  /// In en, this message translates to:
+  /// **'Fog far'**
+  String get cameraFogFar;
+
+  /// No description provided for @cameraDepthOfField.
+  ///
+  /// In en, this message translates to:
+  /// **'Depth of field'**
+  String get cameraDepthOfField;
+
+  /// No description provided for @cameraFocus.
+  ///
+  /// In en, this message translates to:
+  /// **'Focus'**
+  String get cameraFocus;
+
+  /// No description provided for @retimeOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get retimeOff;
+
+  /// No description provided for @retimeStretch.
+  ///
+  /// In en, this message translates to:
+  /// **'Stretch'**
+  String get retimeStretch;
+
+  /// No description provided for @retimeFreezeEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'Freeze end'**
+  String get retimeFreezeEnd;
+
+  /// No description provided for @retimeLoop.
+  ///
+  /// In en, this message translates to:
+  /// **'Loop'**
+  String get retimeLoop;
+
+  /// No description provided for @retimeLoopToFit.
+  ///
+  /// In en, this message translates to:
+  /// **'Loop to fit'**
+  String get retimeLoopToFit;
+
+  /// No description provided for @retimePlayOnce.
+  ///
+  /// In en, this message translates to:
+  /// **'Play once'**
+  String get retimePlayOnce;
+
+  /// No description provided for @groupPassThrough.
+  ///
+  /// In en, this message translates to:
+  /// **'Pass-through'**
+  String get groupPassThrough;
+
+  /// No description provided for @groupIsolated.
+  ///
+  /// In en, this message translates to:
+  /// **'Isolated'**
+  String get groupIsolated;
+
+  /// No description provided for @groupFixedSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Fixed size'**
+  String get groupFixedSize;
+
+  /// No description provided for @groupFillClip.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill clip'**
+  String get groupFillClip;
+
+  /// No description provided for @groupShowBackground.
+  ///
+  /// In en, this message translates to:
+  /// **'Show background'**
+  String get groupShowBackground;
+
+  /// No description provided for @composeTiming.
+  ///
+  /// In en, this message translates to:
+  /// **'Timing'**
+  String get composeTiming;
+
+  /// No description provided for @composeSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Speed'**
+  String get composeSpeed;
+
+  /// No description provided for @clipReverse.
+  ///
+  /// In en, this message translates to:
+  /// **'Reverse'**
+  String get clipReverse;
+
+  /// No description provided for @clipLoop.
+  ///
+  /// In en, this message translates to:
+  /// **'Loop'**
+  String get clipLoop;
+
+  /// No description provided for @clipFreezeFrame.
+  ///
+  /// In en, this message translates to:
+  /// **'Freeze frame'**
+  String get clipFreezeFrame;
+
+  /// No description provided for @clipTimeRemap.
+  ///
+  /// In en, this message translates to:
+  /// **'Time remap'**
+  String get clipTimeRemap;
+
+  /// No description provided for @clipShows.
+  ///
+  /// In en, this message translates to:
+  /// **'Shows'**
+  String get clipShows;
+
+  /// No description provided for @textAnimation.
+  ///
+  /// In en, this message translates to:
+  /// **'Text animation'**
+  String get textAnimation;
+
+  /// No description provided for @addTextAnimation.
+  ///
+  /// In en, this message translates to:
+  /// **'Add text animation'**
+  String get addTextAnimation;
+
+  /// No description provided for @textAnimator.
+  ///
+  /// In en, this message translates to:
+  /// **'Animator'**
+  String get textAnimator;
+
+  /// No description provided for @animatorAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount'**
+  String get animatorAmount;
+
+  /// No description provided for @animatorTypewriter.
+  ///
+  /// In en, this message translates to:
+  /// **'Typewriter'**
+  String get animatorTypewriter;
+
+  /// No description provided for @animatorFadeUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Fade up'**
+  String get animatorFadeUp;
+
+  /// No description provided for @animatorPopWords.
+  ///
+  /// In en, this message translates to:
+  /// **'Pop words'**
+  String get animatorPopWords;
+
+  /// No description provided for @animatorWave.
+  ///
+  /// In en, this message translates to:
+  /// **'Wave'**
+  String get animatorWave;
+
+  /// No description provided for @animatorScramble.
+  ///
+  /// In en, this message translates to:
+  /// **'Scramble'**
+  String get animatorScramble;
+
+  /// No description provided for @followLayer.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow layer'**
+  String get followLayer;
+
+  /// No description provided for @none.
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get none;
+
+  /// No description provided for @motionShake.
+  ///
+  /// In en, this message translates to:
+  /// **'Shake'**
+  String get motionShake;
+
+  /// No description provided for @shakeTwist.
+  ///
+  /// In en, this message translates to:
+  /// **'Twist'**
+  String get shakeTwist;
+
+  /// No description provided for @shakeSettle.
+  ///
+  /// In en, this message translates to:
+  /// **'Settle (s)'**
+  String get shakeSettle;
+
+  /// No description provided for @followPath.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow path'**
+  String get followPath;
+
+  /// No description provided for @followOrient.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn with the path'**
+  String get followOrient;
+
+  /// No description provided for @followAlong.
+  ///
+  /// In en, this message translates to:
+  /// **'Along'**
+  String get followAlong;
+
+  /// No description provided for @morphInto.
+  ///
+  /// In en, this message translates to:
+  /// **'Morph into'**
+  String get morphInto;
+
+  /// No description provided for @morph.
+  ///
+  /// In en, this message translates to:
+  /// **'Morph'**
+  String get morph;
 }
 
 class _AppLocalizationsDelegate

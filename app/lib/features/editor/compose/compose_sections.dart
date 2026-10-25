@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../data/projects/editor_backend.dart';
 import '../../../design/tokens.dart';
+import '../../../l10n/l10n.dart';
 import '../editor_controller.dart';
 import '../inspector_widgets.dart';
 import '../style/style_json.dart';
@@ -184,15 +185,16 @@ class _ThreeD extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = s.props;
     final tilt = p.tilt.length == 2 ? p.tilt : [0.0, 0.0];
+    final l = context.l10n;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const _Title('3D'),
+        _Title(l.composeThreeD),
         PropSlider(
           c: s.c,
           id: s.id,
           prop: 'depth',
-          label: 'Depth',
+          label: l.composeDepth,
           value: p.depth,
           min: -1000,
           max: 4000,
@@ -203,7 +205,7 @@ class _ThreeD extends StatelessWidget {
           c: s.c,
           id: s.id,
           prop: 'tilt',
-          label: 'Tilt X',
+          label: l.composeTiltX,
           value: tilt[0],
           min: -180,
           max: 180,
@@ -214,7 +216,7 @@ class _ThreeD extends StatelessWidget {
           c: s.c,
           id: s.id,
           prop: 'tilt',
-          label: 'Tilt Y',
+          label: l.composeTiltY,
           value: tilt[1],
           min: -180,
           max: 180,
@@ -245,14 +247,18 @@ class _Camera extends StatelessWidget {
   Widget build(BuildContext context) {
     final fog = cam['fog'] as Json?;
     final focus = cam['focus'] as Json?;
+    final l = context.l10n;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const _Title('Camera'),
+        _Title(l.propCamera),
         _Choice<String>(
           k: 'cameraProjection',
           value: cam['projection'] as String? ?? 'perspective',
-          options: const {'perspective': 'Perspective', 'orthographic': 'Flat'},
+          options: {
+            'perspective': l.cameraPerspective,
+            'orthographic': l.cameraFlat,
+          },
           onChanged: (v) => _set('projection', v),
         ),
         if (s.props.fov != null)
@@ -260,7 +266,7 @@ class _Camera extends StatelessWidget {
             c: s.c,
             id: s.id,
             prop: 'fov',
-            label: 'Lens',
+            label: l.cameraLens,
             value: s.props.fov!,
             min: 5,
             max: 150,
@@ -268,7 +274,7 @@ class _Camera extends StatelessWidget {
             pack: (v) => [v],
           ),
         _Toggle(
-          'Fog',
+          l.cameraFog,
           fog != null,
           (on) => _set(
             'fog',
@@ -285,7 +291,7 @@ class _Camera extends StatelessWidget {
         if (fog != null)
           _PlainSlider(
             k: 'cameraFogFar',
-            label: 'Fog far',
+            label: l.cameraFogFar,
             value: trackDouble(fog['far']) ?? 2000,
             min: 100,
             max: 8000,
@@ -294,7 +300,7 @@ class _Camera extends StatelessWidget {
             onChangeEnd: s.c.endGesture,
           ),
         _Toggle(
-          'Depth of field',
+          l.cameraDepthOfField,
           focus != null,
           (on) => _set(
             'focus',
@@ -311,7 +317,7 @@ class _Camera extends StatelessWidget {
         if (focus != null) ...[
           _PlainSlider(
             k: 'cameraFocusDistance',
-            label: 'Focus',
+            label: l.cameraFocus,
             value: trackDouble(focus['distance']) ?? 0,
             min: -1000,
             max: 4000,
@@ -324,7 +330,7 @@ class _Camera extends StatelessWidget {
           ),
           _PlainSlider(
             k: 'cameraFocusStrength',
-            label: 'Blur',
+            label: l.styleBlur,
             value: trackDouble(focus['strength']) ?? 1,
             min: 0,
             max: 5,
@@ -343,13 +349,24 @@ class _Camera extends StatelessWidget {
 
 // ---------------------------------------------------------------- group
 
-const _retimeLabels = {
-  'off': 'Off',
-  'stretch': 'Stretch',
-  'freeze': 'Freeze end',
-  'loop': 'Loop',
-  'loopStretch': 'Loop to fit',
-  'blank': 'Play once',
+/// The group retime methods, in the document's names and menu order.
+const _retimeMethods = [
+  'off',
+  'stretch',
+  'freeze',
+  'loop',
+  'loopStretch',
+  'blank',
+];
+
+String _retimeLabel(AppLocalizations l, String method) => switch (method) {
+  'off' => l.retimeOff,
+  'stretch' => l.retimeStretch,
+  'freeze' => l.retimeFreezeEnd,
+  'loop' => l.retimeLoop,
+  'loopStretch' => l.retimeLoopToFit,
+  'blank' => l.retimePlayOnce,
+  _ => method,
 };
 
 class _Group extends StatelessWidget {
@@ -359,31 +376,38 @@ class _Group extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final retime = (s.style['retime'] as Json?) ?? {'method': 'off'};
+    final l = context.l10n;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const _Title('Group'),
+        _Title(l.group),
         _Choice<String>(
           k: 'groupPrecompose',
           value: s.style['precompose'] as String? ?? 'dynamic',
-          options: const {
-            'off': 'Pass-through',
-            'dynamic': 'Isolated',
-            'fixed': 'Fixed size',
+          options: {
+            'off': l.groupPassThrough,
+            'dynamic': l.groupIsolated,
+            'fixed': l.groupFixedSize,
           },
           onChanged: (v) => s.c.setStyle(s.id, {'precompose': v}),
         ),
         Row(
           children: [
-            const Expanded(
-              child: Text('Fill clip', style: TextStyle(fontSize: 12)),
+            Expanded(
+              child: Text(
+                l.groupFillClip,
+                style: const TextStyle(fontSize: 12),
+              ),
             ),
             DropdownButton<String>(
               key: const Key('groupRetime'),
               value: retime['method'] as String? ?? 'off',
               items: [
-                for (final MapEntry(:key, :value) in _retimeLabels.entries)
-                  DropdownMenuItem(value: key, child: Text(value)),
+                for (final method in _retimeMethods)
+                  DropdownMenuItem(
+                    value: method,
+                    child: Text(_retimeLabel(l, method)),
+                  ),
               ],
               onChanged: (m) =>
                   s.c.setStyle(s.id, {'retime': withKey(retime, 'method', m)}),
@@ -391,7 +415,7 @@ class _Group extends StatelessWidget {
           ],
         ),
         _Toggle(
-          'Show background',
+          l.groupShowBackground,
           s.style['showBackground'] as bool? ?? false,
           (on) => s.c.setStyle(s.id, {'showBackground': on}),
           k: 'groupBackground',
@@ -421,14 +445,15 @@ class _Timing extends StatelessWidget {
     final inPoint = (timing['in_point'] as num? ?? 0).toDouble();
     final held = timing['hold'] != null;
     final remapped = timing['remap'] != null;
+    final l = context.l10n;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const _Title('Timing'),
+        _Title(l.composeTiming),
         if (speed is num && !held && !remapped)
           _PlainSlider(
             k: 'clipSpeed',
-            label: 'Speed',
+            label: l.composeSpeed,
             value: speed.toDouble(),
             min: 0.1,
             max: 8,
@@ -438,26 +463,26 @@ class _Timing extends StatelessWidget {
           ),
         if (!held && !remapped) ...[
           _Toggle(
-            'Reverse',
+            l.clipReverse,
             timing['reversed'] as bool? ?? false,
             (on) => _set('reversed', on),
             k: 'clipReverse',
           ),
           _Toggle(
-            'Loop',
+            l.clipLoop,
             timing['looped'] as bool? ?? false,
             (on) => _set('looped', on),
             k: 'clipLoop',
           ),
         ],
         _Toggle(
-          'Freeze frame',
+          l.clipFreezeFrame,
           held,
           (on) => _set('hold', on ? inPoint.round() : null),
           k: 'clipFreeze',
         ),
         _Toggle(
-          'Time remap',
+          l.clipTimeRemap,
           remapped,
           (on) => _set('remap', on ? fixed(inPoint) : null),
           k: 'clipRemap',
@@ -467,7 +492,7 @@ class _Timing extends StatelessWidget {
             c: s.c,
             id: s.id,
             prop: 'timeRemap',
-            label: 'Shows',
+            label: l.clipShows,
             value: s.props.timeRemap!,
             min: 0,
             max: math.max(10000, s.props.timeRemap! * 2),
@@ -499,7 +524,18 @@ Json _keys(double from, double to, {double until = 0.3}) => {
   ],
 };
 
-/// Ready-made animators: each reveals or moves the text over the start of the clip.
+/// A preset's name as shown in the menu and the list (the stored `name` stays English).
+String animatorLabel(AppLocalizations l, String name) => switch (name) {
+  'Typewriter' => l.animatorTypewriter,
+  'Fade up' => l.animatorFadeUp,
+  'Pop words' => l.animatorPopWords,
+  'Wave' => l.animatorWave,
+  'Scramble' => l.animatorScramble,
+  _ => name,
+};
+
+/// Ready-made animators: each reveals or moves the text over the start of the clip. Keyed and
+/// saved by their English name, which is the document's identifier for the preset.
 final textAnimatorPresets = <String, Json Function()>{
   'Typewriter': () => {
     'name': 'Typewriter',
@@ -547,22 +583,23 @@ class _Animators extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final a = list;
+    final l = context.l10n;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _Title(
-          'Text animation',
+          l.textAnimation,
           trailing: PopupMenuButton<String>(
             key: const Key('addAnimator'),
             icon: const Icon(Icons.add, size: 20),
-            tooltip: 'Add text animation',
+            tooltip: l.addTextAnimation,
             onSelected: (name) => _put([...a, textAnimatorPresets[name]!()]),
             itemBuilder: (_) => [
               for (final name in textAnimatorPresets.keys)
                 PopupMenuItem(
                   key: Key('animatorPreset-$name'),
                   value: name,
-                  child: Text(name),
+                  child: Text(animatorLabel(l, name)),
                 ),
             ],
           ),
@@ -572,13 +609,13 @@ class _Animators extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  a[i]['name'] as String? ?? 'Animator',
+                  animatorLabel(l, a[i]['name'] as String? ?? l.textAnimator),
                   style: const TextStyle(fontSize: 12),
                 ),
               ),
               IconButton(
                 key: Key('animatorRemove-$i'),
-                tooltip: 'Remove',
+                tooltip: l.remove,
                 icon: const Icon(Icons.close, size: 18),
                 onPressed: () => _put([...a]..removeAt(i)),
               ),
@@ -586,7 +623,7 @@ class _Animators extends StatelessWidget {
           ),
           _PlainSlider(
             k: 'animatorAmount-$i',
-            label: 'Amount',
+            label: l.animatorAmount,
             value: trackDouble((a[i]['selector'] as Json?)?['amount']) ?? 1.0,
             min: 0,
             max: 1,
@@ -618,10 +655,11 @@ class _Parent extends StatelessWidget {
   Widget build(BuildContext context) {
     final others = s.c.elements.where((e) => e.id != s.id).toList();
     final current = s.style['parent'] as String?;
+    final l = context.l10n;
     return Row(
       children: [
-        const Expanded(
-          child: Text('Follow layer', style: TextStyle(fontSize: 12)),
+        Expanded(
+          child: Text(l.followLayer, style: const TextStyle(fontSize: 12)),
         ),
         // Layer names can be long (imported file names): the picker takes the rest of the
         // row and cuts them short instead of overflowing it.
@@ -631,7 +669,7 @@ class _Parent extends StatelessWidget {
             isExpanded: true,
             value: others.any((e) => e.id == current) ? current : '',
             items: [
-              const DropdownMenuItem(value: '', child: Text('None')),
+              DropdownMenuItem(value: '', child: Text(l.none)),
               for (final e in others)
                 DropdownMenuItem(
                   value: e.id,
@@ -685,12 +723,13 @@ class _MotionState extends State<_Motion> {
         .where((e) => e.id != s.id && e.kind == 'shape')
         .toList();
     final morphTo = s.style['morphTo'] as String?;
+    final l = context.l10n;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const _Title('Motion'),
+        _Title(l.propMotion),
         _Toggle(
-          'Shake',
+          l.motionShake,
           shake != null,
           (on) => on ? _setShake() : s.c.setShake(s.id, 0, 0, 12, 0),
           k: 'shake',
@@ -698,7 +737,7 @@ class _MotionState extends State<_Motion> {
         if (shake != null) ...[
           _PlainSlider(
             k: 'shakeStrength',
-            label: 'Strength',
+            label: l.styleStrength,
             value: _shake('strength', 20),
             min: 0,
             max: 150,
@@ -707,7 +746,7 @@ class _MotionState extends State<_Motion> {
           ),
           _PlainSlider(
             k: 'shakeTwist',
-            label: 'Twist',
+            label: l.shakeTwist,
             value: _shake('twist', 0),
             min: 0,
             max: 45,
@@ -716,7 +755,7 @@ class _MotionState extends State<_Motion> {
           ),
           _PlainSlider(
             k: 'shakeSpeed',
-            label: 'Speed',
+            label: l.composeSpeed,
             value: _shake('speed', 12),
             min: 1,
             max: 30,
@@ -725,7 +764,7 @@ class _MotionState extends State<_Motion> {
           ),
           _PlainSlider(
             k: 'shakeSettle',
-            label: 'Settle (s)',
+            label: l.shakeSettle,
             value: _shake('settle', 0.6),
             min: 0,
             max: 5,
@@ -735,8 +774,8 @@ class _MotionState extends State<_Motion> {
         ],
         Row(
           children: [
-            const Expanded(
-              child: Text('Follow path', style: TextStyle(fontSize: 12)),
+            Expanded(
+              child: Text(l.followPath, style: const TextStyle(fontSize: 12)),
             ),
             Expanded(
               child: DropdownButton<String>(
@@ -746,7 +785,7 @@ class _MotionState extends State<_Motion> {
                     ? follow!['path'] as String
                     : '',
                 items: [
-                  const DropdownMenuItem(value: '', child: Text('None')),
+                  DropdownMenuItem(value: '', child: Text(l.none)),
                   for (final e in paths)
                     DropdownMenuItem(
                       value: e.id,
@@ -764,7 +803,7 @@ class _MotionState extends State<_Motion> {
         ),
         if (follow != null) ...[
           _Toggle(
-            'Turn with the path',
+            l.followOrient,
             follow['orient'] as bool? ?? true,
             (on) => s.c.setFollow(s.id, follow['path'] as String, orient: on),
             k: 'followOrient',
@@ -774,7 +813,7 @@ class _MotionState extends State<_Motion> {
               c: s.c,
               id: s.id,
               prop: 'follow',
-              label: 'Along',
+              label: l.followAlong,
               value: s.props.follow!,
               min: 0,
               max: 1,
@@ -785,14 +824,14 @@ class _MotionState extends State<_Motion> {
         if (s.kind == 'shape') ...[
           Row(
             children: [
-              const Expanded(
-                child: Text('Morph into', style: TextStyle(fontSize: 12)),
+              Expanded(
+                child: Text(l.morphInto, style: const TextStyle(fontSize: 12)),
               ),
               DropdownButton<String>(
                 key: const Key('morphInto'),
                 value: morphTo ?? '',
                 items: [
-                  const DropdownMenuItem(value: '', child: Text('None')),
+                  DropdownMenuItem(value: '', child: Text(l.none)),
                   for (final sh in s.c.shapeLibrary)
                     DropdownMenuItem(value: sh.id, child: Text(sh.label)),
                 ],
@@ -806,7 +845,7 @@ class _MotionState extends State<_Motion> {
               c: s.c,
               id: s.id,
               prop: 'morph',
-              label: 'Morph',
+              label: l.morph,
               value: s.props.morph!,
               min: 0,
               max: 1,

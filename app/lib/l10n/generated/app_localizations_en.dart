@@ -1417,4 +1417,148 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get styleBorder => 'Border';
+
+  @override
+  String get composeThreeD => '3D';
+
+  @override
+  String get composeDepth => 'Depth';
+
+  @override
+  String get composeTiltX => 'Tilt X';
+
+  @override
+  String get composeTiltY => 'Tilt Y';
+
+  @override
+  String get cameraPerspective => 'Perspective';
+
+  @override
+  String get cameraFlat => 'Flat';
+
+  @override
+  String get cameraLens => 'Lens';
+
+  @override
+  String get cameraFog => 'Fog';
+
+  @override
+  String get cameraFogFar => 'Fog far';
+
+  @override
+  String get cameraDepthOfField => 'Depth of field';
+
+  @override
+  String get cameraFocus => 'Focus';
+
+  @override
+  String get retimeOff => 'Off';
+
+  @override
+  String get retimeStretch => 'Stretch';
+
+  @override
+  String get retimeFreezeEnd => 'Freeze end';
+
+  @override
+  String get retimeLoop => 'Loop';
+
+  @override
+  String get retimeLoopToFit => 'Loop to fit';
+
+  @override
+  String get retimePlayOnce => 'Play once';
+
+  @override
+  String get groupPassThrough => 'Pass-through';
+
+  @override
+  String get groupIsolated => 'Isolated';
+
+  @override
+  String get groupFixedSize => 'Fixed size';
+
+  @override
+  String get groupFillClip => 'Fill clip';
+
+  @override
+  String get groupShowBackground => 'Show background';
+
+  @override
+  String get composeTiming => 'Timing';
+
+  @override
+  String get composeSpeed => 'Speed';
+
+  @override
+  String get clipReverse => 'Reverse';
+
+  @override
+  String get clipLoop => 'Loop';
+
+  @override
+  String get clipFreezeFrame => 'Freeze frame';
+
+  @override
+  String get clipTimeRemap => 'Time remap';
+
+  @override
+  String get clipShows => 'Shows';
+
+  @override
+  String get textAnimation => 'Text animation';
+
+  @override
+  String get addTextAnimation => 'Add text animation';
+
+  @override
+  String get textAnimator => 'Animator';
+
+  @override
+  String get animatorAmount => 'Amount';
+
+  @override
+  String get animatorTypewriter => 'Typewriter';
+
+  @override
+  String get animatorFadeUp => 'Fade up';
+
+  @override
+  String get animatorPopWords => 'Pop words';
+
+  @override
+  String get animatorWave => 'Wave';
+
+  @override
+  String get animatorScramble => 'Scramble';
+
+  @override
+  String get followLayer => 'Follow layer';
+
+  @override
+  String get none => 'None';
+
+  @override
+  String get motionShake => 'Shake';
+
+  @override
+  String get shakeTwist => 'Twist';
+
+  @override
+  String get shakeSettle => 'Settle (s)';
+
+  @override
+  String get followPath => 'Follow path';
+
+  @override
+  String get followOrient => 'Turn with the path';
+
+  @override
+  String get followAlong => 'Along';
+
+  @override
+  String get morphInto => 'Morph into';
+
+  @override
+  String get morph => 'Morph';
 }
