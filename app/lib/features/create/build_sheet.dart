@@ -333,14 +333,14 @@ class _BuildSheetState extends State<BuildSheet> {
     final groupLabel = _newGroup != null
         ? l.newGroupNamed(_newGroup!)
         : _group == null
-        ? l.noGroup.toLowerCase()
+        ? l.noGroup
         : l.toGroup(
             widget.groups.where((g) => g.id == _group).firstOrNull?.name ?? '',
           );
     final summary = [
       '$w × $h',
       l.fps(_fps.round()),
-      _bgName(_bg).toLowerCase(),
+      _bgName(_bg),
       if (widget.defaults)
         null
       else if (_kind == 'project')

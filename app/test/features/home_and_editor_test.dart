@@ -30,7 +30,7 @@ void main() {
     await tester.tap(find.byKey(const Key('aspect-16:9')));
     await tester.pump();
     expect(
-      find.text('1920 × 1080 · 30 fps · black · no group'),
+      find.text('1920 × 1080 · 30 fps · Black · No group'),
       findsOneWidget,
     );
     await tester.enterText(find.byKey(const Key('newProjectTitle')), 'Trailer');

@@ -53,7 +53,7 @@ void main() {
     final settings = AppSettings();
     final backend = await open(tester, settings: settings);
     expect(
-      find.text('1080 × 1920 · 30 fps · black · no group'),
+      find.text('1080 × 1920 · 30 fps · Black · No group'),
       findsOneWidget,
     );
 
@@ -79,7 +79,7 @@ void main() {
     await tester.pump();
     // Locked ratio: 9:16 at an even width.
     expect(
-      find.text('2048 × 3640 · 30 fps · black · no group'),
+      find.text('2048 × 3640 · 30 fps · Black · No group'),
       findsOneWidget,
     );
     await tester.tap(find.byKey(const Key('swapSize')));
@@ -109,7 +109,7 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pump();
     expect(
-      find.text('3640 × 2048 · 60 fps · transparent · → Motion tests (new)'),
+      find.text('3640 × 2048 · 60 fps · Transparent · → Motion tests (new)'),
       findsOneWidget,
     );
     await tester.tap(find.byKey(const Key('createProject')));
@@ -141,7 +141,7 @@ void main() {
     await tester.tap(find.byKey(const Key('mode-element')));
     await tester.pump();
     expect(
-      find.text('1080 × 1080 · 30 fps · transparent · 5 s'),
+      find.text('1080 × 1080 · 30 fps · Transparent · 5 s'),
       findsOneWidget,
     );
     expect(find.text('Element 1'), findsOneWidget);
