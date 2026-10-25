@@ -713,5 +713,9 @@
       }
     }
   },
-  "templatesFilterEmpty": "None here yet"
+  "templatesFilterEmpty": "None here yet",
+  "starterTitleCard": "Title card",
+  "starterStory": "Story",
+  "starterCards": "3D cards",
+  "starterLowerThird": "Lower third"
 }

@@ -1235,4 +1235,16 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get templatesFilterEmpty => 'Belum ada';
+
+  @override
+  String get starterTitleCard => 'Kartu judul';
+
+  @override
+  String get starterStory => 'Story';
+
+  @override
+  String get starterCards => 'Kartu 3D';
+
+  @override
+  String get starterLowerThird => 'Lower third';
 }

@@ -182,7 +182,7 @@ class _HomeTabState extends State<HomeTab> {
                       final s = starters[i];
                       return MzTile(
                         key: Key('starter-${s.id}'),
-                        label: s.title,
+                        label: starterTitle(l, s),
                         sublabel: aspectLabel(s.width, s.height),
                         picture: FrameShape(
                           width: s.width,

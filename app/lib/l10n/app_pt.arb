@@ -370,5 +370,9 @@
   "libraryLoadFailed": "Não foi possível carregar seus projetos",
   "retry": "Tentar de novo",
   "studioTemplates": "{count} modelos",
-  "templatesFilterEmpty": "Nenhum por aqui ainda"
+  "templatesFilterEmpty": "Nenhum por aqui ainda",
+  "starterTitleCard": "Cartela de título",
+  "starterStory": "Story",
+  "starterCards": "Cartões 3D",
+  "starterLowerThird": "Terço inferior"
 }

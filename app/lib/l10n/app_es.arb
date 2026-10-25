@@ -370,5 +370,9 @@
   "libraryLoadFailed": "No se pudieron cargar tus proyectos",
   "retry": "Reintentar",
   "studioTemplates": "{count} plantillas",
-  "templatesFilterEmpty": "Todavía no hay ninguna"
+  "templatesFilterEmpty": "Todavía no hay ninguna",
+  "starterTitleCard": "Título",
+  "starterStory": "Historia",
+  "starterCards": "Tarjetas 3D",
+  "starterLowerThird": "Rótulo inferior"
 }

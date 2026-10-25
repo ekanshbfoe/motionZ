@@ -2333,6 +2333,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'None here yet'**
   String get templatesFilterEmpty;
+
+  /// No description provided for @starterTitleCard.
+  ///
+  /// In en, this message translates to:
+  /// **'Title card'**
+  String get starterTitleCard;
+
+  /// No description provided for @starterStory.
+  ///
+  /// In en, this message translates to:
+  /// **'Story'**
+  String get starterStory;
+
+  /// No description provided for @starterCards.
+  ///
+  /// In en, this message translates to:
+  /// **'3D cards'**
+  String get starterCards;
+
+  /// No description provided for @starterLowerThird.
+  ///
+  /// In en, this message translates to:
+  /// **'Lower third'**
+  String get starterLowerThird;
 }
 
 class _AppLocalizationsDelegate

@@ -1,6 +1,9 @@
 /// Short labels for project formats: "9:16", "1080p", "0:12".
 library;
 
+import '../../data/projects/editor_backend.dart' show StarterInfo;
+import '../../l10n/generated/app_localizations.dart';
+
 /// The aspect ratio as the usual name ("9:16", "21:9"), or reduced "W:H".
 String aspectLabel(int w, int h) {
   if (w <= 0 || h <= 0) return '–';
@@ -42,3 +45,12 @@ String durationLabel(int ms) {
   final s = (ms / 1000).round();
   return '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
 }
+
+/// A starter's title in the app's language; the engine names them in English.
+String starterTitle(AppLocalizations l, StarterInfo s) => switch (s.id) {
+  'title' => l.starterTitleCard,
+  'story' => l.starterStory,
+  'cards' => l.starterCards,
+  'lower-third' => l.starterLowerThird,
+  _ => s.title,
+};

@@ -370,5 +370,9 @@
   "libraryLoadFailed": "Impossible de charger vos projets",
   "retry": "Réessayer",
   "studioTemplates": "{count} modèles",
-  "templatesFilterEmpty": "Aucun pour l’instant"
+  "templatesFilterEmpty": "Aucun pour l’instant",
+  "starterTitleCard": "Carton titre",
+  "starterStory": "Story",
+  "starterCards": "Cartes 3D",
+  "starterLowerThird": "Bandeau bas"
 }

@@ -1241,4 +1241,16 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get templatesFilterEmpty => 'Aucun pour l’instant';
+
+  @override
+  String get starterTitleCard => 'Carton titre';
+
+  @override
+  String get starterStory => 'Story';
+
+  @override
+  String get starterCards => 'Cartes 3D';
+
+  @override
+  String get starterLowerThird => 'Bandeau bas';
 }

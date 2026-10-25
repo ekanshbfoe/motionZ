@@ -288,7 +288,7 @@ class _StarterCard extends StatelessWidget {
                 ),
               ),
               Text(
-                s.title,
+                starterTitle(context.l10n, s),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: MzType.title(size: 14, color: p.text),

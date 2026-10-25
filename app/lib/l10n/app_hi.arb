@@ -370,5 +370,9 @@
   "libraryLoadFailed": "आपके प्रोजेक्ट लोड नहीं हो सके",
   "retry": "फिर से कोशिश करें",
   "studioTemplates": "{count} टेम्पलेट",
-  "templatesFilterEmpty": "यहाँ अभी कोई नहीं"
+  "templatesFilterEmpty": "यहाँ अभी कोई नहीं",
+  "starterTitleCard": "टाइटल कार्ड",
+  "starterStory": "स्टोरी",
+  "starterCards": "3D कार्ड",
+  "starterLowerThird": "लोअर थर्ड"
 }

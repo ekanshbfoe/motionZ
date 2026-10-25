@@ -1234,4 +1234,16 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get templatesFilterEmpty => 'यहाँ अभी कोई नहीं';
+
+  @override
+  String get starterTitleCard => 'टाइटल कार्ड';
+
+  @override
+  String get starterStory => 'स्टोरी';
+
+  @override
+  String get starterCards => '3D कार्ड';
+
+  @override
+  String get starterLowerThird => 'लोअर थर्ड';
 }

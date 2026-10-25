@@ -1239,4 +1239,16 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get templatesFilterEmpty => 'Todavía no hay ninguna';
+
+  @override
+  String get starterTitleCard => 'Título';
+
+  @override
+  String get starterStory => 'Historia';
+
+  @override
+  String get starterCards => 'Tarjetas 3D';
+
+  @override
+  String get starterLowerThird => 'Rótulo inferior';
 }

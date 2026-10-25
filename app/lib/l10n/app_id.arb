@@ -370,5 +370,9 @@
   "libraryLoadFailed": "Proyek Anda tidak dapat dimuat",
   "retry": "Coba lagi",
   "studioTemplates": "{count} template",
-  "templatesFilterEmpty": "Belum ada"
+  "templatesFilterEmpty": "Belum ada",
+  "starterTitleCard": "Kartu judul",
+  "starterStory": "Story",
+  "starterCards": "Kartu 3D",
+  "starterLowerThird": "Lower third"
 }

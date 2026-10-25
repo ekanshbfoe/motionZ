@@ -370,5 +370,9 @@
   "libraryLoadFailed": "Deine Projekte konnten nicht geladen werden",
   "retry": "Erneut versuchen",
   "studioTemplates": "{count} Vorlagen",
-  "templatesFilterEmpty": "Hier noch keine"
+  "templatesFilterEmpty": "Hier noch keine",
+  "starterTitleCard": "Titelkarte",
+  "starterStory": "Story",
+  "starterCards": "3D-Karten",
+  "starterLowerThird": "Bauchbinde"
 }

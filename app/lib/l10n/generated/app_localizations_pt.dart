@@ -1233,4 +1233,16 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get templatesFilterEmpty => 'Nenhum por aqui ainda';
+
+  @override
+  String get starterTitleCard => 'Cartela de título';
+
+  @override
+  String get starterStory => 'Story';
+
+  @override
+  String get starterCards => 'Cartões 3D';
+
+  @override
+  String get starterLowerThird => 'Terço inferior';
 }
