@@ -23,14 +23,21 @@ class IncomingFiles(private val activity: Activity, messenger: BinaryMessenger) 
     MethodChannel.MethodCallHandler {
 
     private val channel = MethodChannel(messenger, "motionz/incoming").also { it.setMethodCallHandler(this) }
-    private var initial: String? = copy(activity.intent)
+    /** The launch file, copied off the UI thread: a package with video can be hundreds of MB. */
+    private val initial = java.util.concurrent.FutureTask { copy(activity.intent) }
+        .also { Thread(it).start() }
+    private var initialTaken = false
     private var picking: MethodChannel.Result? = null
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "initial" -> {
-                result.success(initial)
-                initial = null
+                val first = !initialTaken
+                initialTaken = true
+                Thread {
+                    val path = if (first) initial.get() else null
+                    activity.runOnUiThread { result.success(path) }
+                }.start()
             }
             "pickPackage" -> pick(result)
             else -> result.notImplemented()
@@ -38,7 +45,9 @@ class IncomingFiles(private val activity: Activity, messenger: BinaryMessenger) 
     }
 
     fun onNewIntent(intent: Intent) {
-        copy(intent)?.let { channel.invokeMethod("file", it) }
+        Thread {
+            copy(intent)?.let { path -> activity.runOnUiThread { channel.invokeMethod("file", path) } }
+        }.start()
     }
 
     private fun pick(result: MethodChannel.Result) {
