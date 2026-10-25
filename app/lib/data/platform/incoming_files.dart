@@ -13,11 +13,17 @@ abstract class IncomingFiles {
 }
 
 class MethodChannelIncomingFiles implements IncomingFiles {
-  MethodChannelIncomingFiles() {
+  /// One per app: the channel has a single handler, so a second instance would take it over
+  /// and the first one's listeners would never hear of another file.
+  factory MethodChannelIncomingFiles() => _instance;
+
+  MethodChannelIncomingFiles._() {
     _channel.setMethodCallHandler((call) async {
       if (call.method == 'file') _files.add(call.arguments as String);
     });
   }
+
+  static final _instance = MethodChannelIncomingFiles._();
 
   static const _channel = MethodChannel('motionz/incoming');
 
