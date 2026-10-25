@@ -219,11 +219,16 @@ Future<T?> showMzSheet<T>({
   useSafeArea: true,
   showDragHandle: false,
   backgroundColor: Colors.transparent,
-  builder: (context) => DraggableScrollableSheet(
-    expand: false,
-    initialChildSize: initial,
-    minChildSize: min,
-    maxChildSize: max,
-    builder: builder,
+  // The keyboard takes the bottom of the screen: the sheet sits above it, so a focused field
+  // and the footer's button stay visible.
+  builder: (context) => Padding(
+    padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+    child: DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: initial,
+      minChildSize: min,
+      maxChildSize: max,
+      builder: builder,
+    ),
   ),
 );

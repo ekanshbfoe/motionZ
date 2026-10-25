@@ -114,6 +114,17 @@ void main() {
     expect(settings.nextFormat.width, 3640, reason: 'remembered for next time');
   });
 
+  testWidgets('the keyboard does not cover the Create button', (tester) async {
+    await open(tester);
+    // A 300 dp keyboard comes up.
+    tester.view.viewInsets = const FakeViewPadding(bottom: 750);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+    final create = tester.getRect(find.byKey(const Key('createProject')));
+    final screen = tester.view.physicalSize / tester.view.devicePixelRatio;
+    expect(create.bottom, lessThanOrEqualTo(screen.height - 300));
+  });
+
   testWidgets('element mode defaults to square and transparent', (
     tester,
   ) async {
