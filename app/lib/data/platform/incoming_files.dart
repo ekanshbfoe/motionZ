@@ -20,6 +20,11 @@ class MethodChannelIncomingFiles implements IncomingFiles {
   }
 
   static const _channel = MethodChannel('motionz/incoming');
+
+  /// Opens Android's document picker limited to the types a `.mzp` arrives as and returns the
+  /// copied file's path; null when the user backs out (ADR-0022).
+  static Future<String?> pickPackage() =>
+      _channel.invokeMethod<String>('pickPackage');
   final _files = StreamController<String>.broadcast();
 
   @override

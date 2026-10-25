@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../../data/export/export_platform.dart';
+import '../../data/platform/incoming_files.dart';
 import '../../data/projects/editor_backend.dart';
 
 /// The user's projects, groups and elements as the Home, Projects and Templates tabs see them
@@ -91,21 +92,24 @@ class ProjectLibrary extends ChangeNotifier {
 
   /// Lets the user pick a package and imports it; null when they backed out.
   Future<String?> pickAndImport() async {
-    final pick =
-        pickPackage ??
-        () async {
-          final files = await FilePicker.pickFiles();
-          if (files.isEmpty) return null;
-          final f = files.single;
-          if (f.path != null) return f.path;
-          // A content URI: copy it somewhere the engine can read.
-          final tmp =
-              '${(await getTemporaryDirectory()).path}/import-${f.name}';
-          await f.xFile.saveTo(tmp);
-          return tmp;
-        };
-    final path = await pick();
+    final path = await (pickPackage ?? _pickPackage)();
     return path == null ? null : importPackage(path);
+  }
+
+  /// Android's own picker asks for `.mzp` types only; elsewhere the plugin filters by extension.
+  static Future<String?> _pickPackage() async {
+    if (Platform.isAndroid) return MethodChannelIncomingFiles.pickPackage();
+    final files = await FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['mzp'],
+    );
+    if (files.isEmpty) return null;
+    final f = files.single;
+    if (f.path != null) return f.path;
+    // A content URI: copy it somewhere the engine can read.
+    final tmp = '${(await getTemporaryDirectory()).path}/import-${f.name}';
+    await f.xFile.saveTo(tmp);
+    return tmp;
   }
 
   /// Writes the project as a `.mzp` package and opens the share sheet.

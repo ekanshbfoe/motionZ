@@ -31,9 +31,11 @@ class MainActivity : FlutterActivity() {
         incoming?.onNewIntent(intent)
     }
 
-    @Deprecated("Forwarded for the pre-Android-10 save picker")
+    @Deprecated("Forwarded for the pre-Android-10 save picker and the package picker")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        if (export?.onActivityResult(requestCode, resultCode, data) != true) {
+        if (export?.onActivityResult(requestCode, resultCode, data) != true &&
+            incoming?.onActivityResult(requestCode, resultCode, data) != true
+        ) {
             super.onActivityResult(requestCode, resultCode, data)
         }
     }

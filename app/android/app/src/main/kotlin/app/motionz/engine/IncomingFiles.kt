@@ -1,6 +1,7 @@
 package app.motionz.engine
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -14,13 +15,16 @@ import java.io.File
  * engine can read them.
  *
  * Channel `motionz/incoming`: `initial` → the launch file's path (once); calls Dart `file`
- * with a path for files that arrive while the app runs.
+ * with a path for files that arrive while the app runs. `pickPackage` opens the system document
+ * picker limited to the types a `.mzp` arrives as and returns the copied file's path, or null
+ * when the user backs out (ADR-0022).
  */
 class IncomingFiles(private val activity: Activity, messenger: BinaryMessenger) :
     MethodChannel.MethodCallHandler {
 
     private val channel = MethodChannel(messenger, "motionz/incoming").also { it.setMethodCallHandler(this) }
     private var initial: String? = copy(activity.intent)
+    private var picking: MethodChannel.Result? = null
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
@@ -28,6 +32,7 @@ class IncomingFiles(private val activity: Activity, messenger: BinaryMessenger) 
                 result.success(initial)
                 initial = null
             }
+            "pickPackage" -> pick(result)
             else -> result.notImplemented()
         }
     }
@@ -36,12 +41,54 @@ class IncomingFiles(private val activity: Activity, messenger: BinaryMessenger) 
         copy(intent)?.let { channel.invokeMethod("file", it) }
     }
 
+    private fun pick(result: MethodChannel.Result) {
+        if (picking != null) {
+            result.error("busy", "the file picker is already open", null)
+            return
+        }
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            putExtra(Intent.EXTRA_MIME_TYPES, PACKAGE_TYPES)
+        }
+        try {
+            picking = result
+            @Suppress("DEPRECATION")
+            activity.startActivityForResult(intent, PICK_REQUEST)
+        } catch (e: ActivityNotFoundException) {
+            picking = null
+            result.error("no_picker", e.message, null)
+        }
+    }
+
+    /** Takes the picker's answer; false for results that belong to someone else. */
+    fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?): Boolean {
+        if (requestCode != PICK_REQUEST) return false
+        val result = picking ?: return true
+        picking = null
+        val uri = data?.data
+        if (resultCode != Activity.RESULT_OK || uri == null) {
+            result.success(null)
+            return true
+        }
+        // Copying a large package must not block the UI thread.
+        Thread {
+            val path = copy(uri)
+            activity.runOnUiThread { result.success(path) }
+        }.start()
+        return true
+    }
+
     private fun copy(intent: Intent?): String? {
         val uri: Uri = when (intent?.action) {
             Intent.ACTION_VIEW -> intent.data
             Intent.ACTION_SEND -> @Suppress("DEPRECATION") intent.getParcelableExtra(Intent.EXTRA_STREAM)
             else -> null
         } ?: return null
+        return copy(uri)
+    }
+
+    private fun copy(uri: Uri): String? {
         return try {
             val dir = File(activity.cacheDir, "incoming").apply { mkdirs() }
             val out = File(dir, "${System.currentTimeMillis()}-${name(uri)}")
@@ -66,5 +113,12 @@ class IncomingFiles(private val activity: Activity, messenger: BinaryMessenger) 
 
     fun dispose() {
         channel.setMethodCallHandler(null)
+    }
+
+    private companion object {
+        const val PICK_REQUEST = 0x6d7a
+
+        /** What a `.mzp` is labelled as by files apps, downloads and messengers. */
+        val PACKAGE_TYPES = arrayOf("application/x-motionz", "application/octet-stream", "application/zip")
     }
 }
