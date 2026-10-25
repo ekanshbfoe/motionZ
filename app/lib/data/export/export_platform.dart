@@ -98,22 +98,29 @@ class PendingExport {
     required this.outPath,
     required this.options,
     required this.title,
+    this.projectId,
   });
 
   final String outPath;
   final Map<String, Object?> options;
   final String title;
 
+  /// The project being exported; resuming anywhere else would write another project's
+  /// frames into this export's file. Missing in files from older builds.
+  final String? projectId;
+
   Map<String, Object?> toJson() => {
     'outPath': outPath,
     'options': options,
     'title': title,
+    'projectId': ?projectId,
   };
 
   factory PendingExport.fromJson(Map<String, Object?> j) => PendingExport(
     outPath: j['outPath'] as String,
     options: (j['options'] as Map).cast<String, Object?>(),
     title: j['title'] as String? ?? '',
+    projectId: j['projectId'] as String?,
   );
 }
 

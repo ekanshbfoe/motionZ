@@ -89,7 +89,10 @@ class _ExportPageState extends State<ExportPage> {
     super.initState();
     widget.platform.onCancel = _cancel;
     widget.pending.load().then((p) {
-      if (mounted && p != null) setState(() => interrupted = p);
+      // Only this project's own interrupted export can be resumed here.
+      if (mounted && p != null && p.projectId == widget.projectId) {
+        setState(() => interrupted = p);
+      }
     });
     widget.platform.encoders().then((e) {
       if (!mounted) return;
@@ -206,7 +209,12 @@ class _ExportPageState extends State<ExportPage> {
   Future<void> _run(Map<String, Object?> options, String path) async {
     try {
       await widget.pending.save(
-        PendingExport(outPath: path, options: options, title: widget.title),
+        PendingExport(
+          outPath: path,
+          options: options,
+          title: widget.title,
+          projectId: widget.projectId,
+        ),
       );
       widget.backend.exportSetPreview(turbo ? 0 : 270);
       widget.backend.exportStart(options, path);

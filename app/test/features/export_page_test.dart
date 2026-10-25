@@ -217,6 +217,7 @@ void main() {
         outPath: '/cache/exports/export-1.mov',
         options: {'format': 'mov', 'codec': 'hevc', 'quality': 1.6},
         title: 'Promo',
+        projectId: 'id-0',
       );
     final (backend, platform) = await open(tester, pending: pending);
     expect(find.byKey(const Key('interruptedExport')), findsOneWidget);
@@ -237,6 +238,20 @@ void main() {
     await tester.tap(find.byKey(const Key('shareExport')));
     await tester.pumpAndSettle();
     expect(platform.calls, contains('share video/quicktime'));
+  });
+
+  testWidgets('another project\'s interrupted export is not offered', (
+    tester,
+  ) async {
+    final pending = MemoryPendingExports()
+      ..value = const PendingExport(
+        outPath: '/cache/exports/export-1.mov',
+        options: {'format': 'mov'},
+        title: 'Other',
+        projectId: 'someone-else',
+      );
+    await open(tester, pending: pending);
+    expect(find.byKey(const Key('interruptedExport')), findsNothing);
   });
 
   testWidgets('an identical export is reused', (tester) async {
