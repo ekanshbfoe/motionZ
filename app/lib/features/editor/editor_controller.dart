@@ -51,18 +51,22 @@ class EditorController extends ChangeNotifier {
     await backend.close();
   }
 
-  Future<void> _run(
+  /// Runs an edit and shows its result; returns whether the engine accepted it.
+  Future<bool> _run(
     Future<ProjectView> Function() op, {
     bool save = true,
   }) async {
+    var ok = false;
     try {
       view = await op();
       error = null;
+      ok = true;
       if (save) _scheduleSave();
     } catch (e) {
       error = e.toString();
     }
     notifyListeners();
+    return ok;
   }
 
   void _scheduleSave() {
@@ -224,7 +228,7 @@ class EditorController extends ChangeNotifier {
     }
   }
 
-  Future<void> addEffect(String id, String effectId) =>
+  Future<bool> addEffect(String id, String effectId) =>
       _run(() => backend.addEffect(id, effectId));
 
   Future<void> removeEffect(String id, String fx) =>

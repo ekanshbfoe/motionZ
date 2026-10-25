@@ -686,9 +686,13 @@ class FakeBackend implements EditorBackend {
   List<Map<String, Object?>> effectsOf(String id, int atMs) =>
       effects[id] ?? [];
 
+  /// Effects the engine refuses to add, as it does on layers that cannot have them.
+  final refusedEffects = <String>{};
+
   @override
   Future<ProjectView> addEffect(String id, String effectId) async {
     calls.add('addEffect $effectId');
+    if (refusedEffects.contains(effectId)) throw Exception('refused');
     final name = effectsLibrary().firstWhere(
       (e) => e['id'] == effectId,
     )['name'];

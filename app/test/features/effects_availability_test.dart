@@ -45,4 +45,49 @@ void main() {
     await addFromDock(tester, 'add-rectangle', inspect: false);
     expect(effects, findsOneWidget);
   });
+
+  testWidgets('a preview that failed is never undone', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    final backend = FakeBackend()..refusedEffects.add('blur.gaussian');
+    final id = await backend.create(
+      title: 'P',
+      width: 1080,
+      height: 1920,
+      fps: 30,
+      durationMs: 10000,
+      backgroundRgba: 0,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: motionZTheme(),
+        home: EditorPage(
+          backend: backend,
+          projectId: id,
+          playback: FakePlayback(),
+          showPreview: false,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await addFromDock(tester, 'add-rectangle', inspect: false);
+    await openPage(tester, 'effects');
+    await tester.tap(find.byKey(const Key('addEffect')));
+    await tester.pumpAndSettle();
+    // Searching lists effects from every category.
+    await tester.enterText(find.byKey(const Key('effectSearch')), 'i');
+    await tester.pumpAndSettle();
+    backend.calls.clear();
+    // The first preview fails; the second must not undo the user's last edit.
+    await tester.tap(find.byKey(const Key('effect-blur.gaussian')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('effect-color.invert')));
+    await tester.pumpAndSettle();
+    expect(backend.calls.where((c) => c == 'undo'), isEmpty);
+    // Closing the sheet undoes only the preview that worked.
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    expect(backend.calls.where((c) => c == 'undo'), hasLength(1));
+  });
 }

@@ -194,21 +194,20 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
     final e = c.single;
     if (e == null) return;
     // Browsing shows each effect live on the layer: one add, undone when the next is tried
-    // or the sheet closes without Add.
+    // or the sheet closes without Add. Previews run one after another, and only an add the
+    // engine accepted is undone.
     var previewing = false;
+    var queue = Future<void>.value();
     await EffectBrowser.show(
       context,
       backend: widget.backend,
-      onPreview: (id) async {
+      onPreview: (id) => queue = queue.then((_) async {
         if (previewing) {
           await c.undo();
           previewing = false;
         }
-        if (id != null) {
-          await c.addEffect(e.id, id);
-          previewing = true;
-        }
-      },
+        if (id != null) previewing = await c.addEffect(e.id, id);
+      }),
     );
   }
 
