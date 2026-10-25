@@ -410,6 +410,7 @@ impl Loop {
             }
             Cmd::Policy(k) => {
                 self.knobs = k;
+                self.renderer.invalidate_groups();
                 self.renderer.set_msaa(k.msaa_samples);
                 self.renderer.effect_lod = k.effect_lod;
                 let fps = self.fps_cap();
@@ -428,6 +429,7 @@ impl Loop {
             }
             Cmd::Fonts(f) => {
                 self.renderer.fonts = f;
+                self.renderer.invalidate_groups();
                 self.dirty = true;
             }
             Cmd::Probe(x, y, tx) => self.probes.push((x, y, tx)),

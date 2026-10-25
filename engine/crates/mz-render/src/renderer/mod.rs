@@ -357,6 +357,14 @@ impl Renderer {
         }
     }
 
+    /// Forgets cached fixed-resolution group images: they were drawn with the old fonts or
+    /// quality and would otherwise show until the playhead moves.
+    pub fn invalidate_groups(&mut self) {
+        for (_, g) in self.groups.drain() {
+            self.gpu.release_target(g.image);
+        }
+    }
+
     /// Why a layer was last skipped, once.
     pub fn take_layer_error(&mut self) -> Option<String> {
         self.layer_error.take()
