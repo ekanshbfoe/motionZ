@@ -80,6 +80,7 @@ impl Renderer {
                 .iter()
                 .any(|p| matches!(p.kind, mz_effects::PassKind::Time { .. }))
         });
+        let margin = margin.min(max_margin(self.gpu.caps().max_texture_size, main.size));
         let rect = if timed {
             Some((0, 0, main.size.0, main.size.1))
         } else {
@@ -584,6 +585,14 @@ pub(super) fn border_bands(
 /// Output-pixel rectangle `(x, y, w, h)` covering `local` bounds under `m` plus `margin`,
 /// limited to what can reach the output. Sizes round up to 32 px so pooled layers get reused
 /// while an element animates.
+/// The widest margin a layer around `output` can have and still fit in one texture (the layer
+/// is the output plus a margin on each side, rounded up to 32 px). A shadow or glow thousands of
+/// pixels wide is cut there instead of failing the frame.
+pub(super) fn max_margin(max_texture: u32, output: (u32, u32)) -> f32 {
+    let longest = output.0.max(output.1) as f32;
+    ((max_texture as f32 - longest - 64.0) / 2.0).max(0.0)
+}
+
 pub(super) fn layer_rect(
     local: [f32; 4],
     m: Affine2,

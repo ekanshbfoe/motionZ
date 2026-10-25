@@ -2,8 +2,10 @@
 
 use mz_gpu::egl::{EglContext, Target};
 use mz_gpu::Gpu;
-use mz_model::content::{Content, Geometry, MediaContent, ShapeContent};
-use mz_model::paint::{Fill, Fit};
+use mz_model::content::{
+    Content, Geometry, GroupContent, MediaContent, Precompose, Retime, ShapeContent,
+};
+use mz_model::paint::{Fill, Fit, Shadow};
 use mz_model::timing::ClipTiming;
 use mz_model::*;
 use mz_render::{ImageProvider, RenderRequest, Renderer};
@@ -85,4 +87,46 @@ fn a_failing_layer_is_skipped_in_preview_and_fatal_in_export() {
             .is_err(),
         "exports stop"
     );
+}
+
+#[test]
+fn huge_shadows_and_nested_scenes_fit_the_gpu() {
+    let ctx = EglContext::new(Target::Headless).unwrap();
+    let gpu = unsafe { Gpu::new(|n| ctx.get_proc_address(n)) }.unwrap();
+    let max = gpu.caps().max_texture_size;
+    let mut r = Renderer::new(gpu);
+    let mut d = doc();
+    // A shadow blurred far beyond any texture.
+    let square = std::sync::Arc::make_mut(&mut d.root.elements[1]);
+    square.decorations.shadow = Some(Shadow {
+        color: Track::fixed(Color::rgba(0.0, 0.0, 0.0, 0.5)),
+        offset: Track::fixed(Vec2::new(0.0, 0.0)),
+        blur: Track::fixed(max as f32 * 4.0),
+        spread: Track::fixed(0.0),
+    });
+    // A fixed-resolution group larger than any texture.
+    let mut big = Scene::new(max * 2, max * 2, FrameRate::FPS_30, 1000);
+    big.background = Color::WHITE;
+    let mut group = Element::new(
+        "big",
+        Lifespan::new(0, 1000),
+        Content::Group(GroupContent {
+            scene: big.into(),
+            precompose: Precompose::Fixed,
+            retime: Retime::default(),
+            timing: ClipTiming::default(),
+            show_background: true,
+        }),
+    );
+    group.transform.scale = Track::fixed(Vec2::new(0.001, 0.001));
+    group.transform.position = Track::fixed(Vec3::new(10.0, 10.0, 0.0));
+    d.root.elements.remove(0);
+    d.root.elements.push(group.into());
+    let req = RenderRequest {
+        document: &d,
+        scene: &d.root,
+        time: 0.0,
+        output: (64, 64),
+    };
+    r.render_to_rgba8(&req, &mut Huge { calls: 0 }).unwrap();
 }

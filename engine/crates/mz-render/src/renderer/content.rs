@@ -133,7 +133,14 @@ impl Renderer {
                     // image depends only on the scene and its time, so a paused preview or a
                     // looping group reuses it; scenes with media are redrawn (frames arrive
                     // asynchronously).
-                    let (pw, ph) = (ns.width.max(1), ns.height.max(1));
+                    // Scaled down to fit a texture when the nested scene is larger than this GPU
+                    // allows; the image is stretched back to the scene's size below.
+                    let max = self.gpu.caps().max_texture_size.max(1);
+                    let fit = (max as f32 / ns.width.max(ns.height).max(1) as f32).min(1.0);
+                    let (pw, ph) = (
+                        ((ns.width.max(1) as f32 * fit) as u32).clamp(1, max),
+                        ((ns.height.max(1) as f32 * fit) as u32).clamp(1, max),
+                    );
                     let key = (
                         std::sync::Arc::as_ptr(&g.scene) as usize,
                         (t * 1000.0).round() as i64,
@@ -149,7 +156,7 @@ impl Renderer {
                             self.render_layer(pw, ph, |r, lm| {
                                 r.draw_scene(
                                     &nested,
-                                    Affine2::IDENTITY,
+                                    Affine2::scale(fit, fit),
                                     1.0,
                                     g.show_background,
                                     lm,
