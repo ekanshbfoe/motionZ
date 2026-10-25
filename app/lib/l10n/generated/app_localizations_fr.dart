@@ -1332,4 +1332,100 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get colour => 'Colour';
+
+  @override
+  String get styleCorners => 'Corners';
+
+  @override
+  String get styleFont => 'Font';
+
+  @override
+  String get styleRegular => 'Regular';
+
+  @override
+  String get styleBold => 'Bold';
+
+  @override
+  String get alignLeft => 'Left';
+
+  @override
+  String get alignCentre => 'Centre';
+
+  @override
+  String get alignRight => 'Right';
+
+  @override
+  String get alignJustify => 'Justify';
+
+  @override
+  String get styleSpacing => 'Spacing';
+
+  @override
+  String get styleLines => 'Lines';
+
+  @override
+  String get styleFill => 'Fill';
+
+  @override
+  String get fillNone => 'None';
+
+  @override
+  String get fillSolid => 'Solid';
+
+  @override
+  String get fillLinear => 'Linear';
+
+  @override
+  String get fillRadial => 'Radial';
+
+  @override
+  String get fillSweep => 'Sweep';
+
+  @override
+  String get gradientFrom => 'From';
+
+  @override
+  String get gradientTo => 'To';
+
+  @override
+  String get styleOutline => 'Outline';
+
+  @override
+  String get strokeInside => 'Inside';
+
+  @override
+  String get strokeCentre => 'Centre';
+
+  @override
+  String get strokeOutside => 'Outside';
+
+  @override
+  String get styleDashed => 'Dashed';
+
+  @override
+  String get trimFrom => 'Trim from';
+
+  @override
+  String get trimTo => 'Trim to';
+
+  @override
+  String get styleShadow => 'Shadow';
+
+  @override
+  String get styleBlur => 'Blur';
+
+  @override
+  String get styleDistance => 'Distance';
+
+  @override
+  String get styleGlow => 'Glow';
+
+  @override
+  String get styleRadius => 'Radius';
+
+  @override
+  String get styleStrength => 'Strength';
+
+  @override
+  String get styleBorder => 'Border';
 }

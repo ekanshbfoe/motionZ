@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../data/projects/editor_backend.dart';
 import '../../../design/tokens.dart';
+import '../../../l10n/l10n.dart';
 import '../editor_controller.dart';
 import '../inspector_widgets.dart';
 import 'style_json.dart';
@@ -45,7 +46,7 @@ class StyleSections extends StatelessWidget {
             c: c,
             id: id,
             prop: 'cornerRadius',
-            label: 'Corners',
+            label: context.l10n.styleCorners,
             value: props.cornerRadius!,
             min: 0,
             max: 400,
@@ -140,10 +141,11 @@ class _TextSection extends StatelessWidget {
     final weight = (f['weight'] as num? ?? 400).toInt();
     final align = s.style['align'] as String? ?? 'left';
     final p = s.props;
+    final l = context.l10n;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const _Header('Text'),
+        _Header(l.propText),
         Row(
           children: [
             Expanded(
@@ -156,25 +158,25 @@ class _TextSection extends StatelessWidget {
             TextButton(
               key: const Key('pickFont'),
               onPressed: s.onPickFont,
-              child: const Text('Font'),
+              child: Text(l.styleFont),
             ),
           ],
         ),
         _Choice<int>(
           choiceKey: const Key('fontWeight'),
           value: weight >= 600 ? 700 : 400,
-          options: const {400: 'Regular', 700: 'Bold'},
+          options: {400: l.styleRegular, 700: l.styleBold},
           onChanged: (w) =>
               s.c.setStyle(s.id, {'font': withKey(Json.of(f), 'weight', w)}),
         ),
         _Choice<String>(
           choiceKey: const Key('textAlign'),
           value: align,
-          options: const {
-            'left': 'Left',
-            'center': 'Centre',
-            'right': 'Right',
-            'justify': 'Justify',
+          options: {
+            'left': l.alignLeft,
+            'center': l.alignCentre,
+            'right': l.alignRight,
+            'justify': l.alignJustify,
           },
           onChanged: (a) => s.c.setStyle(s.id, {'align': a}),
         ),
@@ -183,7 +185,7 @@ class _TextSection extends StatelessWidget {
             c: s.c,
             id: s.id,
             prop: 'letterSpacing',
-            label: 'Spacing',
+            label: l.styleSpacing,
             value: p.letterSpacing!,
             min: -0.1,
             max: 1,
@@ -195,7 +197,7 @@ class _TextSection extends StatelessWidget {
             c: s.c,
             id: s.id,
             prop: 'lineSpacing',
-            label: 'Lines',
+            label: l.styleLines,
             value: p.lineSpacing!,
             min: 0.6,
             max: 3,
@@ -243,19 +245,20 @@ class _FillSection extends StatelessWidget {
       s.c.setStyle(s.id, {'fill': next});
     }
 
+    final l = context.l10n;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const _Header('Fill'),
+        _Header(l.styleFill),
         _Choice<String>(
           choiceKey: const Key('fillKind'),
           value: kind == 'media' ? 'solid' : kind,
-          options: const {
-            'none': 'None',
-            'solid': 'Solid',
-            'linear': 'Linear',
-            'radial': 'Radial',
-            'sweep': 'Sweep',
+          options: {
+            'none': l.fillNone,
+            'solid': l.fillSolid,
+            'linear': l.fillLinear,
+            'radial': l.fillRadial,
+            'sweep': l.fillSweep,
           },
           onChanged: setKind,
         ),
@@ -268,13 +271,13 @@ class _FillSection extends StatelessWidget {
           ),
         if (colors != null) ...[
           _Swatches(
-            label: 'From',
+            label: l.gradientFrom,
             rowKey: 'gradFrom',
             onPick: (c) =>
                 s.c.setStyle(s.id, {'fill': gradientFill(kind, c, colors.$2)}),
           ),
           _Swatches(
-            label: 'To',
+            label: l.gradientTo,
             rowKey: 'gradTo',
             onPick: (c) =>
                 s.c.setStyle(s.id, {'fill': gradientFill(kind, colors.$1, c)}),
@@ -362,11 +365,12 @@ class _StrokeSection extends StatelessWidget {
         s.c.setStyle(s.id, {'stroke': withKey(st!, key, value)});
     final width = p.strokeWidth ?? trackDouble(st?['width']) ?? 4;
     final dashed = (st?['dashes'] as List?)?.isNotEmpty ?? false;
+    final l = context.l10n;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _Header(
-          'Outline',
+          l.styleOutline,
           on: st != null,
           switchKey: const Key('strokeOn'),
           onChanged: (on) =>
@@ -377,7 +381,7 @@ class _StrokeSection extends StatelessWidget {
             c: s.c,
             id: s.id,
             prop: 'strokeWidth',
-            label: 'Width',
+            label: l.width,
             value: width,
             min: 0,
             max: 60,
@@ -389,24 +393,27 @@ class _StrokeSection extends StatelessWidget {
               c: s.c,
               id: s.id,
               prop: 'strokeColor',
-              label: 'Colour',
+              label: l.colour,
               rgba: p.strokeRgba!,
               keyed: p.keyedHere.contains('strokeColor'),
             ),
           _Choice<String>(
             choiceKey: const Key('strokeAlign'),
             value: st['align'] as String? ?? 'center',
-            options: const {
-              'inside': 'Inside',
-              'center': 'Centre',
-              'outside': 'Outside',
+            options: {
+              'inside': l.strokeInside,
+              'center': l.strokeCentre,
+              'outside': l.strokeOutside,
             },
             onChanged: (a) => patch('align', a),
           ),
           Row(
             children: [
-              const Expanded(
-                child: Text('Dashed', style: TextStyle(fontSize: 12)),
+              Expanded(
+                child: Text(
+                  l.styleDashed,
+                  style: const TextStyle(fontSize: 12),
+                ),
               ),
               Switch(
                 key: const Key('strokeDashed'),
@@ -420,7 +427,7 @@ class _StrokeSection extends StatelessWidget {
             c: s.c,
             id: s.id,
             prop: 'trimStart',
-            label: 'Trim from',
+            label: l.trimFrom,
             value: p.trim?[0] ?? 0,
             min: 0,
             max: 1,
@@ -431,7 +438,7 @@ class _StrokeSection extends StatelessWidget {
             c: s.c,
             id: s.id,
             prop: 'trimEnd',
-            label: 'Trim to',
+            label: l.trimTo,
             value: p.trim?[1] ?? 1,
             min: 0,
             max: 1,
@@ -455,11 +462,12 @@ class _EffectsSection extends StatelessWidget {
     final p = s.props;
     final borders = (s.style['borders'] as List?) ?? const [];
     final firstBorder = borders.isEmpty ? null : borders.first as Json;
+    final l = context.l10n;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _Header(
-          'Shadow',
+          l.styleShadow,
           on: s.style['shadow'] != null,
           switchKey: const Key('shadowOn'),
           onChanged: (on) =>
@@ -470,7 +478,7 @@ class _EffectsSection extends StatelessWidget {
             c: s.c,
             id: s.id,
             prop: 'shadowBlur',
-            label: 'Blur',
+            label: l.styleBlur,
             value: p.shadowBlur!,
             min: 0,
             max: 100,
@@ -481,7 +489,7 @@ class _EffectsSection extends StatelessWidget {
             c: s.c,
             id: s.id,
             prop: 'shadowOffset',
-            label: 'Distance',
+            label: l.styleDistance,
             value: p.shadowOffset?[1] ?? 0,
             min: -100,
             max: 100,
@@ -490,7 +498,7 @@ class _EffectsSection extends StatelessWidget {
           ),
         ],
         _Header(
-          'Glow',
+          l.styleGlow,
           on: s.style['glow'] != null,
           switchKey: const Key('glowOn'),
           onChanged: (on) => s.c.setStyle(s.id, {'glow': on ? glow() : null}),
@@ -500,7 +508,7 @@ class _EffectsSection extends StatelessWidget {
             c: s.c,
             id: s.id,
             prop: 'glowRadius',
-            label: 'Radius',
+            label: l.styleRadius,
             value: p.glowRadius!,
             min: 0,
             max: 100,
@@ -511,7 +519,7 @@ class _EffectsSection extends StatelessWidget {
             c: s.c,
             id: s.id,
             prop: 'glowIntensity',
-            label: 'Strength',
+            label: l.styleStrength,
             value: p.glowIntensity ?? 1,
             min: 0,
             max: 4,
@@ -523,13 +531,13 @@ class _EffectsSection extends StatelessWidget {
               c: s.c,
               id: s.id,
               prop: 'glowColor',
-              label: 'Colour',
+              label: l.colour,
               rgba: p.glowRgba!,
               keyed: p.keyedHere.contains('glowColor'),
             ),
         ],
         _Header(
-          'Border',
+          l.styleBorder,
           on: firstBorder != null,
           switchKey: const Key('borderOn'),
           onChanged: (on) => s.c.setStyle(s.id, {
@@ -539,7 +547,7 @@ class _EffectsSection extends StatelessWidget {
         if (firstBorder != null) ...[
           _BorderWidth(s: s, border: firstBorder),
           _Swatches(
-            label: 'Colour',
+            label: l.colour,
             rowKey: 'borderColour',
             onPick: (c) => s.c.setStyle(s.id, {
               'borders': [withKey(firstBorder, 'color', fixed(rgba(c)))],
@@ -562,9 +570,9 @@ class _BorderWidth extends StatelessWidget {
     final w = trackDouble(border['width']) ?? 4;
     return Row(
       children: [
-        const SizedBox(
+        SizedBox(
           width: 64,
-          child: Text('Width', style: TextStyle(fontSize: 12)),
+          child: Text(context.l10n.width, style: const TextStyle(fontSize: 12)),
         ),
         Expanded(
           child: Slider(

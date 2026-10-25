@@ -2507,6 +2507,198 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Colour'**
   String get colour;
+
+  /// No description provided for @styleCorners.
+  ///
+  /// In en, this message translates to:
+  /// **'Corners'**
+  String get styleCorners;
+
+  /// No description provided for @styleFont.
+  ///
+  /// In en, this message translates to:
+  /// **'Font'**
+  String get styleFont;
+
+  /// No description provided for @styleRegular.
+  ///
+  /// In en, this message translates to:
+  /// **'Regular'**
+  String get styleRegular;
+
+  /// No description provided for @styleBold.
+  ///
+  /// In en, this message translates to:
+  /// **'Bold'**
+  String get styleBold;
+
+  /// No description provided for @alignLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Left'**
+  String get alignLeft;
+
+  /// No description provided for @alignCentre.
+  ///
+  /// In en, this message translates to:
+  /// **'Centre'**
+  String get alignCentre;
+
+  /// No description provided for @alignRight.
+  ///
+  /// In en, this message translates to:
+  /// **'Right'**
+  String get alignRight;
+
+  /// No description provided for @alignJustify.
+  ///
+  /// In en, this message translates to:
+  /// **'Justify'**
+  String get alignJustify;
+
+  /// No description provided for @styleSpacing.
+  ///
+  /// In en, this message translates to:
+  /// **'Spacing'**
+  String get styleSpacing;
+
+  /// No description provided for @styleLines.
+  ///
+  /// In en, this message translates to:
+  /// **'Lines'**
+  String get styleLines;
+
+  /// No description provided for @styleFill.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill'**
+  String get styleFill;
+
+  /// No description provided for @fillNone.
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get fillNone;
+
+  /// No description provided for @fillSolid.
+  ///
+  /// In en, this message translates to:
+  /// **'Solid'**
+  String get fillSolid;
+
+  /// No description provided for @fillLinear.
+  ///
+  /// In en, this message translates to:
+  /// **'Linear'**
+  String get fillLinear;
+
+  /// No description provided for @fillRadial.
+  ///
+  /// In en, this message translates to:
+  /// **'Radial'**
+  String get fillRadial;
+
+  /// No description provided for @fillSweep.
+  ///
+  /// In en, this message translates to:
+  /// **'Sweep'**
+  String get fillSweep;
+
+  /// No description provided for @gradientFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'From'**
+  String get gradientFrom;
+
+  /// No description provided for @gradientTo.
+  ///
+  /// In en, this message translates to:
+  /// **'To'**
+  String get gradientTo;
+
+  /// No description provided for @styleOutline.
+  ///
+  /// In en, this message translates to:
+  /// **'Outline'**
+  String get styleOutline;
+
+  /// No description provided for @strokeInside.
+  ///
+  /// In en, this message translates to:
+  /// **'Inside'**
+  String get strokeInside;
+
+  /// No description provided for @strokeCentre.
+  ///
+  /// In en, this message translates to:
+  /// **'Centre'**
+  String get strokeCentre;
+
+  /// No description provided for @strokeOutside.
+  ///
+  /// In en, this message translates to:
+  /// **'Outside'**
+  String get strokeOutside;
+
+  /// No description provided for @styleDashed.
+  ///
+  /// In en, this message translates to:
+  /// **'Dashed'**
+  String get styleDashed;
+
+  /// No description provided for @trimFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'Trim from'**
+  String get trimFrom;
+
+  /// No description provided for @trimTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Trim to'**
+  String get trimTo;
+
+  /// No description provided for @styleShadow.
+  ///
+  /// In en, this message translates to:
+  /// **'Shadow'**
+  String get styleShadow;
+
+  /// No description provided for @styleBlur.
+  ///
+  /// In en, this message translates to:
+  /// **'Blur'**
+  String get styleBlur;
+
+  /// No description provided for @styleDistance.
+  ///
+  /// In en, this message translates to:
+  /// **'Distance'**
+  String get styleDistance;
+
+  /// No description provided for @styleGlow.
+  ///
+  /// In en, this message translates to:
+  /// **'Glow'**
+  String get styleGlow;
+
+  /// No description provided for @styleRadius.
+  ///
+  /// In en, this message translates to:
+  /// **'Radius'**
+  String get styleRadius;
+
+  /// No description provided for @styleStrength.
+  ///
+  /// In en, this message translates to:
+  /// **'Strength'**
+  String get styleStrength;
+
+  /// No description provided for @styleBorder.
+  ///
+  /// In en, this message translates to:
+  /// **'Border'**
+  String get styleBorder;
 }
 
 class _AppLocalizationsDelegate
