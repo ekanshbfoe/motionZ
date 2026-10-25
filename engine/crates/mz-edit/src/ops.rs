@@ -293,9 +293,7 @@ fn fresh_copy(el: &Element, remap: &mut HashMap<Id, Id>) -> Element {
             .map(|e| Arc::new(fresh_copy(e, &mut inner_map)))
             .collect();
         for e in &mut inner.elements {
-            if let Some(p) = e.parent.and_then(|p| inner_map.get(&p).copied()) {
-                Arc::make_mut(e).parent = Some(p);
-            }
+            remap_links(Arc::make_mut(e), &inner_map);
         }
         g.scene = Arc::new(inner);
     }
@@ -320,15 +318,23 @@ pub fn duplicate(doc: &mut Document, ids: &[Id]) -> Result<Vec<Id>, EditError> {
     for (new_id, scope) in out.iter().zip(placed) {
         let scene = scene_mut(doc, &scope)?;
         if let Some(i) = scene.index_of(*new_id) {
-            if let Some(p) = scene.elements[i]
-                .parent
-                .and_then(|p| remap.get(&p).copied())
-            {
-                Arc::make_mut(&mut scene.elements[i]).parent = Some(p);
-            }
+            remap_links(Arc::make_mut(&mut scene.elements[i]), &remap);
         }
     }
     Ok(out)
+}
+
+/// Points a copy's parent and followed path at the copies of those layers, when they were
+/// copied too: a copied rider follows the copied path, not the original.
+fn remap_links(e: &mut Element, remap: &HashMap<Id, Id>) {
+    if let Some(p) = e.parent.and_then(|p| remap.get(&p).copied()) {
+        e.parent = Some(p);
+    }
+    if let Some(f) = &mut e.follow {
+        if let Some(p) = remap.get(&f.path) {
+            f.path = *p;
+        }
+    }
 }
 
 /// Another document's root scene as a nested scene: a copy with fresh ids throughout, starting
@@ -731,6 +737,28 @@ mod tests {
         let before = shown(&d, right, 3000.0);
         trim_start(&mut d, right, 2000).unwrap();
         assert!((shown(&d, right, 3000.0) - before).abs() < 1e-3);
+    }
+
+    #[test]
+    fn duplicates_follow_their_own_copied_path() {
+        let path = animated_box(0, 1000);
+        let mut rider = animated_box(0, 1000);
+        rider.follow = Some(mz_model::PathFollow {
+            path: path.id,
+            progress: Track::fixed(0.0),
+            orient: false,
+        });
+        let (pid, rid) = (path.id, rider.id);
+        let mut d = doc_with(vec![path, rider]);
+        let new = duplicate(&mut d, &[pid, rid]).unwrap();
+        let copy = d.root.get(new[1]).unwrap();
+        assert_eq!(copy.follow.as_ref().unwrap().path, new[0]);
+        // Copied alone, a rider keeps following the original path.
+        let solo = duplicate(&mut d, &[rid]).unwrap();
+        assert_eq!(
+            d.root.get(solo[0]).unwrap().follow.as_ref().unwrap().path,
+            pid
+        );
     }
 
     #[test]
