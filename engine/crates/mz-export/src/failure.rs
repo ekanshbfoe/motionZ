@@ -79,12 +79,15 @@ pub fn classify(message: &str, s: &ExportSettings) -> (FailureKind, Vec<Fix>) {
     } else {
         FailureKind::Unknown
     };
+    // The audio encoder's own setup failures: a software video encoder, a lower size or another
+    // video codec would not change anything.
+    let audio = has(&["configure audio", "start audio", "audio encoder"]);
     let mut fixes = Vec::new();
     match kind {
         FailureKind::Cancelled => {}
         FailureKind::StorageFull => fixes.push(Fix::FreeSpace),
         FailureKind::EncoderStalled | FailureKind::EncoderSetup => {
-            if let ExportFormat::Video { codec, alpha, .. } = s.format {
+            if let (false, ExportFormat::Video { codec, alpha, .. }) = (audio, s.format) {
                 // Transparent WebM already uses a software VP9 encoder.
                 if s.encoder.is_none() && !alpha {
                     fixes.push(Fix::SoftwareEncoder);
@@ -116,6 +119,16 @@ mod tests {
     use super::*;
     use crate::format::Container;
     use mz_time::FrameRate;
+
+    #[test]
+    fn audio_encoder_failures_offer_no_video_fixes() {
+        let s = video(VideoCodec::Hevc, 3840, 2160);
+        let (kind, fixes) = classify("configure audio: -10000", &s);
+        assert_eq!(kind, FailureKind::EncoderSetup);
+        assert_eq!(fixes, vec![Fix::TryAgain]);
+        let (_, fixes) = classify("configure: -10000", &s);
+        assert!(fixes.contains(&Fix::SoftwareEncoder));
+    }
 
     fn video(codec: VideoCodec, w: u32, h: u32) -> ExportSettings {
         let mut s = ExportSettings::new(w, h, FrameRate::FPS_30, 0, 1000);
