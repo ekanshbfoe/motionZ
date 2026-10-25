@@ -196,9 +196,15 @@ pub fn reorder(doc: &mut Document, id: Id, to: usize) -> Result<(), EditError> {
 
 /// Shifts elements in time; keyframes travel with them. Starts are clamped at 0.
 pub fn move_by(doc: &mut Document, ids: &BTreeSet<Id>, delta: Ms) -> Result<(), EditError> {
+    // The selection moves as one block: it stops when its earliest clip reaches 0, so the
+    // clips keep their spacing.
+    let mut earliest = Ms::MAX;
+    for id in ids {
+        earliest = earliest.min(element_mut(doc, *id)?.span.start);
+    }
+    let d = delta.max(-earliest);
     for id in ids {
         let el = element_mut(doc, *id)?;
-        let d = delta.max(-el.span.start);
         el.span = Lifespan::new(el.span.start + d, el.span.end + d);
     }
     Ok(())
@@ -651,6 +657,18 @@ mod tests {
         let right = split(&mut d, id, 1000).unwrap();
         assert!((shown(&d, right, 3000.0) - before).abs() < 1e-3);
         assert!((shown(&d, id, 500.0) - 500.0).abs() < 1e-3);
+    }
+
+    #[test]
+    fn a_selection_moves_as_one_block() {
+        let (a, b) = (animated_box(0, 1000), animated_box(2000, 3000));
+        let (aid, bid) = (a.id, b.id);
+        let mut d = doc_with(vec![a, b]);
+        move_by(&mut d, &[aid, bid].into(), -1000).unwrap();
+        assert_eq!(d.root.get(aid).unwrap().span.start, 0);
+        assert_eq!(d.root.get(bid).unwrap().span.start, 2000, "spacing kept");
+        move_by(&mut d, &[bid].into(), -1500).unwrap();
+        assert_eq!(d.root.get(bid).unwrap().span.start, 500);
     }
 
     #[test]
