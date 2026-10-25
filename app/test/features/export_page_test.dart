@@ -243,6 +243,11 @@ void main() {
       );
     final (backend, platform) = await open(tester, pending: pending);
     expect(find.byKey(const Key('interruptedExport')), findsOneWidget);
+    // Chosen GIF on the setup screen; the resumed export is still a video.
+    await tester.tap(find.byKey(const Key('kind-gif')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('resumeExport')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('resumeExport')));
     await tester.pump();
     await tester.pump();
@@ -257,6 +262,9 @@ void main() {
     }
     await tester.pumpAndSettle();
     expect(pending.value, isNull, reason: 'finished exports are forgotten');
+    // "Export again as" offers GIF: the finished export was a video, whatever was chosen.
+    expect(find.byKey(const Key('again-gif')), findsOneWidget);
+    expect(find.byKey(const Key('again-video')), findsNothing);
     await tester.tap(find.byKey(const Key('shareExport')));
     await tester.pumpAndSettle();
     expect(platform.calls, contains('share video/quicktime'));

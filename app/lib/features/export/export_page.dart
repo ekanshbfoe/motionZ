@@ -202,7 +202,11 @@ class _ExportPageState extends State<ExportPage> {
   /// (or starts over when the project changed since).
   Future<void> _resume() async {
     final p = interrupted!;
-    setState(() => interrupted = null);
+    setState(() {
+      interrupted = null;
+      // Progress text, fixes and "export again" follow the export being resumed.
+      choice = choiceFromOptions(p.options, choice);
+    });
     await _run(p.options, p.outPath);
   }
 
