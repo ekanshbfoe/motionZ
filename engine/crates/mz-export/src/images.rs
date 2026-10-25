@@ -226,6 +226,11 @@ fn run(
         }
         ExportFormat::Still { format, at_ms } => {
             let px = g.frame(r, doc, at_ms as f64, images)?;
+            // The Done screen shows the last preview: a still sends its one frame too.
+            if let Some(max_h) = crate::report::preview_due() {
+                let (pw, ph, small) = crate::report::shrink(&px, w, h, max_h);
+                crate::report::preview(1, pw, ph, small);
+            }
             match format {
                 StillFormat::Png => write_png(file, frame_of(w, h, &px))?,
                 StillFormat::Jpeg { quality } => {
