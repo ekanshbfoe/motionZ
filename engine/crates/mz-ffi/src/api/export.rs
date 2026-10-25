@@ -113,13 +113,19 @@ impl Options {
             .end_ms
             .unwrap_or(root.duration)
             .clamp(start + 1, root.duration);
+        let mut rate = match self.fps {
+            Some(f) => frame_rate(f)?,
+            None => root.frame_rate,
+        };
+        // GIF frame delays are whole centiseconds of at least 2: above 50 fps frames would be
+        // dropped while the estimate and summary still counted them.
+        if matches!(format, ExportFormat::Gif { .. }) && rate.as_f64() > 50.0 {
+            rate = FrameRate::FPS_50;
+        }
         let mut s = ExportSettings::new(
             self.width.unwrap_or(root.width).max(2),
             self.height.unwrap_or(root.height).max(2),
-            match self.fps {
-                Some(f) => frame_rate(f)?,
-                None => root.frame_rate,
-            },
+            rate,
             start,
             end,
         );
@@ -732,6 +738,15 @@ mod tests {
         assert_eq!(edit_undo().unwrap().duration_ms, 25_000);
         project_close().unwrap();
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn gifs_export_at_most_fifty_frames_a_second() {
+        let doc = Document::new("d", 640, 360, FrameRate::FPS_60, 1000, 0, "t");
+        let o: Options = serde_json::from_str(r#"{"format":"gif"}"#).unwrap();
+        assert_eq!(o.settings(&doc).unwrap().frame_rate, FrameRate::FPS_50);
+        let o: Options = serde_json::from_str(r#"{"format":"mp4"}"#).unwrap();
+        assert_eq!(o.settings(&doc).unwrap().frame_rate, FrameRate::FPS_60);
     }
 
     #[test]
