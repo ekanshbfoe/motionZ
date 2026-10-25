@@ -489,6 +489,10 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
       listenable: c,
       builder: (context, _) {
         final v = c.view;
+        // Undo can remove the layer being drawn on: strokes would vanish into nothing.
+        if (_drawingId != null && !c.elements.any((e) => e.id == _drawingId)) {
+          _drawingId = null;
+        }
         return Scaffold(
           appBar: _pen != null
               ? ModeBar(

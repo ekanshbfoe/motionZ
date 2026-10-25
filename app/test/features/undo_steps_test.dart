@@ -77,4 +77,16 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.widget<EditableText>(field).controller.text, 'Text');
   });
+
+  testWidgets('undoing the drawing layer leaves draw mode', (tester) async {
+    final backend = await editor(tester);
+    await tester.tap(find.byKey(const Key('add-drawing')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('drawingDone')), findsOneWidget);
+    expect(backend.calls, contains('addDrawing'));
+    await tester.tap(find.byKey(const Key('undo')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('drawingDone')), findsNothing);
+    expect(find.byKey(const Key('addDock')), findsOneWidget);
+  });
 }
