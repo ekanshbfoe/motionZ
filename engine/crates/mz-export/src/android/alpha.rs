@@ -250,16 +250,26 @@ pub fn export_alpha_webm(
     }
     report::stage(Stage::Encode);
     let end_pts = settings.frame_count() * frame_us;
-    for c in [&mut color, &mut alpha] {
+    // An encoder with every output buffer full takes no more input until its output is
+    // drained, so drain both while waiting, and give up at the same deadline as the drain.
+    let deadline = Instant::now() + Duration::from_secs(60);
+    for second in [false, true] {
         let idx = loop {
+            report::check_cancel()?;
+            if Instant::now() > deadline {
+                return Err(ExportError("encoders did not finish".into()));
+            }
+            let c = if second { &mut alpha } else { &mut color };
             if let Some(i) = c.dequeue_input(Duration::from_millis(10)) {
                 break i;
             }
+            drain(&color, Kind::Video, &mut mux, Duration::ZERO)?;
+            drain_alpha(&alpha, &mut mux, &mut alpha_eos, Duration::ZERO)?;
         };
+        let c = if second { &mut alpha } else { &mut color };
         c.queue_input(idx, 0, end_pts, BUFFER_FLAG_END_OF_STREAM)
             .map_err(err("end of stream"))?;
     }
-    let deadline = Instant::now() + Duration::from_secs(60);
     while !(mux.eos[0] && alpha_eos && mux.eos[1]) {
         report::check_cancel()?;
         if Instant::now() > deadline {
