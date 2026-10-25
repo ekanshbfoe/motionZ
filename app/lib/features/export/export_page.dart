@@ -226,9 +226,14 @@ class _ExportPageState extends State<ExportPage> {
       return;
     }
     if (!mounted) return;
-    await widget.platform.startService(
-      context.l10n.exportingTitle(widget.title),
-    );
+    try {
+      // Only keeps the app alive in the background with a notification; the export runs
+      // either way.
+      await widget.platform.startService(
+        context.l10n.exportingTitle(widget.title),
+      );
+    } catch (_) {}
+    if (!mounted) return;
     setState(() {
       phase = _Phase.running;
       outPath = path;

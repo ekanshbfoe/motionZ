@@ -254,6 +254,23 @@ void main() {
     expect(find.byKey(const Key('interruptedExport')), findsNothing);
   });
 
+  testWidgets('an export runs even when its notification cannot start', (
+    tester,
+  ) async {
+    final (backend, platform) = await open(tester);
+    platform.serviceFails = true;
+    await tester.ensureVisible(find.byKey(const Key('startExport')));
+    await tester.tap(find.byKey(const Key('startExport')));
+    await tester.pump();
+    await tester.pump();
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    await tester.pumpAndSettle();
+    expect(backend.exports, hasLength(1));
+    expect(find.byKey(const Key('exportDone')), findsOneWidget);
+  });
+
   testWidgets('an identical export is reused', (tester) async {
     final (backend, _) = await open(tester);
     await tester.tap(find.byKey(const Key('kind-gif')));

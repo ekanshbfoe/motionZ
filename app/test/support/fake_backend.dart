@@ -1105,7 +1105,13 @@ class FakeExportPlatform implements ExportPlatform {
   Future<List<EncoderInfo>> encoders() async => list;
 
   @override
-  Future<void> startService(String title) async => calls.add('start $title');
+  Future<void> startService(String title) async {
+    calls.add('start $title');
+    if (serviceFails) throw Exception('background start not allowed');
+  }
+
+  /// Makes the foreground service refuse to start, as Android 12+ can.
+  bool serviceFails = false;
 
   @override
   Future<void> progress(int done, int total, String text) async =>
