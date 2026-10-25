@@ -6,6 +6,8 @@ import 'package:motionz/design/components/components.dart';
 import 'package:motionz/design/theme.dart';
 import 'package:motionz/features/editor/editor_page.dart';
 import 'package:motionz/features/export/export_options.dart';
+import 'package:motionz/features/export/export_page.dart'
+    show choiceFromOptions;
 
 import 'package:motionz/data/export/export_platform.dart';
 
@@ -55,6 +57,26 @@ void main() {
     expect(mp4.toOptions(width: 100, height: 100)['transparent'], false);
     expect(formatBytes(3 * 1024 * 1024), '3.0 MB');
     expect(formatSeconds(75), '1 min 15 s');
+  });
+
+  test('every option survives a preset or resume round trip', () {
+    const choices = [
+      ExportChoice(container: 'webm', codec: 'vp9', transparent: true),
+      ExportChoice(codec: 'hevc', tenBit: true, quality: 1.6),
+      ExportChoice(
+        kind: ExportKind.gif,
+        gifGlobalPalette: false,
+        gifDither: false,
+        loop: false,
+      ),
+      ExportChoice(kind: ExportKind.webp, loop: false),
+      ExportChoice(kind: ExportKind.image, still: 'jpeg', jpegQuality: 70),
+    ];
+    for (final c in choices) {
+      final o = c.toOptions(width: 1080, height: 1920);
+      final back = choiceFromOptions(o, const ExportChoice());
+      expect(back.toOptions(width: 1080, height: 1920), o, reason: '$o');
+    }
   });
 
   Future<(FakeBackend, FakeExportPlatform)> open(

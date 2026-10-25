@@ -1267,5 +1267,13 @@ ExportChoice choiceFromOptions(Map<String, Object?> o, ExportChoice base) {
     audio: kind == ExportKind.audio ? format : null,
     encoder: o['encoder'] as String?,
     clearEncoder: o['encoder'] == null,
+    tenBit: o['tenBit'] == true,
+    transparent: o['transparent'] == true,
+    gifGlobalPalette: o['gifGlobalPalette'] as bool?,
+    gifDither: o['gifDither'] as bool?,
+    loop: kind == ExportKind.gif || kind == ExportKind.webp
+        ? o['repeat'] != 0
+        : null,
+    jpegQuality: o['jpegQuality'] as int?,
   );
 }
