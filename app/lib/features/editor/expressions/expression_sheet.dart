@@ -3,8 +3,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../design/tokens.dart';
+import '../../../l10n/l10n.dart';
 
-/// Ready-made expressions, by label.
+/// Ready-made expressions, by their English name (also their widget key).
 const expressionPresets = {
   'Wiggle': 'wiggle(2, 20)',
   'Shake': 'shake(30, 12, 0.6)',
@@ -13,6 +14,18 @@ const expressionPresets = {
   'Spin': 'value + time * 90',
   'Pulse': 'value * (1 + 0.1 * Math.sin(time * 2 * Math.PI))',
   'Clamp': 'clamp(value, 0, 100)',
+};
+
+/// A preset's chip label in the current language.
+String _presetLabel(AppLocalizations l, String name) => switch (name) {
+  'Wiggle' => l.exprWiggle,
+  'Shake' => l.exprShake,
+  'Loop' => l.exprLoop,
+  'Ping-pong' => l.exprPingPong,
+  'Spin' => l.exprSpin,
+  'Pulse' => l.exprPulse,
+  'Clamp' => l.exprClamp,
+  _ => name,
 };
 
 /// Edits an expression: typing is checked live against a sample `value`; Apply keeps it,
@@ -97,81 +110,85 @@ class _ExpressionSheetState extends State<ExpressionSheet> {
       v.map((x) => x.toStringAsFixed(x.abs() < 10 ? 2 : 0)).join(', ');
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-    child: SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.all(MzSpace.l),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              'Expression · ${widget.label}',
-              style: Theme.of(context).textTheme.titleSmall,
-            ),
-            const SizedBox(height: MzSpace.s),
-            Wrap(
-              spacing: MzSpace.s,
-              runSpacing: MzSpace.xs,
-              children: [
-                for (final MapEntry(:key, :value) in expressionPresets.entries)
-                  ActionChip(
-                    key: Key('exprPreset-$key'),
-                    label: Text(key),
-                    onPressed: () => _text.text = value,
-                  ),
-              ],
-            ),
-            const SizedBox(height: MzSpace.s),
-            TextField(
-              key: const Key('exprSource'),
-              controller: _text,
-              autofocus: true,
-              minLines: 2,
-              maxLines: 6,
-              style: const TextStyle(fontFamily: 'monospace', fontSize: 14),
-              decoration: const InputDecoration(
-                hintText: 'value + time * 90',
-                border: OutlineInputBorder(),
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(MzSpace.l),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                l.exprTitle(widget.label),
+                style: Theme.of(context).textTheme.titleSmall,
               ),
-            ),
-            const SizedBox(height: MzSpace.xs),
-            Text(
-              _error ??
-                  (_result == null
-                      ? 'time, value, index, duration · wiggle, shake, loop, clamp, lerp, ease'
-                      : '→ ${_fmt(_result!)}'),
-              key: const Key('exprStatus'),
-              style: TextStyle(
-                fontSize: 12,
-                color: _error != null
-                    ? MzPalette.of(context).danger
-                    : MzPalette.of(context).textMuted,
+              const SizedBox(height: MzSpace.s),
+              Wrap(
+                spacing: MzSpace.s,
+                runSpacing: MzSpace.xs,
+                children: [
+                  for (final MapEntry(:key, :value)
+                      in expressionPresets.entries)
+                    ActionChip(
+                      key: Key('exprPreset-$key'),
+                      label: Text(_presetLabel(l, key)),
+                      onPressed: () => _text.text = value,
+                    ),
+                ],
               ),
-            ),
-            const SizedBox(height: MzSpace.m),
-            Row(
-              children: [
-                if (widget.initial != null)
-                  TextButton(
-                    key: const Key('exprRemove'),
-                    onPressed: () => Navigator.pop(context, ''),
-                    child: const Text('Remove'),
-                  ),
-                const Spacer(),
-                FilledButton(
-                  key: const Key('exprApply'),
-                  onPressed: _error != null || _text.text.trim().isEmpty
-                      ? null
-                      : () => Navigator.pop(context, _text.text),
-                  child: const Text('Apply'),
+              const SizedBox(height: MzSpace.s),
+              TextField(
+                key: const Key('exprSource'),
+                controller: _text,
+                autofocus: true,
+                minLines: 2,
+                maxLines: 6,
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 14),
+                decoration: const InputDecoration(
+                  hintText: 'value + time * 90',
+                  border: OutlineInputBorder(),
                 ),
-              ],
-            ),
-          ],
+              ),
+              const SizedBox(height: MzSpace.xs),
+              Text(
+                _error ??
+                    (_result == null
+                        ? 'time, value, index, duration · wiggle, shake, loop, clamp, lerp, ease'
+                        : '→ ${_fmt(_result!)}'),
+                key: const Key('exprStatus'),
+                style: TextStyle(
+                  fontSize: 12,
+                  color: _error != null
+                      ? MzPalette.of(context).danger
+                      : MzPalette.of(context).textMuted,
+                ),
+              ),
+              const SizedBox(height: MzSpace.m),
+              Row(
+                children: [
+                  if (widget.initial != null)
+                    TextButton(
+                      key: const Key('exprRemove'),
+                      onPressed: () => Navigator.pop(context, ''),
+                      child: Text(l.remove),
+                    ),
+                  const Spacer(),
+                  FilledButton(
+                    key: const Key('exprApply'),
+                    onPressed: _error != null || _text.text.trim().isEmpty
+                        ? null
+                        : () => Navigator.pop(context, _text.text),
+                    child: Text(l.exprApply),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }

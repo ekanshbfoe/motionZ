@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../../data/projects/editor_backend.dart';
 import '../../../design/components/components.dart';
 import '../../../design/tokens.dart';
+import '../../../l10n/l10n.dart';
 import '../editor_controller.dart';
 import '../inspector_widgets.dart';
 import '../expressions/expression_sheet.dart';
@@ -43,7 +44,7 @@ const blendModes = [
   'intersect',
 ];
 
-/// "softLight" → "Soft light".
+/// "softLight" → "Soft light": the fallback for names without a translation (effect choices).
 String modeLabel(String m) {
   final spaced = m.replaceAllMapped(
     RegExp('[A-Z]'),
@@ -51,6 +52,40 @@ String modeLabel(String m) {
   );
   return spaced[0].toUpperCase() + spaced.substring(1);
 }
+
+/// A blend mode's name in the current language; the document keeps the id.
+String blendModeLabel(AppLocalizations l, String m) => switch (m) {
+  'normal' => l.blendNormal,
+  'darken' => l.blendDarken,
+  'multiply' => l.blendMultiply,
+  'colorBurn' => l.blendColorBurn,
+  'linearBurn' => l.blendLinearBurn,
+  'darkerColor' => l.blendDarkerColor,
+  'lighten' => l.blendLighten,
+  'screen' => l.blendScreen,
+  'colorDodge' => l.blendColorDodge,
+  'linearDodge' => l.blendLinearDodge,
+  'lighterColor' => l.blendLighterColor,
+  'overlay' => l.blendOverlay,
+  'softLight' => l.blendSoftLight,
+  'hardLight' => l.blendHardLight,
+  'vividLight' => l.blendVividLight,
+  'linearLight' => l.blendLinearLight,
+  'pinLight' => l.blendPinLight,
+  'hardMix' => l.blendHardMix,
+  'difference' => l.blendDifference,
+  'exclusion' => l.blendExclusion,
+  'subtract' => l.blendSubtract,
+  'divide' => l.blendDivide,
+  'hue' => l.blendHue,
+  'saturation' => l.blendSaturation,
+  'color' => l.blendColor,
+  'luminosity' => l.blendLuminosity,
+  'mask' => l.blendMask,
+  'cutout' => l.blendCutout,
+  'intersect' => l.blendIntersect,
+  _ => modeLabel(m),
+};
 
 /// Blend mode and clipping for the selected layer.
 class LayerSection extends StatelessWidget {
@@ -68,14 +103,15 @@ class LayerSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final blend = style['blend'] as String? ?? 'normal';
     final clip = style['clipToBelow'] == true;
+    final l = context.l10n;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(
           children: [
-            const SizedBox(
+            SizedBox(
               width: 64,
-              child: Text('Blend', style: TextStyle(fontSize: 12)),
+              child: Text(l.fxBlend, style: const TextStyle(fontSize: 12)),
             ),
             Expanded(
               child: DropdownButton<String>(
@@ -84,7 +120,10 @@ class LayerSection extends StatelessWidget {
                 value: blendModes.contains(blend) ? blend : 'normal',
                 items: [
                   for (final m in blendModes)
-                    DropdownMenuItem(value: m, child: Text(modeLabel(m))),
+                    DropdownMenuItem(
+                      value: m,
+                      child: Text(blendModeLabel(l, m)),
+                    ),
                 ],
                 onChanged: (m) => m == null ? null : c.setBlend(id, m),
               ),
@@ -93,10 +132,10 @@ class LayerSection extends StatelessWidget {
         ),
         Row(
           children: [
-            const Expanded(
+            Expanded(
               child: Text(
-                'Clip to layer below',
-                style: TextStyle(fontSize: 12),
+                l.fxClipToBelow,
+                style: const TextStyle(fontSize: 12),
               ),
             ),
             Switch(
@@ -134,7 +173,7 @@ class EffectsSection extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.only(top: MzSpace.m, bottom: MzSpace.s),
           child: Text(
-            'EFFECTS · ${stack.length}',
+            context.l10n.fxEffectsCount(stack.length),
             style: MzType.label(color: p.textMuted),
           ),
         ),
@@ -152,7 +191,7 @@ class EffectsSection extends StatelessWidget {
             padding: const EdgeInsets.symmetric(vertical: MzSpace.m),
             child: MzSlabButton(
               key: const Key('addEffect'),
-              label: 'Add effect',
+              label: context.l10n.fxAddEffect,
               icon: Icons.add,
               onTap: onAddEffect,
             ),
@@ -191,6 +230,7 @@ class _EffectCardState extends State<_EffectCard> {
   @override
   Widget build(BuildContext context) {
     final p = MzPalette.of(context);
+    final l = context.l10n;
     final c = widget.c;
     final index = widget.index;
     final enabled = widget.fx['enabled'] == true;
@@ -224,7 +264,7 @@ class _EffectCardState extends State<_EffectCard> {
               children: [
                 icon(
                   enabled ? Icons.visibility : Icons.visibility_off,
-                  enabled ? 'Turn off' : 'Turn on',
+                  enabled ? l.fxTurnOff : l.fxTurnOn,
                   () => c.setEffectEnabled(widget.id, fxId, !enabled),
                   key: Key('effectOn-$index'),
                 ),
@@ -242,27 +282,27 @@ class _EffectCardState extends State<_EffectCard> {
                 ),
                 icon(
                   Icons.arrow_upward,
-                  'Move up',
+                  l.fxMoveUp,
                   index == 0
                       ? null
                       : () => c.moveEffect(widget.id, fxId, index - 1),
                 ),
                 icon(
                   Icons.arrow_downward,
-                  'Move down',
+                  l.fxMoveDown,
                   index == widget.count - 1
                       ? null
                       : () => c.moveEffect(widget.id, fxId, index + 1),
                 ),
                 icon(
                   Icons.close,
-                  'Remove',
+                  l.remove,
                   () => c.removeEffect(widget.id, fxId),
                   key: Key('effectRemove-$index'),
                 ),
                 icon(
                   _open ? Icons.expand_less : Icons.expand_more,
-                  _open ? 'Fold' : 'Show settings',
+                  _open ? l.fxFold : l.fxShowSettings,
                   () => setState(() => _open = !_open),
                   key: Key('effectFold-$index'),
                 ),
@@ -326,6 +366,7 @@ class _ParamEditor extends StatelessWidget {
     final keyed = p['keyedHere'] == true;
     final animated = p['animated'] == true;
     final expression = p['expression'] as String?;
+    final l = context.l10n;
     return Row(
       children: [
         SizedBox(
@@ -337,9 +378,7 @@ class _ParamEditor extends StatelessWidget {
           Builder(
             builder: (context) => IconButton(
               key: Key('fxExpr-$fxId-$name'),
-              tooltip: expression == null
-                  ? 'Add expression'
-                  : 'Edit expression',
+              tooltip: expression == null ? l.addExpression : l.editExpression,
               visualDensity: VisualDensity.compact,
               icon: Icon(
                 Icons.functions,
@@ -365,7 +404,7 @@ class _ParamEditor extends StatelessWidget {
         if (keyframeable)
           IconButton(
             key: Key('fxKey-$fxId-$name'),
-            tooltip: keyed ? 'Remove keyframe' : 'Add keyframe',
+            tooltip: keyed ? l.removeKeyframe : l.addKeyframe,
             icon: Icon(
               keyed ? Icons.diamond : Icons.diamond_outlined,
               size: 18,
@@ -517,7 +556,9 @@ class _ParamEditor extends StatelessWidget {
               key: Key('fxLut-$fxId-$name'),
               icon: const Icon(Icons.file_open_outlined, size: 18),
               label: Text(
-                v == null ? 'Choose .cube file' : 'Replace .cube file',
+                v == null
+                    ? context.l10n.fxChooseCube
+                    : context.l10n.fxReplaceCube,
               ),
               onPressed: () async {
                 final files = await FilePicker.pickFiles(
@@ -540,9 +581,12 @@ class _ParamEditor extends StatelessWidget {
             key: Key('fxLayer-$fxId-$name'),
             isExpanded: true,
             value: current,
-            hint: const Text('None'),
+            hint: Text(context.l10n.none),
             items: [
-              const DropdownMenuItem<String?>(value: null, child: Text('None')),
+              DropdownMenuItem<String?>(
+                value: null,
+                child: Text(context.l10n.none),
+              ),
               for (final ElementInfo e in layers)
                 DropdownMenuItem(value: e.id, child: Text(e.name)),
             ],

@@ -2987,6 +2987,342 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Morph'**
   String get morph;
+
+  /// No description provided for @blendNormal.
+  ///
+  /// In en, this message translates to:
+  /// **'Normal'**
+  String get blendNormal;
+
+  /// No description provided for @blendDarken.
+  ///
+  /// In en, this message translates to:
+  /// **'Darken'**
+  String get blendDarken;
+
+  /// No description provided for @blendMultiply.
+  ///
+  /// In en, this message translates to:
+  /// **'Multiply'**
+  String get blendMultiply;
+
+  /// No description provided for @blendColorBurn.
+  ///
+  /// In en, this message translates to:
+  /// **'Color burn'**
+  String get blendColorBurn;
+
+  /// No description provided for @blendLinearBurn.
+  ///
+  /// In en, this message translates to:
+  /// **'Linear burn'**
+  String get blendLinearBurn;
+
+  /// No description provided for @blendDarkerColor.
+  ///
+  /// In en, this message translates to:
+  /// **'Darker color'**
+  String get blendDarkerColor;
+
+  /// No description provided for @blendLighten.
+  ///
+  /// In en, this message translates to:
+  /// **'Lighten'**
+  String get blendLighten;
+
+  /// No description provided for @blendScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Screen'**
+  String get blendScreen;
+
+  /// No description provided for @blendColorDodge.
+  ///
+  /// In en, this message translates to:
+  /// **'Color dodge'**
+  String get blendColorDodge;
+
+  /// No description provided for @blendLinearDodge.
+  ///
+  /// In en, this message translates to:
+  /// **'Linear dodge'**
+  String get blendLinearDodge;
+
+  /// No description provided for @blendLighterColor.
+  ///
+  /// In en, this message translates to:
+  /// **'Lighter color'**
+  String get blendLighterColor;
+
+  /// No description provided for @blendOverlay.
+  ///
+  /// In en, this message translates to:
+  /// **'Overlay'**
+  String get blendOverlay;
+
+  /// No description provided for @blendSoftLight.
+  ///
+  /// In en, this message translates to:
+  /// **'Soft light'**
+  String get blendSoftLight;
+
+  /// No description provided for @blendHardLight.
+  ///
+  /// In en, this message translates to:
+  /// **'Hard light'**
+  String get blendHardLight;
+
+  /// No description provided for @blendVividLight.
+  ///
+  /// In en, this message translates to:
+  /// **'Vivid light'**
+  String get blendVividLight;
+
+  /// No description provided for @blendLinearLight.
+  ///
+  /// In en, this message translates to:
+  /// **'Linear light'**
+  String get blendLinearLight;
+
+  /// No description provided for @blendPinLight.
+  ///
+  /// In en, this message translates to:
+  /// **'Pin light'**
+  String get blendPinLight;
+
+  /// No description provided for @blendHardMix.
+  ///
+  /// In en, this message translates to:
+  /// **'Hard mix'**
+  String get blendHardMix;
+
+  /// No description provided for @blendDifference.
+  ///
+  /// In en, this message translates to:
+  /// **'Difference'**
+  String get blendDifference;
+
+  /// No description provided for @blendExclusion.
+  ///
+  /// In en, this message translates to:
+  /// **'Exclusion'**
+  String get blendExclusion;
+
+  /// No description provided for @blendSubtract.
+  ///
+  /// In en, this message translates to:
+  /// **'Subtract'**
+  String get blendSubtract;
+
+  /// No description provided for @blendDivide.
+  ///
+  /// In en, this message translates to:
+  /// **'Divide'**
+  String get blendDivide;
+
+  /// No description provided for @blendHue.
+  ///
+  /// In en, this message translates to:
+  /// **'Hue'**
+  String get blendHue;
+
+  /// No description provided for @blendSaturation.
+  ///
+  /// In en, this message translates to:
+  /// **'Saturation'**
+  String get blendSaturation;
+
+  /// No description provided for @blendColor.
+  ///
+  /// In en, this message translates to:
+  /// **'Color'**
+  String get blendColor;
+
+  /// No description provided for @blendLuminosity.
+  ///
+  /// In en, this message translates to:
+  /// **'Luminosity'**
+  String get blendLuminosity;
+
+  /// No description provided for @blendMask.
+  ///
+  /// In en, this message translates to:
+  /// **'Mask'**
+  String get blendMask;
+
+  /// No description provided for @blendCutout.
+  ///
+  /// In en, this message translates to:
+  /// **'Cutout'**
+  String get blendCutout;
+
+  /// No description provided for @blendIntersect.
+  ///
+  /// In en, this message translates to:
+  /// **'Intersect'**
+  String get blendIntersect;
+
+  /// No description provided for @fxBlend.
+  ///
+  /// In en, this message translates to:
+  /// **'Blend'**
+  String get fxBlend;
+
+  /// No description provided for @fxClipToBelow.
+  ///
+  /// In en, this message translates to:
+  /// **'Clip to layer below'**
+  String get fxClipToBelow;
+
+  /// Header of the effect stack with the number of effects on the layer.
+  ///
+  /// In en, this message translates to:
+  /// **'EFFECTS · {n}'**
+  String fxEffectsCount(int n);
+
+  /// No description provided for @fxAddEffect.
+  ///
+  /// In en, this message translates to:
+  /// **'Add effect'**
+  String get fxAddEffect;
+
+  /// No description provided for @fxTurnOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn off'**
+  String get fxTurnOff;
+
+  /// No description provided for @fxTurnOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on'**
+  String get fxTurnOn;
+
+  /// No description provided for @fxMoveUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Move up'**
+  String get fxMoveUp;
+
+  /// No description provided for @fxMoveDown.
+  ///
+  /// In en, this message translates to:
+  /// **'Move down'**
+  String get fxMoveDown;
+
+  /// No description provided for @fxFold.
+  ///
+  /// In en, this message translates to:
+  /// **'Fold'**
+  String get fxFold;
+
+  /// No description provided for @fxShowSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Show settings'**
+  String get fxShowSettings;
+
+  /// No description provided for @addExpression.
+  ///
+  /// In en, this message translates to:
+  /// **'Add expression'**
+  String get addExpression;
+
+  /// No description provided for @editExpression.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit expression'**
+  String get editExpression;
+
+  /// No description provided for @addKeyframe.
+  ///
+  /// In en, this message translates to:
+  /// **'Add keyframe'**
+  String get addKeyframe;
+
+  /// No description provided for @removeKeyframe.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove keyframe'**
+  String get removeKeyframe;
+
+  /// No description provided for @fxChooseCube.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose .cube file'**
+  String get fxChooseCube;
+
+  /// No description provided for @fxReplaceCube.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace .cube file'**
+  String get fxReplaceCube;
+
+  /// Placeholder of the effect browser's search field; n is the size of the effect library.
+  ///
+  /// In en, this message translates to:
+  /// **'Search {n} effects'**
+  String fxSearchEffects(int n);
+
+  /// Two-line footer of the effect browser while an effect is shown on the canvas: the effect's name, then a note that it is a live preview.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}\npreviewing live'**
+  String fxPreviewingLive(String name);
+
+  /// Title of the expression sheet; label is the property being scripted.
+  ///
+  /// In en, this message translates to:
+  /// **'Expression · {label}'**
+  String exprTitle(String label);
+
+  /// No description provided for @exprWiggle.
+  ///
+  /// In en, this message translates to:
+  /// **'Wiggle'**
+  String get exprWiggle;
+
+  /// No description provided for @exprShake.
+  ///
+  /// In en, this message translates to:
+  /// **'Shake'**
+  String get exprShake;
+
+  /// No description provided for @exprLoop.
+  ///
+  /// In en, this message translates to:
+  /// **'Loop'**
+  String get exprLoop;
+
+  /// No description provided for @exprPingPong.
+  ///
+  /// In en, this message translates to:
+  /// **'Ping-pong'**
+  String get exprPingPong;
+
+  /// No description provided for @exprSpin.
+  ///
+  /// In en, this message translates to:
+  /// **'Spin'**
+  String get exprSpin;
+
+  /// No description provided for @exprPulse.
+  ///
+  /// In en, this message translates to:
+  /// **'Pulse'**
+  String get exprPulse;
+
+  /// No description provided for @exprClamp.
+  ///
+  /// In en, this message translates to:
+  /// **'Clamp'**
+  String get exprClamp;
+
+  /// No description provided for @exprApply.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply'**
+  String get exprApply;
 }
 
 class _AppLocalizationsDelegate

@@ -1570,4 +1570,180 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get morph => 'Morph';
+
+  @override
+  String get blendNormal => 'Normal';
+
+  @override
+  String get blendDarken => 'Darken';
+
+  @override
+  String get blendMultiply => 'Multiply';
+
+  @override
+  String get blendColorBurn => 'Color burn';
+
+  @override
+  String get blendLinearBurn => 'Linear burn';
+
+  @override
+  String get blendDarkerColor => 'Darker color';
+
+  @override
+  String get blendLighten => 'Lighten';
+
+  @override
+  String get blendScreen => 'Screen';
+
+  @override
+  String get blendColorDodge => 'Color dodge';
+
+  @override
+  String get blendLinearDodge => 'Linear dodge';
+
+  @override
+  String get blendLighterColor => 'Lighter color';
+
+  @override
+  String get blendOverlay => 'Overlay';
+
+  @override
+  String get blendSoftLight => 'Soft light';
+
+  @override
+  String get blendHardLight => 'Hard light';
+
+  @override
+  String get blendVividLight => 'Vivid light';
+
+  @override
+  String get blendLinearLight => 'Linear light';
+
+  @override
+  String get blendPinLight => 'Pin light';
+
+  @override
+  String get blendHardMix => 'Hard mix';
+
+  @override
+  String get blendDifference => 'Difference';
+
+  @override
+  String get blendExclusion => 'Exclusion';
+
+  @override
+  String get blendSubtract => 'Subtract';
+
+  @override
+  String get blendDivide => 'Divide';
+
+  @override
+  String get blendHue => 'Hue';
+
+  @override
+  String get blendSaturation => 'Saturation';
+
+  @override
+  String get blendColor => 'Color';
+
+  @override
+  String get blendLuminosity => 'Luminosity';
+
+  @override
+  String get blendMask => 'Mask';
+
+  @override
+  String get blendCutout => 'Cutout';
+
+  @override
+  String get blendIntersect => 'Intersect';
+
+  @override
+  String get fxBlend => 'Blend';
+
+  @override
+  String get fxClipToBelow => 'Clip to layer below';
+
+  @override
+  String fxEffectsCount(int n) {
+    return 'EFFECTS · $n';
+  }
+
+  @override
+  String get fxAddEffect => 'Add effect';
+
+  @override
+  String get fxTurnOff => 'Turn off';
+
+  @override
+  String get fxTurnOn => 'Turn on';
+
+  @override
+  String get fxMoveUp => 'Move up';
+
+  @override
+  String get fxMoveDown => 'Move down';
+
+  @override
+  String get fxFold => 'Fold';
+
+  @override
+  String get fxShowSettings => 'Show settings';
+
+  @override
+  String get addExpression => 'Add expression';
+
+  @override
+  String get editExpression => 'Edit expression';
+
+  @override
+  String get addKeyframe => 'Add keyframe';
+
+  @override
+  String get removeKeyframe => 'Remove keyframe';
+
+  @override
+  String get fxChooseCube => 'Choose .cube file';
+
+  @override
+  String get fxReplaceCube => 'Replace .cube file';
+
+  @override
+  String fxSearchEffects(int n) {
+    return 'Search $n effects';
+  }
+
+  @override
+  String fxPreviewingLive(String name) {
+    return '$name\npreviewing live';
+  }
+
+  @override
+  String exprTitle(String label) {
+    return 'Expression · $label';
+  }
+
+  @override
+  String get exprWiggle => 'Wiggle';
+
+  @override
+  String get exprShake => 'Shake';
+
+  @override
+  String get exprLoop => 'Loop';
+
+  @override
+  String get exprPingPong => 'Ping-pong';
+
+  @override
+  String get exprSpin => 'Spin';
+
+  @override
+  String get exprPulse => 'Pulse';
+
+  @override
+  String get exprClamp => 'Clamp';
+
+  @override
+  String get exprApply => 'Apply';
 }

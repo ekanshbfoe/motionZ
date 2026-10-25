@@ -837,5 +837,93 @@
   "followOrient": "Turn with the path",
   "followAlong": "Along",
   "morphInto": "Morph into",
-  "morph": "Morph"
+  "morph": "Morph",
+  "blendNormal": "Normal",
+  "blendDarken": "Darken",
+  "blendMultiply": "Multiply",
+  "blendColorBurn": "Color burn",
+  "blendLinearBurn": "Linear burn",
+  "blendDarkerColor": "Darker color",
+  "blendLighten": "Lighten",
+  "blendScreen": "Screen",
+  "blendColorDodge": "Color dodge",
+  "blendLinearDodge": "Linear dodge",
+  "blendLighterColor": "Lighter color",
+  "blendOverlay": "Overlay",
+  "blendSoftLight": "Soft light",
+  "blendHardLight": "Hard light",
+  "blendVividLight": "Vivid light",
+  "blendLinearLight": "Linear light",
+  "blendPinLight": "Pin light",
+  "blendHardMix": "Hard mix",
+  "blendDifference": "Difference",
+  "blendExclusion": "Exclusion",
+  "blendSubtract": "Subtract",
+  "blendDivide": "Divide",
+  "blendHue": "Hue",
+  "blendSaturation": "Saturation",
+  "blendColor": "Color",
+  "blendLuminosity": "Luminosity",
+  "blendMask": "Mask",
+  "blendCutout": "Cutout",
+  "blendIntersect": "Intersect",
+  "fxBlend": "Blend",
+  "fxClipToBelow": "Clip to layer below",
+  "fxEffectsCount": "EFFECTS · {n}",
+  "@fxEffectsCount": {
+    "description": "Header of the effect stack with the number of effects on the layer.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "fxAddEffect": "Add effect",
+  "fxTurnOff": "Turn off",
+  "fxTurnOn": "Turn on",
+  "fxMoveUp": "Move up",
+  "fxMoveDown": "Move down",
+  "fxFold": "Fold",
+  "fxShowSettings": "Show settings",
+  "addExpression": "Add expression",
+  "editExpression": "Edit expression",
+  "addKeyframe": "Add keyframe",
+  "removeKeyframe": "Remove keyframe",
+  "fxChooseCube": "Choose .cube file",
+  "fxReplaceCube": "Replace .cube file",
+  "fxSearchEffects": "Search {n} effects",
+  "@fxSearchEffects": {
+    "description": "Placeholder of the effect browser's search field; n is the size of the effect library.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "fxPreviewingLive": "{name}\npreviewing live",
+  "@fxPreviewingLive": {
+    "description": "Two-line footer of the effect browser while an effect is shown on the canvas: the effect's name, then a note that it is a live preview.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "exprTitle": "Expression · {label}",
+  "@exprTitle": {
+    "description": "Title of the expression sheet; label is the property being scripted.",
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "exprWiggle": "Wiggle",
+  "exprShake": "Shake",
+  "exprLoop": "Loop",
+  "exprPingPong": "Ping-pong",
+  "exprSpin": "Spin",
+  "exprPulse": "Pulse",
+  "exprClamp": "Clamp",
+  "exprApply": "Apply"
 }

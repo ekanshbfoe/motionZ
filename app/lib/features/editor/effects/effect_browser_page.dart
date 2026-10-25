@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../../../data/projects/editor_backend.dart';
 import '../../../design/components/components.dart';
 import '../../../design/tokens.dart';
+import '../../../l10n/l10n.dart';
 
 /// Thumbnails rendered this session, by effect id.
 final _thumbs = <String, Future<ui.Image?>>{};
@@ -119,16 +120,17 @@ class _EffectBrowserState extends State<EffectBrowser> {
   @override
   Widget build(BuildContext context) {
     final p = MzPalette.of(context);
+    final l = context.l10n;
     final browsing = _category != null || _query.text.trim().isNotEmpty;
     final previewName = _previewing == null
         ? null
         : _all.firstWhere((e) => e['id'] == _previewing)['name'] as String;
     return MzSheet(
-      title: _category ?? 'Effects',
+      title: _category ?? l.propEffects,
       onBack: _category == null ? null : () => setState(() => _category = null),
       search: MzSearchField(
         key: const Key('effectSearch'),
-        hint: 'Search ${_all.length} effects',
+        hint: l.fxSearchEffects(_all.length),
         controller: _query,
         onChanged: (_) => setState(() {}),
       ),
@@ -161,7 +163,7 @@ class _EffectBrowserState extends State<EffectBrowser> {
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            '$previewName\npreviewing live',
+                            l.fxPreviewingLive(previewName!),
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: MzType.body(
@@ -180,7 +182,7 @@ class _EffectBrowserState extends State<EffectBrowser> {
                   width: 112,
                   child: MzSlabButton(
                     key: const Key('effectAdd'),
-                    label: 'Add',
+                    label: l.add,
                     icon: Icons.add,
                     onTap: () => Navigator.of(context).pop(_previewing),
                   ),
