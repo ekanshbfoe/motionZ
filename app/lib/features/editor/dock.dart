@@ -433,8 +433,9 @@ class InspectorPanel extends StatelessWidget {
                   if (v < -200) onFull!(true);
                   if (v > 200) onFull!(false);
                 },
+          // A thin bar with a taller grab area.
           child: SizedBox(
-            height: 12,
+            height: 24,
             width: double.infinity,
             child: Center(
               child: Container(

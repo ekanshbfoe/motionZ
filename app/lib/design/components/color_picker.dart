@@ -315,9 +315,11 @@ class _SwatchTap extends StatelessWidget {
       button: true,
       label: color == null ? 'Save colour' : hexOf(color!),
       child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: SizedBox(
+          width: mzMinTouch,
+          height: mzMinTouch,
           child: Center(
             child: Container(
               width: 34,

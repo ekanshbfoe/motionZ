@@ -154,9 +154,10 @@ class _SelectionOverlayState extends State<CanvasSelection> {
           final centre = pts.reduce((a, b) => a + b) / 4;
           final box = context.findRenderObject() as RenderBox?;
           Offset g(Offset local) => box?.localToGlobal(local) ?? local;
+          // A 30 dp chip inside a 48 dp touch area.
           return Positioned(
-            left: at.dx - 15,
-            top: at.dy - 15,
+            left: at.dx - mzMinTouch / 2,
+            top: at.dy - mzMinTouch / 2,
             child: Semantics(
               button: true,
               label: label,
@@ -171,14 +172,21 @@ class _SelectionOverlayState extends State<CanvasSelection> {
                     ? (d) => _turnUpdate(d.globalPosition, g(centre))
                     : null,
                 onPanEnd: turn ? (_) => _turnEnd() : null,
-                child: Container(
-                  width: 30,
-                  height: 30,
-                  decoration: BoxDecoration(
-                    color: p.accent,
-                    borderRadius: const BorderRadius.all(Radius.circular(9)),
+                child: SizedBox.square(
+                  dimension: mzMinTouch,
+                  child: Center(
+                    child: Container(
+                      width: 30,
+                      height: 30,
+                      decoration: BoxDecoration(
+                        color: p.accent,
+                        borderRadius: const BorderRadius.all(
+                          Radius.circular(9),
+                        ),
+                      ),
+                      child: Icon(icon, size: 17, color: p.onAccent),
+                    ),
                   ),
-                  child: Icon(icon, size: 17, color: p.onAccent),
                 ),
               ),
             ),
