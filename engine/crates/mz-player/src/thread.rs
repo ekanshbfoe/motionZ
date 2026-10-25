@@ -430,10 +430,15 @@ impl Loop {
         let duration = doc.root.duration.max(1) as f64;
         let mut t = self.now_ms();
         if t >= duration {
-            // Loop playback.
-            t %= duration;
+            if self.playing {
+                // Loop playback.
+                t %= duration;
+                self.anchor = Instant::now();
+            } else {
+                // Paused at or past the end: show the last frame, not the first.
+                t = (duration - 1.0).max(0.0);
+            }
             self.base_ms = t;
-            self.anchor = Instant::now();
             self.restart_audio();
         }
         if let Some((w, h)) = self.ctx.surface_size() {
@@ -711,6 +716,17 @@ mod tests {
         p.seek(1500.0).unwrap();
         std::thread::sleep(Duration::from_millis(100));
         assert!((p.stats().time_ms - 1500.0).abs() < 1.0);
+    }
+
+    #[test]
+    fn a_paused_seek_past_the_end_shows_the_last_frame() {
+        let p = Player::spawn(Output::Offscreen(64, 36), (64, 36)).unwrap();
+        let doc = sample_document();
+        let end = doc.root.duration as f64;
+        p.set_document(Arc::new(doc)).unwrap();
+        p.seek(end + 500.0).unwrap();
+        std::thread::sleep(Duration::from_millis(200));
+        assert_eq!(p.stats().time_ms, end - 1.0);
     }
 
     #[test]
