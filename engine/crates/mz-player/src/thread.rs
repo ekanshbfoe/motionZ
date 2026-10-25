@@ -513,7 +513,9 @@ impl Loop {
             }
             match mz_gpu::android_image::HardwareBufferImporter::new(&self.ctx) {
                 Ok(importer) => {
-                    let mut media = mz_media::android::AndroidMediaProvider::new(importer, paths);
+                    let max = self.renderer.gpu.caps().max_texture_size;
+                    let mut media =
+                        mz_media::android::AndroidMediaProvider::new(importer, paths, max);
                     media.set_stall(PREVIEW_DECODE_STALL);
                     self.android_media = Some(media);
                     return;

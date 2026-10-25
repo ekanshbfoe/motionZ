@@ -107,8 +107,9 @@ pub fn decode_frames_rgba(
     let gpu =
         unsafe { Gpu::new(|n| ctx.get_proc_address(n)) }.map_err(|e| ExportError(e.to_string()))?;
     let importer = HardwareBufferImporter::new(&ctx).map_err(|e| ExportError(e.to_string()))?;
+    let max = gpu.caps().max_texture_size;
     let mut provider =
-        AndroidMediaProvider::new(importer, HashMap::from([(id, path.to_path_buf())]));
+        AndroidMediaProvider::new(importer, HashMap::from([(id, path.to_path_buf())]), max);
     let mut renderer = Renderer::new(gpu);
     let target = renderer
         .gpu

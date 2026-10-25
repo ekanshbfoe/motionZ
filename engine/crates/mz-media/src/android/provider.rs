@@ -12,6 +12,8 @@ use crate::android::decoder::{ReaderMode, VideoDecoder};
 
 pub struct AndroidMediaProvider {
     paths: HashMap<Id, PathBuf>,
+    /// The GPU's largest texture edge: stills are scaled to fit it.
+    max_texture: u32,
     decoders: HashMap<Id, VideoDecoder>,
     imported: HashMap<Id, ImportedFrame>,
     importer: HardwareBufferImporter,
@@ -25,9 +27,14 @@ pub struct AndroidMediaProvider {
 }
 
 impl AndroidMediaProvider {
-    pub fn new(importer: HardwareBufferImporter, paths: HashMap<Id, PathBuf>) -> Self {
+    pub fn new(
+        importer: HardwareBufferImporter,
+        paths: HashMap<Id, PathBuf>,
+        max_texture: u32,
+    ) -> Self {
         AndroidMediaProvider {
             paths,
+            max_texture,
             decoders: HashMap::new(),
             imported: HashMap::new(),
             importer,
@@ -79,7 +86,7 @@ impl ImageProvider for AndroidMediaProvider {
     fn image(&mut self, media: Id) -> Option<(u32, u32, Vec<u8>)> {
         let mut f = crate::images::FileImages::new(
             HashMap::from([(media, self.paths.get(&media)?.clone())]),
-            8192,
+            self.max_texture,
         );
         let out = f.decode(media);
         self.errors.append(&mut f.errors);

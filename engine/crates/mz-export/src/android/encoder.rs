@@ -373,7 +373,8 @@ pub fn export_video(
     .map_err(err("EGL"))?;
     let gpu = unsafe { Gpu::new(|n| ctx.get_proc_address(n)) }.map_err(err("GPU"))?;
     let importer = HardwareBufferImporter::new(&ctx).map_err(err("hardware buffer import"))?;
-    let mut provider = AndroidMediaProvider::new(importer, media.video);
+    let max = gpu.caps().max_texture_size;
+    let mut provider = AndroidMediaProvider::new(importer, media.video, max);
     let mut renderer = Renderer::new(gpu);
     if let Some(f) = media.fonts {
         renderer.fonts = f;

@@ -564,7 +564,8 @@ pub(crate) fn run_images(
     let gpu =
         unsafe { mz_gpu::Gpu::new(|n| ctx.get_proc_address(n)) }.map_err(|e| anyhow!("{e}"))?;
     let importer = HardwareBufferImporter::new(&ctx).map_err(|e| anyhow!("{e}"))?;
-    let mut provider = mz_media::android::AndroidMediaProvider::new(importer, inputs.video);
+    let max = gpu.caps().max_texture_size;
+    let mut provider = mz_media::android::AndroidMediaProvider::new(importer, inputs.video, max);
     let mut r = mz_render::Renderer::new(gpu);
     r.fonts = crate::fonts_state::current();
     let res =

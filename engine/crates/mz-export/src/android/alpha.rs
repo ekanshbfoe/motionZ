@@ -168,7 +168,8 @@ pub fn export_alpha_webm(
     let ctx = EglContext::new(Target::Headless).map_err(err("EGL"))?;
     let gpu = unsafe { Gpu::new(|n| ctx.get_proc_address(n)) }.map_err(err("GPU"))?;
     let importer = HardwareBufferImporter::new(&ctx).map_err(err("hardware buffer import"))?;
-    let mut provider = AndroidMediaProvider::new(importer, media.video.clone());
+    let max = gpu.caps().max_texture_size;
+    let mut provider = AndroidMediaProvider::new(importer, media.video.clone(), max);
     let mut renderer = Renderer::new(gpu);
     if let Some(f) = media.fonts.clone() {
         renderer.fonts = f;
