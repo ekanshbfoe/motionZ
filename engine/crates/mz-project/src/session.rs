@@ -782,6 +782,7 @@ impl Session {
                 d.media.entry(m.id).or_insert(m);
             }
             ops::add_element(d, &[], None, el)?;
+            ops::check_nesting(d)?;
             sel.elements = BTreeSet::from([id]);
             Ok(())
         })?;

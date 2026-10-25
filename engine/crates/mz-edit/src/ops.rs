@@ -150,6 +150,32 @@ fn media_length(media: &HashMap<Id, Option<Ms>>, el: &Element) -> Option<Ms> {
     }
 }
 
+/// Groups inside groups this deep still save and load: the project format nests a few JSON
+/// levels per group, and the reader has a recursion limit.
+pub const MAX_NESTING: usize = 16;
+
+fn nesting(scene: &mz_model::Scene) -> usize {
+    scene
+        .elements
+        .iter()
+        .filter_map(|e| match &e.content {
+            Content::Group(g) => Some(1 + nesting(&g.scene)),
+            _ => None,
+        })
+        .max()
+        .unwrap_or(0)
+}
+
+/// Refuses an edit that nests groups deeper than [`MAX_NESTING`].
+pub fn check_nesting(doc: &Document) -> Result<(), EditError> {
+    if nesting(&doc.root) > MAX_NESTING {
+        return Err(EditError::Invalid(format!(
+            "groups can be nested at most {MAX_NESTING} deep"
+        )));
+    }
+    Ok(())
+}
+
 // ------------------------------------------------------------------ operations
 
 /// Inserts `el` into the scene at `scope` (top of the stack when `index` is `None`).
@@ -428,6 +454,7 @@ pub fn group(doc: &mut Document, ids: &BTreeSet<Id>, name: &str) -> Result<Id, E
             Arc::make_mut(e).parent = None;
         }
     }
+    check_nesting(doc)?;
     Ok(gid)
 }
 
@@ -688,6 +715,23 @@ mod tests {
         .parent = Some(g);
         ungroup(&mut d, g).unwrap();
         assert_eq!(d.root.get(follower).unwrap().parent, None);
+    }
+
+    #[test]
+    fn groups_nest_only_as_deep_as_loads_back() {
+        let a = animated_box(0, 1000);
+        let mut id = a.id;
+        let mut d = doc_with(vec![a]);
+        for _ in 0..MAX_NESTING {
+            id = group(&mut d, &[id].into(), "G").unwrap();
+        }
+        assert!(matches!(
+            group(&mut d, &[id].into(), "G"),
+            Err(EditError::Invalid(_))
+        ));
+        // At the limit the document still encodes and decodes.
+        let bytes = mz_format::codec::encode(&d);
+        assert!(mz_format::codec::decode(&bytes).is_ok());
     }
 
     #[test]
