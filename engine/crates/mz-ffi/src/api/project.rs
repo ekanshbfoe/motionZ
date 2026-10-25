@@ -476,9 +476,11 @@ pub fn projects_rename(project_id: String, title: String) -> Result<()> {
 /// Opens a project for editing (saving any previously open one) and shows it in the preview.
 pub fn project_open(project_id: String, undo_budget_mb: u32) -> Result<ProjectView> {
     with(|st| {
-        if let Some(mut old) = st.session.take() {
+        // The open project is kept until its edits are safely on disk.
+        if let Some(old) = st.session.as_mut() {
             old.save()?;
         }
+        st.session = None;
         let s = Session::open(
             st.store.clone(),
             &project_id,
@@ -587,9 +589,10 @@ pub fn edit_insert_element(element_id: String, at_ms: i64) -> Result<ProjectView
 /// Saves and closes the open project.
 pub fn project_close() -> Result<()> {
     with(|st| {
-        if let Some(mut s) = st.session.take() {
+        if let Some(s) = st.session.as_mut() {
             s.save()?;
         }
+        st.session = None;
         Ok(())
     })
 }
@@ -1034,6 +1037,38 @@ pub(crate) mod tests {
         assert!(project_element_outline(null.id.clone(), 0.0)
             .unwrap()
             .is_none());
+        project_close().unwrap();
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn a_failed_save_keeps_the_project_open_with_its_edits() {
+        use std::os::unix::fs::PermissionsExt;
+        let _serial = SERIAL.lock().unwrap_or_else(|p| p.into_inner());
+        let root = std::env::temp_dir().join(format!("mz-ffi-keep-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        projects_init(
+            root.join("users/local").to_string_lossy().into(),
+            root.join("cache").to_string_lossy().into(),
+            "dev".into(),
+        )
+        .unwrap();
+        let a = projects_create("A".into(), 100, 100, 30.0, 2000, 0, "project".into()).unwrap();
+        let b = projects_create("B".into(), 100, 100, 30.0, 2000, 0, "project".into()).unwrap();
+        project_open(a.clone(), 8).unwrap();
+        edit_add_shape("rectangle".into(), 0).unwrap();
+        let dir = with(|st| Ok(st.store.project_dir(&a))).unwrap();
+        let lock =
+            |mode| std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(mode)).unwrap();
+        lock(0o555);
+        assert!(project_close().is_err());
+        assert!(project_open(b.clone(), 8).is_err());
+        assert_eq!(project_view().unwrap().title, "A", "A is still open");
+        assert_eq!(project_view().unwrap().elements.len(), 1, "with its edit");
+        lock(0o755);
+        project_close().unwrap();
+        assert_eq!(project_open(a, 8).unwrap().elements.len(), 1);
         project_close().unwrap();
         let _ = std::fs::remove_dir_all(&root);
     }
