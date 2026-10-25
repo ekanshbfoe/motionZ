@@ -1213,10 +1213,21 @@ class _ResultRow extends StatelessWidget {
                 ],
               ),
             ),
-            IconButton(
-              onPressed: onTrailing ?? onTap,
-              icon: Icon(trailing, color: p.textMuted, size: 20),
-            ),
+            // With its own action (a menu) it is a button with a name; otherwise the chevron
+            // only repeats the row's tap and is left out of the semantics.
+            if (onTrailing != null)
+              IconButton(
+                tooltip: MaterialLocalizations.of(context).showMenuTooltip,
+                onPressed: onTrailing,
+                icon: Icon(trailing, color: p.textMuted, size: 20),
+              )
+            else
+              ExcludeSemantics(
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Icon(trailing, color: p.textMuted, size: 20),
+                ),
+              ),
           ],
         ),
       ),

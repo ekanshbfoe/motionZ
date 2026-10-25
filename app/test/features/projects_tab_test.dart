@@ -73,6 +73,8 @@ void main() {
     await tester.enterText(find.byKey(const Key('projectsSearch')), 'logo');
     await tester.pump();
     expect(find.text('Logo reveal'), findsOneWidget);
+    // The result's menu button has a name for screen readers.
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
     expect(find.text('Summer promo'), findsNothing);
     await tester.enterText(find.byKey(const Key('projectsSearch')), 'client');
     await tester.pump();
