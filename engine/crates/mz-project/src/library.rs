@@ -12,6 +12,7 @@ use mz_model::Id;
 use serde::{Deserialize, Serialize};
 
 use crate::store::{ProjectStore, StoreError};
+use crate::templates::TemplateEntry;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Group {
@@ -28,6 +29,9 @@ pub struct Library {
     /// Project id → group id.
     #[serde(default)]
     pub members: BTreeMap<String, String>,
+    /// Template id → where it came from (ADR-0022).
+    #[serde(default)]
+    pub templates: BTreeMap<String, TemplateEntry>,
 }
 
 impl Library {
@@ -49,7 +53,7 @@ impl ProjectStore {
             .unwrap_or_default()
     }
 
-    fn save_library(&self, lib: &Library) -> Result<(), StoreError> {
+    pub(crate) fn save_library(&self, lib: &Library) -> Result<(), StoreError> {
         fs::create_dir_all(self.root())?;
         let bytes = serde_json::to_vec_pretty(lib).expect("library serialises");
         atomic_write(&self.library_path(), &bytes)?;
@@ -111,10 +115,11 @@ impl ProjectStore {
         self.save_library(&lib)
     }
 
-    /// Drops a deleted project from the index.
+    /// Drops a deleted project or template from the index.
     pub(crate) fn forget_member(&self, project_id: &str) -> Result<(), StoreError> {
         let mut lib = self.library();
-        if lib.members.remove(project_id).is_some() {
+        let member = lib.members.remove(project_id).is_some();
+        if lib.templates.remove(project_id).is_some() || member {
             self.save_library(&lib)?;
         }
         Ok(())

@@ -14,8 +14,10 @@ pub mod session;
 pub mod starters;
 pub mod store;
 pub mod style;
+pub mod templates;
 pub mod view;
 
 pub use library::{Group, Library};
 pub use session::{Session, SessionError};
 pub use store::{NewProject, ProjectStore, ProjectSummary};
+pub use templates::{TemplateEntry, TemplateSource};

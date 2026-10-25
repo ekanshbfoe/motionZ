@@ -5,6 +5,8 @@ use serde::{Deserialize, Serialize};
 
 use mz_format::fsio::{atomic_write, clean_stale_temps, load_project, save_project};
 use mz_model::{Color, Document, Id, MediaItem, ProjectKind};
+
+use crate::templates::TemplateEntry;
 use mz_time::{FrameRate, Ms};
 
 /// Listing entry, stored next to each project so the home screen never parses whole documents.
@@ -30,6 +32,9 @@ pub struct ProjectSummary {
     /// The project's group in the library index; filled in by [`ProjectStore::list`].
     #[serde(default, skip_serializing)]
     pub group: Option<String>,
+    /// Where a template came from; filled in by [`ProjectStore::list`].
+    #[serde(default, skip_serializing)]
+    pub template: Option<TemplateEntry>,
 }
 
 impl ProjectSummary {
@@ -48,6 +53,7 @@ impl ProjectSummary {
             opened_at: 0,
             bytes: 0,
             group: None,
+            template: None,
         }
     }
 }
@@ -211,6 +217,7 @@ impl ProjectStore {
         let lib = self.library();
         for p in &mut out {
             p.group = lib.group_of(&p.id).map(str::to_owned);
+            p.template = lib.templates.get(&p.id).cloned();
         }
         out.sort_by(|a, b| {
             b.modified_at
@@ -264,7 +271,8 @@ impl ProjectStore {
     }
 
     /// Imports an `.mzp` package: its media joins this store's (deduplicated by hash) and the
-    /// project gets a new id, so importing the same package twice gives two projects.
+    /// project gets a new id, so importing the same package twice gives two projects. A template
+    /// imported this way becomes a project; [`ProjectStore::import_template`] keeps it one.
     pub fn import_package(&self, path: &Path, now_ms: i64) -> Result<Document, StoreError> {
         fs::create_dir_all(self.media_dir())?;
         let imported = mz_format::package::read_package(
@@ -272,6 +280,9 @@ impl ProjectStore {
             &self.media_dir(),
         )?;
         let mut doc = imported.document;
+        if doc.header.kind == ProjectKind::Template {
+            doc.header.kind = ProjectKind::Project;
+        }
         doc.header.id = Id::new();
         doc.header.created_at = now_ms;
         doc.header.modified_at = now_ms;
