@@ -365,5 +365,6 @@
   "searchTemplates": "Buscar modelos",
   "viewTemplates": "Ver",
   "templatesTabEmptyHint": "Ou salve um dos seus projetos como modelo",
-  "templateTag": "Modelo"
+  "templateTag": "Modelo",
+  "editFailed": "Não foi possível: {reason}"
 }

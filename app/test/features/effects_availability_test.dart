@@ -1,12 +1,25 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_rust_bridge/flutter_rust_bridge.dart'
+    show AnyhowException;
 import 'package:motionz/design/theme.dart';
+import 'package:motionz/features/editor/editor_controller.dart';
 import 'package:motionz/features/editor/editor_page.dart';
 
 import '../support/editor_helpers.dart';
 import '../support/fake_backend.dart';
 
 void main() {
+  test('engine errors read as the engine wrote them', () {
+    expect(
+      EditorController.describeError(
+        AnyhowException('split point must be inside the clip\n\nCaused by: x'),
+      ),
+      'split point must be inside the clip',
+    );
+    expect(EditorController.describeError(Exception('refused')), 'refused');
+  });
+
   testWidgets('effects are offered only on layers that can have them', (
     tester,
   ) async {
@@ -85,6 +98,8 @@ void main() {
     await tester.tap(find.byKey(const Key('effect-color.invert')));
     await tester.pumpAndSettle();
     expect(backend.calls.where((c) => c == 'undo'), isEmpty);
+    // The refusal says why instead of doing nothing.
+    expect(find.text("Couldn't do that: refused"), findsOneWidget);
     // Closing the sheet undoes only the preview that worked.
     await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();

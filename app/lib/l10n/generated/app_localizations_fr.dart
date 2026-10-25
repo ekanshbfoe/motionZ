@@ -1222,4 +1222,9 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get templateTag => 'Modèle';
+
+  @override
+  String editFailed(String reason) {
+    return 'Action impossible : $reason';
+  }
 }

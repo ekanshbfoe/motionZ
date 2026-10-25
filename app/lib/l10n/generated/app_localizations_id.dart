@@ -1216,4 +1216,9 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get templateTag => 'Template';
+
+  @override
+  String editFailed(String reason) {
+    return 'Tidak bisa dilakukan: $reason';
+  }
 }

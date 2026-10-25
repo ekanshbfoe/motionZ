@@ -1220,4 +1220,9 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get templateTag => 'Vorlage';
+
+  @override
+  String editFailed(String reason) {
+    return 'Das ging nicht: $reason';
+  }
 }

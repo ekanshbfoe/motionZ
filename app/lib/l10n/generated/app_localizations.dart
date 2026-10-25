@@ -2303,6 +2303,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Template'**
   String get templateTag;
+
+  /// No description provided for @editFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t do that: {reason}'**
+  String editFailed(String reason);
 }
 
 class _AppLocalizationsDelegate

@@ -365,5 +365,6 @@
   "searchTemplates": "Vorlagen suchen",
   "viewTemplates": "Ansehen",
   "templatesTabEmptyHint": "Oder speichere eines deiner Projekte als Vorlage",
-  "templateTag": "Vorlage"
+  "templateTag": "Vorlage",
+  "editFailed": "Das ging nicht: {reason}"
 }

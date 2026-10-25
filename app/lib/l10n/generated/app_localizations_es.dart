@@ -1220,4 +1220,9 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get templateTag => 'Plantilla';
+
+  @override
+  String editFailed(String reason) {
+    return 'No se pudo hacer: $reason';
+  }
 }

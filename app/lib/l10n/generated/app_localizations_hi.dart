@@ -1215,4 +1215,9 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get templateTag => 'टेम्पलेट';
+
+  @override
+  String editFailed(String reason) {
+    return 'यह नहीं हो सका: $reason';
+  }
 }

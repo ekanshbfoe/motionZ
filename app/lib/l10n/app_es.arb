@@ -365,5 +365,6 @@
   "searchTemplates": "Buscar plantillas",
   "viewTemplates": "Ver",
   "templatesTabEmptyHint": "O guarda uno de tus proyectos como plantilla",
-  "templateTag": "Plantilla"
+  "templateTag": "Plantilla",
+  "editFailed": "No se pudo hacer: {reason}"
 }

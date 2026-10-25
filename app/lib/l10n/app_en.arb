@@ -694,5 +694,13 @@
   "searchTemplates": "Search templates",
   "viewTemplates": "View",
   "templatesTabEmptyHint": "Or save one of your projects as a template",
-  "templateTag": "Template"
+  "templateTag": "Template",
+  "editFailed": "Couldn't do that: {reason}",
+  "@editFailed": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  }
 }

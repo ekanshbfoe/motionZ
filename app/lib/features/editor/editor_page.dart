@@ -80,10 +80,29 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    c.addListener(_showFailure);
     c.open().then((_) {
       // Google fonts this project uses but the device lacks.
       widget.fonts?.ensureProjectFonts();
     });
+  }
+
+  int _failuresShown = 0;
+
+  /// An edit the engine refused says why, instead of doing nothing.
+  void _showFailure() {
+    if (c.failures == _failuresShown) return;
+    _failuresShown = c.failures;
+    final reason = c.error;
+    if (!mounted || c.view == null || reason == null) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          key: const Key('editFailed'),
+          content: Text(context.l10n.editFailed(reason)),
+        ),
+      );
   }
 
   /// Pen tool state: points in scene pixels, and the path layer being edited (null while

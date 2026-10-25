@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter_rust_bridge/flutter_rust_bridge.dart'
+    show AnyhowException;
 
 import '../../data/projects/editor_backend.dart';
 import 'playback.dart';
@@ -57,6 +59,18 @@ class EditorController extends ChangeNotifier {
     }
   }
 
+  /// Edits the engine refused so far; the page shows each one once.
+  int failures = 0;
+
+  /// The engine's own words for a failure, without the bridge's wrapping.
+  static String describeError(Object e) {
+    final text = switch (e) {
+      AnyhowException(:final message) => message,
+      _ => e.toString().replaceFirst(RegExp(r'^\w*Exception: '), ''),
+    };
+    return text.split('\n').first.trim();
+  }
+
   /// Runs an edit and shows its result; returns whether the engine accepted it.
   Future<bool> _run(
     Future<ProjectView> Function() op, {
@@ -69,7 +83,8 @@ class EditorController extends ChangeNotifier {
       ok = true;
       if (save) _scheduleSave();
     } catch (e) {
-      error = e.toString();
+      error = describeError(e);
+      failures++;
     }
     notifyListeners();
     return ok;
