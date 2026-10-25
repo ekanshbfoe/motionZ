@@ -1047,7 +1047,9 @@ impl Session {
     /// Lifespan fraction and half-frame tolerance for a timeline time on element `id`.
     fn local(&self, id: Id, at: Ms) -> Result<(f64, f64)> {
         let doc = self.document();
-        let (_, e) = doc.root.find_deep(id).ok_or(EditError::NotFound(id))?;
+        let (path, e) = doc.root.find_deep(id).ok_or(EditError::NotFound(id))?;
+        // A layer inside groups is keyed in its group's own time.
+        let at = doc.root.time_along(&path, at as f64).round() as Ms;
         let half_frame_ms = 500.0 / doc.root.frame_rate.as_f64();
         let dur = e.span.duration().max(1) as f64;
         Ok((e.span.fraction(at), half_frame_ms / dur))

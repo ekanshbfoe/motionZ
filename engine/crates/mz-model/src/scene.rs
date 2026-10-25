@@ -61,6 +61,20 @@ impl Scene {
         self.elements.iter().find(|e| e.id == id)
     }
 
+    /// The time inside the groups along `path` (from [`Scene::find_deep`]) at time `t` of this
+    /// scene: each group maps its parent's time through its own start, trim and retiming.
+    pub fn time_along(&self, path: &[Id], t: f64) -> f64 {
+        let mut scene = self;
+        let mut t = t;
+        for id in path {
+            let Some(e) = scene.get(*id) else { break };
+            let Content::Group(g) = &e.content else { break };
+            t = g.time_at(e.span, t).unwrap_or(t);
+            scene = &g.scene;
+        }
+        t
+    }
+
     /// Depth-first search through nested groups. Returns the path of group element ids and the element.
     pub fn find_deep(&self, id: Id) -> Option<(Vec<Id>, &Arc<Element>)> {
         for e in &self.elements {
@@ -97,5 +111,37 @@ impl Scene {
 
     pub fn frame_count(&self) -> i64 {
         self.frame_rate.frame_count(self.duration)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use mz_time::Lifespan;
+
+    #[test]
+    fn time_along_follows_each_group_start() {
+        use crate::content::GroupContent;
+        use std::sync::Arc;
+        let inner = Element::new("leaf", Lifespan::new(0, 5000), Content::Null);
+        let leaf = inner.id;
+        let mut nested = Scene::new(100, 100, mz_time::FrameRate::FPS_30, 5000);
+        nested.elements.push(Arc::new(inner));
+        let group = Element::new(
+            "group",
+            Lifespan::new(2000, 7000),
+            Content::Group(GroupContent {
+                scene: Arc::new(nested),
+                precompose: Default::default(),
+                retime: Default::default(),
+                timing: Default::default(),
+                show_background: false,
+            }),
+        );
+        let mut root = Scene::new(100, 100, mz_time::FrameRate::FPS_30, 7000);
+        root.elements.push(Arc::new(group));
+        let (path, _) = root.find_deep(leaf).unwrap();
+        assert_eq!(root.time_along(&path, 3000.0), 1000.0);
+        assert_eq!(root.time_along(&[], 3000.0), 3000.0);
     }
 }

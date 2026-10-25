@@ -171,8 +171,8 @@ struct Extra {
 
 pub fn element_props(doc: &Document, id: Id, at_ms: i64) -> Option<PropsView> {
     use mz_model::paint::Fill;
-    let (_, e) = doc.root.find_deep(id)?;
-    let ctx = e.ctx_at(at_ms as f64);
+    let (path, e) = doc.root.find_deep(id)?;
+    let ctx = e.ctx_at(doc.root.time_along(&path, at_ms as f64));
     let tv = e.transform.sample(ctx);
     let tol = (500.0 / doc.root.frame_rate.as_f64()) / e.span.duration().max(1) as f64;
     let mut keyed = Vec::new();
