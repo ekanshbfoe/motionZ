@@ -100,13 +100,15 @@ impl ClipTiming {
         let out = self.out_point.or(media_duration).unwrap_or(i64::MAX / 4);
         let len = (out - self.in_point).max(1) as f64;
         let offset_s = (t.min(span.end as f64) - span.start as f64).max(0.0) / 1000.0;
+        // Media that reports no length (or an out point at 0) still has a first frame.
+        let last = (out - 1).max(0);
         if let Some(h) = self.hold {
-            return h.clamp(0, out - 1) as f64;
+            return h.clamp(0, last) as f64;
         }
         if let Some(r) = &self.remap {
             let p = offset_s * 1000.0 / (span.end - span.start).max(1) as f64;
             let m = r.sample(EvalCtx::new(p, offset_s)) as f64;
-            return m.clamp(0.0, (out - 1) as f64);
+            return m.clamp(0.0, last as f64);
         }
         let raw = match &self.speed {
             Speed::Constant(v) if !self.looped => {
@@ -221,6 +223,28 @@ mod tests {
         assert_eq!(r.media_time(span, Some(3000), 2000.0), 2000.0);
         assert_eq!(r.media_time(span, Some(3000), 3000.0), 1000.0);
         assert!(!r.is_exhausted(span, Some(3000), 4900.0));
+    }
+
+    #[test]
+    fn media_without_length_holds_its_first_frame() {
+        use crate::track::Keyframe;
+        let span = Lifespan::new(0, 2000);
+        let hold = ClipTiming {
+            hold: Some(500),
+            ..Default::default()
+        };
+        assert_eq!(hold.media_time(span, Some(0), 1000.0), 0.0);
+        let remap = ClipTiming {
+            remap: Some(Track::keyed(vec![
+                Keyframe::new(0.0, 0.0),
+                Keyframe::new(1.0, 900.0),
+            ])),
+            out_point: Some(0),
+            ..Default::default()
+        };
+        assert_eq!(remap.media_time(span, None, 1500.0), 0.0);
+        let plain = ClipTiming::default();
+        assert_eq!(plain.media_time(span, Some(0), 1500.0), 0.0);
     }
 
     #[test]
