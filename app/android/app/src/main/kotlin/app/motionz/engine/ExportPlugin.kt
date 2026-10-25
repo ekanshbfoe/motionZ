@@ -196,6 +196,8 @@ class ExportPlugin(private val activity: Activity, messenger: BinaryMessenger) :
         var instance: ExportPlugin? = null
 
         fun cancelFromNotification(@Suppress("UNUSED_PARAMETER") context: Context) {
+            // Straight to the engine: the Flutter side may be gone.
+            ExportBridge.nativeCancel()
             instance?.requestCancel()
         }
     }

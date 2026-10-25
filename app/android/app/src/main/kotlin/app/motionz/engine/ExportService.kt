@@ -32,9 +32,35 @@ class ExportService : Service() {
                 val title = intent?.getStringExtra(EXTRA_TITLE) ?: "Exporting"
                 val type = if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0
                 ServiceCompat.startForeground(this, NOTIFICATION, build(this, title, 0, 0, ""), type)
+                watch()
             }
         }
         return START_NOT_STICKY
+    }
+
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+
+    /**
+     * The app normally stops this service when the export ends. If its Flutter engine is gone
+     * (the task was swiped away while the process lived on), nobody would: the service checks
+     * the engine itself and stops once the job is over.
+     */
+    private fun watch() {
+        handler.removeCallbacksAndMessages(null)
+        handler.postDelayed(object : Runnable {
+            override fun run() {
+                if (ExportBridge.nativeExportRunning()) {
+                    handler.postDelayed(this, 2000)
+                } else {
+                    stop(this@ExportService, null)
+                }
+            }
+        }, 2000)
+    }
+
+    override fun onDestroy() {
+        handler.removeCallbacksAndMessages(null)
+        super.onDestroy()
     }
 
     companion object {

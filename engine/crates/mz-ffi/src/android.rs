@@ -107,3 +107,23 @@ pub extern "system" fn Java_app_motionz_engine_PerfBridge_nativeSetMemoryPressur
 ) {
     perf_state::set_memory_pressure(level);
 }
+
+#[no_mangle]
+pub extern "system" fn Java_app_motionz_engine_ExportBridge_nativeExportRunning(
+    _env: JNIEnv,
+    _class: JClass,
+) -> jboolean {
+    if crate::api::export::export_status().state == "running" {
+        JNI_TRUE
+    } else {
+        JNI_FALSE
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_app_motionz_engine_ExportBridge_nativeCancel(
+    _env: JNIEnv,
+    _class: JClass,
+) {
+    crate::api::export::export_cancel();
+}
