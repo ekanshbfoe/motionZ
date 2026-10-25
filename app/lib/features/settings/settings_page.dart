@@ -12,6 +12,7 @@ import '../projects/formats.dart';
 import '../projects/project_actions.dart' show PageTitle;
 import '../shell/app_shell.dart';
 import 'feedback_page.dart';
+import 'interface_scale.dart';
 import 'legal_page.dart';
 
 /// Languages offered, by code, in their own names.
@@ -186,6 +187,11 @@ class _SettingsPageState extends State<SettingsPage> {
                       ],
                     ],
                   ),
+                ),
+                const SizedBox(height: 8),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: InterfaceScaleControl(settings: s),
                 ),
                 const SizedBox(height: 8),
                 _group([

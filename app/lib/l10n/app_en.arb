@@ -607,5 +607,8 @@
   "toolMasks": "Masks",
   "toolExport4k": "4K export",
   "toolCurves": "Curves",
-  "toolScripting": "Scripting"
+  "toolScripting": "Scripting",
+  "interfaceScale": "Interface scale",
+  "interfaceScaleHint": "Make everything bigger or smaller. Let go to apply.",
+  "interfaceScaleReset": "Reset"
 }

@@ -1087,4 +1087,14 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get toolScripting => 'Scripts';
+
+  @override
+  String get interfaceScale => 'Interface scale';
+
+  @override
+  String get interfaceScaleHint =>
+      'Make everything bigger or smaller. Let go to apply.';
+
+  @override
+  String get interfaceScaleReset => 'Reset';
 }

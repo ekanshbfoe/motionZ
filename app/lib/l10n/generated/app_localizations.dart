@@ -2075,6 +2075,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Scripting'**
   String get toolScripting;
+
+  /// No description provided for @interfaceScale.
+  ///
+  /// In en, this message translates to:
+  /// **'Interface scale'**
+  String get interfaceScale;
+
+  /// No description provided for @interfaceScaleHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Make everything bigger or smaller. Let go to apply.'**
+  String get interfaceScaleHint;
+
+  /// No description provided for @interfaceScaleReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset'**
+  String get interfaceScaleReset;
 }
 
 class _AppLocalizationsDelegate

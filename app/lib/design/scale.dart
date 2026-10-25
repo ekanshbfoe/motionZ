@@ -23,7 +23,19 @@ class MzScaledApp extends StatelessWidget {
       (size.shortestSide / designWidth).clamp(0.9, 1.1);
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      // A new Interface scale eases in rather than jumping.
+      TweenAnimationBuilder<double>(
+        tween: Tween(end: userScale),
+        duration: MediaQuery.maybeDisableAnimationsOf(context) == true
+            ? Duration.zero
+            : const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+        builder: (context, user, child) => _scaled(context, user, child!),
+        child: child,
+      );
+
+  Widget _scaled(BuildContext context, double userScale, Widget child) {
     final mq = MediaQuery.of(context);
     final s = screenFactor(mq.size) * userScale;
     return MzScale(

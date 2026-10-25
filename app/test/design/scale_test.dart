@@ -101,7 +101,7 @@ void main() {
     );
     expect(MzScale.of(ctx), closeTo(1, 1e-9));
     await settings.setInterfaceScale(1.2);
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(MzScale.of(ctx), closeTo(1.2, 1e-9));
     expect(MediaQuery.sizeOf(ctx).width, closeTo(325, 0.01));
   });

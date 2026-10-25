@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:motionz/data/settings/app_settings.dart';
+import 'package:motionz/design/scale.dart';
 import 'package:motionz/design/theme.dart';
 import 'package:motionz/features/home/home_tab.dart';
 import 'package:motionz/features/projects/library.dart';
@@ -10,6 +11,7 @@ import 'package:motionz/features/settings/settings_page.dart';
 import 'package:motionz/main.dart';
 
 import '../support/fake_backend.dart';
+import '../support/shell_host.dart';
 
 class _Caches implements CacheInspector {
   final sizes_ = {
@@ -187,4 +189,68 @@ void main() {
     expect(Uri.decodeComponent(mail.query), contains('Export stops'));
     expect(Uri.decodeComponent(mail.query), contains('SDK 34'));
   });
+
+  testWidgets(
+    'interface scale: a live preview while dragging, applied on release',
+    (tester) async {
+      tester.view.physicalSize = const Size(780, 1688);
+      tester.view.devicePixelRatio = 2;
+      addTearDown(tester.view.reset);
+      final settings = AppSettings();
+      await tester.pumpWidget(
+        shellApp(
+          {
+            ShellTab.settings: (_) => SettingsPage(
+              settings: settings,
+              caches: _Caches(),
+              shareDiagnostics: () async {},
+            ),
+          },
+          settings: settings,
+          initial: ShellTab.settings,
+        ),
+      );
+      await tester.pumpAndSettle();
+      final slider = find.byKey(const Key('interfaceScale'));
+      await tester.ensureVisible(slider);
+      await tester.pumpAndSettle();
+      double scale() => MzScale.of(tester.element(slider));
+      String shown() => tester
+          .widget<Text>(find.byKey(const Key('interfaceScaleValue')))
+          .data!;
+      expect(shown(), '100%');
+      expect(find.byKey(const Key('interfaceScaleReset')), findsNothing);
+
+      // Dragging previews without rescaling the app under the finger.
+      final g = await tester.startGesture(tester.getCenter(slider));
+      await g.moveBy(const Offset(60, 0));
+      await tester.pump();
+      expect(find.byKey(const Key('interfaceScalePreview')), findsOneWidget);
+      expect(shown(), isNot('100%'));
+      expect(scale(), 1);
+      expect(settings.interfaceScale, 1);
+
+      // Letting go applies it everywhere.
+      await g.up();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('interfaceScalePreview')), findsNothing);
+      expect(settings.interfaceScale, greaterThan(1.05));
+      expect(scale(), settings.interfaceScale);
+      expect(shown(), '${(settings.interfaceScale * 100).round()}%');
+
+      // Reset returns to 100%.
+      await tester.tap(find.byKey(const Key('interfaceScaleReset')));
+      await tester.pumpAndSettle();
+      expect(settings.interfaceScale, 1);
+      expect(scale(), 1);
+
+      // A value close to 100% lands on it: the middle of the track is 105%, so tap a
+      // little past 100%.
+      final r = tester.getRect(slider);
+      final track = r.width - 48;
+      await tester.tapAt(r.center - Offset(track * 0.038 / 0.5, 0));
+      await tester.pumpAndSettle();
+      expect(settings.interfaceScale, 1);
+    },
+  );
 }
