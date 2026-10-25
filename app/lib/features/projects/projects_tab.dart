@@ -52,20 +52,38 @@ class ProjectsTabState extends State<ProjectsTab> {
       _loaded = true;
       final s = SettingsScope.maybeOf(context);
       if (s != null) {
-        _filter = s.projectsFilter;
-        _sort = s.projectsSort;
+        // Settings files from older builds may hold any string here.
+        const filters = {'projects', 'groups', 'elements'};
+        const sorts = {'recent', 'name', 'length'};
+        if (filters.contains(s.projectsFilter)) _filter = s.projectsFilter;
+        if (sorts.contains(s.projectsSort)) _sort = s.projectsSort;
       }
     }
-    final r = ShellScope.of(context).searchRequests;
+    final shell = ShellScope.of(context);
+    final r = shell.searchRequests;
     if (r != _requests) {
       _requests?.removeListener(_openSearch);
       _requests = r..addListener(_openSearch);
     }
+    final all = shell.allProjectsRequests;
+    if (all != _allRequests) {
+      _allRequests?.removeListener(_showAll);
+      _allRequests = all?..addListener(_showAll);
+    }
+  }
+
+  ValueListenable<int>? _allRequests;
+
+  /// Home's View all lists the projects its Recent strip shows, whatever filter was left on.
+  void _showAll() {
+    if (_searching) _closeSearch();
+    if (_filter != 'projects') _setFilter('projects');
   }
 
   @override
   void dispose() {
     _requests?.removeListener(_openSearch);
+    _allRequests?.removeListener(_showAll);
     _query.dispose();
     _focus.dispose();
     super.dispose();

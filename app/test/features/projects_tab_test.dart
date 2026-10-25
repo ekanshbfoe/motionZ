@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:motionz/data/settings/app_settings.dart';
 import 'package:motionz/features/editor/editor_page.dart';
+import 'package:motionz/data/platform/incoming_files.dart';
+import 'package:motionz/features/home/home_tab.dart';
 import 'package:motionz/features/projects/library.dart';
 import 'package:motionz/features/projects/projects_tab.dart';
 import 'package:motionz/features/shell/app_shell.dart';
@@ -217,6 +219,32 @@ void main() {
       expect(backend.thumbnails, 3);
     },
   );
+
+  testWidgets('View all on Home shows the projects whatever filter was left', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    final settings = AppSettings()..setProjectsFilter('elements');
+    final backend = await seeded();
+    await tester.pumpWidget(
+      shellApp(
+        {
+          ShellTab.home: (_) => HomeTab(incoming: const NoIncomingFiles()),
+          ShellTab.projects: (_) => const ProjectsTab(),
+        },
+        backend: backend,
+        settings: settings,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('viewAll')));
+    await tester.tap(find.byKey(const Key('viewAll')));
+    await tester.pumpAndSettle();
+    expect(find.text('Summer promo'), findsOneWidget);
+    expect(find.text('Sting'), findsNothing);
+  });
 
   testWidgets('a double tap opens one editor', (tester) async {
     tester.view.physicalSize = const Size(1080, 2400);

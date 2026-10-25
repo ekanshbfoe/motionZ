@@ -206,7 +206,8 @@ class _HomeTabState extends State<HomeTab> {
                   title: l.recent,
                   action: recent.isEmpty ? null : l.viewAll,
                   actionKey: const Key('viewAll'),
-                  onAction: () => shell.goTo(ShellTab.projects),
+                  onAction: () =>
+                      shell.goTo(ShellTab.projects, allProjects: true),
                 ),
                 if (recent.isEmpty && library.error != null)
                   Padding(

@@ -22,6 +22,7 @@ class ShellScope extends InheritedWidget {
     required this.openEditor,
     required this.searchRequests,
     this.currentTab,
+    this.allProjectsRequests,
     required super.child,
   });
 
@@ -30,11 +31,16 @@ class ShellScope extends InheritedWidget {
   /// Bumped each time something asks the Projects tab to open its search.
   final ValueListenable<int> searchRequests;
 
+  /// Bumped each time something asks the Projects tab to show all projects (Home's View all),
+  /// whatever filter it was left on.
+  final ValueListenable<int>? allProjectsRequests;
+
   /// The tab on screen (tabs stay alive while hidden and may refresh when shown).
   final ValueListenable<ShellTab>? currentTab;
 
-  /// Switches tabs; `search` opens the Projects search straight away.
-  final void Function(ShellTab tab, {bool search}) goTo;
+  /// Switches tabs; `search` opens the Projects search straight away, `allProjects` its
+  /// Projects filter.
+  final void Function(ShellTab tab, {bool search, bool allProjects}) goTo;
 
   /// Opens a project in the editor and refreshes the library when it closes.
   final Future<void> Function(String projectId) openEditor;
@@ -82,6 +88,7 @@ class AppShellState extends State<AppShell> {
 
   /// Bumped to ask the Projects tab to open its search.
   final searchRequests = ValueNotifier<int>(0);
+  final allProjectsRequests = ValueNotifier<int>(0);
   late final currentTab = ValueNotifier<ShellTab>(widget.initial);
 
   ShellTab get tab => _tab;
@@ -95,13 +102,15 @@ class AppShellState extends State<AppShell> {
   @override
   void dispose() {
     searchRequests.dispose();
+    allProjectsRequests.dispose();
     currentTab.dispose();
     super.dispose();
   }
 
-  void goTo(ShellTab t, {bool search = false}) {
+  void goTo(ShellTab t, {bool search = false, bool allProjects = false}) {
     setState(() => _tab = t);
     currentTab.value = t;
+    if (allProjects) allProjectsRequests.value++;
     if (search) searchRequests.value++;
   }
 
@@ -147,6 +156,7 @@ class AppShellState extends State<AppShell> {
     openEditor: openEditor,
     searchRequests: searchRequests,
     currentTab: currentTab,
+    allProjectsRequests: allProjectsRequests,
     child: PopScope(
       // Back from another tab returns Home before leaving the app.
       canPop: _tab == ShellTab.home,
