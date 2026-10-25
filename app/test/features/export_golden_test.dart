@@ -2,17 +2,20 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:motionz/design/scale.dart';
 import 'package:motionz/design/theme.dart';
 import 'package:motionz/features/export/export_page.dart';
 
+import '../support/devices.dart';
 import '../support/fake_backend.dart';
 import '../support/golden_fonts.dart';
 
 void main() {
   setUpAll(loadGoldenFonts);
 
-  Future<FakeBackend> page(WidgetTester tester) async {
-    phoneView(tester);
+  /// The export screen on a small phone, as the app scales it.
+  Future<FakeBackend> page(WidgetTester tester, {double text = 1}) async {
+    deviceView(tester, MzDevice.small, text: text);
     final backend = FakeBackend();
     final id = await backend.create(
       title: 'Summer promo',
@@ -29,6 +32,7 @@ void main() {
       MaterialApp(
         debugShowCheckedModeBanner: false,
         theme: motionZTheme(),
+        builder: (_, child) => MzScaledApp(child: child!),
         home: ExportPage(
           backend: backend,
           platform: FakeExportPlatform(),
@@ -50,7 +54,7 @@ void main() {
   }
 
   Future<void> shot(WidgetTester tester, String name) => expectLater(
-    find.byType(ExportPage),
+    find.byType(MzScaledApp),
     matchesGoldenFile('goldens/export_$name.png'),
   );
 
@@ -99,5 +103,22 @@ void main() {
     }
     await tester.pumpAndSettle();
     await shot(tester, 'failed');
+  });
+
+  testWidgets('export fits a small phone at 130% text', (tester) async {
+    final b = await page(tester, text: 1.3);
+    await tester.drag(
+      find.byKey(const Key('exportOptions')),
+      const Offset(0, -2000),
+    );
+    await tester.pumpAndSettle();
+    b.exportPolls = 2;
+    await tester.tap(find.byKey(const Key('startExport')));
+    await tester.pump();
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('shareExport')), findsOneWidget);
   });
 }

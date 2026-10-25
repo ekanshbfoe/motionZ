@@ -89,7 +89,7 @@ class RenderBay extends StatelessWidget {
                           ),
                         if (turbo)
                           Center(
-                            child: Icon(Icons.bolt, size: 48, color: p.accent),
+                            child: Icon(Icons.bolt, size: 32, color: p.accent),
                           ),
                         Positioned(
                           right: 8,
@@ -111,19 +111,19 @@ class RenderBay extends StatelessWidget {
             Text(
               '$percent',
               key: const Key('exportPercent'),
-              style: MzType.display(72, color: p.text),
+              style: MzType.display(48, color: p.text),
             ),
             Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: Text('%', style: MzType.display(34, color: p.accent)),
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Text('%', style: MzType.display(24, color: p.accent)),
             ),
           ],
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 8),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 10),
+            padding: const EdgeInsets.symmetric(vertical: 8),
             decoration: BoxDecoration(
               color: p.card,
               borderRadius: const BorderRadius.all(MzRadius.l),
@@ -138,7 +138,7 @@ class RenderBay extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 8),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: _TimelineBar(
@@ -147,23 +147,25 @@ class RenderBay extends StatelessWidget {
             fraction: fraction,
           ),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 8),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: _Stages(stage: s?.stage ?? ''),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(24, 12, 24, 4),
+          padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
           child: Text(
             l.leaveHint,
             textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
             style: MzType.body(size: 12, color: p.textMuted),
           ),
         ),
         SafeArea(
           top: false,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
             child: Row(
               children: [
                 Expanded(
@@ -175,7 +177,7 @@ class RenderBay extends StatelessWidget {
                     onTap: () => onTurbo(!turbo),
                   ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 8),
                 Expanded(child: _HoldToCancel(onCancel: onCancel)),
               ],
             ),
@@ -341,7 +343,7 @@ class _Stages extends StatelessWidget {
           Expanded(
             child: Container(
               key: Key('stage-${order[i]}'),
-              height: 30,
+              height: 24,
               margin: const EdgeInsets.symmetric(horizontal: 2),
               decoration: BoxDecoration(
                 color: i == at

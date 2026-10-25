@@ -356,7 +356,7 @@ class _ExportPageState extends State<ExportPage> {
           child: Column(
             children: [
               SizedBox(
-                height: 60,
+                height: 48,
                 child: Row(
                   children: [
                     IconButton(
@@ -369,6 +369,7 @@ class _ExportPageState extends State<ExportPage> {
                         phase == _Phase.running
                             ? Icons.expand_more
                             : Icons.close,
+                        size: MzSize.iconM,
                         color: p.text,
                       ),
                     ),
@@ -377,7 +378,7 @@ class _ExportPageState extends State<ExportPage> {
                         title.toUpperCase(),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: MzType.display(22, color: p.text),
+                        style: MzType.display(18, color: p.text),
                       ),
                     ),
                     if (phase == _Phase.done && savedTo != null)
@@ -590,27 +591,31 @@ class _ExportPageState extends State<ExportPage> {
               if (interrupted != null)
                 Container(
                   key: const Key('interruptedExport'),
-                  margin: const EdgeInsets.only(bottom: 12),
-                  padding: const EdgeInsets.all(14),
+                  margin: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
                     color: p.raised,
                     border: Border.all(color: p.accent, width: 1.5),
-                    borderRadius: const BorderRadius.all(MzRadius.xl),
+                    borderRadius: const BorderRadius.all(MzRadius.l),
                   ),
                   child: Row(
                     children: [
-                      Icon(Icons.history, color: p.accent),
-                      const SizedBox(width: 12),
+                      Icon(Icons.history, size: MzSize.iconM, color: p.accent),
+                      const SizedBox(width: 8),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
                               l.interrupted,
-                              style: MzType.title(size: 15, color: p.text),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: MzType.title(size: 14, color: p.text),
                             ),
                             Text(
                               l.interruptedHint,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
                               style: MzType.body(size: 12, color: p.textMuted),
                             ),
                           ],
@@ -630,7 +635,7 @@ class _ExportPageState extends State<ExportPage> {
                 physics: const NeverScrollableScrollPhysics(),
                 mainAxisSpacing: 8,
                 crossAxisSpacing: 8,
-                childAspectRatio: 0.95,
+                childAspectRatio: 1.1,
                 children: [
                   for (final (key, icon, label, sub, on, tap) in tiles)
                     MzTile(
@@ -835,12 +840,12 @@ class _ExportPageState extends State<ExportPage> {
                     ],
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 8),
                 Container(
-                  padding: const EdgeInsets.all(14),
+                  padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
                     color: p.card,
-                    borderRadius: const BorderRadius.all(MzRadius.xl),
+                    borderRadius: const BorderRadius.all(MzRadius.l),
                   ),
                   child: est == null
                       ? Text(
@@ -855,12 +860,14 @@ class _ExportPageState extends State<ExportPage> {
                           children: [
                             Text(
                               l.aboutSize(formatBytes(est.bytes.toInt())),
-                              style: MzType.display(24, color: p.text),
+                              style: MzType.display(20, color: p.text),
                             ),
-                            const SizedBox(width: 12),
+                            const SizedBox(width: 8),
                             Expanded(
                               child: Text(
                                 l.aboutTime(formatSeconds(est.seconds)),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
                                 style: MzType.body(
                                   size: 13,
                                   color: p.textMuted,
@@ -912,7 +919,7 @@ class _ExportPageState extends State<ExportPage> {
         SafeArea(
           top: false,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
             child: MzSlabButton(
               key: const Key('startExport'),
               label: l.exportKind(kindName),
@@ -967,15 +974,15 @@ class _ExportPageState extends State<ExportPage> {
             curve: MzMotion.settle,
             builder: (_, k, child) => Transform.scale(scale: k, child: child),
             child: Container(
-              width: 220,
-              height: 220 / (widget.width / widget.height).clamp(0.5, 2.0),
+              width: 160,
+              height: 160 / (widget.width / widget.height).clamp(0.5, 2.0),
               decoration: BoxDecoration(
                 color: p.raised,
                 borderRadius: const BorderRadius.all(MzRadius.xl),
                 boxShadow: [
                   BoxShadow(
-                    color: p.accent.withValues(alpha: 0.35),
-                    blurRadius: 30,
+                    color: p.accent.withValues(alpha: 0.3),
+                    blurRadius: 20,
                   ),
                 ],
               ),
@@ -987,13 +994,13 @@ class _ExportPageState extends State<ExportPage> {
                     RawImage(image: preview, fit: BoxFit.cover),
                   Center(
                     child: Container(
-                      width: 64,
-                      height: 64,
+                      width: 48,
+                      height: 48,
                       decoration: BoxDecoration(
                         color: p.accent,
                         shape: BoxShape.circle,
                       ),
-                      child: Icon(Icons.check, size: 40, color: p.onAccent),
+                      child: Icon(Icons.check, size: 28, color: p.onAccent),
                     ),
                   ),
                 ],
@@ -1001,11 +1008,13 @@ class _ExportPageState extends State<ExportPage> {
             ),
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
         Text(
           _fileName,
           textAlign: TextAlign.center,
-          style: MzType.title(size: 16, color: p.text),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: MzType.title(size: 15, color: p.text),
         ),
         const SizedBox(height: 4),
         Text(
@@ -1028,7 +1037,7 @@ class _ExportPageState extends State<ExportPage> {
               style: MzType.body(size: 12, color: p.textMuted),
             ),
           ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 16),
         Row(
           children: [
             Expanded(
@@ -1037,27 +1046,31 @@ class _ExportPageState extends State<ExportPage> {
                 key: const Key('shareExport'),
                 label: l.share,
                 icon: Icons.share,
-                height: 60,
                 onTap: () => widget.platform.share(outPath!, _mime),
               ),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 8),
             Expanded(
               flex: 2,
               child: SizedBox(
-                height: 60,
+                height: MzSize.prominent,
                 child: OutlinedButton.icon(
                   key: const Key('saveExport'),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: p.text,
                     side: BorderSide(color: p.line, width: 1.5),
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
                     shape: const RoundedRectangleBorder(
-                      borderRadius: BorderRadius.all(Radius.circular(20)),
+                      borderRadius: BorderRadius.all(MzRadius.l),
                     ),
                   ),
                   onPressed: savedTo == null ? _save : null,
-                  icon: const Icon(Icons.download),
-                  label: Text(savedTo == null ? l.saveToDevice : l.saved),
+                  icon: const Icon(Icons.download, size: MzSize.iconM),
+                  label: Text(
+                    savedTo == null ? l.saveToDevice : l.saved,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
               ),
             ),
@@ -1129,20 +1142,20 @@ class _ExportPageState extends State<ExportPage> {
         const SizedBox(height: 8),
         Center(
           child: Container(
-            width: 72,
-            height: 72,
+            width: 48,
+            height: 48,
             decoration: const BoxDecoration(
               color: MzColors.danger,
               shape: BoxShape.circle,
             ),
-            child: Icon(Icons.priority_high, size: 44, color: p.onAccent),
+            child: Icon(Icons.priority_high, size: 28, color: p.onAccent),
           ),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
         Text(
           l.failedAt(percent),
           textAlign: TextAlign.center,
-          style: MzType.title(size: 18, color: p.text),
+          style: MzType.title(size: 16, color: p.text),
         ),
         const SizedBox(height: 6),
         Text(
@@ -1159,7 +1172,7 @@ class _ExportPageState extends State<ExportPage> {
         ),
         MzSectionLabel(
           l.tryThese,
-          padding: const EdgeInsets.fromLTRB(0, 20, 0, 8),
+          padding: const EdgeInsets.fromLTRB(0, 16, 0, 8),
         ),
         for (final (i, f) in fixes.indexed)
           Padding(
@@ -1172,7 +1185,7 @@ class _ExportPageState extends State<ExportPage> {
                 borderRadius: const BorderRadius.all(MzRadius.l),
                 onTap: () => _fix(f),
                 child: Padding(
-                  padding: const EdgeInsets.all(14),
+                  padding: const EdgeInsets.all(12),
                   child: Row(
                     children: [
                       Expanded(
