@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../design/tokens.dart';
+import '../../../l10n/l10n.dart';
 import '../editor_controller.dart';
 import 'timeline_layout.dart';
 import 'timeline_painter.dart';
-import '../../../design/tokens.dart';
 
 enum _Mode { none, scrub, scroll, move, trimStart, trimEnd, zoom }
 
@@ -88,13 +89,15 @@ class _TimelineViewState extends State<TimelineView> {
     _rowScroll = _rowScroll.clamp(0, max);
   }
 
-  List<String> get _ghosts => c.elements.isEmpty && widget.onAddMedia != null
-      ? const ['Add media', 'Add music']
+  /// Whether the empty timeline shows its two “add” rows.
+  bool get _showGhosts => c.elements.isEmpty && widget.onAddMedia != null;
+
+  List<String> _ghosts(BuildContext context) => _showGhosts
+      ? [context.l10n.timelineAddMedia, context.l10n.timelineAddMusic]
       : const [];
 
   void _onTapUp(TapUpDetails d, double width) {
-    if (_ghosts.isNotEmpty &&
-        d.localPosition.dy >= TimelineLayout.rulerHeight) {
+    if (_showGhosts && d.localPosition.dy >= TimelineLayout.rulerHeight) {
       final row =
           (d.localPosition.dy - TimelineLayout.rulerHeight) ~/
           TimelineLayout.rowHeight;
@@ -237,8 +240,8 @@ class _TimelineViewState extends State<TimelineView> {
             return Listener(
               onPointerDown: (e) => _down = e.localPosition,
               child: Semantics(
-                label: 'Timeline',
-                hint: 'Tap a clip to select it, drag to scrub',
+                label: context.l10n.timelineLabel,
+                hint: context.l10n.timelineHint,
                 child: GestureDetector(
                   key: const Key('timeline'),
                   behavior: HitTestBehavior.opaque,
@@ -254,7 +257,7 @@ class _TimelineViewState extends State<TimelineView> {
                       playheadMs: c.playheadMs,
                       durationMs: c.durationMs,
                       palette: MzPalette.of(context),
-                      ghosts: _ghosts,
+                      ghosts: _ghosts(context),
                     ),
                   ),
                 ),

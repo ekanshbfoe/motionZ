@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../design/tokens.dart';
+import '../../l10n/l10n.dart';
 import 'editor_controller.dart';
 import 'timeline/timeline_layout.dart';
 
@@ -73,7 +74,7 @@ class EditorTopBar extends StatelessWidget implements PreferredSizeWidget {
                           ),
                           const SizedBox(width: 6),
                           Text(
-                            'Export',
+                            context.l10n.export,
                             style: MzType.body(
                               size: 13,
                               color: p.onAccent,
@@ -135,6 +136,7 @@ class EditorTransport extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = MzPalette.of(context);
+    final l = context.l10n;
     final v = c.view;
     Widget btn(IconData icon, String tip, VoidCallback? onTap, {Key? key}) =>
         EditorIconButton(key: key, icon: icon, tooltip: tip, onPressed: onTap);
@@ -148,21 +150,21 @@ class EditorTransport extends StatelessWidget {
         children: [
           btn(
             Icons.undo,
-            v?.undoLabel == null ? 'Undo' : 'Undo ${v!.undoLabel}',
+            v?.undoLabel == null ? l.undo : l.undoNamed(v!.undoLabel!),
             v?.undoLabel == null ? null : c.undo,
             key: const Key('undo'),
           ),
           btn(
             Icons.redo,
-            'Redo',
+            l.redo,
             v?.redoLabel == null ? null : c.redo,
             key: const Key('redo'),
           ),
           const Spacer(),
-          btn(Icons.chevron_left, 'Previous frame', () => c.stepFrames(-1)),
+          btn(Icons.chevron_left, l.previousFrame, () => c.stepFrames(-1)),
           Semantics(
             button: true,
-            label: c.playing ? 'Pause' : 'Play',
+            label: c.playing ? l.pause : l.play,
             child: GestureDetector(
               key: const Key('play'),
               onTap: c.togglePlay,
@@ -185,7 +187,7 @@ class EditorTransport extends StatelessWidget {
               ),
             ),
           ),
-          btn(Icons.chevron_right, 'Next frame', () => c.stepFrames(1)),
+          btn(Icons.chevron_right, l.nextFrame, () => c.stepFrames(1)),
           const Spacer(),
           Text(
             formatTime(c.playheadMs),
@@ -193,8 +195,8 @@ class EditorTransport extends StatelessWidget {
             style: MzType.mono(size: 11, color: p.textMuted),
           ),
           if (roomy) ...[
-            btn(Icons.zoom_out, 'Zoom out', () => c.zoom(1 / 1.4)),
-            btn(Icons.zoom_in, 'Zoom in', () => c.zoom(1.4)),
+            btn(Icons.zoom_out, l.zoomOut, () => c.zoom(1 / 1.4)),
+            btn(Icons.zoom_in, l.zoomIn, () => c.zoom(1.4)),
           ] else
             const SizedBox(width: 8),
         ],

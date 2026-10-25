@@ -470,7 +470,9 @@ class InspectorPanel extends StatelessWidget {
               if (onFull != null)
                 IconButton(
                   key: const Key('pageExpand'),
-                  tooltip: full ? 'Show this page' : 'Show every section',
+                  tooltip: full
+                      ? context.l10n.showThisPage
+                      : context.l10n.showEverySection,
                   onPressed: () => onFull!(!full),
                   icon: Icon(
                     full ? Icons.unfold_less : Icons.unfold_more,

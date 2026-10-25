@@ -2363,6 +2363,150 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{title} copy'**
   String copyOf(String title);
+
+  /// No description provided for @undo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get undo;
+
+  /// Undo tooltip naming the last action, e.g. “Undo Move”. The action name comes from the engine.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo {action}'**
+  String undoNamed(String action);
+
+  /// No description provided for @redo.
+  ///
+  /// In en, this message translates to:
+  /// **'Redo'**
+  String get redo;
+
+  /// No description provided for @previousFrame.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous frame'**
+  String get previousFrame;
+
+  /// No description provided for @nextFrame.
+  ///
+  /// In en, this message translates to:
+  /// **'Next frame'**
+  String get nextFrame;
+
+  /// No description provided for @play.
+  ///
+  /// In en, this message translates to:
+  /// **'Play'**
+  String get play;
+
+  /// No description provided for @pause.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause'**
+  String get pause;
+
+  /// No description provided for @zoomIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom in'**
+  String get zoomIn;
+
+  /// No description provided for @zoomOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom out'**
+  String get zoomOut;
+
+  /// No description provided for @timelineAddMedia.
+  ///
+  /// In en, this message translates to:
+  /// **'Add media'**
+  String get timelineAddMedia;
+
+  /// No description provided for @timelineAddMusic.
+  ///
+  /// In en, this message translates to:
+  /// **'Add music'**
+  String get timelineAddMusic;
+
+  /// No description provided for @timelineLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Timeline'**
+  String get timelineLabel;
+
+  /// No description provided for @timelineHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap a clip to select it, drag to scrub'**
+  String get timelineHint;
+
+  /// No description provided for @canvasLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Canvas'**
+  String get canvasLabel;
+
+  /// No description provided for @canvasHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap a layer to select it, drag to move it'**
+  String get canvasHint;
+
+  /// No description provided for @edit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get edit;
+
+  /// No description provided for @rotateAndScale.
+  ///
+  /// In en, this message translates to:
+  /// **'Rotate and scale'**
+  String get rotateAndScale;
+
+  /// No description provided for @showThisPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Show this page'**
+  String get showThisPage;
+
+  /// No description provided for @showEverySection.
+  ///
+  /// In en, this message translates to:
+  /// **'Show every section'**
+  String get showEverySection;
+
+  /// No description provided for @selectALayer.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a layer'**
+  String get selectALayer;
+
+  /// No description provided for @scale.
+  ///
+  /// In en, this message translates to:
+  /// **'Scale'**
+  String get scale;
+
+  /// No description provided for @rotation.
+  ///
+  /// In en, this message translates to:
+  /// **'Rotation'**
+  String get rotation;
+
+  /// No description provided for @opacity.
+  ///
+  /// In en, this message translates to:
+  /// **'Opacity'**
+  String get opacity;
+
+  /// No description provided for @colour.
+  ///
+  /// In en, this message translates to:
+  /// **'Colour'**
+  String get colour;
 }
 
 class _AppLocalizationsDelegate

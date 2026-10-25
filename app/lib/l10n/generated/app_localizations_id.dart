@@ -1252,4 +1252,78 @@ class AppLocalizationsId extends AppLocalizations {
   String copyOf(String title) {
     return '$title (salinan)';
   }
+
+  @override
+  String get undo => 'Undo';
+
+  @override
+  String undoNamed(String action) {
+    return 'Undo $action';
+  }
+
+  @override
+  String get redo => 'Redo';
+
+  @override
+  String get previousFrame => 'Previous frame';
+
+  @override
+  String get nextFrame => 'Next frame';
+
+  @override
+  String get play => 'Play';
+
+  @override
+  String get pause => 'Pause';
+
+  @override
+  String get zoomIn => 'Zoom in';
+
+  @override
+  String get zoomOut => 'Zoom out';
+
+  @override
+  String get timelineAddMedia => 'Add media';
+
+  @override
+  String get timelineAddMusic => 'Add music';
+
+  @override
+  String get timelineLabel => 'Timeline';
+
+  @override
+  String get timelineHint => 'Tap a clip to select it, drag to scrub';
+
+  @override
+  String get canvasLabel => 'Canvas';
+
+  @override
+  String get canvasHint => 'Tap a layer to select it, drag to move it';
+
+  @override
+  String get edit => 'Edit';
+
+  @override
+  String get rotateAndScale => 'Rotate and scale';
+
+  @override
+  String get showThisPage => 'Show this page';
+
+  @override
+  String get showEverySection => 'Show every section';
+
+  @override
+  String get selectALayer => 'Select a layer';
+
+  @override
+  String get scale => 'Scale';
+
+  @override
+  String get rotation => 'Rotation';
+
+  @override
+  String get opacity => 'Opacity';
+
+  @override
+  String get colour => 'Colour';
 }

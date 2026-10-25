@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../data/projects/editor_backend.dart';
 import '../../design/components/components.dart';
 import '../../design/tokens.dart';
+import '../../l10n/l10n.dart';
 import 'editor_controller.dart';
 import 'expressions/expression_sheet.dart';
 
@@ -185,7 +186,7 @@ class ColourRow extends StatelessWidget {
                     final c = await showMzColorPicker(
                       context,
                       initial: current ?? p.text,
-                      title: label ?? 'Colour',
+                      title: label ?? context.l10n.colour,
                     );
                     if (c != null) onPick(c);
                   },
@@ -227,20 +228,22 @@ class ColorPropRow extends StatelessWidget {
     required this.rgba,
     required this.keyed,
     this.prop = 'fillColor',
-    this.label = 'Colour',
+    this.label,
   });
   final EditorController c;
   final String id;
   final List<double> rgba;
   final bool keyed;
   final String prop;
-  final String label;
+
+  /// Shown on the left; “Colour” when not given.
+  final String? label;
 
   @override
   Widget build(BuildContext context) {
     final p = MzPalette.of(context);
     return ColourRow(
-      label: label,
+      label: label ?? context.l10n.colour,
       rowKey: 'colour-$prop',
       current: Color.from(
         alpha: 1,

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../../design/tokens.dart';
+import '../../../l10n/l10n.dart';
 import '../editor_controller.dart';
 
 /// Is `p` inside the quad `q` (x/y pairs, any winding)?
@@ -132,6 +133,7 @@ class _SelectionOverlayState extends State<CanvasSelection> {
   @override
   Widget build(BuildContext context) {
     final p = MzPalette.of(context);
+    final l = context.l10n;
     return LayoutBuilder(
       builder: (context, box) {
         final size = box.biggest;
@@ -143,9 +145,11 @@ class _SelectionOverlayState extends State<CanvasSelection> {
         final pts = q == null
             ? null
             : [for (var i = 0; i < 4; i++) Offset(q[i * 2], q[i * 2 + 1]) / k];
+        // `name` keys the chip (`chip-Delete`) in every language; `label` is what is read out.
         Widget chip(
           int corner,
           IconData icon,
+          String name,
           String label,
           VoidCallback? onTap, {
           bool turn = false,
@@ -162,7 +166,7 @@ class _SelectionOverlayState extends State<CanvasSelection> {
               button: true,
               label: label,
               child: GestureDetector(
-                key: Key('chip-$label'),
+                key: Key('chip-$name'),
                 behavior: HitTestBehavior.opaque,
                 onTap: onTap,
                 onPanStart: turn
@@ -198,8 +202,8 @@ class _SelectionOverlayState extends State<CanvasSelection> {
           children: [
             Positioned.fill(
               child: Semantics(
-                label: 'Canvas',
-                hint: 'Tap a layer to select it, drag to move it',
+                label: l.canvasLabel,
+                hint: l.canvasHint,
                 child: GestureDetector(
                   key: const Key('canvasTouch'),
                   behavior: HitTestBehavior.opaque,
@@ -222,10 +226,23 @@ class _SelectionOverlayState extends State<CanvasSelection> {
               ),
             ),
             if (pts != null) ...[
-              chip(0, Icons.close, 'Delete', c.deleteSelected),
-              chip(1, Icons.edit, 'Edit', widget.onEdit),
-              chip(3, Icons.content_copy, 'Duplicate', c.duplicateSelected),
-              chip(2, Icons.threesixty, 'Rotate and scale', null, turn: true),
+              chip(0, Icons.close, 'Delete', l.delete, c.deleteSelected),
+              chip(1, Icons.edit, 'Edit', l.edit, widget.onEdit),
+              chip(
+                3,
+                Icons.content_copy,
+                'Duplicate',
+                l.duplicate,
+                c.duplicateSelected,
+              ),
+              chip(
+                2,
+                Icons.threesixty,
+                'Rotate and scale',
+                l.rotateAndScale,
+                null,
+                turn: true,
+              ),
             ],
           ],
         );

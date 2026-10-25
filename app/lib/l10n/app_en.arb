@@ -725,5 +725,37 @@
         "type": "String"
       }
     }
-  }
+  },
+  "undo": "Undo",
+  "undoNamed": "Undo {action}",
+  "@undoNamed": {
+    "description": "Undo tooltip naming the last action, e.g. “Undo Move”. The action name comes from the engine.",
+    "placeholders": {
+      "action": {
+        "type": "String"
+      }
+    }
+  },
+  "redo": "Redo",
+  "previousFrame": "Previous frame",
+  "nextFrame": "Next frame",
+  "play": "Play",
+  "pause": "Pause",
+  "zoomIn": "Zoom in",
+  "zoomOut": "Zoom out",
+  "timelineAddMedia": "Add media",
+  "timelineAddMusic": "Add music",
+  "timelineLabel": "Timeline",
+  "timelineHint": "Tap a clip to select it, drag to scrub",
+  "canvasLabel": "Canvas",
+  "canvasHint": "Tap a layer to select it, drag to move it",
+  "edit": "Edit",
+  "rotateAndScale": "Rotate and scale",
+  "showThisPage": "Show this page",
+  "showEverySection": "Show every section",
+  "selectALayer": "Select a layer",
+  "scale": "Scale",
+  "rotation": "Rotation",
+  "opacity": "Opacity",
+  "colour": "Colour"
 }

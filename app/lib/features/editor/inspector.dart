@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../design/tokens.dart';
+import '../../l10n/l10n.dart';
 import 'editor_controller.dart';
 import 'compose/compose_sections.dart';
 import 'dock.dart' show canHaveEffects;
@@ -39,11 +40,12 @@ class Inspector extends StatelessWidget {
     return ListenableBuilder(
       listenable: controller,
       builder: (context, _) {
+        final l = context.l10n;
         final e = controller.single;
         if (e == null) {
           return Center(
             child: Text(
-              'Select a layer',
+              l.selectALayer,
               style: TextStyle(color: MzPalette.of(context).textMuted),
             ),
           );
@@ -69,7 +71,7 @@ class Inspector extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    'Auto-key',
+                    l.autoKey,
                     style: TextStyle(
                       color: MzPalette.of(context).textMuted,
                       fontSize: 12,
@@ -117,7 +119,7 @@ class Inspector extends StatelessWidget {
                 c: controller,
                 id: e.id,
                 prop: 'scale',
-                label: 'Scale',
+                label: l.scale,
                 value: p.scaleX,
                 min: 0,
                 max: 4,
@@ -128,7 +130,7 @@ class Inspector extends StatelessWidget {
                 c: controller,
                 id: e.id,
                 prop: 'rotation',
-                label: 'Rotation',
+                label: l.rotation,
                 value: p.rotation,
                 min: -360,
                 max: 360,
@@ -139,7 +141,7 @@ class Inspector extends StatelessWidget {
                 c: controller,
                 id: e.id,
                 prop: 'opacity',
-                label: 'Opacity',
+                label: l.opacity,
                 value: p.opacity,
                 min: 0,
                 max: 1,
@@ -152,7 +154,7 @@ class Inspector extends StatelessWidget {
                 c: controller,
                 id: e.id,
                 prop: 'textSize',
-                label: 'Size',
+                label: l.size,
                 value: p.textSize!,
                 min: 4,
                 max: v.height / 2,
@@ -164,7 +166,7 @@ class Inspector extends StatelessWidget {
                 c: controller,
                 id: e.id,
                 prop: 'volume',
-                label: 'Volume',
+                label: l.propVolume,
                 value: p.volume!,
                 min: 0,
                 max: 2,
@@ -242,7 +244,7 @@ class _TextFieldState extends State<_TextField> {
     controller: _c,
     maxLines: 3,
     minLines: 1,
-    decoration: const InputDecoration(labelText: 'Text'),
+    decoration: InputDecoration(labelText: context.l10n.propText),
     onChanged: widget.onChanged,
   );
 }
