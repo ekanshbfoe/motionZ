@@ -225,12 +225,17 @@ fn steps(n: f64, smoothing: f64, t: f64) -> f64 {
     (k + ramp) / n
 }
 
+const MAX_BOUNCES: u32 = 32;
+
 /// Falls like a ball under gravity to 1, then bounces with restitution `e`.
 /// Durations of successive arcs scale by `e`, heights by `e²`; total duration is normalised to 1.
 fn bounce(bounces: u32, e: f64, t: f64) -> f64 {
     if t <= 0.0 {
         return 0.0;
     }
+    // Two loops over the bounces run for every sample: a document asking for billions would
+    // stall each frame. Past a few dozen the arcs are too small to see anyway.
+    let bounces = bounces.min(MAX_BOUNCES);
     if t >= 1.0 || bounces == 0 && t >= 1.0 {
         return 1.0;
     }
@@ -308,6 +313,20 @@ fn noise(frequency: f64, magnitude: f64, seed: u32, t: f64) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn huge_bounce_counts_stay_fast() {
+        let e = Easing::Bounce {
+            bounces: u32::MAX,
+            bounciness: 0.5,
+        };
+        let started = std::time::Instant::now();
+        for i in 0..100 {
+            let v = e.apply(i as f32 / 100.0);
+            assert!(v.is_finite());
+        }
+        assert!(started.elapsed() < std::time::Duration::from_millis(50));
+    }
     use proptest::prelude::*;
 
     fn all() -> Vec<Easing> {
