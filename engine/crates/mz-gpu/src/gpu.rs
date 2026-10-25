@@ -887,8 +887,11 @@ impl Gpu {
     /// Reads one pixel from the bound target at top-down coordinates (debug probes).
     pub fn read_pixel(&self, x: u32, y: u32) -> [u8; 4] {
         let (w, h) = self.target_size;
-        let (x, y) = (x.min(w.saturating_sub(1)), y.min(h.saturating_sub(1)));
         let mut px = [0u8; 4];
+        if w == 0 || h == 0 {
+            return px;
+        }
+        let (x, y) = (x.min(w - 1), y.min(h - 1));
         unsafe {
             self.gl.read_pixels(
                 x as i32,
