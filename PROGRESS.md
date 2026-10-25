@@ -26,6 +26,7 @@ Collected from your phone tests; acted on in the P15 UI redesign, apart from rea
 - 2026-10-24 (first sideloaded build, `ed45ed3`): the app installs and runs. The UI is hard for a non-expert user to use. There is no way to render an edited project to a video from the UI yet (the engine export exists; the export screen is P12).
 
 ## Device findings
+- 2026-10-25 (Test Lab, every device): three tests failed. (1) A group or inserted element drew its content half a canvas off (black centre through the camera): the group set an anchor at its centre while the renderer already centres nested canvases; fixed in `mz-edit` and `mz-project`. Groups saved before the fix keep the old anchor. (2) MP4/MOV sample times were truncated to 90 kHz ticks (12 µs error, gate is 1 µs); now rounded. (3) The demo-export report was overwritten by the formats test's report (same file name); renamed. API 26 also resumed exports from frame 1: its software H.264 encoder does not flag key frames, so export now asks for a sync frame when none arrives in time (not yet verified on the device).
 - 2026-10-24 (physical S24, A10): the launch deadlock is fixed; both run every test. Preview audio on the S24: A/V offset 0.96 ms mean, no underruns; preview 60 fps at full scale (16.6 ms).
 - 2026-10-24: Exported audio was 2048 samples (42.7 ms) late on every device: AAC priming that MediaMuxer cannot mark with an edit list. Export now drops the priming access units and shifts the rest.
 - 2026-10-24: API 26 aborted when an `AImageReader` was deleted with an image still open (field drop order). Fixed.
@@ -42,10 +43,15 @@ Collected from your phone tests; acted on in the P15 UI redesign, apart from rea
 | Date (Pacific) | Virtual | Physical | Notes |
 |---|---|---|---|
 | 2026-10-22 | 2 | 0 | smoke: boot + ping passed on API 26 and 35 |
+| 2026-10-25 | 4 | 4 | Queue drained on the P15 build: smoke ×2, gpu-spread, script-bench (a10). Same 3 failures everywhere (fixed the same day, see Device findings); SC-51E script-bench, smoke and gpu-spread reruns queued |
 | 2026-10-24 | 6 | 4 | Queue drained (physical pair: deadlock fixed, 3 test failures each; API 26 crash on reader close). Two smoke reruns after fixes; physical pair rerun on the fixed build |
 | 2026-10-23 | 9 | 4 | P4 preview: timed out, failed (report JSON), then passed. P5: failed (API 28 symbol), export passed on API 26 / decode failed. Physical pair ×2: deadlock at launch (fixed). Quota reached; smoke, smoke-min and physical-pair queued; a daily session job drains the queue at ~07:43 UTC |
 
 ## Session log
+### 2026-10-25
+- P15 density pass: whole-app scale, compact 8-point components, canvas keeps 45% of the editor, Interface scale slider in Settings (APK sent for phone testing; P15 stays open).
+- Your templates (ADR-0022): `.mzp` packages and saved projects in a library; strict package picker on Android plus a check of the picked file; "Upload XML file" placeholder.
+- Test Lab: the day's queue ran on the P15 build; the three failures it found are fixed and queued for a rerun.
 ### 2026-10-24
 - First sideloaded build tested on your phone: installs and runs; usability notes recorded for P15.
 - Added the P15 UI redesign phase (later phases renumbered); autonomous work runs through P14.

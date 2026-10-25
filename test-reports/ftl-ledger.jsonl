@@ -26,3 +26,11 @@
 {"day": "2026-10-24", "exit": 0, "form": "VIRTUAL", "matrix": "smoke-latest", "model": "MediumPhone.arm", "results_dir": "motionz/20261024-080440-smoke-latest", "version": "35"}
 {"day": "2026-10-24", "exit": 0, "form": "VIRTUAL", "matrix": "smoke", "model": "MediumPhone.arm", "results_dir": "motionz/20261024-084238-smoke", "version": "26"}
 {"day": "2026-10-24", "exit": 0, "form": "VIRTUAL", "matrix": "smoke", "model": "MediumPhone.arm", "results_dir": "motionz/20261024-084238-smoke", "version": "35"}
+{"day": "2026-10-25", "exit": 10, "form": "PHYSICAL", "matrix": "gpu-spread", "model": "a10", "results_dir": "motionz/20261025-074717-gpu-spread", "version": "29"}
+{"day": "2026-10-25", "exit": 10, "form": "PHYSICAL", "matrix": "gpu-spread", "model": "RMX3231", "results_dir": "motionz/20261025-074717-gpu-spread", "version": "30"}
+{"day": "2026-10-25", "exit": 10, "form": "PHYSICAL", "matrix": "gpu-spread", "model": "SC-51E", "results_dir": "motionz/20261025-074717-gpu-spread", "version": "36"}
+{"day": "2026-10-25", "exit": 10, "form": "VIRTUAL", "matrix": "smoke", "model": "MediumPhone.arm", "results_dir": "motionz/20261025-075630-smoke", "version": "26"}
+{"day": "2026-10-25", "exit": 10, "form": "VIRTUAL", "matrix": "smoke", "model": "MediumPhone.arm", "results_dir": "motionz/20261025-075630-smoke", "version": "35"}
+{"day": "2026-10-25", "exit": 10, "form": "VIRTUAL", "matrix": "smoke", "model": "MediumPhone.arm", "results_dir": "motionz/20261025-080409-smoke", "version": "26"}
+{"day": "2026-10-25", "exit": 10, "form": "VIRTUAL", "matrix": "smoke", "model": "MediumPhone.arm", "results_dir": "motionz/20261025-080409-smoke", "version": "35"}
+{"day": "2026-10-25", "exit": 10, "form": "PHYSICAL", "matrix": "script-bench", "model": "a10", "results_dir": "motionz/20261025-082831-script-bench", "version": "29"}
