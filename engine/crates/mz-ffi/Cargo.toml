@@ -12,6 +12,7 @@ name = "mz_ffi"
 crate-type = ["cdylib", "staticlib", "lib"]
 
 [dependencies]
+libc = "0.2"
 flutter_rust_bridge.workspace = true
 anyhow = "1"
 mz-audio = { path = "../mz-audio" }

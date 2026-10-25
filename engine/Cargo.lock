@@ -1145,6 +1145,7 @@ dependencies = [
  "anyhow",
  "flutter_rust_bridge",
  "jni",
+ "libc",
  "mz-audio",
  "mz-edit",
  "mz-effects",

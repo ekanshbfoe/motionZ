@@ -161,6 +161,38 @@ pub fn export_estimate(options_json: String) -> Result<ExportEstimate> {
     })
 }
 
+/// Free bytes on the file system holding `path`, when the system says.
+fn free_space(path: &Path) -> Option<u64> {
+    use std::os::unix::ffi::OsStrExt;
+    let dir = path.parent()?;
+    let c = std::ffi::CString::new(dir.as_os_str().as_bytes()).ok()?;
+    let mut st: libc::statvfs = unsafe { std::mem::zeroed() };
+    (unsafe { libc::statvfs(c.as_ptr(), &mut st) } == 0)
+        .then(|| st.f_bavail as u64 * st.f_frsize as u64)
+}
+
+/// Refuses an export that cannot fit: videos are written to a journal first and then muxed,
+/// so for a moment they need about twice their size.
+fn check_room(s: &ExportSettings, out: &Path) -> Result<()> {
+    let Some(free) = free_space(out) else {
+        return Ok(());
+    };
+    let need = estimate(s).bytes as f64
+        * if matches!(s.format, ExportFormat::Video { .. }) {
+            2.0
+        } else {
+            1.1
+        };
+    if (free as f64) < need {
+        bail!(
+            "disk full: this export needs about {} MB and {} MB are free",
+            (need / 1e6).ceil(),
+            free / 1_000_000
+        );
+    }
+    Ok(())
+}
+
 pub(crate) fn estimate(s: &ExportSettings) -> ExportEstimate {
     let secs = (s.end - s.start) as f64 / 1000.0;
     let (w, h) = s.encoded_size();
@@ -436,6 +468,7 @@ pub fn export_start(options_json: String, out_path: String) -> Result<()> {
         }
         Ok((s, i, k))
     })?;
+    check_room(&settings, Path::new(&out_path))?;
     CANCEL.store(false, Ordering::Relaxed);
     DONE.store(0, Ordering::Relaxed);
     TOTAL.store(0, Ordering::Relaxed);
@@ -481,11 +514,18 @@ pub fn export_start(options_json: String, out_path: String) -> Result<()> {
                         started.elapsed().as_millis() as f64 / mpx;
                 }
             } else if !killed {
-                // Failed and cancelled exports start over; only a killed process leaves its
-                // journal behind for resuming.
+                // Failed and cancelled exports start over; only a killed process, or a full
+                // disk (the user can free space and resume), leaves its journal behind.
+                let full = r.as_ref().is_err_and(|e| {
+                    mz_export::failure::classify(&e.to_string(), &settings).0
+                        == mz_export::failure::FailureKind::StorageFull
+                });
                 let _ = std::fs::remove_file(&out_path);
-                let _ =
-                    std::fs::remove_file(mz_export::journal::journal_path(Path::new(&out_path)));
+                if !full {
+                    let _ = std::fs::remove_file(mz_export::journal::journal_path(Path::new(
+                        &out_path,
+                    )));
+                }
             }
             set_job(|j| {
                 if let Some(j) = j {
@@ -738,6 +778,19 @@ mod tests {
         assert_eq!(edit_undo().unwrap().duration_ms, 25_000);
         project_close().unwrap();
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn exports_that_cannot_fit_are_refused_up_front() {
+        let out = std::env::temp_dir().join("mz-room.wav");
+        let mut s = ExportSettings::new(64, 64, FrameRate::FPS_30, 0, 1000);
+        s.format = ExportFormat::Audio(AudioFormat::Wav);
+        assert!(free_space(&out).is_some());
+        assert!(check_room(&s, &out).is_ok());
+        // About 19 PB of WAV.
+        s.end = i64::MAX / 1_000_000;
+        let e = check_room(&s, &out).unwrap_err().to_string();
+        assert!(e.starts_with("disk full"), "{e}");
     }
 
     #[test]
