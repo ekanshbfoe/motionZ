@@ -10,7 +10,9 @@ import '../../design/components/components.dart';
 import '../../design/tokens.dart';
 import '../../l10n/l10n.dart';
 import '../projects/create_flow.dart';
+import '../editor/editor_controller.dart' show EditorController;
 import '../projects/formats.dart';
+import '../projects/library.dart' show isPackageError;
 import '../projects/library_error.dart';
 import '../projects/project_actions.dart';
 import '../projects/project_card.dart';
@@ -55,12 +57,20 @@ class _HomeTabState extends State<HomeTab> {
   }
 
   Future<void> _import(String path) async {
+    final String id;
     try {
-      final id = await _shell.library.importPackage(path);
-      if (mounted) await _shell.openEditor(id);
-    } catch (_) {
-      if (mounted) _toast(context.l10n.notAPackage);
+      id = await _shell.library.importPackage(path);
+    } catch (e) {
+      if (mounted) {
+        _toast(
+          isPackageError(e)
+              ? context.l10n.notAPackage
+              : context.l10n.editFailed(EditorController.describeError(e)),
+        );
+      }
+      return;
     }
+    if (mounted) await _shell.openEditor(id);
   }
 
   Future<void> _pickAndImport() => openYourTemplates(context);

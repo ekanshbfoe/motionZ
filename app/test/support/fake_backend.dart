@@ -189,6 +189,7 @@ class FakeBackend implements EditorBackend {
   Future<String> importTemplate(String path) async {
     calls.add('importTemplate $path');
     if (!path.endsWith('.mzp')) throw Exception('not a package');
+    if (listFails) throw Exception('storage: No space left on device');
     final name = path
         .split('/')
         .last

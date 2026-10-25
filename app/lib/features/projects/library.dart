@@ -109,8 +109,11 @@ class ProjectLibrary extends ChangeNotifier {
     final String id;
     try {
       id = await backend.importTemplate(path);
-    } catch (_) {
-      throw NotAPackage(name);
+    } catch (e) {
+      // Only a file that is not a readable package is "not a .mzp"; a full disk or a
+      // package from a newer app keeps its own reason.
+      if (isPackageError(e)) throw NotAPackage(name);
+      rethrow;
     }
     await refresh();
     return id;
@@ -227,6 +230,15 @@ class ProjectLibrary extends ChangeNotifier {
     _thumbs.clear();
     notifyListeners();
   }
+}
+
+/// Whether an engine error means the file is not a usable motionZ package.
+bool isPackageError(Object e) {
+  final m = e.toString().toLowerCase();
+  return m.contains('package:') ||
+      m.contains('malformed') ||
+      m.contains('no format version') ||
+      m.contains('not a package');
 }
 
 /// A picked file that is not a motionZ package (or a damaged one).

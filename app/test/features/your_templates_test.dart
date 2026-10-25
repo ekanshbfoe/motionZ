@@ -156,4 +156,17 @@ void main() {
     expect(b.projects.containsKey(p), isTrue);
     expect(card(imported), findsNothing);
   });
+
+  testWidgets('a full disk is not called a wrong file', (tester) async {
+    final b = await open(
+      tester,
+      picks: ['/sdcard/a.mzp'],
+      backend: FakeBackend()..listFails = true,
+    );
+    await tester.tap(find.byKey(const Key('importMzp')));
+    await tester.pumpAndSettle();
+    expect(b.calls, contains('importTemplate /sdcard/a.mzp'));
+    expect(find.byKey(const Key('notMzp')), findsNothing);
+    expect(find.textContaining('No space left'), findsOneWidget);
+  });
 }

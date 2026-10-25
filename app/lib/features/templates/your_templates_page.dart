@@ -73,7 +73,9 @@ class _YourTemplatesPageState extends State<YourTemplatesPage> {
     try {
       final id = await _library.pickTemplate();
       if (id == null || !mounted) return;
-      final t = _library.templates.firstWhere((x) => x.id == id);
+      // Missing when the list could not be read again after the import.
+      final t = _library.templates.where((x) => x.id == id).firstOrNull;
+      if (t == null) return;
       setState(() => _fresh = id);
       _freshTimer?.cancel();
       _freshTimer = Timer(const Duration(seconds: 2), () {
@@ -115,6 +117,14 @@ class _YourTemplatesPageState extends State<YourTemplatesPage> {
         ),
       );
       if (again == true && mounted) await _import();
+    } catch (e) {
+      if (mounted) {
+        _snack(
+          SnackBar(
+            content: Text(l.editFailed(EditorController.describeError(e))),
+          ),
+        );
+      }
     }
   }
 
