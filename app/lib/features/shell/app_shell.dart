@@ -271,16 +271,19 @@ class _NavBar extends StatelessWidget {
                             ),
                             if (t == tab) ...[
                               const SizedBox(width: 6),
+                              // Long labels (German) shrink to fit instead of fading out.
                               Flexible(
-                                child: Text(
-                                  label,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.fade,
-                                  softWrap: false,
-                                  style: MzType.body(
-                                    size: 12,
-                                    color: p.onAccent,
-                                    weight: FontWeight.w800,
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    label,
+                                    maxLines: 1,
+                                    softWrap: false,
+                                    style: MzType.body(
+                                      size: 12,
+                                      color: p.onAccent,
+                                      weight: FontWeight.w800,
+                                    ),
                                   ),
                                 ),
                               ),

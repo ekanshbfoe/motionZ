@@ -615,7 +615,7 @@ class _ActionTile extends StatelessWidget {
       color: primary ? p.accent : p.card,
       shape: RoundedRectangleBorder(
         borderRadius: radius,
-        side: primary ? BorderSide.none : BorderSide(color: p.text, width: 1.5),
+        side: primary ? BorderSide.none : BorderSide(color: p.line, width: 1.5),
       ),
       child: InkWell(
         borderRadius: radius,
@@ -654,7 +654,7 @@ class _ActionTile extends StatelessWidget {
                         ),
                         Text(
                           hint,
-                          maxLines: 1,
+                          maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: MzType.body(
                             size: 12,

@@ -23,16 +23,24 @@ class MzSectionLabel extends StatelessWidget {
           Expanded(
             child: Text(
               text.toUpperCase(),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: MzType.label(color: p.textMuted),
             ),
           ),
+          // A long caption (German, large text) shares the row instead of crushing the label.
           if (caption != null)
-            Text(
-              caption!,
-              style: MzType.body(
-                size: 12,
-                color: p.text,
-                weight: FontWeight.w700,
+            Expanded(
+              child: Text(
+                caption!,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.end,
+                style: MzType.body(
+                  size: 12,
+                  color: p.text,
+                  weight: FontWeight.w700,
+                ),
               ),
             ),
         ],
