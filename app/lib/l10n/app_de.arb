@@ -374,5 +374,6 @@
   "starterTitleCard": "Titelkarte",
   "starterStory": "Story",
   "starterCards": "3D-Karten",
-  "starterLowerThird": "Bauchbinde"
+  "starterLowerThird": "Bauchbinde",
+  "copyOf": "{title} (Kopie)"
 }

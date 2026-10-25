@@ -2357,6 +2357,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Lower third'**
   String get starterLowerThird;
+
+  /// No description provided for @copyOf.
+  ///
+  /// In en, this message translates to:
+  /// **'{title} copy'**
+  String copyOf(String title);
 }
 
 class _AppLocalizationsDelegate

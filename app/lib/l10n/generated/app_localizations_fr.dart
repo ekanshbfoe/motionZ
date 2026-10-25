@@ -1253,4 +1253,9 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get starterLowerThird => 'Bandeau bas';
+
+  @override
+  String copyOf(String title) {
+    return '$title (copie)';
+  }
 }

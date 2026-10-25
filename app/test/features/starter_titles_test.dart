@@ -17,4 +17,15 @@ void main() {
     );
     expect(starterTitle(hi, story), 'स्टोरी');
   });
+
+  test('copies are named in the app language', () {
+    expect(
+      lookupAppLocalizations(const Locale('de')).copyOf('Promo'),
+      'Promo (Kopie)',
+    );
+    expect(
+      lookupAppLocalizations(const Locale('en')).copyOf('Promo'),
+      'Promo copy',
+    );
+  });
 }

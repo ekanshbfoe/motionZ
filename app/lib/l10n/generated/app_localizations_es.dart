@@ -1251,4 +1251,9 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get starterLowerThird => 'Rótulo inferior';
+
+  @override
+  String copyOf(String title) {
+    return '$title (copia)';
+  }
 }

@@ -374,5 +374,6 @@
   "starterTitleCard": "Título",
   "starterStory": "Historia",
   "starterCards": "Tarjetas 3D",
-  "starterLowerThird": "Rótulo inferior"
+  "starterLowerThird": "Rótulo inferior",
+  "copyOf": "{title} (copia)"
 }

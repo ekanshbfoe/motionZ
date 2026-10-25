@@ -374,5 +374,6 @@
   "starterTitleCard": "Carton titre",
   "starterStory": "Story",
   "starterCards": "Cartes 3D",
-  "starterLowerThird": "Bandeau bas"
+  "starterLowerThird": "Bandeau bas",
+  "copyOf": "{title} (copie)"
 }

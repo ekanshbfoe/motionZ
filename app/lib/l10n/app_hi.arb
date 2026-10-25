@@ -374,5 +374,6 @@
   "starterTitleCard": "टाइटल कार्ड",
   "starterStory": "स्टोरी",
   "starterCards": "3D कार्ड",
-  "starterLowerThird": "लोअर थर्ड"
+  "starterLowerThird": "लोअर थर्ड",
+  "copyOf": "{title} (कॉपी)"
 }

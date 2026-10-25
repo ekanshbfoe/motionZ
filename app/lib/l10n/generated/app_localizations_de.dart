@@ -1251,4 +1251,9 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get starterLowerThird => 'Bauchbinde';
+
+  @override
+  String copyOf(String title) {
+    return '$title (Kopie)';
+  }
 }

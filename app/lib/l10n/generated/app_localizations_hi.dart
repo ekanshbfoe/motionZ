@@ -1246,4 +1246,9 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get starterLowerThird => 'लोअर थर्ड';
+
+  @override
+  String copyOf(String title) {
+    return '$title (कॉपी)';
+  }
 }

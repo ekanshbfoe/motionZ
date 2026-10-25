@@ -80,7 +80,7 @@ Future<void> showProjectActions(
       case 'group':
         await _moveToGroup(context, library, project);
       case 'duplicate':
-        await library.duplicate(project, '${project.title} copy');
+        await library.duplicate(project, l.copyOf(project.title));
       case 'template':
         await library.saveAsTemplate(project);
         if (!context.mounted) return;

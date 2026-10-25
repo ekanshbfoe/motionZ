@@ -1245,4 +1245,9 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get starterLowerThird => 'Terço inferior';
+
+  @override
+  String copyOf(String title) {
+    return '$title (cópia)';
+  }
 }

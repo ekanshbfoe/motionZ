@@ -717,5 +717,13 @@
   "starterTitleCard": "Title card",
   "starterStory": "Story",
   "starterCards": "3D cards",
-  "starterLowerThird": "Lower third"
+  "starterLowerThird": "Lower third",
+  "copyOf": "{title} copy",
+  "@copyOf": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  }
 }

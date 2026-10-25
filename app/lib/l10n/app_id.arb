@@ -374,5 +374,6 @@
   "starterTitleCard": "Kartu judul",
   "starterStory": "Story",
   "starterCards": "Kartu 3D",
-  "starterLowerThird": "Lower third"
+  "starterLowerThird": "Lower third",
+  "copyOf": "{title} (salinan)"
 }
