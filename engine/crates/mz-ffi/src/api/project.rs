@@ -745,35 +745,38 @@ fn probe_av(_path: &Path) -> Result<MediaFacts> {
 pub fn edit_import_media(path: String, name: String, at_ms: i64) -> Result<ProjectView> {
     let src = PathBuf::from(&path);
     let facts = facts_for(&src, &name)?;
-    with_session(|s, cache| {
+    let has_audio = facts.has_audio;
+    let (media, decode) = with_session(|s, cache| {
         let media = s.import_media(&src, &name, facts.clone())?;
-        if facts.has_audio {
-            decode_audio(s, cache, media)?;
-        }
+        let m = &s.document().media[&media];
+        let dst = pcm_cache(cache, &m.sha256);
+        let job = (has_audio && !dst.exists())
+            .then(|| s.media_path(media).map(|src| (src, dst)))
+            .flatten();
+        Ok((media, job))
+    })?;
+    // Decoding a long song takes seconds: outside the engine lock, so the UI's synchronous
+    // calls keep answering meanwhile.
+    if let Some((src, dst)) = decode {
+        decode_audio(&src, &dst)?;
+    }
+    edited(|s| {
         s.add_media_layer(media, at_ms)?;
-        push_preview(s, cache);
-        Ok(view(s))
+        Ok(())
     })
 }
 
 #[cfg(target_os = "android")]
-fn decode_audio(s: &Session, cache: &Path, media: Id) -> Result<()> {
-    let m = s.document().media[&media].clone();
-    let dst = pcm_cache(cache, &m.sha256);
-    if !dst.exists() {
-        std::fs::create_dir_all(dst.parent().unwrap())?;
-        let src = s
-            .media_path(media)
-            .ok_or_else(|| anyhow!("media file missing"))?;
-        let tmp = dst.with_extension("part");
-        mz_media::android::decode_audio_to_pcm(&src, &tmp).map_err(|e| anyhow!("{e}"))?;
-        std::fs::rename(tmp, dst)?;
-    }
+fn decode_audio(src: &Path, dst: &Path) -> Result<()> {
+    std::fs::create_dir_all(dst.parent().unwrap())?;
+    let tmp = dst.with_extension("part");
+    mz_media::android::decode_audio_to_pcm(src, &tmp).map_err(|e| anyhow!("{e}"))?;
+    std::fs::rename(tmp, dst)?;
     Ok(())
 }
 
 #[cfg(not(target_os = "android"))]
-fn decode_audio(_s: &Session, _cache: &Path, _media: Id) -> Result<()> {
+fn decode_audio(_src: &Path, _dst: &Path) -> Result<()> {
     Ok(())
 }
 
