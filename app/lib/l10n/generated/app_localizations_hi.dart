@@ -1253,552 +1253,554 @@ class AppLocalizationsHi extends AppLocalizations {
   }
 
   @override
-  String get undo => 'Undo';
+  String get undo => 'पूर्ववत करें';
 
   @override
   String undoNamed(String action) {
-    return 'Undo $action';
+    return '$action पूर्ववत करें';
   }
 
   @override
-  String get redo => 'Redo';
+  String get redo => 'फिर से करें';
 
   @override
-  String get previousFrame => 'Previous frame';
+  String get previousFrame => 'पिछला फ़्रेम';
 
   @override
-  String get nextFrame => 'Next frame';
+  String get nextFrame => 'अगला फ़्रेम';
 
   @override
-  String get play => 'Play';
+  String get play => 'चलाएँ';
 
   @override
-  String get pause => 'Pause';
+  String get pause => 'रोकें';
 
   @override
-  String get zoomIn => 'Zoom in';
+  String get zoomIn => 'ज़ूम इन';
 
   @override
-  String get zoomOut => 'Zoom out';
+  String get zoomOut => 'ज़ूम आउट';
 
   @override
-  String get timelineAddMedia => 'Add media';
+  String get timelineAddMedia => 'मीडिया जोड़ें';
 
   @override
-  String get timelineAddMusic => 'Add music';
+  String get timelineAddMusic => 'संगीत जोड़ें';
 
   @override
-  String get timelineLabel => 'Timeline';
+  String get timelineLabel => 'टाइमलाइन';
 
   @override
-  String get timelineHint => 'Tap a clip to select it, drag to scrub';
+  String get timelineHint =>
+      'चुनने के लिए क्लिप पर टैप करें, स्क्रब करने के लिए खींचें';
 
   @override
-  String get canvasLabel => 'Canvas';
+  String get canvasLabel => 'कैनवास';
 
   @override
-  String get canvasHint => 'Tap a layer to select it, drag to move it';
+  String get canvasHint =>
+      'चुनने के लिए लेयर पर टैप करें, हिलाने के लिए खींचें';
 
   @override
-  String get edit => 'Edit';
+  String get edit => 'एडिट करें';
 
   @override
-  String get rotateAndScale => 'Rotate and scale';
+  String get rotateAndScale => 'घुमाएँ और स्केल करें';
 
   @override
-  String get showThisPage => 'Show this page';
+  String get showThisPage => 'यह पेज दिखाएँ';
 
   @override
-  String get showEverySection => 'Show every section';
+  String get showEverySection => 'सभी सेक्शन दिखाएँ';
 
   @override
-  String get selectALayer => 'Select a layer';
+  String get selectALayer => 'एक लेयर चुनें';
 
   @override
-  String get scale => 'Scale';
+  String get scale => 'स्केल';
 
   @override
-  String get rotation => 'Rotation';
+  String get rotation => 'रोटेशन';
 
   @override
-  String get opacity => 'Opacity';
+  String get opacity => 'अपारदर्शिता';
 
   @override
-  String get colour => 'Colour';
+  String get colour => 'रंग';
 
   @override
-  String get styleCorners => 'Corners';
+  String get styleCorners => 'कोने';
 
   @override
-  String get styleFont => 'Font';
+  String get styleFont => 'फ़ॉन्ट';
 
   @override
-  String get styleRegular => 'Regular';
+  String get styleRegular => 'रेगुलर';
 
   @override
-  String get styleBold => 'Bold';
+  String get styleBold => 'बोल्ड';
 
   @override
-  String get alignLeft => 'Left';
+  String get alignLeft => 'बाएँ';
 
   @override
-  String get alignCentre => 'Centre';
+  String get alignCentre => 'बीच';
 
   @override
-  String get alignRight => 'Right';
+  String get alignRight => 'दाएँ';
 
   @override
-  String get alignJustify => 'Justify';
+  String get alignJustify => 'जस्टिफ़ाई';
 
   @override
-  String get styleSpacing => 'Spacing';
+  String get styleSpacing => 'स्पेसिंग';
 
   @override
-  String get styleLines => 'Lines';
+  String get styleLines => 'लाइनें';
 
   @override
-  String get styleFill => 'Fill';
+  String get styleFill => 'फ़िल';
 
   @override
-  String get fillNone => 'None';
+  String get fillNone => 'कोई नहीं';
 
   @override
-  String get fillSolid => 'Solid';
+  String get fillSolid => 'सॉलिड';
 
   @override
-  String get fillLinear => 'Linear';
+  String get fillLinear => 'लीनियर';
 
   @override
-  String get fillRadial => 'Radial';
+  String get fillRadial => 'रेडियल';
 
   @override
-  String get fillSweep => 'Sweep';
+  String get fillSweep => 'स्वीप';
 
   @override
-  String get gradientFrom => 'From';
+  String get gradientFrom => 'से';
 
   @override
-  String get gradientTo => 'To';
+  String get gradientTo => 'तक';
 
   @override
-  String get styleOutline => 'Outline';
+  String get styleOutline => 'आउटलाइन';
 
   @override
-  String get strokeInside => 'Inside';
+  String get strokeInside => 'अंदर';
 
   @override
-  String get strokeCentre => 'Centre';
+  String get strokeCentre => 'बीच';
 
   @override
-  String get strokeOutside => 'Outside';
+  String get strokeOutside => 'बाहर';
 
   @override
-  String get styleDashed => 'Dashed';
+  String get styleDashed => 'डैश वाली';
 
   @override
-  String get trimFrom => 'Trim from';
+  String get trimFrom => 'ट्रिम शुरू';
 
   @override
-  String get trimTo => 'Trim to';
+  String get trimTo => 'ट्रिम अंत';
 
   @override
-  String get styleShadow => 'Shadow';
+  String get styleShadow => 'शैडो';
 
   @override
-  String get styleBlur => 'Blur';
+  String get styleBlur => 'ब्लर';
 
   @override
-  String get styleDistance => 'Distance';
+  String get styleDistance => 'दूरी';
 
   @override
-  String get styleGlow => 'Glow';
+  String get styleGlow => 'ग्लो';
 
   @override
-  String get styleRadius => 'Radius';
+  String get styleRadius => 'रेडियस';
 
   @override
-  String get styleStrength => 'Strength';
+  String get styleStrength => 'तीव्रता';
 
   @override
-  String get styleBorder => 'Border';
+  String get styleBorder => 'बॉर्डर';
 
   @override
   String get composeThreeD => '3D';
 
   @override
-  String get composeDepth => 'Depth';
+  String get composeDepth => 'गहराई';
 
   @override
-  String get composeTiltX => 'Tilt X';
+  String get composeTiltX => 'झुकाव X';
 
   @override
-  String get composeTiltY => 'Tilt Y';
+  String get composeTiltY => 'झुकाव Y';
 
   @override
-  String get cameraPerspective => 'Perspective';
+  String get cameraPerspective => 'पर्सपेक्टिव';
 
   @override
-  String get cameraFlat => 'Flat';
+  String get cameraFlat => 'फ़्लैट';
 
   @override
-  String get cameraLens => 'Lens';
+  String get cameraLens => 'लेंस';
 
   @override
-  String get cameraFog => 'Fog';
+  String get cameraFog => 'कोहरा';
 
   @override
-  String get cameraFogFar => 'Fog far';
+  String get cameraFogFar => 'कोहरे की दूरी';
 
   @override
-  String get cameraDepthOfField => 'Depth of field';
+  String get cameraDepthOfField => 'डेप्थ ऑफ़ फ़ील्ड';
 
   @override
-  String get cameraFocus => 'Focus';
+  String get cameraFocus => 'फ़ोकस';
 
   @override
-  String get retimeOff => 'Off';
+  String get retimeOff => 'बंद';
 
   @override
-  String get retimeStretch => 'Stretch';
+  String get retimeStretch => 'खींचें';
 
   @override
-  String get retimeFreezeEnd => 'Freeze end';
+  String get retimeFreezeEnd => 'अंत फ़्रीज़';
 
   @override
-  String get retimeLoop => 'Loop';
+  String get retimeLoop => 'लूप';
 
   @override
-  String get retimeLoopToFit => 'Loop to fit';
+  String get retimeLoopToFit => 'फ़िट होने तक लूप';
 
   @override
-  String get retimePlayOnce => 'Play once';
+  String get retimePlayOnce => 'एक बार';
 
   @override
-  String get groupPassThrough => 'Pass-through';
+  String get groupPassThrough => 'पास-थ्रू';
 
   @override
-  String get groupIsolated => 'Isolated';
+  String get groupIsolated => 'अलग';
 
   @override
-  String get groupFixedSize => 'Fixed size';
+  String get groupFixedSize => 'तय साइज़';
 
   @override
-  String get groupFillClip => 'Fill clip';
+  String get groupFillClip => 'क्लिप भरें';
 
   @override
-  String get groupShowBackground => 'Show background';
+  String get groupShowBackground => 'बैकग्राउंड दिखाएँ';
 
   @override
-  String get composeTiming => 'Timing';
+  String get composeTiming => 'टाइमिंग';
 
   @override
-  String get composeSpeed => 'Speed';
+  String get composeSpeed => 'स्पीड';
 
   @override
-  String get clipReverse => 'Reverse';
+  String get clipReverse => 'रिवर्स';
 
   @override
-  String get clipLoop => 'Loop';
+  String get clipLoop => 'लूप';
 
   @override
-  String get clipFreezeFrame => 'Freeze frame';
+  String get clipFreezeFrame => 'फ़्रीज़ फ़्रेम';
 
   @override
-  String get clipTimeRemap => 'Time remap';
+  String get clipTimeRemap => 'टाइम रीमैप';
 
   @override
-  String get clipShows => 'Shows';
+  String get clipShows => 'दिखाता है';
 
   @override
-  String get textAnimation => 'Text animation';
+  String get textAnimation => 'टेक्स्ट एनिमेशन';
 
   @override
-  String get addTextAnimation => 'Add text animation';
+  String get addTextAnimation => 'टेक्स्ट एनिमेशन जोड़ें';
 
   @override
-  String get textAnimator => 'Animator';
+  String get textAnimator => 'एनिमेटर';
 
   @override
-  String get animatorAmount => 'Amount';
+  String get animatorAmount => 'मात्रा';
 
   @override
-  String get animatorTypewriter => 'Typewriter';
+  String get animatorTypewriter => 'टाइपराइटर';
 
   @override
-  String get animatorFadeUp => 'Fade up';
+  String get animatorFadeUp => 'ऊपर फ़ेड';
 
   @override
-  String get animatorPopWords => 'Pop words';
+  String get animatorPopWords => 'शब्द पॉप';
 
   @override
-  String get animatorWave => 'Wave';
+  String get animatorWave => 'लहर';
 
   @override
-  String get animatorScramble => 'Scramble';
+  String get animatorScramble => 'स्क्रैम्बल';
 
   @override
-  String get followLayer => 'Follow layer';
+  String get followLayer => 'लेयर फ़ॉलो करें';
 
   @override
-  String get none => 'None';
+  String get none => 'कोई नहीं';
 
   @override
-  String get motionShake => 'Shake';
+  String get motionShake => 'शेक';
 
   @override
-  String get shakeTwist => 'Twist';
+  String get shakeTwist => 'ट्विस्ट';
 
   @override
-  String get shakeSettle => 'Settle (s)';
+  String get shakeSettle => 'शांत (से.)';
 
   @override
-  String get followPath => 'Follow path';
+  String get followPath => 'पाथ फ़ॉलो करें';
 
   @override
-  String get followOrient => 'Turn with the path';
+  String get followOrient => 'पाथ के साथ घूमे';
 
   @override
-  String get followAlong => 'Along';
+  String get followAlong => 'स्थिति';
 
   @override
-  String get morphInto => 'Morph into';
+  String get morphInto => 'इसमें मॉर्फ़ करें';
 
   @override
-  String get morph => 'Morph';
+  String get morph => 'मॉर्फ़';
 
   @override
-  String get blendNormal => 'Normal';
+  String get blendNormal => 'सामान्य';
 
   @override
-  String get blendDarken => 'Darken';
+  String get blendDarken => 'डार्कन';
 
   @override
-  String get blendMultiply => 'Multiply';
+  String get blendMultiply => 'मल्टीप्लाई';
 
   @override
-  String get blendColorBurn => 'Color burn';
+  String get blendColorBurn => 'कलर बर्न';
 
   @override
-  String get blendLinearBurn => 'Linear burn';
+  String get blendLinearBurn => 'लीनियर बर्न';
 
   @override
-  String get blendDarkerColor => 'Darker color';
+  String get blendDarkerColor => 'गहरा रंग';
 
   @override
-  String get blendLighten => 'Lighten';
+  String get blendLighten => 'लाइटन';
 
   @override
-  String get blendScreen => 'Screen';
+  String get blendScreen => 'स्क्रीन';
 
   @override
-  String get blendColorDodge => 'Color dodge';
+  String get blendColorDodge => 'कलर डॉज';
 
   @override
-  String get blendLinearDodge => 'Linear dodge';
+  String get blendLinearDodge => 'लीनियर डॉज';
 
   @override
-  String get blendLighterColor => 'Lighter color';
+  String get blendLighterColor => 'हल्का रंग';
 
   @override
-  String get blendOverlay => 'Overlay';
+  String get blendOverlay => 'ओवरले';
 
   @override
-  String get blendSoftLight => 'Soft light';
+  String get blendSoftLight => 'सॉफ़्ट लाइट';
 
   @override
-  String get blendHardLight => 'Hard light';
+  String get blendHardLight => 'हार्ड लाइट';
 
   @override
-  String get blendVividLight => 'Vivid light';
+  String get blendVividLight => 'विविड लाइट';
 
   @override
-  String get blendLinearLight => 'Linear light';
+  String get blendLinearLight => 'लीनियर लाइट';
 
   @override
-  String get blendPinLight => 'Pin light';
+  String get blendPinLight => 'पिन लाइट';
 
   @override
-  String get blendHardMix => 'Hard mix';
+  String get blendHardMix => 'हार्ड मिक्स';
 
   @override
-  String get blendDifference => 'Difference';
+  String get blendDifference => 'डिफ़रेंस';
 
   @override
-  String get blendExclusion => 'Exclusion';
+  String get blendExclusion => 'एक्सक्लूज़न';
 
   @override
-  String get blendSubtract => 'Subtract';
+  String get blendSubtract => 'घटाएँ';
 
   @override
-  String get blendDivide => 'Divide';
+  String get blendDivide => 'भाग दें';
 
   @override
-  String get blendHue => 'Hue';
+  String get blendHue => 'ह्यू';
 
   @override
-  String get blendSaturation => 'Saturation';
+  String get blendSaturation => 'सैचुरेशन';
 
   @override
-  String get blendColor => 'Color';
+  String get blendColor => 'रंग';
 
   @override
-  String get blendLuminosity => 'Luminosity';
+  String get blendLuminosity => 'ल्यूमिनॉसिटी';
 
   @override
-  String get blendMask => 'Mask';
+  String get blendMask => 'मास्क';
 
   @override
-  String get blendCutout => 'Cutout';
+  String get blendCutout => 'कटआउट';
 
   @override
-  String get blendIntersect => 'Intersect';
+  String get blendIntersect => 'इंटरसेक्ट';
 
   @override
-  String get fxBlend => 'Blend';
+  String get fxBlend => 'ब्लेंड';
 
   @override
-  String get fxClipToBelow => 'Clip to layer below';
+  String get fxClipToBelow => 'नीचे की लेयर पर क्लिप करें';
 
   @override
   String fxEffectsCount(int n) {
-    return 'EFFECTS · $n';
+    return 'इफ़ेक्ट · $n';
   }
 
   @override
-  String get fxAddEffect => 'Add effect';
+  String get fxAddEffect => 'इफ़ेक्ट जोड़ें';
 
   @override
-  String get fxTurnOff => 'Turn off';
+  String get fxTurnOff => 'बंद करें';
 
   @override
-  String get fxTurnOn => 'Turn on';
+  String get fxTurnOn => 'चालू करें';
 
   @override
-  String get fxMoveUp => 'Move up';
+  String get fxMoveUp => 'ऊपर ले जाएँ';
 
   @override
-  String get fxMoveDown => 'Move down';
+  String get fxMoveDown => 'नीचे ले जाएँ';
 
   @override
-  String get fxFold => 'Fold';
+  String get fxFold => 'समेटें';
 
   @override
-  String get fxShowSettings => 'Show settings';
+  String get fxShowSettings => 'सेटिंग दिखाएँ';
 
   @override
-  String get addExpression => 'Add expression';
+  String get addExpression => 'एक्सप्रेशन जोड़ें';
 
   @override
-  String get editExpression => 'Edit expression';
+  String get editExpression => 'एक्सप्रेशन एडिट करें';
 
   @override
-  String get addKeyframe => 'Add keyframe';
+  String get addKeyframe => 'कीफ़्रेम जोड़ें';
 
   @override
-  String get removeKeyframe => 'Remove keyframe';
+  String get removeKeyframe => 'कीफ़्रेम हटाएँ';
 
   @override
-  String get fxChooseCube => 'Choose .cube file';
+  String get fxChooseCube => '.cube फ़ाइल चुनें';
 
   @override
-  String get fxReplaceCube => 'Replace .cube file';
+  String get fxReplaceCube => '.cube फ़ाइल बदलें';
 
   @override
   String fxSearchEffects(int n) {
-    return 'Search $n effects';
+    return '$n इफ़ेक्ट खोजें';
   }
 
   @override
   String fxPreviewingLive(String name) {
-    return '$name\npreviewing live';
+    return '$name\nलाइव प्रीव्यू';
   }
 
   @override
   String exprTitle(String label) {
-    return 'Expression · $label';
+    return 'एक्सप्रेशन · $label';
   }
 
   @override
-  String get exprWiggle => 'Wiggle';
+  String get exprWiggle => 'विगल';
 
   @override
-  String get exprShake => 'Shake';
+  String get exprShake => 'शेक';
 
   @override
-  String get exprLoop => 'Loop';
+  String get exprLoop => 'लूप';
 
   @override
-  String get exprPingPong => 'Ping-pong';
+  String get exprPingPong => 'पिंग-पॉन्ग';
 
   @override
-  String get exprSpin => 'Spin';
+  String get exprSpin => 'स्पिन';
 
   @override
-  String get exprPulse => 'Pulse';
+  String get exprPulse => 'पल्स';
 
   @override
-  String get exprClamp => 'Clamp';
+  String get exprClamp => 'क्लैंप';
 
   @override
-  String get exprApply => 'Apply';
+  String get exprApply => 'लागू करें';
 
   @override
-  String get fontsTitle => 'Fonts';
+  String get fontsTitle => 'फ़ॉन्ट';
 
   @override
-  String get importFontFile => 'Import a font file';
+  String get importFontFile => 'फ़ॉन्ट फ़ाइल इंपोर्ट करें';
 
   @override
-  String get searchFonts => 'Search fonts';
+  String get searchFonts => 'फ़ॉन्ट खोजें';
 
   @override
-  String get fontsOnDevice => 'On this device';
+  String get fontsOnDevice => 'इस डिवाइस पर';
 
   @override
-  String get fontBuiltIn => 'Built in';
+  String get fontBuiltIn => 'बिल्ट-इन';
 
   @override
-  String get fontImported => 'Imported';
+  String get fontImported => 'इंपोर्ट किया';
 
   @override
   String fontDownloadFailed(String family, String error) {
-    return 'Could not download $family: $error';
+    return '$family डाउनलोड नहीं हो सका: $error';
   }
 
   @override
   String fontImportFailed(String name, String error) {
-    return 'Could not import $name: $error';
+    return '$name इंपोर्ट नहीं हो सका: $error';
   }
 
   @override
-  String get shapesTitle => 'Shapes';
+  String get shapesTitle => 'आकृतियाँ';
 
   @override
-  String get shapeFilled => 'Filled';
+  String get shapeFilled => 'भरी हुई';
 
   @override
-  String get shapeRectangle => 'Rectangle';
+  String get shapeRectangle => 'आयत';
 
   @override
-  String get shapeRounded => 'Rounded';
+  String get shapeRounded => 'गोल कोने';
 
   @override
-  String get shapeEllipse => 'Ellipse';
+  String get shapeEllipse => 'अंडाकार';
 
   @override
-  String get pickFromCanvas => 'Pick from the canvas';
+  String get pickFromCanvas => 'कैनवास से चुनें';
 
   @override
-  String get coloursInProject => 'In this project';
+  String get coloursInProject => 'इस प्रोजेक्ट में';
 
   @override
-  String get coloursSaved => 'Saved';
+  String get coloursSaved => 'सेव किए';
 
   @override
-  String get saveColour => 'Save colour';
+  String get saveColour => 'रंग सेव करें';
 
   @override
-  String get resetValue => 'Reset';
+  String get resetValue => 'रीसेट';
 
   @override
   String dimensions(int width, int height) {
@@ -1807,17 +1809,17 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String durationSeconds(int n) {
-    return '$n s';
+    return '$n से.';
   }
 
   @override
-  String get widthByHeight => 'W × H';
+  String get widthByHeight => 'चौ × ऊँ';
 
   @override
-  String get widthShort => 'W';
+  String get widthShort => 'चौ';
 
   @override
-  String get heightShort => 'H';
+  String get heightShort => 'ऊँ';
 
   @override
   String get unitPx => 'px';
