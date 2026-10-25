@@ -286,6 +286,9 @@ impl Renderer {
                     .media
                     .get(media)
                     .filter(|m| m.kind == MediaKind::Video);
+                // Decoders hand out frames as stored; phones record portrait video as landscape
+                // frames plus a rotation to show them with.
+                let rotation = video.map_or(0, |m| m.rotation);
                 let tex = if let Some(item) = video {
                     let mt = timing.media_time(el.span, item.duration_ms, req.time);
                     images.video_frame(&mut self.gpu, *media, mt)
@@ -305,11 +308,13 @@ impl Renderer {
                     self.images.get(media).cloned()
                 };
                 tex.map(|texture| {
-                    let uv = fit_uv(
-                        bounds,
-                        Vec2::new(texture.width as f32, texture.height as f32),
-                        *fit,
-                    );
+                    let (w, h) = (texture.width as f32, texture.height as f32);
+                    let shown = if rotation % 180 == 90 {
+                        Vec2::new(h, w)
+                    } else {
+                        Vec2::new(w, h)
+                    };
+                    let uv = rotate_uv(fit_uv(bounds, shown, *fit), rotation);
                     Paint::Texture {
                         texture,
                         uv,
@@ -569,6 +574,19 @@ pub(super) fn fit_uv(bounds: [f32; 4], tex: Vec2, fit: Fit) -> [f32; 6] {
     ]
 }
 
+/// Turns texture coordinates of the picture as shown into coordinates of the stored frame,
+/// for a picture shown rotated `degrees` clockwise (0, 90, 180 or 270).
+pub(super) fn rotate_uv(uv: [f32; 6], degrees: u16) -> [f32; 6] {
+    // (u, v) of the stored frame from (s, t) of the shown picture.
+    let [a, b, c, d, e, f] = uv;
+    match degrees % 360 {
+        90 => [b, -a, d, -c, f, 1.0 - e],
+        180 => [-a, -b, -c, -d, 1.0 - e, 1.0 - f],
+        270 => [-b, a, -d, c, 1.0 - f, e],
+        _ => uv,
+    }
+}
+
 /// Evaluates a gradient at `ctx`; its points are normalised to `bounds`.
 pub(super) fn gradient_paint(
     g: &Gradient,
@@ -750,6 +768,28 @@ mod tests {
 
     fn apply(uv: [f32; 6], x: f32, y: f32) -> (f32, f32) {
         (uv[0] * x + uv[2] * y + uv[4], uv[1] * x + uv[3] * y + uv[5])
+    }
+
+    #[test]
+    fn rotated_video_maps_its_corners() {
+        // A frame stored landscape and shown rotated 90° clockwise in a portrait box.
+        let b = [0.0, 0.0, 10.0, 20.0];
+        let uv = fit_uv(b, Vec2::new(10.0, 20.0), Fit::Stretch);
+        let r = |deg| rotate_uv(uv, deg);
+        let close = |(u, v): (f32, f32), want: (f32, f32)| {
+            assert!(
+                (u - want.0).abs() < 1e-5 && (v - want.1).abs() < 1e-5,
+                "{u},{v}"
+            )
+        };
+        // The stored frame's top-left shows at the top-right after 90°, bottom-right after
+        // 180°, bottom-left after 270°.
+        close(apply(r(90), 10.0, 0.0), (0.0, 0.0));
+        close(apply(r(180), 10.0, 20.0), (0.0, 0.0));
+        close(apply(r(270), 0.0, 20.0), (0.0, 0.0));
+        // And its top-right shows at the bottom-right after 90°.
+        close(apply(r(90), 10.0, 20.0), (1.0, 0.0));
+        assert_eq!(r(0), uv);
     }
 
     #[test]
