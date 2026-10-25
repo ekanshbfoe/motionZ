@@ -29,6 +29,8 @@ struct Shared {
     start_frame: AtomicI64,
     running: AtomicBool,
     underruns: AtomicU32,
+    /// The device went away (headphones unplugged, route change): the stream is dead.
+    lost: AtomicBool,
 }
 
 pub struct AudioOut {
@@ -99,8 +101,10 @@ impl AudioOut {
             start_frame: AtomicI64::new(start_frame),
             running: AtomicBool::new(true),
             underruns: AtomicU32::new(0),
+            lost: AtomicBool::new(false),
         });
         let cb_shared = shared.clone();
+        let err_shared = shared.clone();
         let stream = AudioStreamBuilder::new()
             .map_err(|e| format!("AAudio builder: {e:?}"))?
             .direction(AudioDirection::Output)
@@ -131,6 +135,9 @@ impl AudioOut {
                     AudioCallbackResult::Continue
                 },
             ))
+            .error_callback(Box::new(move |_s: &AudioStream, _e| {
+                err_shared.lost.store(true, Ordering::Relaxed);
+            }))
             .open_stream()
             .map_err(|e| format!("AAudio open: {e:?}"))?;
         // Pre-fill before starting so the first callback has audio.
@@ -190,6 +197,11 @@ impl AudioOut {
                 self.stream.buffer_size_in_frames() as i64,
             ),
         }
+    }
+
+    /// Whether the stream died and has to be opened again.
+    pub fn lost(&self) -> bool {
+        self.shared.lost.load(Ordering::Relaxed)
     }
 
     pub fn underruns(&self) -> u32 {

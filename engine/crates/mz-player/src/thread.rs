@@ -443,6 +443,13 @@ impl Loop {
 
     fn frame(&mut self) {
         let Some(doc) = self.doc.clone() else { return };
+        // A disconnected audio device stops the stream for good: reopen it on the new route.
+        #[cfg(target_os = "android")]
+        if self.audio.as_ref().is_some_and(|a| a.lost()) {
+            self.base_ms = self.audio.as_ref().map_or(self.base_ms, |a| a.now_ms());
+            self.anchor = Instant::now();
+            self.restart_audio();
+        }
         let duration = doc.root.duration.max(1) as f64;
         let mut t = self.now_ms();
         if t >= duration {
