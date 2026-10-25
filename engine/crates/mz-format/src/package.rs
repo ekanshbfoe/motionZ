@@ -167,6 +167,38 @@ pub fn read_package<R: Read + Seek>(input: R, media_dir: &Path) -> Result<Import
     let document = decode(&project)?;
     fs::create_dir_all(media_dir)?;
     let mut media_files = BTreeMap::new();
+    // Files this import created, removed again if it fails half way.
+    let mut created = Vec::new();
+    let result = extract_media(
+        &mut zip,
+        &document,
+        media_dir,
+        &mut media_files,
+        &mut created,
+    );
+    if let Err(e) = result {
+        for f in created {
+            let _ = fs::remove_file(f);
+        }
+        return Err(e);
+    }
+    Ok(Imported {
+        document,
+        media_files,
+    })
+}
+
+/// Streams each media entry to disk, checking what is actually inflated: sizes in the zip
+/// directory are the package's own claims, so a crafted entry could otherwise fill the device
+/// before its hash is checked.
+fn extract_media<R: Read + Seek>(
+    zip: &mut ZipArchive<R>,
+    document: &Document,
+    media_dir: &Path,
+    media_files: &mut BTreeMap<String, PathBuf>,
+    created: &mut Vec<PathBuf>,
+) -> Result<(), FormatError> {
+    let mut total = 0u64;
     for m in document.media.values() {
         let name = media_entry_name(m);
         let mut entry = zip
@@ -175,7 +207,8 @@ pub fn read_package<R: Read + Seek>(input: R, media_dir: &Path) -> Result<Import
         let dest = media_dir.join(name.trim_start_matches("media/"));
         let tmp = dest.with_extension("part");
         let mut h = Sha256::new();
-        {
+        let mut written = 0u64;
+        let copied = (|| -> Result<(), FormatError> {
             let mut out = File::create(&tmp)?;
             let mut buf = vec![0u8; 1 << 16];
             loop {
@@ -183,10 +216,22 @@ pub fn read_package<R: Read + Seek>(input: R, media_dir: &Path) -> Result<Import
                 if n == 0 {
                     break;
                 }
+                written += n as u64;
+                total += n as u64;
+                if written > m.byte_len || total > MAX_TOTAL_BYTES {
+                    return Err(FormatError::Package(format!(
+                        "media {name} is larger than the package says"
+                    )));
+                }
                 h.update(&buf[..n]);
                 out.write_all(&buf[..n])?;
             }
             out.sync_all()?;
+            Ok(())
+        })();
+        if let Err(e) = copied {
+            let _ = fs::remove_file(&tmp);
+            return Err(e);
         }
         if hex(&h.finalize()) != m.sha256 {
             let _ = fs::remove_file(&tmp);
@@ -194,13 +239,13 @@ pub fn read_package<R: Read + Seek>(input: R, media_dir: &Path) -> Result<Import
                 "media {name} is corrupt (hash mismatch)"
             )));
         }
+        if !dest.exists() {
+            created.push(dest.clone());
+        }
         fs::rename(&tmp, &dest)?;
         media_files.insert(m.sha256.clone(), dest);
     }
-    Ok(Imported {
-        document,
-        media_files,
-    })
+    Ok(())
 }
 
 fn read_entry<R: Read + Seek>(
@@ -254,6 +299,28 @@ mod tests {
         assert_eq!(
             fs::read(path).unwrap(),
             fs::read(dir.join("clip.mp4")).unwrap()
+        );
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn media_larger_than_declared_is_refused_and_cleaned_up() {
+        let (dir, mut doc) = setup("bomb");
+        let m = doc.media.get_mut(&Id::from_u128(10)).unwrap();
+        m.byte_len = 5;
+        let mut buf = Cursor::new(Vec::new());
+        write_package(&doc, &mut buf, |_| Some(dir.join("clip.mp4"))).unwrap();
+        buf.set_position(0);
+        let out = dir.join("out");
+        let Err(e) = read_package(buf, &out) else {
+            panic!("imported an oversized entry")
+        };
+        let e = e.to_string();
+        assert!(e.contains("larger than the package says"), "{e}");
+        assert_eq!(
+            fs::read_dir(&out).unwrap().count(),
+            0,
+            "nothing left behind"
         );
         fs::remove_dir_all(dir).unwrap();
     }
