@@ -80,10 +80,14 @@ class IncomingFiles(private val activity: Activity, messenger: BinaryMessenger) 
             result.success(null)
             return true
         }
-        // Copying a large package must not block the UI thread.
+        // Copying a large package must not block the UI thread. A failed copy is an error, not
+        // the user backing out.
         Thread {
             val path = copy(uri)
-            activity.runOnUiThread { result.success(path) }
+            activity.runOnUiThread {
+                if (path != null) result.success(path)
+                else result.error("copy", "the file could not be read", null)
+            }
         }.start()
         return true
     }
