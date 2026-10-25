@@ -1254,117 +1254,119 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
-  String get undo => 'Undo';
+  String get undo => 'Urungkan';
 
   @override
   String undoNamed(String action) {
-    return 'Undo $action';
+    return 'Urungkan $action';
   }
 
   @override
-  String get redo => 'Redo';
+  String get redo => 'Ulangi';
 
   @override
-  String get previousFrame => 'Previous frame';
+  String get previousFrame => 'Bingkai sebelumnya';
 
   @override
-  String get nextFrame => 'Next frame';
+  String get nextFrame => 'Bingkai berikutnya';
 
   @override
-  String get play => 'Play';
+  String get play => 'Putar';
 
   @override
-  String get pause => 'Pause';
+  String get pause => 'Jeda';
 
   @override
-  String get zoomIn => 'Zoom in';
+  String get zoomIn => 'Perbesar';
 
   @override
-  String get zoomOut => 'Zoom out';
+  String get zoomOut => 'Perkecil';
 
   @override
-  String get timelineAddMedia => 'Add media';
+  String get timelineAddMedia => 'Tambah media';
 
   @override
-  String get timelineAddMusic => 'Add music';
+  String get timelineAddMusic => 'Tambah musik';
 
   @override
-  String get timelineLabel => 'Timeline';
+  String get timelineLabel => 'Linimasa';
 
   @override
-  String get timelineHint => 'Tap a clip to select it, drag to scrub';
+  String get timelineHint =>
+      'Ketuk klip untuk memilih, seret untuk menggeser waktu';
 
   @override
-  String get canvasLabel => 'Canvas';
+  String get canvasLabel => 'Kanvas';
 
   @override
-  String get canvasHint => 'Tap a layer to select it, drag to move it';
+  String get canvasHint =>
+      'Ketuk lapisan untuk memilih, seret untuk memindahkan';
 
   @override
   String get edit => 'Edit';
 
   @override
-  String get rotateAndScale => 'Rotate and scale';
+  String get rotateAndScale => 'Putar dan skala';
 
   @override
-  String get showThisPage => 'Show this page';
+  String get showThisPage => 'Tampilkan halaman ini';
 
   @override
-  String get showEverySection => 'Show every section';
+  String get showEverySection => 'Tampilkan semua bagian';
 
   @override
-  String get selectALayer => 'Select a layer';
+  String get selectALayer => 'Pilih lapisan';
 
   @override
-  String get scale => 'Scale';
+  String get scale => 'Skala';
 
   @override
-  String get rotation => 'Rotation';
+  String get rotation => 'Rotasi';
 
   @override
-  String get opacity => 'Opacity';
+  String get opacity => 'Opasitas';
 
   @override
-  String get colour => 'Colour';
+  String get colour => 'Warna';
 
   @override
-  String get styleCorners => 'Corners';
+  String get styleCorners => 'Sudut';
 
   @override
   String get styleFont => 'Font';
 
   @override
-  String get styleRegular => 'Regular';
+  String get styleRegular => 'Reguler';
 
   @override
-  String get styleBold => 'Bold';
+  String get styleBold => 'Tebal';
 
   @override
-  String get alignLeft => 'Left';
+  String get alignLeft => 'Kiri';
 
   @override
-  String get alignCentre => 'Centre';
+  String get alignCentre => 'Tengah';
 
   @override
-  String get alignRight => 'Right';
+  String get alignRight => 'Kanan';
 
   @override
-  String get alignJustify => 'Justify';
+  String get alignJustify => 'Rata';
 
   @override
-  String get styleSpacing => 'Spacing';
+  String get styleSpacing => 'Spasi';
 
   @override
-  String get styleLines => 'Lines';
+  String get styleLines => 'Baris';
 
   @override
-  String get styleFill => 'Fill';
+  String get styleFill => 'Isi';
 
   @override
-  String get fillNone => 'None';
+  String get fillNone => 'Tidak ada';
 
   @override
-  String get fillSolid => 'Solid';
+  String get fillSolid => 'Polos';
 
   @override
   String get fillLinear => 'Linear';
@@ -1373,208 +1375,208 @@ class AppLocalizationsId extends AppLocalizations {
   String get fillRadial => 'Radial';
 
   @override
-  String get fillSweep => 'Sweep';
+  String get fillSweep => 'Konis';
 
   @override
-  String get gradientFrom => 'From';
+  String get gradientFrom => 'Dari';
 
   @override
-  String get gradientTo => 'To';
+  String get gradientTo => 'Ke';
 
   @override
-  String get styleOutline => 'Outline';
+  String get styleOutline => 'Garis tepi';
 
   @override
-  String get strokeInside => 'Inside';
+  String get strokeInside => 'Dalam';
 
   @override
-  String get strokeCentre => 'Centre';
+  String get strokeCentre => 'Tengah';
 
   @override
-  String get strokeOutside => 'Outside';
+  String get strokeOutside => 'Luar';
 
   @override
-  String get styleDashed => 'Dashed';
+  String get styleDashed => 'Putus-putus';
 
   @override
-  String get trimFrom => 'Trim from';
+  String get trimFrom => 'Potong dari';
 
   @override
-  String get trimTo => 'Trim to';
+  String get trimTo => 'Potong sampai';
 
   @override
-  String get styleShadow => 'Shadow';
+  String get styleShadow => 'Bayangan';
 
   @override
-  String get styleBlur => 'Blur';
+  String get styleBlur => 'Buram';
 
   @override
-  String get styleDistance => 'Distance';
+  String get styleDistance => 'Jarak';
 
   @override
-  String get styleGlow => 'Glow';
+  String get styleGlow => 'Cahaya';
 
   @override
   String get styleRadius => 'Radius';
 
   @override
-  String get styleStrength => 'Strength';
+  String get styleStrength => 'Kekuatan';
 
   @override
-  String get styleBorder => 'Border';
+  String get styleBorder => 'Tepian';
 
   @override
   String get composeThreeD => '3D';
 
   @override
-  String get composeDepth => 'Depth';
+  String get composeDepth => 'Kedalaman';
 
   @override
-  String get composeTiltX => 'Tilt X';
+  String get composeTiltX => 'Miring X';
 
   @override
-  String get composeTiltY => 'Tilt Y';
+  String get composeTiltY => 'Miring Y';
 
   @override
-  String get cameraPerspective => 'Perspective';
+  String get cameraPerspective => 'Perspektif';
 
   @override
-  String get cameraFlat => 'Flat';
+  String get cameraFlat => 'Datar';
 
   @override
-  String get cameraLens => 'Lens';
+  String get cameraLens => 'Lensa';
 
   @override
-  String get cameraFog => 'Fog';
+  String get cameraFog => 'Kabut';
 
   @override
-  String get cameraFogFar => 'Fog far';
+  String get cameraFogFar => 'Kabut jauh';
 
   @override
-  String get cameraDepthOfField => 'Depth of field';
+  String get cameraDepthOfField => 'Kedalaman bidang';
 
   @override
-  String get cameraFocus => 'Focus';
+  String get cameraFocus => 'Fokus';
 
   @override
-  String get retimeOff => 'Off';
+  String get retimeOff => 'Mati';
 
   @override
-  String get retimeStretch => 'Stretch';
+  String get retimeStretch => 'Regangkan';
 
   @override
-  String get retimeFreezeEnd => 'Freeze end';
+  String get retimeFreezeEnd => 'Bekukan akhir';
 
   @override
-  String get retimeLoop => 'Loop';
+  String get retimeLoop => 'Ulang';
 
   @override
-  String get retimeLoopToFit => 'Loop to fit';
+  String get retimeLoopToFit => 'Ulang sampai pas';
 
   @override
-  String get retimePlayOnce => 'Play once';
+  String get retimePlayOnce => 'Sekali';
 
   @override
-  String get groupPassThrough => 'Pass-through';
+  String get groupPassThrough => 'Tembus';
 
   @override
-  String get groupIsolated => 'Isolated';
+  String get groupIsolated => 'Terpisah';
 
   @override
-  String get groupFixedSize => 'Fixed size';
+  String get groupFixedSize => 'Ukuran tetap';
 
   @override
-  String get groupFillClip => 'Fill clip';
+  String get groupFillClip => 'Isi klip';
 
   @override
-  String get groupShowBackground => 'Show background';
+  String get groupShowBackground => 'Tampilkan latar';
 
   @override
-  String get composeTiming => 'Timing';
+  String get composeTiming => 'Waktu';
 
   @override
-  String get composeSpeed => 'Speed';
+  String get composeSpeed => 'Kecepatan';
 
   @override
-  String get clipReverse => 'Reverse';
+  String get clipReverse => 'Balik';
 
   @override
-  String get clipLoop => 'Loop';
+  String get clipLoop => 'Ulang';
 
   @override
-  String get clipFreezeFrame => 'Freeze frame';
+  String get clipFreezeFrame => 'Bekukan bingkai';
 
   @override
-  String get clipTimeRemap => 'Time remap';
+  String get clipTimeRemap => 'Petakan ulang waktu';
 
   @override
-  String get clipShows => 'Shows';
+  String get clipShows => 'Menampilkan';
 
   @override
-  String get textAnimation => 'Text animation';
+  String get textAnimation => 'Animasi teks';
 
   @override
-  String get addTextAnimation => 'Add text animation';
+  String get addTextAnimation => 'Tambah animasi teks';
 
   @override
   String get textAnimator => 'Animator';
 
   @override
-  String get animatorAmount => 'Amount';
+  String get animatorAmount => 'Jumlah';
 
   @override
-  String get animatorTypewriter => 'Typewriter';
+  String get animatorTypewriter => 'Mesin tik';
 
   @override
-  String get animatorFadeUp => 'Fade up';
+  String get animatorFadeUp => 'Muncul naik';
 
   @override
-  String get animatorPopWords => 'Pop words';
+  String get animatorPopWords => 'Kata muncul';
 
   @override
-  String get animatorWave => 'Wave';
+  String get animatorWave => 'Gelombang';
 
   @override
-  String get animatorScramble => 'Scramble';
+  String get animatorScramble => 'Acak';
 
   @override
-  String get followLayer => 'Follow layer';
+  String get followLayer => 'Ikuti lapisan';
 
   @override
-  String get none => 'None';
+  String get none => 'Tidak ada';
 
   @override
-  String get motionShake => 'Shake';
+  String get motionShake => 'Guncang';
 
   @override
-  String get shakeTwist => 'Twist';
+  String get shakeTwist => 'Puntir';
 
   @override
-  String get shakeSettle => 'Settle (s)';
+  String get shakeSettle => 'Reda (dtk)';
 
   @override
-  String get followPath => 'Follow path';
+  String get followPath => 'Ikuti jalur';
 
   @override
-  String get followOrient => 'Turn with the path';
+  String get followOrient => 'Berputar mengikuti jalur';
 
   @override
-  String get followAlong => 'Along';
+  String get followAlong => 'Posisi';
 
   @override
-  String get morphInto => 'Morph into';
+  String get morphInto => 'Ubah menjadi';
 
   @override
-  String get morph => 'Morph';
+  String get morph => 'Perubahan';
 
   @override
   String get blendNormal => 'Normal';
 
   @override
-  String get blendDarken => 'Darken';
+  String get blendDarken => 'Gelapkan';
 
   @override
-  String get blendMultiply => 'Multiply';
+  String get blendMultiply => 'Kalikan';
 
   @override
   String get blendColorBurn => 'Color burn';
@@ -1583,10 +1585,10 @@ class AppLocalizationsId extends AppLocalizations {
   String get blendLinearBurn => 'Linear burn';
 
   @override
-  String get blendDarkerColor => 'Darker color';
+  String get blendDarkerColor => 'Warna lebih gelap';
 
   @override
-  String get blendLighten => 'Lighten';
+  String get blendLighten => 'Terangkan';
 
   @override
   String get blendScreen => 'Screen';
@@ -1598,208 +1600,208 @@ class AppLocalizationsId extends AppLocalizations {
   String get blendLinearDodge => 'Linear dodge';
 
   @override
-  String get blendLighterColor => 'Lighter color';
+  String get blendLighterColor => 'Warna lebih terang';
 
   @override
   String get blendOverlay => 'Overlay';
 
   @override
-  String get blendSoftLight => 'Soft light';
+  String get blendSoftLight => 'Cahaya lembut';
 
   @override
-  String get blendHardLight => 'Hard light';
+  String get blendHardLight => 'Cahaya keras';
 
   @override
-  String get blendVividLight => 'Vivid light';
+  String get blendVividLight => 'Cahaya tajam';
 
   @override
-  String get blendLinearLight => 'Linear light';
+  String get blendLinearLight => 'Cahaya linear';
 
   @override
-  String get blendPinLight => 'Pin light';
+  String get blendPinLight => 'Cahaya titik';
 
   @override
-  String get blendHardMix => 'Hard mix';
+  String get blendHardMix => 'Campur keras';
 
   @override
-  String get blendDifference => 'Difference';
+  String get blendDifference => 'Selisih';
 
   @override
-  String get blendExclusion => 'Exclusion';
+  String get blendExclusion => 'Eksklusi';
 
   @override
-  String get blendSubtract => 'Subtract';
+  String get blendSubtract => 'Kurangi';
 
   @override
-  String get blendDivide => 'Divide';
+  String get blendDivide => 'Bagi';
 
   @override
-  String get blendHue => 'Hue';
+  String get blendHue => 'Rona';
 
   @override
-  String get blendSaturation => 'Saturation';
+  String get blendSaturation => 'Saturasi';
 
   @override
-  String get blendColor => 'Color';
+  String get blendColor => 'Warna';
 
   @override
-  String get blendLuminosity => 'Luminosity';
+  String get blendLuminosity => 'Luminositas';
 
   @override
-  String get blendMask => 'Mask';
+  String get blendMask => 'Masker';
 
   @override
-  String get blendCutout => 'Cutout';
+  String get blendCutout => 'Potongan';
 
   @override
-  String get blendIntersect => 'Intersect';
+  String get blendIntersect => 'Irisan';
 
   @override
-  String get fxBlend => 'Blend';
+  String get fxBlend => 'Campuran';
 
   @override
-  String get fxClipToBelow => 'Clip to layer below';
+  String get fxClipToBelow => 'Potong ke lapisan di bawah';
 
   @override
   String fxEffectsCount(int n) {
-    return 'EFFECTS · $n';
+    return 'EFEK · $n';
   }
 
   @override
-  String get fxAddEffect => 'Add effect';
+  String get fxAddEffect => 'Tambah efek';
 
   @override
-  String get fxTurnOff => 'Turn off';
+  String get fxTurnOff => 'Matikan';
 
   @override
-  String get fxTurnOn => 'Turn on';
+  String get fxTurnOn => 'Nyalakan';
 
   @override
-  String get fxMoveUp => 'Move up';
+  String get fxMoveUp => 'Naikkan';
 
   @override
-  String get fxMoveDown => 'Move down';
+  String get fxMoveDown => 'Turunkan';
 
   @override
-  String get fxFold => 'Fold';
+  String get fxFold => 'Lipat';
 
   @override
-  String get fxShowSettings => 'Show settings';
+  String get fxShowSettings => 'Tampilkan pengaturan';
 
   @override
-  String get addExpression => 'Add expression';
+  String get addExpression => 'Tambah ekspresi';
 
   @override
-  String get editExpression => 'Edit expression';
+  String get editExpression => 'Edit ekspresi';
 
   @override
-  String get addKeyframe => 'Add keyframe';
+  String get addKeyframe => 'Tambah keyframe';
 
   @override
-  String get removeKeyframe => 'Remove keyframe';
+  String get removeKeyframe => 'Hapus keyframe';
 
   @override
-  String get fxChooseCube => 'Choose .cube file';
+  String get fxChooseCube => 'Pilih file .cube';
 
   @override
-  String get fxReplaceCube => 'Replace .cube file';
+  String get fxReplaceCube => 'Ganti file .cube';
 
   @override
   String fxSearchEffects(int n) {
-    return 'Search $n effects';
+    return 'Cari $n efek';
   }
 
   @override
   String fxPreviewingLive(String name) {
-    return '$name\npreviewing live';
+    return '$name\npratinjau langsung';
   }
 
   @override
   String exprTitle(String label) {
-    return 'Expression · $label';
+    return 'Ekspresi · $label';
   }
 
   @override
-  String get exprWiggle => 'Wiggle';
+  String get exprWiggle => 'Goyang';
 
   @override
-  String get exprShake => 'Shake';
+  String get exprShake => 'Guncang';
 
   @override
-  String get exprLoop => 'Loop';
+  String get exprLoop => 'Ulang';
 
   @override
   String get exprPingPong => 'Ping-pong';
 
   @override
-  String get exprSpin => 'Spin';
+  String get exprSpin => 'Putar';
 
   @override
-  String get exprPulse => 'Pulse';
+  String get exprPulse => 'Denyut';
 
   @override
-  String get exprClamp => 'Clamp';
+  String get exprClamp => 'Batasi';
 
   @override
-  String get exprApply => 'Apply';
+  String get exprApply => 'Terapkan';
 
   @override
-  String get fontsTitle => 'Fonts';
+  String get fontsTitle => 'Font';
 
   @override
-  String get importFontFile => 'Import a font file';
+  String get importFontFile => 'Impor file font';
 
   @override
-  String get searchFonts => 'Search fonts';
+  String get searchFonts => 'Cari font';
 
   @override
-  String get fontsOnDevice => 'On this device';
+  String get fontsOnDevice => 'Di perangkat ini';
 
   @override
-  String get fontBuiltIn => 'Built in';
+  String get fontBuiltIn => 'Bawaan';
 
   @override
-  String get fontImported => 'Imported';
+  String get fontImported => 'Diimpor';
 
   @override
   String fontDownloadFailed(String family, String error) {
-    return 'Could not download $family: $error';
+    return 'Tidak dapat mengunduh $family: $error';
   }
 
   @override
   String fontImportFailed(String name, String error) {
-    return 'Could not import $name: $error';
+    return 'Tidak dapat mengimpor $name: $error';
   }
 
   @override
-  String get shapesTitle => 'Shapes';
+  String get shapesTitle => 'Bentuk';
 
   @override
-  String get shapeFilled => 'Filled';
+  String get shapeFilled => 'Terisi';
 
   @override
-  String get shapeRectangle => 'Rectangle';
+  String get shapeRectangle => 'Persegi panjang';
 
   @override
-  String get shapeRounded => 'Rounded';
+  String get shapeRounded => 'Membulat';
 
   @override
-  String get shapeEllipse => 'Ellipse';
+  String get shapeEllipse => 'Elips';
 
   @override
-  String get pickFromCanvas => 'Pick from the canvas';
+  String get pickFromCanvas => 'Ambil dari kanvas';
 
   @override
-  String get coloursInProject => 'In this project';
+  String get coloursInProject => 'Di proyek ini';
 
   @override
-  String get coloursSaved => 'Saved';
+  String get coloursSaved => 'Tersimpan';
 
   @override
-  String get saveColour => 'Save colour';
+  String get saveColour => 'Simpan warna';
 
   @override
-  String get resetValue => 'Reset';
+  String get resetValue => 'Atur ulang';
 
   @override
   String dimensions(int width, int height) {
@@ -1808,17 +1810,17 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String durationSeconds(int n) {
-    return '$n s';
+    return '$n dtk';
   }
 
   @override
-  String get widthByHeight => 'W × H';
+  String get widthByHeight => 'L × T';
 
   @override
-  String get widthShort => 'W';
+  String get widthShort => 'L';
 
   @override
-  String get heightShort => 'H';
+  String get heightShort => 'T';
 
   @override
   String get unitPx => 'px';
