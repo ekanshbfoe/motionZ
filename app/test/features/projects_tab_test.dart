@@ -381,6 +381,12 @@ void main() {
     scope.goTo(ShellTab.projects, search: true);
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('cancelSearch')), findsOneWidget);
+    // The field has the focus, so the keyboard comes up.
+    final field = find.descendant(
+      of: find.byKey(const Key('projectsSearch')),
+      matching: find.byType(EditableText),
+    );
+    expect(tester.widget<EditableText>(field).focusNode.hasFocus, isTrue);
   });
 
   testWidgets('empty states offer New and Import; elements get created', (

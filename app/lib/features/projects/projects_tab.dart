@@ -91,7 +91,10 @@ class ProjectsTabState extends State<ProjectsTab> {
 
   void _openSearch() {
     setState(() => _searching = true);
-    _focus.requestFocus();
+    // Asked from another tab, this one is still hidden (and unfocusable) in this frame.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _focus.requestFocus();
+    });
   }
 
   void _closeSearch() {
