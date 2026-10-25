@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../design/components/components.dart';
 import '../../../design/tokens.dart';
+import '../../../l10n/l10n.dart';
 import '../editor_controller.dart';
 import '../style/style_json.dart';
 
@@ -64,30 +65,31 @@ class _ShapeSheetState extends State<ShapeSheet> {
   @override
   Widget build(BuildContext context) {
     final p = MzPalette.of(context);
+    final l = context.l10n;
     final c = widget.c;
     final tiles = [
       (
         'add-rectangle',
         'rectangle',
-        'Rectangle',
+        l.shapeRectangle,
         () => c.addShape('rectangle'),
       ),
-      ('add-rounded', 'rounded', 'Rounded', () => c.addShape('rounded')),
-      ('add-ellipse', 'ellipse', 'Ellipse', () => c.addShape('ellipse')),
+      ('add-rounded', 'rounded', l.shapeRounded, () => c.addShape('rounded')),
+      ('add-ellipse', 'ellipse', l.shapeEllipse, () => c.addShape('ellipse')),
       for (final sh in c.shapeLibrary)
         ('shape-${sh.id}', sh.id, sh.label, () => c.addLibraryShape(sh.id)),
     ];
     return MzSheet(
-      title: 'Shapes',
+      title: l.shapesTitle,
       actions: [
         SizedBox(
           width: 160,
           child: MzSegmented<bool>(
             height: MzSize.compact + 4,
             dense: true,
-            segments: const [
-              MzSegment(false, 'Filled', key: Key('shapesFilled')),
-              MzSegment(true, 'Outline', key: Key('shapesOutline')),
+            segments: [
+              MzSegment(false, l.shapeFilled, key: const Key('shapesFilled')),
+              MzSegment(true, l.styleOutline, key: const Key('shapesOutline')),
             ],
             selected: _outline,
             onChanged: (v) => setState(() => _outline = v),

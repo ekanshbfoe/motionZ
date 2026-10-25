@@ -3323,6 +3323,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Apply'**
   String get exprApply;
+
+  /// No description provided for @fontsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Fonts'**
+  String get fontsTitle;
+
+  /// No description provided for @importFontFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Import a font file'**
+  String get importFontFile;
+
+  /// No description provided for @searchFonts.
+  ///
+  /// In en, this message translates to:
+  /// **'Search fonts'**
+  String get searchFonts;
+
+  /// No description provided for @fontsOnDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'On this device'**
+  String get fontsOnDevice;
+
+  /// No description provided for @fontBuiltIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Built in'**
+  String get fontBuiltIn;
+
+  /// No description provided for @fontImported.
+  ///
+  /// In en, this message translates to:
+  /// **'Imported'**
+  String get fontImported;
+
+  /// No description provided for @fontDownloadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not download {family}: {error}'**
+  String fontDownloadFailed(String family, String error);
+
+  /// No description provided for @fontImportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not import {name}: {error}'**
+  String fontImportFailed(String name, String error);
+
+  /// No description provided for @shapesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Shapes'**
+  String get shapesTitle;
+
+  /// No description provided for @shapeFilled.
+  ///
+  /// In en, this message translates to:
+  /// **'Filled'**
+  String get shapeFilled;
+
+  /// No description provided for @shapeRectangle.
+  ///
+  /// In en, this message translates to:
+  /// **'Rectangle'**
+  String get shapeRectangle;
+
+  /// No description provided for @shapeRounded.
+  ///
+  /// In en, this message translates to:
+  /// **'Rounded'**
+  String get shapeRounded;
+
+  /// No description provided for @shapeEllipse.
+  ///
+  /// In en, this message translates to:
+  /// **'Ellipse'**
+  String get shapeEllipse;
 }
 
 class _AppLocalizationsDelegate

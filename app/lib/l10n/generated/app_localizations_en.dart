@@ -1737,4 +1737,47 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get exprApply => 'Apply';
+
+  @override
+  String get fontsTitle => 'Fonts';
+
+  @override
+  String get importFontFile => 'Import a font file';
+
+  @override
+  String get searchFonts => 'Search fonts';
+
+  @override
+  String get fontsOnDevice => 'On this device';
+
+  @override
+  String get fontBuiltIn => 'Built in';
+
+  @override
+  String get fontImported => 'Imported';
+
+  @override
+  String fontDownloadFailed(String family, String error) {
+    return 'Could not download $family: $error';
+  }
+
+  @override
+  String fontImportFailed(String name, String error) {
+    return 'Could not import $name: $error';
+  }
+
+  @override
+  String get shapesTitle => 'Shapes';
+
+  @override
+  String get shapeFilled => 'Filled';
+
+  @override
+  String get shapeRectangle => 'Rectangle';
+
+  @override
+  String get shapeRounded => 'Rounded';
+
+  @override
+  String get shapeEllipse => 'Ellipse';
 }

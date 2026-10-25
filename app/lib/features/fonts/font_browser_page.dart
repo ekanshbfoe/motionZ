@@ -6,6 +6,7 @@ import '../../data/fonts/font_manager.dart';
 import '../../data/projects/editor_backend.dart';
 import '../../design/components/components.dart';
 import '../../design/tokens.dart';
+import '../../l10n/l10n.dart';
 import '../editor/style/style_json.dart' as sj;
 
 /// Picks a font: families on the device first, then the Google Fonts catalog (downloaded on
@@ -65,7 +66,9 @@ class _FontBrowserPageState extends State<FontBrowserPage> {
       if (!mounted) return;
       setState(() => _busy = null);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not download ${f.family}: $e')),
+        SnackBar(
+          content: Text(context.l10n.fontDownloadFailed(f.family, '$e')),
+        ),
       );
     }
   }
@@ -82,9 +85,9 @@ class _FontBrowserPageState extends State<FontBrowserPage> {
       if (mounted && families.isNotEmpty) _pick(families.first, 400, 'user');
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Could not import ${f.name}: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.l10n.fontImportFailed(f.name, '$e'))),
+      );
     }
   }
 
@@ -102,6 +105,7 @@ class _FontBrowserPageState extends State<FontBrowserPage> {
         if (!localNames.contains(f.family.toLowerCase())) f,
     ];
     final p = MzPalette.of(context);
+    final l = context.l10n;
     final categories = [null, ...?_catalog?.categories];
     Widget row(
       Key key,
@@ -123,12 +127,12 @@ class _FontBrowserPageState extends State<FontBrowserPage> {
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: MzSheet(
-        title: 'Fonts',
+        title: l.fontsTitle,
         actions: [
           MzIconButton(
             key: const Key('importFont'),
             icon: Icons.upload_file,
-            tooltip: 'Import a font file',
+            tooltip: l.importFontFile,
             size: MzSize.compact,
             onPressed: _importFile,
           ),
@@ -136,7 +140,7 @@ class _FontBrowserPageState extends State<FontBrowserPage> {
         ],
         search: MzSearchField(
           key: const Key('fontSearch'),
-          hint: 'Search fonts',
+          hint: l.searchFonts,
           onChanged: (v) => setState(() => _query = v),
         ),
         tabs: SizedBox(
@@ -150,7 +154,7 @@ class _FontBrowserPageState extends State<FontBrowserPage> {
                   padding: const EdgeInsets.only(right: 6),
                   child: MzChip(
                     key: Key('category-${c ?? 'all'}'),
-                    label: c ?? 'All',
+                    label: c ?? l.all,
                     selected: _category == c,
                     onTap: () => setState(() => _category = c),
                   ),
@@ -163,7 +167,7 @@ class _FontBrowserPageState extends State<FontBrowserPage> {
           controller: widget.scroll,
           slivers: [
             if (local.isNotEmpty && _category == null) ...[
-              const _SectionTitle('On this device'),
+              _SectionTitle(l.fontsOnDevice),
               SliverList.builder(
                 itemCount: local.length,
                 itemBuilder: (_, i) {
@@ -171,7 +175,7 @@ class _FontBrowserPageState extends State<FontBrowserPage> {
                   return row(
                     Key('font-${f.name}'),
                     f.name,
-                    _sourceLabel(f.source),
+                    _sourceLabel(l, f.source),
                     f.name == widget.current
                         ? Icon(Icons.check_circle, color: p.accent)
                         : null,
@@ -221,12 +225,14 @@ class _FontBrowserPageState extends State<FontBrowserPage> {
     );
   }
 
-  static String _sourceLabel(String source) => switch (source) {
-    'bundled' => 'Built in',
-    'google' => 'Google Fonts',
-    'user' => 'Imported',
-    _ => source,
-  };
+  /// Where a device font came from; "Google Fonts" is the product's name in every language.
+  static String _sourceLabel(AppLocalizations l, String source) =>
+      switch (source) {
+        'bundled' => l.fontBuiltIn,
+        'google' => 'Google Fonts',
+        'user' => l.fontImported,
+        _ => source,
+      };
 }
 
 class _SectionTitle extends StatelessWidget {

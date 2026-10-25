@@ -925,5 +925,38 @@
   "exprSpin": "Spin",
   "exprPulse": "Pulse",
   "exprClamp": "Clamp",
-  "exprApply": "Apply"
+  "exprApply": "Apply",
+  "fontsTitle": "Fonts",
+  "importFontFile": "Import a font file",
+  "searchFonts": "Search fonts",
+  "fontsOnDevice": "On this device",
+  "fontBuiltIn": "Built in",
+  "fontImported": "Imported",
+  "fontDownloadFailed": "Could not download {family}: {error}",
+  "@fontDownloadFailed": {
+    "placeholders": {
+      "family": {
+        "type": "String"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "fontImportFailed": "Could not import {name}: {error}",
+  "@fontImportFailed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "shapesTitle": "Shapes",
+  "shapeFilled": "Filled",
+  "shapeRectangle": "Rectangle",
+  "shapeRounded": "Rounded",
+  "shapeEllipse": "Ellipse"
 }
