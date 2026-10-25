@@ -126,4 +126,47 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('penOverlay')), findsNothing);
   });
+
+  testWidgets('undoing a point reopens a closed path', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    final backend = FakeBackend();
+    final id = await backend.create(
+      title: 'P',
+      width: 1080,
+      height: 1080,
+      fps: 30,
+      durationMs: 10000,
+      backgroundRgba: 0,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: motionZTheme(),
+        home: EditorPage(
+          backend: backend,
+          projectId: id,
+          playback: FakePlayback(),
+          showPreview: false,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await addFromDock(tester, 'add-pen');
+    final box = tester.getRect(find.byKey(const Key('penOverlay')));
+    Offset at(double fx, double fy) =>
+        box.topLeft + Offset(box.width * fx, box.height * fy);
+    await tester.tapAt(at(0.2, 0.2));
+    await tester.tapAt(at(0.8, 0.2));
+    await tester.tapAt(at(0.8, 0.8));
+    await tester.tapAt(at(0.2, 0.2)); // closes the path
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('penUndoPoint')));
+    await tester.pump();
+    await tester.tapAt(at(0.5, 0.9));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('penDone')));
+    await tester.pumpAndSettle();
+    expect(backend.calls, contains('addPath 3 false'));
+  });
 }

@@ -43,6 +43,13 @@ class _PenOverlayState extends State<PenOverlay> {
   late bool _closed = widget.closed;
   (_Grab, int)? _grab;
 
+  @override
+  void didUpdateWidget(PenOverlay old) {
+    super.didUpdateWidget(old);
+    // "Undo point" reopens the path from outside.
+    if (widget.closed != old.closed) _closed = widget.closed;
+  }
+
   /// Touch tolerance in screen pixels.
   static const _hit = 24.0;
 
