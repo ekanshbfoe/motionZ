@@ -259,6 +259,10 @@ impl ScriptHost {
         if let Some(p) = self.programs.get(source) {
             return p.clone();
         }
+        // Every version typed into the expression editor is checked: keep the cache bounded.
+        if self.programs.len() >= MAX_PROGRAMS {
+            self.programs.clear();
+        }
         // A source is tried as an expression first: "return" may only appear in a name or a
         // nested function. The guess from the source decides whose error is shown.
         let guess = !has_return_statement(source);
@@ -283,10 +287,11 @@ impl ScriptHost {
 
     /// Runs `source` for one property at one moment; the result as numbers.
     pub fn eval(&mut self, source: &str, input: &Input<'_>) -> Result<Vec<f64>, ScriptError> {
-        let program = self.compile(source).map_err(ScriptError)?;
-        let _guard = ValueAtGuard::set(input.value_at);
+        // Compiling counts toward the call's time: a huge source must not stall a frame.
         self.deadline
             .set(Some(Instant::now() + self.limits.per_call));
+        let program = self.compile(source).map_err(ScriptError)?;
+        let _guard = ValueAtGuard::set(input.value_at);
         let out = self.ctx.with(|ctx| -> Result<Vec<f64>, ScriptError> {
             let f = program.restore(&ctx).map_err(js_err)?;
             let value: Value = if input.value.len() == 1 {
@@ -355,6 +360,9 @@ fn to_numbers(v: &Value<'_>) -> Result<Vec<f64>, ScriptError> {
         "expressions must give a number or an array of numbers".into(),
     ))
 }
+
+/// Compiled programs kept per host (each distinct source text is one).
+const MAX_PROGRAMS: usize = 512;
 
 /// Whether `source` uses `return` as a word (not inside a longer name such as `returned`).
 fn has_return_statement(source: &str) -> bool {
