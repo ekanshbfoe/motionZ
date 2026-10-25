@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../app/app_config.dart';
@@ -59,6 +60,29 @@ class _SettingsPageState extends State<SettingsPage> {
   void initState() {
     super.initState();
     _measure();
+  }
+
+  ValueListenable<ShellTab>? _tab;
+
+  /// Sizes change while Settings sits hidden in the tab stack: measure again when it shows.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final tab = ShellScope.maybeOf(context)?.currentTab;
+    if (tab != _tab) {
+      _tab?.removeListener(_onTab);
+      _tab = tab?..addListener(_onTab);
+    }
+  }
+
+  void _onTab() {
+    if (_tab?.value == ShellTab.settings) _measure();
+  }
+
+  @override
+  void dispose() {
+    _tab?.removeListener(_onTab);
+    super.dispose();
   }
 
   Future<void> _measure() async {

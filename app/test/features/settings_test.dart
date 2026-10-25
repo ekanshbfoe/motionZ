@@ -253,4 +253,31 @@ void main() {
       expect(settings.interfaceScale, 1);
     },
   );
+
+  testWidgets('storage is measured again each time Settings shows', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    final settings = AppSettings();
+    final caches = _Caches();
+    await tester.pumpWidget(
+      shellApp({
+        ShellTab.home: (_) => const SizedBox(),
+        ShellTab.settings: (_) => SettingsPage(
+          settings: settings,
+          caches: caches,
+          shareDiagnostics: () async {},
+        ),
+      }, settings: settings),
+    );
+    await tester.pumpAndSettle();
+    // An export lands while Settings is hidden.
+    caches.sizes_['exports'] = 5 * 1024 * 1024;
+    final shell = tester.state<AppShellState>(find.byType(AppShell));
+    shell.goTo(ShellTab.settings);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('5.0 MB', skipOffstage: false), findsWidgets);
+  });
 }

@@ -21,6 +21,7 @@ class ShellScope extends InheritedWidget {
     required this.goTo,
     required this.openEditor,
     required this.searchRequests,
+    this.currentTab,
     required super.child,
   });
 
@@ -28,6 +29,9 @@ class ShellScope extends InheritedWidget {
 
   /// Bumped each time something asks the Projects tab to open its search.
   final ValueListenable<int> searchRequests;
+
+  /// The tab on screen (tabs stay alive while hidden and may refresh when shown).
+  final ValueListenable<ShellTab>? currentTab;
 
   /// Switches tabs; `search` opens the Projects search straight away.
   final void Function(ShellTab tab, {bool search}) goTo;
@@ -78,6 +82,7 @@ class AppShellState extends State<AppShell> {
 
   /// Bumped to ask the Projects tab to open its search.
   final searchRequests = ValueNotifier<int>(0);
+  late final currentTab = ValueNotifier<ShellTab>(widget.initial);
 
   ShellTab get tab => _tab;
 
@@ -90,11 +95,13 @@ class AppShellState extends State<AppShell> {
   @override
   void dispose() {
     searchRequests.dispose();
+    currentTab.dispose();
     super.dispose();
   }
 
   void goTo(ShellTab t, {bool search = false}) {
     setState(() => _tab = t);
+    currentTab.value = t;
     if (search) searchRequests.value++;
   }
 
@@ -139,6 +146,7 @@ class AppShellState extends State<AppShell> {
     goTo: goTo,
     openEditor: openEditor,
     searchRequests: searchRequests,
+    currentTab: currentTab,
     child: PopScope(
       // Back from another tab returns Home before leaving the app.
       canPop: _tab == ShellTab.home,
