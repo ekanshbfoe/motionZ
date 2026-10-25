@@ -168,8 +168,9 @@ class MzSlabButton extends StatelessWidget {
             caption!,
             style: MzType.body(
               size: 12,
-              color: p.onAccent.withValues(alpha: 0.72),
-              weight: FontWeight.w600,
+              // Full strength: faded, it was about 2.6:1 on the orange.
+              color: p.onAccent,
+              weight: FontWeight.w500,
             ),
           ),
         ],

@@ -18,4 +18,11 @@ void main() {
       }
     }
   });
+
+  test('text on the accent is readable', () {
+    expect(
+      contrast(MzPalette.dark.onAccent, MzPalette.dark.accent),
+      greaterThanOrEqualTo(4.5),
+    );
+  });
 }
