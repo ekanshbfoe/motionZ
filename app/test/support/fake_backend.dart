@@ -168,7 +168,11 @@ class FakeBackend implements EditorBackend {
   Future<String> importTemplate(String path) async {
     calls.add('importTemplate $path');
     if (!path.endsWith('.mzp')) throw Exception('not a package');
-    final name = path.split('/').last.replaceAll('.mzp', '');
+    final name = path
+        .split('/')
+        .last
+        .replaceAll('.mzp', '')
+        .replaceFirst(RegExp(r'^\d+-'), '');
     return _template(name, 'imported', null);
   }
 
@@ -185,7 +189,7 @@ class FakeBackend implements EditorBackend {
       ..kind = 'template'
       ..templateSource = source
       ..templateFrom = from
-      ..addedAt = _next
+      ..addedAt = DateTime.now().millisecondsSinceEpoch
       ..modifiedAt = _next;
     return id;
   }

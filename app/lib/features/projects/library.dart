@@ -45,6 +45,12 @@ class ProjectLibrary extends ChangeNotifier {
       if (p.kind == 'element') p,
   ];
 
+  /// Your templates (ADR-0022), most recently added first.
+  List<ProjectInfo> get templates => [
+    for (final p in _all ?? const <ProjectInfo>[])
+      if (p.kind == 'template') p,
+  ]..sort((a, b) => b.addedAt.compareTo(a.addedAt));
+
   List<GroupInfo> get groups => _groups;
 
   /// Projects in a group.
@@ -94,6 +100,42 @@ class ProjectLibrary extends ChangeNotifier {
   Future<String?> pickAndImport() async {
     final path = await (pickPackage ?? _pickPackage)();
     return path == null ? null : importPackage(path);
+  }
+
+  /// Lets the user pick a `.mzp` package and keeps it in Your templates; returns the template's
+  /// id, or null when they backed out. Anything that is not a package throws [NotAPackage].
+  Future<String?> pickTemplate() async {
+    final path = await (pickPackage ?? _pickPackage)();
+    if (path == null) return null;
+    final name = packageName(path);
+    // The picker cannot filter by extension everywhere, so the name and contents are checked.
+    if (!name.toLowerCase().endsWith('.mzp')) throw NotAPackage(name);
+    final String id;
+    try {
+      id = await backend.importTemplate(path);
+    } catch (_) {
+      throw NotAPackage(name);
+    }
+    await refresh();
+    return id;
+  }
+
+  /// The file's own name: the platform side prefixes copies with a time stamp.
+  static String packageName(String path) =>
+      path.split(RegExp(r'[/\\]')).last.replaceFirst(RegExp(r'^\d+-'), '');
+
+  /// Copies a project into Your templates; returns the template's id.
+  Future<String> saveAsTemplate(ProjectInfo p) async {
+    final id = await backend.saveAsTemplate(p.id);
+    await refresh();
+    return id;
+  }
+
+  /// Starts a new project from a template; returns the project's id.
+  Future<String> useTemplate(ProjectInfo t) async {
+    final id = await backend.useTemplate(t.id);
+    await refresh();
+    return id;
   }
 
   /// Android's own picker asks for `.mzp` types only; elsewhere the plugin filters by extension.
@@ -174,4 +216,13 @@ class ProjectLibrary extends ChangeNotifier {
             .thumbnail(p.id, maxSide)
             .then<String?>((v) => v, onError: (Object _) => null),
       );
+}
+
+/// A picked file that is not a motionZ package (or a damaged one).
+class NotAPackage implements Exception {
+  const NotAPackage(this.name);
+  final String name;
+
+  @override
+  String toString() => 'not a motionZ package: $name';
 }

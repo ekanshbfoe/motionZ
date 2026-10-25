@@ -10,6 +10,7 @@ import 'package:motionz/features/projects/projects_tab.dart';
 import 'package:motionz/features/settings/settings_page.dart';
 import 'package:motionz/features/shell/app_shell.dart';
 import 'package:motionz/features/templates/templates_tab.dart';
+import 'package:motionz/features/templates/your_templates_page.dart';
 
 import 'support/devices.dart';
 import 'support/editor_helpers.dart';
@@ -132,6 +133,35 @@ void main() {
         shellApp(tabs, backend: await seeded(), initial: ShellTab.templates),
       );
       await tester.pumpAndSettle();
+    });
+
+    testWidgets('your templates fit a ${device.name} phone', (tester) async {
+      deviceView(tester, device, text: 1.3);
+      final b = await seeded();
+      final first = (await b.list()).first.id;
+      await b.saveAsTemplate(first);
+      await b.importTemplate('/x/A template with a long name.mzp');
+      await tester.pumpWidget(
+        shellApp({
+          ...tabs,
+          ShellTab.home: (_) => Builder(
+            builder: (c) => TextButton(
+              key: const Key('open'),
+              onPressed: () => openYourTemplates(c),
+              child: const Text('open'),
+            ),
+          ),
+        }, backend: b),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('open')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('importMzp')), findsOneWidget);
+      await tester.tap(
+        find.byKey(Key('templateMenu-${(await b.list()).last.id}')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('templateAction-remove')), findsOneWidget);
     });
   }
 

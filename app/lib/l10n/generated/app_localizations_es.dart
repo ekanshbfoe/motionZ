@@ -1097,4 +1097,117 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get interfaceScaleReset => 'Restablecer';
+
+  @override
+  String get yourTemplates => 'Your templates';
+
+  @override
+  String get yourTemplatesHint =>
+      'Projects you imported or saved. Tap one to start a new project from it.';
+
+  @override
+  String get noTemplates => 'No templates yet';
+
+  @override
+  String get noTemplatesHint =>
+      'Import a .mzp file someone shared with you, or save one of your projects as a template from its ••• menu.';
+
+  @override
+  String get importMzp => 'Import .mzp';
+
+  @override
+  String get importMzpHint => 'motionZ files only';
+
+  @override
+  String get uploadXml => 'Upload XML file';
+
+  @override
+  String get uploadXmlHint => 'Converts to .mzp';
+
+  @override
+  String get comingSoonBadge => 'SOON';
+
+  @override
+  String get xmlComingSoon => 'XML import is coming soon';
+
+  @override
+  String get templatesAll => 'All';
+
+  @override
+  String get templatesImported => 'Imported';
+
+  @override
+  String get templatesSaved => 'Saved';
+
+  @override
+  String get recentlyAdded => 'Recently added';
+
+  @override
+  String templateImportedWhen(String when) {
+    return 'Imported · $when';
+  }
+
+  @override
+  String templateSavedFrom(String title) {
+    return 'Saved · from $title';
+  }
+
+  @override
+  String templateSavedWhen(String when) {
+    return 'Saved · $when';
+  }
+
+  @override
+  String templateAdded(String name) {
+    return '$name added to your templates';
+  }
+
+  @override
+  String get useTemplate => 'Use';
+
+  @override
+  String get notMzpTitle => 'Not a motionZ file';
+
+  @override
+  String notMzpBody(String name) {
+    return '“$name” isn’t a .mzp package, so it can’t be imported. Only .mzp files exported from motionZ work here.';
+  }
+
+  @override
+  String get chooseAnother => 'Choose another';
+
+  @override
+  String get newProjectFromTemplate => 'Start new project from it';
+
+  @override
+  String get shareMzp => 'Share .mzp file';
+
+  @override
+  String get removeFromLibrary => 'Remove from library';
+
+  @override
+  String get removeFromLibraryHint =>
+      'Projects you made from it stay as they are';
+
+  @override
+  String removeTemplateTitle(String name) {
+    return 'Remove “$name” from your templates?';
+  }
+
+  @override
+  String get remove => 'Remove';
+
+  @override
+  String get saveAsTemplate => 'Save as template';
+
+  @override
+  String savedAsTemplate(String name) {
+    return '$name saved to your templates';
+  }
+
+  @override
+  String get starters => 'Starters';
+
+  @override
+  String get searchTemplates => 'Search templates';
 }

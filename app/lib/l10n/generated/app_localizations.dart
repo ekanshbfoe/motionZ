@@ -2093,6 +2093,198 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Reset'**
   String get interfaceScaleReset;
+
+  /// No description provided for @yourTemplates.
+  ///
+  /// In en, this message translates to:
+  /// **'Your templates'**
+  String get yourTemplates;
+
+  /// No description provided for @yourTemplatesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Projects you imported or saved. Tap one to start a new project from it.'**
+  String get yourTemplatesHint;
+
+  /// No description provided for @noTemplates.
+  ///
+  /// In en, this message translates to:
+  /// **'No templates yet'**
+  String get noTemplates;
+
+  /// No description provided for @noTemplatesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Import a .mzp file someone shared with you, or save one of your projects as a template from its ••• menu.'**
+  String get noTemplatesHint;
+
+  /// No description provided for @importMzp.
+  ///
+  /// In en, this message translates to:
+  /// **'Import .mzp'**
+  String get importMzp;
+
+  /// No description provided for @importMzpHint.
+  ///
+  /// In en, this message translates to:
+  /// **'motionZ files only'**
+  String get importMzpHint;
+
+  /// No description provided for @uploadXml.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload XML file'**
+  String get uploadXml;
+
+  /// No description provided for @uploadXmlHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Converts to .mzp'**
+  String get uploadXmlHint;
+
+  /// No description provided for @comingSoonBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'SOON'**
+  String get comingSoonBadge;
+
+  /// No description provided for @xmlComingSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'XML import is coming soon'**
+  String get xmlComingSoon;
+
+  /// No description provided for @templatesAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get templatesAll;
+
+  /// No description provided for @templatesImported.
+  ///
+  /// In en, this message translates to:
+  /// **'Imported'**
+  String get templatesImported;
+
+  /// No description provided for @templatesSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved'**
+  String get templatesSaved;
+
+  /// No description provided for @recentlyAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Recently added'**
+  String get recentlyAdded;
+
+  /// No description provided for @templateImportedWhen.
+  ///
+  /// In en, this message translates to:
+  /// **'Imported · {when}'**
+  String templateImportedWhen(String when);
+
+  /// No description provided for @templateSavedFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved · from {title}'**
+  String templateSavedFrom(String title);
+
+  /// No description provided for @templateSavedWhen.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved · {when}'**
+  String templateSavedWhen(String when);
+
+  /// No description provided for @templateAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} added to your templates'**
+  String templateAdded(String name);
+
+  /// No description provided for @useTemplate.
+  ///
+  /// In en, this message translates to:
+  /// **'Use'**
+  String get useTemplate;
+
+  /// No description provided for @notMzpTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Not a motionZ file'**
+  String get notMzpTitle;
+
+  /// No description provided for @notMzpBody.
+  ///
+  /// In en, this message translates to:
+  /// **'“{name}” isn’t a .mzp package, so it can’t be imported. Only .mzp files exported from motionZ work here.'**
+  String notMzpBody(String name);
+
+  /// No description provided for @chooseAnother.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose another'**
+  String get chooseAnother;
+
+  /// No description provided for @newProjectFromTemplate.
+  ///
+  /// In en, this message translates to:
+  /// **'Start new project from it'**
+  String get newProjectFromTemplate;
+
+  /// No description provided for @shareMzp.
+  ///
+  /// In en, this message translates to:
+  /// **'Share .mzp file'**
+  String get shareMzp;
+
+  /// No description provided for @removeFromLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from library'**
+  String get removeFromLibrary;
+
+  /// No description provided for @removeFromLibraryHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Projects you made from it stay as they are'**
+  String get removeFromLibraryHint;
+
+  /// No description provided for @removeTemplateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove “{name}” from your templates?'**
+  String removeTemplateTitle(String name);
+
+  /// No description provided for @remove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get remove;
+
+  /// No description provided for @saveAsTemplate.
+  ///
+  /// In en, this message translates to:
+  /// **'Save as template'**
+  String get saveAsTemplate;
+
+  /// No description provided for @savedAsTemplate.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} saved to your templates'**
+  String savedAsTemplate(String name);
+
+  /// No description provided for @starters.
+  ///
+  /// In en, this message translates to:
+  /// **'Starters'**
+  String get starters;
+
+  /// No description provided for @searchTemplates.
+  ///
+  /// In en, this message translates to:
+  /// **'Search templates'**
+  String get searchTemplates;
 }
 
 class _AppLocalizationsDelegate

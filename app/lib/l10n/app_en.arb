@@ -610,5 +610,86 @@
   "toolScripting": "Scripting",
   "interfaceScale": "Interface scale",
   "interfaceScaleHint": "Make everything bigger or smaller. Let go to apply.",
-  "interfaceScaleReset": "Reset"
+  "interfaceScaleReset": "Reset",
+  "yourTemplates": "Your templates",
+  "yourTemplatesHint": "Projects you imported or saved. Tap one to start a new project from it.",
+  "noTemplates": "No templates yet",
+  "noTemplatesHint": "Import a .mzp file someone shared with you, or save one of your projects as a template from its ••• menu.",
+  "importMzp": "Import .mzp",
+  "importMzpHint": "motionZ files only",
+  "uploadXml": "Upload XML file",
+  "uploadXmlHint": "Converts to .mzp",
+  "comingSoonBadge": "SOON",
+  "xmlComingSoon": "XML import is coming soon",
+  "templatesAll": "All",
+  "templatesImported": "Imported",
+  "templatesSaved": "Saved",
+  "recentlyAdded": "Recently added",
+  "templateImportedWhen": "Imported · {when}",
+  "@templateImportedWhen": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "templateSavedFrom": "Saved · from {title}",
+  "@templateSavedFrom": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "templateSavedWhen": "Saved · {when}",
+  "@templateSavedWhen": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "templateAdded": "{name} added to your templates",
+  "@templateAdded": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "useTemplate": "Use",
+  "notMzpTitle": "Not a motionZ file",
+  "notMzpBody": "“{name}” isn’t a .mzp package, so it can’t be imported. Only .mzp files exported from motionZ work here.",
+  "@notMzpBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "chooseAnother": "Choose another",
+  "newProjectFromTemplate": "Start new project from it",
+  "shareMzp": "Share .mzp file",
+  "removeFromLibrary": "Remove from library",
+  "removeFromLibraryHint": "Projects you made from it stay as they are",
+  "removeTemplateTitle": "Remove “{name}” from your templates?",
+  "@removeTemplateTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "remove": "Remove",
+  "saveAsTemplate": "Save as template",
+  "savedAsTemplate": "{name} saved to your templates",
+  "@savedAsTemplate": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "starters": "Starters",
+  "searchTemplates": "Search templates"
 }
