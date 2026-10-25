@@ -623,16 +623,24 @@ class _Parent extends StatelessWidget {
         const Expanded(
           child: Text('Follow layer', style: TextStyle(fontSize: 12)),
         ),
-        DropdownButton<String>(
-          key: const Key('parentPicker'),
-          value: others.any((e) => e.id == current) ? current : '',
-          items: [
-            const DropdownMenuItem(value: '', child: Text('None')),
-            for (final e in others)
-              DropdownMenuItem(value: e.id, child: Text(e.name)),
-          ],
-          onChanged: (p) =>
-              s.c.setParent(s.id, p == null || p.isEmpty ? null : p),
+        // Layer names can be long (imported file names): the picker takes the rest of the
+        // row and cuts them short instead of overflowing it.
+        Expanded(
+          child: DropdownButton<String>(
+            key: const Key('parentPicker'),
+            isExpanded: true,
+            value: others.any((e) => e.id == current) ? current : '',
+            items: [
+              const DropdownMenuItem(value: '', child: Text('None')),
+              for (final e in others)
+                DropdownMenuItem(
+                  value: e.id,
+                  child: Text(e.name, overflow: TextOverflow.ellipsis),
+                ),
+            ],
+            onChanged: (p) =>
+                s.c.setParent(s.id, p == null || p.isEmpty ? null : p),
+          ),
         ),
       ],
     );
@@ -730,20 +738,26 @@ class _MotionState extends State<_Motion> {
             const Expanded(
               child: Text('Follow path', style: TextStyle(fontSize: 12)),
             ),
-            DropdownButton<String>(
-              key: const Key('followPath'),
-              value: paths.any((e) => e.id == follow?['path'])
-                  ? follow!['path'] as String
-                  : '',
-              items: [
-                const DropdownMenuItem(value: '', child: Text('None')),
-                for (final e in paths)
-                  DropdownMenuItem(value: e.id, child: Text(e.name)),
-              ],
-              onChanged: (p) => s.c.setFollow(
-                s.id,
-                p == null || p.isEmpty ? null : p,
-                orient: follow?['orient'] as bool? ?? true,
+            Expanded(
+              child: DropdownButton<String>(
+                key: const Key('followPath'),
+                isExpanded: true,
+                value: paths.any((e) => e.id == follow?['path'])
+                    ? follow!['path'] as String
+                    : '',
+                items: [
+                  const DropdownMenuItem(value: '', child: Text('None')),
+                  for (final e in paths)
+                    DropdownMenuItem(
+                      value: e.id,
+                      child: Text(e.name, overflow: TextOverflow.ellipsis),
+                    ),
+                ],
+                onChanged: (p) => s.c.setFollow(
+                  s.id,
+                  p == null || p.isEmpty ? null : p,
+                  orient: follow?['orient'] as bool? ?? true,
+                ),
               ),
             ),
           ],

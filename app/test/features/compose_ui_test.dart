@@ -4,6 +4,7 @@ import 'package:motionz/design/theme.dart';
 import 'package:motionz/features/editor/editor_page.dart';
 import 'package:motionz/features/editor/timeline/timeline_layout.dart';
 
+import '../support/devices.dart';
 import '../support/editor_helpers.dart';
 import '../support/fake_backend.dart';
 
@@ -117,5 +118,42 @@ void main() {
     await tester.tap(find.text('Null').last);
     await tester.pumpAndSettle();
     expect(backend.calls.last, startsWith('setParent id-'));
+  });
+
+  testWidgets('long layer names fit the parent picker on a small phone', (
+    tester,
+  ) async {
+    deviceView(tester, MzDevice.small, text: 1.3);
+    final backend = FakeBackend();
+    final id = await backend.create(
+      title: 'P',
+      width: 1080,
+      height: 1920,
+      fps: 30,
+      durationMs: 10000,
+      backgroundRgba: 0,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: motionZTheme(),
+        home: EditorPage(
+          backend: backend,
+          projectId: id,
+          playback: FakePlayback(),
+          showPreview: false,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await addFromDock(tester, 'add-null', inspect: false);
+    backend.p.elements.last.name = 'Holiday trip footage from the beach.mp4';
+    await addFromDock(tester, 'add-text', inspect: false);
+    await openPage(tester, 'motion');
+    final picker = find.byKey(const Key('parentPicker'));
+    await tester.ensureVisible(picker);
+    await tester.pumpAndSettle();
+    await tester.tap(picker);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
   });
 }
