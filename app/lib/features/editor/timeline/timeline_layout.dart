@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import '../../../data/projects/editor_backend.dart';
 
 /// Geometry shared by the timeline painter and its hit testing.
@@ -7,6 +9,7 @@ class TimelineLayout {
     required this.pxPerSecond,
     required this.scroll,
     required this.width,
+    this.rowScroll = 0,
   });
 
   static const rulerHeight = 20.0;
@@ -20,18 +23,24 @@ class TimelineLayout {
   final double scroll;
   final double width;
 
+  /// How far the rows are scrolled up under the ruler, when there are more than fit.
+  final double rowScroll;
+
   List<ElementInfo> get rows => elements.reversed.toList();
 
   double x(num ms) => leftPad + ms * pxPerSecond / 1000 - scroll;
   double ms(double x) => (x + scroll - leftPad) * 1000 / pxPerSecond;
 
-  double rowTop(int row) => rulerHeight + row * rowHeight;
+  double rowTop(int row) => rulerHeight + row * rowHeight - rowScroll;
 
   double get contentHeight => rulerHeight + rows.length * rowHeight;
 
+  /// The furthest the rows can scroll in a timeline `height` tall.
+  double maxRowScroll(double height) => math.max(0, contentHeight - height);
+
   TimelineHit hit(double px, double py) {
     if (py < rulerHeight) return const TimelineHit(TimelineRegion.ruler);
-    final row = ((py - rulerHeight) / rowHeight).floor();
+    final row = ((py - rulerHeight + rowScroll) / rowHeight).floor();
     final r = rows;
     if (row < 0 || row >= r.length) {
       return const TimelineHit(TimelineRegion.empty);

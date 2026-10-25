@@ -165,6 +165,82 @@ void main() {
     );
   });
 
+  testWidgets('rows past the third scroll into reach', (tester) async {
+    final c = await tester.runAsync(() async {
+      final b = FakeBackend();
+      final id = await b.create(
+        title: 'T',
+        width: 1080,
+        height: 1920,
+        fps: 30,
+        durationMs: 8000,
+        backgroundRgba: 0,
+      );
+      final c = EditorController(
+        backend: b,
+        projectId: id,
+        playback: FakePlayback(),
+      );
+      await c.open();
+      for (var i = 0; i < 5; i++) {
+        await c.addShape('rectangle');
+      }
+      c.select(const []);
+      return c;
+    });
+    addTearDown(c!.dispose);
+    const height = TimelineLayout.rulerHeight + 3 * TimelineLayout.rowHeight;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              width: 400,
+              height: height,
+              child: TimelineView(controller: c),
+            ),
+          ),
+        ),
+      ),
+    );
+    final first = c.elements.first.id; // the bottom row
+    final bottomRow =
+        tester.getTopLeft(find.byType(TimelineView)) +
+        const Offset(220, height - 8);
+    // Before scrolling, the bottom of the timeline is the third row.
+    await tester.tapAt(bottomRow);
+    await tester.pumpAndSettle();
+    expect(c.single?.id, isNot(first));
+    c.select(const []);
+    await tester.pumpAndSettle();
+
+    // A vertical drag scrolls the rows; the fifth is then at the bottom.
+    await tester.dragFrom(
+      tester.getTopLeft(find.byType(TimelineView)) + const Offset(220, 90),
+      const Offset(0, -120),
+    );
+    await tester.pumpAndSettle();
+    await tester.tapAt(bottomRow);
+    await tester.pumpAndSettle();
+    expect(c.single?.id, first);
+    c.select(const []);
+    await tester.pumpAndSettle();
+
+    // Selecting a layer elsewhere scrolls its row into view.
+    await tester.dragFrom(
+      tester.getTopLeft(find.byType(TimelineView)) + const Offset(220, 60),
+      const Offset(0, 200),
+    );
+    await tester.pumpAndSettle();
+    c.select([first]);
+    await tester.pumpAndSettle();
+    c.select(const []);
+    await tester.tapAt(bottomRow);
+    await tester.pumpAndSettle();
+    expect(c.single?.id, first);
+  });
+
   test('ruler steps stay readable', () {
     expect(rulerStepMs(120), 1000);
     expect(rulerStepMs(1000), 100);

@@ -32,6 +32,15 @@ class TimelinePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final l = layout;
     canvas.drawRect(Offset.zero & size, Paint()..color = palette.background);
+    // Rows scroll under the ruler.
+    final rows = Rect.fromLTRB(
+      0,
+      TimelineLayout.rulerHeight,
+      size.width,
+      size.height,
+    );
+    canvas.save();
+    canvas.clipRect(rows);
     // Lanes.
     for (var r = 0; r < l.rows.length; r++) {
       if (r.isOdd) {
@@ -41,6 +50,7 @@ class TimelinePainter extends CustomPainter {
         );
       }
     }
+    canvas.restore();
     // Beyond the project end.
     final endX = l.x(durationMs);
     if (endX < size.width) {
@@ -50,10 +60,13 @@ class TimelinePainter extends CustomPainter {
       );
     }
     _ruler(canvas, size);
+    canvas.save();
+    canvas.clipRect(rows);
     for (var r = 0; r < l.rows.length; r++) {
       _clip(canvas, size, r);
     }
     _ghosts(canvas, size);
+    canvas.restore();
     // Playhead: fixed in the middle; the timeline moves under it.
     final px = l.x(playheadMs);
     final ph = Paint()..color = palette.text;
@@ -237,6 +250,7 @@ class TimelinePainter extends CustomPainter {
       old.durationMs != durationMs ||
       old.layout.pxPerSecond != layout.pxPerSecond ||
       old.layout.scroll != layout.scroll ||
+      old.layout.rowScroll != layout.rowScroll ||
       old.palette != palette ||
       old.ghosts.length != ghosts.length ||
       !identical(old.layout.elements, layout.elements);

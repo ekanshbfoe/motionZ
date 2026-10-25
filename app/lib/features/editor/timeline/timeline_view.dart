@@ -8,6 +8,10 @@ import '../../../design/tokens.dart';
 
 enum _Mode { none, scrub, scroll, move, trimStart, trimEnd, zoom }
 
+/// Dragging rows up or down starts once the finger has gone this far more vertically than
+/// sideways.
+const _scrollSlop = 8.0;
+
 /// The editor timeline (P15): the playhead stays in the middle and the clips move under it.
 /// Tap to select, drag empty space or the ruler to scrub, drag a clip to move it, drag its
 /// edges to trim, pinch to zoom. An empty project shows "+ Add media / + Add music" rows.
@@ -37,6 +41,13 @@ class _TimelineViewState extends State<TimelineView> {
   int? _lastTrimMs;
   double _lastScale = 1;
 
+  /// Rows scrolled up when there are more layers than fit; see [TimelineLayout.rowScroll].
+  double _rowScroll = 0;
+  double _rowScrollFrom = 0;
+  double _dragStartY = 0;
+  double _height = 0;
+  String? _shownSelection;
+
   /// Where the finger first touched: gestures start after the touch slop, but drags must be
   /// measured (and hit-tested) from the real touch-down point so clips track the finger exactly.
   Offset? _down;
@@ -52,7 +63,30 @@ class _TimelineViewState extends State<TimelineView> {
     pxPerSecond: c.pxPerSecond,
     scroll: _scrollFor(width),
     width: width,
+    rowScroll: _rowScroll,
   );
+
+  /// Keeps the scroll in range as layers come and go, and brings a newly selected layer's
+  /// row into view.
+  void _fitRowScroll(double width) {
+    final l = _layout(width);
+    final max = l.maxRowScroll(_height);
+    final selected = c.single?.id;
+    if (selected != null && selected != _shownSelection) {
+      final row = l.rows.indexWhere((e) => e.id == selected);
+      if (row >= 0) {
+        final top = TimelineLayout.rulerHeight + row * TimelineLayout.rowHeight;
+        final bottom = top + TimelineLayout.rowHeight;
+        if (top - _rowScroll < TimelineLayout.rulerHeight) {
+          _rowScroll = top - TimelineLayout.rulerHeight;
+        } else if (bottom - _rowScroll > _height) {
+          _rowScroll = bottom - _height;
+        }
+      }
+    }
+    _shownSelection = selected;
+    _rowScroll = _rowScroll.clamp(0, max);
+  }
 
   List<String> get _ghosts => c.elements.isEmpty && widget.onAddMedia != null
       ? const ['Add media', 'Add music']
@@ -100,6 +134,8 @@ class _TimelineViewState extends State<TimelineView> {
     final origin = _down ?? d.localFocalPoint;
     final hit = l.hit(origin.dx, origin.dy);
     _dragStartX = origin.dx;
+    _dragStartY = origin.dy;
+    _rowScrollFrom = _rowScroll;
     _sentDeltaMs = 0;
     _lastTrimMs = null;
     switch (hit.region) {
@@ -109,7 +145,6 @@ class _TimelineViewState extends State<TimelineView> {
       case TimelineRegion.body:
         _mode = _Mode.move;
         _dragId = hit.element!.id;
-        if (!hit.element!.selected) c.select([_dragId!]);
       case TimelineRegion.startEdge:
         _mode = _Mode.trimStart;
         _dragId = hit.element!.id;
@@ -129,7 +164,20 @@ class _TimelineViewState extends State<TimelineView> {
         final factor = d.scale / _lastScale;
         _lastScale = d.scale;
         c.zoom(factor);
-      case _Mode.scrub || _Mode.scroll:
+      case _Mode.scrub || _Mode.move
+          when (_mode == _Mode.scrub || _sentDeltaMs == 0) &&
+              l.maxRowScroll(_height) > 0 &&
+              (d.localFocalPoint.dy - _dragStartY).abs() >
+                  (d.localFocalPoint.dx - _dragStartX).abs() + _scrollSlop:
+        // A mostly vertical drag scrolls the rows instead (clips only move sideways).
+        _mode = _Mode.scroll;
+        _onUpdate(d, width);
+      case _Mode.scroll:
+        setState(() {
+          _rowScroll = (_rowScrollFrom - (d.localFocalPoint.dy - _dragStartY))
+              .clamp(0, l.maxRowScroll(_height));
+        });
+      case _Mode.scrub:
         // Dragging moves the timeline under the fixed playhead.
         final moved =
             (d.localFocalPoint.dx - _dragStartX) * 1000 / c.pxPerSecond;
@@ -141,6 +189,10 @@ class _TimelineViewState extends State<TimelineView> {
         );
         final step = total - _sentDeltaMs;
         if (step != 0) {
+          // Selected on the first real move: a vertical drag scrolls rows instead.
+          if (_sentDeltaMs == 0 && !c.selected.any((e) => e.id == _dragId)) {
+            c.select([_dragId!]);
+          }
           _sentDeltaMs = total;
           final ids = c.selected.map((e) => e.id).toList();
           c.moveBy(ids.isEmpty ? [_dragId!] : ids, step);
@@ -174,6 +226,8 @@ class _TimelineViewState extends State<TimelineView> {
         return ListenableBuilder(
           listenable: c,
           builder: (context, _) {
+            _height = box.maxHeight;
+            _fitRowScroll(box.maxWidth);
             return Listener(
               onPointerDown: (e) => _down = e.localPosition,
               child: Semantics(
