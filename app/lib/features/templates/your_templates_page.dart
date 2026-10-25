@@ -80,6 +80,9 @@ class _YourTemplatesPageState extends State<YourTemplatesPage> {
       _snack(
         SnackBar(
           key: const Key('templateAdded'),
+          // A snackbar with an action stays until dismissed unless told otherwise.
+          persist: false,
+          duration: const Duration(seconds: 4),
           content: Text(l.templateAdded(t.title)),
           action: SnackBarAction(
             label: l.useTemplate,
