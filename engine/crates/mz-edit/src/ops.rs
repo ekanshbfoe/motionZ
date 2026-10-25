@@ -475,6 +475,12 @@ pub fn ungroup(doc: &mut Document, id: Id) -> Result<Vec<Id>, EditError> {
         .collect();
     let ids = children.iter().map(|c| c.id).collect();
     scene.elements.splice(idx..=idx, children);
+    // Layers that followed the group as their parent lose it, as when it is deleted.
+    for e in &mut scene.elements {
+        if e.parent == Some(id) {
+            Arc::make_mut(e).parent = None;
+        }
+    }
     Ok(ids)
 }
 
@@ -657,6 +663,25 @@ mod tests {
         let right = split(&mut d, id, 1000).unwrap();
         assert!((shown(&d, right, 3000.0) - before).abs() < 1e-3);
         assert!((shown(&d, id, 500.0) - 500.0).abs() < 1e-3);
+    }
+
+    #[test]
+    fn ungrouping_frees_layers_parented_to_the_group() {
+        let a = animated_box(0, 1000);
+        let aid = a.id;
+        let mut d = doc_with(vec![a, animated_box(0, 1000)]);
+        let g = group(&mut d, &[aid].into(), "G").unwrap();
+        let follower = d.root.elements.iter().find(|e| e.id != g).unwrap().id;
+        Arc::make_mut(
+            d.root
+                .elements
+                .iter_mut()
+                .find(|e| e.id == follower)
+                .unwrap(),
+        )
+        .parent = Some(g);
+        ungroup(&mut d, g).unwrap();
+        assert_eq!(d.root.get(follower).unwrap().parent, None);
     }
 
     #[test]
