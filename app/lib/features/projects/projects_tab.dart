@@ -65,6 +65,10 @@ class ProjectsTabState extends State<ProjectsTab> {
       _requests?.removeListener(_openSearch);
       _requests = r..addListener(_openSearch);
     }
+    if (shell.backHandlers != _backHandlers) {
+      _backHandlers?.remove(_onBack);
+      _backHandlers = shell.backHandlers?..add(_onBack);
+    }
     final all = shell.allProjectsRequests;
     if (all != _allRequests) {
       _allRequests?.removeListener(_showAll);
@@ -73,6 +77,14 @@ class ProjectsTabState extends State<ProjectsTab> {
   }
 
   ValueListenable<int>? _allRequests;
+  List<bool Function()>? _backHandlers;
+
+  /// Back closes the search before it leaves the tab.
+  bool _onBack() {
+    if (!_searching) return false;
+    _closeSearch();
+    return true;
+  }
 
   /// Home's View all lists the projects its Recent strip shows, whatever filter was left on.
   void _showAll() {
@@ -84,6 +96,7 @@ class ProjectsTabState extends State<ProjectsTab> {
   void dispose() {
     _requests?.removeListener(_openSearch);
     _allRequests?.removeListener(_showAll);
+    _backHandlers?.remove(_onBack);
     _query.dispose();
     _focus.dispose();
     super.dispose();

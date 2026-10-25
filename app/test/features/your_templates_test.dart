@@ -136,8 +136,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(card(saved), findsOneWidget);
     expect(card(imported), findsNothing);
-    await tester.tap(find.byKey(const Key('templateSearchToggle')));
+    // Back closes the search, not the page.
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
+    expect(find.byKey(const Key('templateSearch')), findsNothing);
+    expect(card(imported), findsOneWidget);
 
     await tester.tap(find.byKey(Key('templateMenu-$imported')));
     await tester.pumpAndSettle();

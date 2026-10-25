@@ -387,6 +387,12 @@ void main() {
       matching: find.byType(EditableText),
     );
     expect(tester.widget<EditableText>(field).focusNode.hasFocus, isTrue);
+
+    // Back closes the search first, then leaves the tab.
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('cancelSearch')), findsNothing);
+    expect(find.byKey(const Key('projectsSearch')), findsOneWidget);
   });
 
   testWidgets('empty states offer New and Import; elements get created', (

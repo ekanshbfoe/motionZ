@@ -23,6 +23,7 @@ class ShellScope extends InheritedWidget {
     required this.searchRequests,
     this.currentTab,
     this.allProjectsRequests,
+    this.backHandlers,
     required super.child,
   });
 
@@ -34,6 +35,10 @@ class ShellScope extends InheritedWidget {
   /// Bumped each time something asks the Projects tab to show all projects (Home's View all),
   /// whatever filter it was left on.
   final ValueListenable<int>? allProjectsRequests;
+
+  /// Tabs add a handler here to use Back themselves first (closing a search); it returns
+  /// whether it did.
+  final List<bool Function()>? backHandlers;
 
   /// The tab on screen (tabs stay alive while hidden and may refresh when shown).
   final ValueListenable<ShellTab>? currentTab;
@@ -89,6 +94,7 @@ class AppShellState extends State<AppShell> {
   /// Bumped to ask the Projects tab to open its search.
   final searchRequests = ValueNotifier<int>(0);
   final allProjectsRequests = ValueNotifier<int>(0);
+  final backHandlers = <bool Function()>[];
   late final currentTab = ValueNotifier<ShellTab>(widget.initial);
 
   ShellTab get tab => _tab;
@@ -157,11 +163,16 @@ class AppShellState extends State<AppShell> {
     searchRequests: searchRequests,
     currentTab: currentTab,
     allProjectsRequests: allProjectsRequests,
+    backHandlers: backHandlers,
     child: PopScope(
-      // Back from another tab returns Home before leaving the app.
+      // Back from another tab returns Home before leaving the app; a tab may use it first.
       canPop: _tab == ShellTab.home,
       onPopInvokedWithResult: (popped, _) {
-        if (!popped) goTo(ShellTab.home);
+        if (popped) return;
+        for (final h in backHandlers.reversed) {
+          if (h()) return;
+        }
+        goTo(ShellTab.home);
       },
       child: Scaffold(
         extendBody: true,

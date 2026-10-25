@@ -295,9 +295,16 @@ class _YourTemplatesPageState extends State<YourTemplatesPage> {
   }
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: _library,
-    builder: (context, _) => _build(context),
+  Widget build(BuildContext context) => PopScope(
+    // Back closes the search before it leaves the page.
+    canPop: _query == null,
+    onPopInvokedWithResult: (popped, _) {
+      if (!popped) setState(() => _query = null);
+    },
+    child: ListenableBuilder(
+      listenable: _library,
+      builder: (context, _) => _build(context),
+    ),
   );
 
   Widget _build(BuildContext context) {
