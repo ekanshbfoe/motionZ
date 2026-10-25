@@ -230,6 +230,21 @@ void main() {
     await tester.tap(find.byKey(const Key('templatesBack')));
     await tester.pumpAndSettle();
 
+    // The template is in the feed at once, first under Today, tagged.
+    expect(find.text('TODAY'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.byKey(Key('project-${t.id}'))).dy,
+      lessThan(tester.getTopLeft(find.byKey(Key('project-${logo.id}'))).dy),
+    );
+    expect(find.byKey(Key('templateTag-${t.id}')), findsOneWidget);
+    expect(find.byKey(Key('templateTag-${logo.id}')), findsNothing);
+    await tester.tap(find.byKey(Key('menu-${t.id}')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('action-group')), findsOneWidget);
+    expect(find.byKey(const Key('action-template')), findsNothing);
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+
     // Elements have no Save as template.
     await tester.tap(find.byKey(const Key('filter-elements')));
     await tester.pumpAndSettle();

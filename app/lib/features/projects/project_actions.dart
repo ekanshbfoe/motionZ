@@ -52,7 +52,7 @@ Future<void> showProjectActions(
             ),
             if (shell != null) row('open', Icons.edit_outlined, l.open),
             row('rename', Icons.drive_file_rename_outline, l.rename),
-            if (project.kind == 'project')
+            if (project.kind != 'element')
               row('group', Icons.drive_file_move_outline, l.moveToGroup),
             row('duplicate', Icons.copy_all_outlined, l.duplicate),
             if (project.kind == 'project')

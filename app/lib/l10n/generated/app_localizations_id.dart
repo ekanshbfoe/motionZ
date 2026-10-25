@@ -1213,4 +1213,7 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String get templatesTabEmptyHint =>
       'Atau simpan salah satu proyek Anda sebagai template';
+
+  @override
+  String get templateTag => 'Template';
 }

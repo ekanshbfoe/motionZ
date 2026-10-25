@@ -364,5 +364,6 @@
   "starters": "शुरुआती",
   "searchTemplates": "टेम्पलेट खोजें",
   "viewTemplates": "देखें",
-  "templatesTabEmptyHint": "या अपने किसी प्रोजेक्ट को टेम्पलेट के रूप में सेव करें"
+  "templatesTabEmptyHint": "या अपने किसी प्रोजेक्ट को टेम्पलेट के रूप में सेव करें",
+  "templateTag": "टेम्पलेट"
 }

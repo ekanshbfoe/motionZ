@@ -364,5 +364,6 @@
   "starters": "Para começar",
   "searchTemplates": "Buscar modelos",
   "viewTemplates": "Ver",
-  "templatesTabEmptyHint": "Ou salve um dos seus projetos como modelo"
+  "templatesTabEmptyHint": "Ou salve um dos seus projetos como modelo",
+  "templateTag": "Modelo"
 }

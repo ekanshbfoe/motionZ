@@ -179,6 +179,18 @@ class ProjectCard extends StatelessWidget {
             Text.rich(
               TextSpan(
                 children: [
+                  if (project.kind == 'template') ...[
+                    WidgetSpan(
+                      alignment: PlaceholderAlignment.middle,
+                      child: Icon(
+                        Icons.bookmark,
+                        key: Key('templateTag-${project.id}'),
+                        size: 13,
+                        color: p.accent,
+                      ),
+                    ),
+                    TextSpan(text: ' ${context.l10n.templateTag} · '),
+                  ],
                   TextSpan(
                     text: timeAgo(
                       context.l10n,

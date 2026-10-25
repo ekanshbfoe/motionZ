@@ -63,48 +63,60 @@ void main() {
     );
   });
 
-  testWidgets(
-    'packages import from the picker and from other apps, and share',
-    (tester) async {
-      final (backend, platform, incoming) = await home(
-        tester,
-        launchedWith: '/cache/incoming/1-trip.mzp',
-        picked: '/sdcard/Download/b.mzp',
-      );
-      // Launched with a package: imported and opened.
-      expect(
-        backend.calls,
-        contains('importPackage /cache/incoming/1-trip.mzp'),
-      );
-      expect(find.byKey(const Key('addDock')), findsOneWidget);
-      await tester.tap(find.byKey(const Key('closeEditor')));
-      await tester.pumpAndSettle();
+  testWidgets('packages import from the picker and from other apps, and share', (
+    tester,
+  ) async {
+    final (backend, platform, incoming) = await home(
+      tester,
+      launchedWith: '/cache/incoming/1-trip.mzp',
+      picked: '/sdcard/Download/b.mzp',
+    );
+    // Launched with a package: imported and opened.
+    expect(backend.calls, contains('importPackage /cache/incoming/1-trip.mzp'));
+    expect(find.byKey(const Key('addDock')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('closeEditor')));
+    await tester.pumpAndSettle();
 
-      // The import button opens Your templates, where the picked package is kept.
-      await tester.tap(find.byKey(const Key('importPackage')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('importMzp')));
-      await tester.pumpAndSettle();
-      expect(backend.calls, contains('importTemplate /sdcard/Download/b.mzp'));
-      expect(find.text('b added to your templates'), findsOneWidget);
-      await tester.tap(find.byKey(const Key('templatesBack')));
-      await tester.pumpAndSettle();
-      await tester.pump(const Duration(seconds: 5));
-      await tester.pumpAndSettle();
+    // The import button opens Your templates, where the picked package is kept.
+    await tester.tap(find.byKey(const Key('importPackage')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('importMzp')));
+    await tester.pumpAndSettle();
+    expect(backend.calls, contains('importTemplate /sdcard/Download/b.mzp'));
+    expect(find.text('b added to your templates'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('templatesBack')));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
 
-      // Not a package: a message, no project.
-      incoming.ctrl.add('/cache/incoming/2-notes.txt');
-      await tester.pumpAndSettle();
+    // The template is first in Recent, tagged, and opens for editing.
+    final b = backend.projects.values.singleWhere((p) => p.kind == 'template');
+    final cards = find.byWidgetPredicate(
+      (w) =>
+          w.key is ValueKey<String> &&
+          (w.key! as ValueKey<String>).value.startsWith('project-'),
+    );
+    expect(tester.widget(cards.first).key, Key('project-${b.id}'));
+    expect(find.byKey(Key('templateTag-${b.id}')), findsOneWidget);
+    await tester.tap(find.byKey(Key('project-${b.id}')));
+    await tester.pumpAndSettle();
+    expect(backend.open_?.id, b.id, reason: 'the template itself is edited');
+    expect(backend.calls.where((c) => c.startsWith('useTemplate')), isEmpty);
+    await tester.tap(find.byKey(const Key('closeEditor')));
+    await tester.pumpAndSettle();
 
-      expect(find.text('That file is not a motionZ package'), findsOneWidget);
+    // Not a package: a message, no project.
+    incoming.ctrl.add('/cache/incoming/2-notes.txt');
+    await tester.pumpAndSettle();
 
-      // Share the first project as a package from its card menu.
-      await tester.tap(find.byTooltip('Show menu').first);
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('action-package')));
-      await tester.pumpAndSettle();
-      expect(backend.packages.values.single, endsWith('Imported.mzp'));
-      expect(platform.calls, contains('share application/x-motionz'));
-    },
-  );
+    expect(find.text('That file is not a motionZ package'), findsOneWidget);
+
+    // Share the first project as a package from its card menu.
+    await tester.tap(find.byTooltip('Show menu').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('action-package')));
+    await tester.pumpAndSettle();
+    expect(backend.packages.values.single, endsWith('b.mzp'));
+    expect(platform.calls, contains('share application/x-motionz'));
+  });
 }

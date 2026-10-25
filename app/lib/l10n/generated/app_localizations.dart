@@ -2297,6 +2297,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Or save one of your projects as a template'**
   String get templatesTabEmptyHint;
+
+  /// No description provided for @templateTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Template'**
+  String get templateTag;
 }
 
 class _AppLocalizationsDelegate

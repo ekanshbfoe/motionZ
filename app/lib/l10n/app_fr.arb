@@ -364,5 +364,6 @@
   "starters": "Pour commencer",
   "searchTemplates": "Rechercher des modèles",
   "viewTemplates": "Voir",
-  "templatesTabEmptyHint": "Ou enregistrez un de vos projets comme modèle"
+  "templatesTabEmptyHint": "Ou enregistrez un de vos projets comme modèle",
+  "templateTag": "Modèle"
 }

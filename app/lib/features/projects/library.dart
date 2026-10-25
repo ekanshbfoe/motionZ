@@ -35,9 +35,11 @@ class ProjectLibrary extends ChangeNotifier {
   /// Everything in the store (projects and elements), or null before the first load.
   List<ProjectInfo>? get all => _all;
 
+  /// The workspace: projects and Your templates, so a template can be opened and edited as soon
+  /// as it is added.
   List<ProjectInfo> get projects => [
     for (final p in _all ?? const <ProjectInfo>[])
-      if (p.kind == 'project') p,
+      if (p.kind == 'project' || p.kind == 'template') p,
   ];
 
   List<ProjectInfo> get elements => [
@@ -66,7 +68,7 @@ class ProjectLibrary extends ChangeNotifier {
     return null;
   }
 
-  /// Projects by when they were last opened or edited, newest first.
+  /// Projects and templates by when they were last added, opened or edited, newest first.
   List<ProjectInfo> get recent {
     final l = [...projects];
     l.sort((a, b) => lastTouched(b).compareTo(lastTouched(a)));
@@ -74,7 +76,7 @@ class ProjectLibrary extends ChangeNotifier {
   }
 
   static int lastTouched(ProjectInfo p) =>
-      p.openedAt > p.modifiedAt ? p.openedAt : p.modifiedAt;
+      [p.openedAt, p.modifiedAt, p.addedAt].reduce((a, b) => a > b ? a : b);
 
   Future<void> refresh() async {
     try {

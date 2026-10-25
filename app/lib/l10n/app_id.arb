@@ -364,5 +364,6 @@
   "starters": "Awal cepat",
   "searchTemplates": "Cari template",
   "viewTemplates": "Lihat",
-  "templatesTabEmptyHint": "Atau simpan salah satu proyek Anda sebagai template"
+  "templatesTabEmptyHint": "Atau simpan salah satu proyek Anda sebagai template",
+  "templateTag": "Template"
 }

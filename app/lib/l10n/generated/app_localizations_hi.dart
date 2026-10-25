@@ -1212,4 +1212,7 @@ class AppLocalizationsHi extends AppLocalizations {
   @override
   String get templatesTabEmptyHint =>
       'या अपने किसी प्रोजेक्ट को टेम्पलेट के रूप में सेव करें';
+
+  @override
+  String get templateTag => 'टेम्पलेट';
 }

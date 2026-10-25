@@ -1211,4 +1211,7 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get templatesTabEmptyHint =>
       'Ou salve um dos seus projetos como modelo';
+
+  @override
+  String get templateTag => 'Modelo';
 }

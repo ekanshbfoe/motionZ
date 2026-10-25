@@ -364,5 +364,6 @@
   "starters": "Para empezar",
   "searchTemplates": "Buscar plantillas",
   "viewTemplates": "Ver",
-  "templatesTabEmptyHint": "O guarda uno de tus proyectos como plantilla"
+  "templatesTabEmptyHint": "O guarda uno de tus proyectos como plantilla",
+  "templateTag": "Plantilla"
 }

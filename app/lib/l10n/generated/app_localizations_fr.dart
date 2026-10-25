@@ -1219,4 +1219,7 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get templatesTabEmptyHint =>
       'Ou enregistrez un de vos projets comme modèle';
+
+  @override
+  String get templateTag => 'Modèle';
 }

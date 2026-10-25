@@ -1217,4 +1217,7 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get templatesTabEmptyHint =>
       'Oder speichere eines deiner Projekte als Vorlage';
+
+  @override
+  String get templateTag => 'Vorlage';
 }
