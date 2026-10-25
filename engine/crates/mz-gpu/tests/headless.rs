@@ -31,6 +31,20 @@ fn caps_are_probed() {
 }
 
 #[test]
+fn a_shader_that_fails_is_not_compiled_again() {
+    let (_ctx, mut gpu) = setup();
+    let vs = "#version 300 es\nvoid main() { gl_Position = vec4(0.0); }\n";
+    let bad = "#version 300 es\nthis is not glsl\n";
+    let first = gpu.program("bad", vs, bad).unwrap_err().to_string();
+    let started = std::time::Instant::now();
+    for _ in 0..1000 {
+        assert_eq!(gpu.program("bad", vs, bad).unwrap_err().to_string(), first);
+    }
+    // A thousand compiles take seconds on llvmpipe; cached refusals take microseconds.
+    assert!(started.elapsed() < std::time::Duration::from_millis(200));
+}
+
+#[test]
 fn composites_premultiplied_quads() {
     let (_ctx, mut gpu) = setup();
     let target = gpu.create_target(64, 64, Format::Rgba8).unwrap();

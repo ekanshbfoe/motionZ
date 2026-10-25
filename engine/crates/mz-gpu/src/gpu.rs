@@ -277,6 +277,8 @@ pub struct Gpu {
     caps: Caps,
     programs: Vec<Program>,
     program_keys: HashMap<String, ProgramId>,
+    /// Programs that failed to compile or link, with the error.
+    failed_programs: HashMap<String, String>,
     quad_vao: glow::VertexArray,
     quad_program: ProgramId,
     quad_external_program: Option<ProgramId>,
@@ -339,6 +341,7 @@ impl Gpu {
             caps,
             programs: Vec::new(),
             program_keys: HashMap::new(),
+            failed_programs: HashMap::new(),
             quad_vao,
             quad_program: ProgramId(0),
             quad_external_program: None,
@@ -469,8 +472,15 @@ impl Gpu {
         if let Some(id) = self.program_keys.get(key) {
             return Ok(*id);
         }
-        let raw = unsafe { compile(&self.gl, vs, fs) }
-            .map_err(|e| GpuError::Gl(format!("{key}: {e}")))?;
+        // A shader this driver rejects is rejected every time: don't compile it every frame.
+        if let Some(e) = self.failed_programs.get(key) {
+            return Err(GpuError::Gl(e.clone()));
+        }
+        let raw = unsafe { compile(&self.gl, vs, fs) }.map_err(|e| {
+            let e = format!("{key}: {e}");
+            self.failed_programs.insert(key.to_owned(), e.clone());
+            GpuError::Gl(e)
+        })?;
         let id = ProgramId(self.programs.len());
         self.programs.push(Program {
             raw,
