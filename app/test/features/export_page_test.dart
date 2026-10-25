@@ -325,6 +325,29 @@ void main() {
     expect(find.byKey(const Key('fps-60.0')), findsNothing);
   });
 
+  testWidgets('starting an export clears abandoned journals', (tester) async {
+    final dir = Directory.systemTemp;
+    final stale = File('${dir.path}/export-abandoned.mp4.mzj')
+      ..writeAsBytesSync([1, 2, 3]);
+    final part = File('${dir.path}/export-abandoned.gif.part')
+      ..writeAsBytesSync([1]);
+    addTearDown(() {
+      for (final f in [stale, part]) {
+        if (f.existsSync()) f.deleteSync();
+      }
+    });
+    await open(tester);
+    await tester.ensureVisible(find.byKey(const Key('startExport')));
+    await tester.tap(find.byKey(const Key('startExport')));
+    await tester.pump();
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    await tester.pumpAndSettle();
+    expect(stale.existsSync(), isFalse);
+    expect(part.existsSync(), isFalse);
+  });
+
   testWidgets('a double tap on Save saves once', (tester) async {
     final (_, platform) = await open(tester);
     await tester.ensureVisible(find.byKey(const Key('startExport')));

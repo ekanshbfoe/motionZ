@@ -160,7 +160,7 @@ class _ExportPageState extends State<ExportPage> {
       });
       return;
     }
-    _prune(dir);
+    _prune(dir, path);
     await _run(options, path);
   }
 
@@ -187,8 +187,20 @@ class _ExportPageState extends State<ExportPage> {
     }
   }
 
-  void _prune(Directory dir) {
+  void _prune(Directory dir, String starting) {
     try {
+      // Journals and partial files of exports that will not be resumed: a video journal can
+      // be gigabytes. The export starting now and the interrupted one stay.
+      final keepPaths = {starting, ?interrupted?.outPath};
+      for (final f in dir.listSync().whereType<File>()) {
+        final n = f.path;
+        final base = n.endsWith('.mzj')
+            ? n.substring(0, n.length - 4)
+            : n.endsWith('.part')
+            ? n.substring(0, n.length - 5)
+            : null;
+        if (base != null && !keepPaths.contains(base)) f.deleteSync();
+      }
       final files =
           dir.listSync().whereType<File>().where((f) {
             final n = f.uri.pathSegments.last;
