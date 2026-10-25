@@ -319,7 +319,12 @@ class _ExportPageState extends State<ExportPage> {
 
   String get _mime => package ? 'application/x-motionz' : mimeOf(outPath ?? '');
 
+  /// A save is under way: a second tap would save a second copy to the gallery.
+  bool _saving = false;
+
   Future<void> _save() async {
+    if (_saving) return;
+    _saving = true;
     try {
       final where = await widget.platform.save(outPath!, _mime, _fileName);
       if (!mounted || where == null) return;
@@ -331,6 +336,8 @@ class _ExportPageState extends State<ExportPage> {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(context.l10n.couldNotSave('$e'))));
+    } finally {
+      _saving = false;
     }
   }
 

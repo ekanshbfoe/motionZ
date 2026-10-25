@@ -301,6 +301,23 @@ void main() {
     expect(find.byKey(const Key('exportDone')), findsOneWidget);
   });
 
+  testWidgets('a double tap on Save saves once', (tester) async {
+    final (_, platform) = await open(tester);
+    await tester.ensureVisible(find.byKey(const Key('startExport')));
+    await tester.tap(find.byKey(const Key('startExport')));
+    await tester.pump();
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('saveExport')));
+    await tester.tap(find.byKey(const Key('saveExport')));
+    await tester.pump(const Duration(milliseconds: 10));
+    await tester.tap(find.byKey(const Key('saveExport')));
+    await tester.pumpAndSettle();
+    expect(platform.calls.where((c) => c.startsWith('save ')), hasLength(1));
+  });
+
   testWidgets('audio exports show no frame counts', (tester) async {
     await open(tester);
     await tester.tap(find.byKey(const Key('kind-audio')));

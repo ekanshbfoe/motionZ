@@ -1123,6 +1123,7 @@ class FakeExportPlatform implements ExportPlatform {
   @override
   Future<String?> save(String path, String mime, String name) async {
     calls.add('save $name $mime');
+    await Future<void>.delayed(const Duration(milliseconds: 50));
     return 'content://media/1';
   }
 
