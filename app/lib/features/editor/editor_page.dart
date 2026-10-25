@@ -41,6 +41,7 @@ class EditorPage extends StatefulWidget {
     this.exportPlatform,
     this.exportsDir,
     this.pendingExports,
+    this.onClosed,
   });
   final EditorBackend backend;
   final String projectId;
@@ -60,6 +61,9 @@ class EditorPage extends StatefulWidget {
 
   /// The interrupted export to offer for resuming (a file next to the exports by default).
   final PendingExports? pendingExports;
+
+  /// Called as the editor goes away with the save-and-close still running.
+  final void Function(Future<void> closing)? onClosed;
 
   @override
   State<EditorPage> createState() => _EditorPageState();
@@ -240,7 +244,7 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    c.close();
+    widget.onClosed?.call(c.close());
     c.dispose();
     super.dispose();
   }

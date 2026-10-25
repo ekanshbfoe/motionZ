@@ -225,6 +225,37 @@ void main() {
     expect(find.byType(EditorPage, skipOffstage: false), findsOneWidget);
   });
 
+  testWidgets('the library refreshes after the editor has saved', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    final backend = await seeded();
+    await tester.pumpWidget(
+      shellApp(
+        {ShellTab.projects: (_) => const ProjectsTab()},
+        backend: backend,
+        initial: ShellTab.projects,
+      ),
+    );
+    await tester.pumpAndSettle();
+    final logo = backend.projects.values.firstWhere(
+      (p) => p.title == 'Logo reveal',
+    );
+    await tester.tap(find.byKey(Key('project-${logo.id}')));
+    await tester.pumpAndSettle();
+    final gate = backend.closeGate = Completer<void>();
+    final before = backend.lists;
+    await tester.tap(find.byKey(const Key('closeEditor')));
+    await tester.pumpAndSettle();
+    expect(backend.lists, before, reason: 'still saving');
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(backend.calls.last, 'close');
+    expect(backend.lists, before + 1);
+  });
+
   testWidgets('a project saves as a template from its menu', (tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.5;

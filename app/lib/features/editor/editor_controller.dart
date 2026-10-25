@@ -47,8 +47,12 @@ class EditorController extends ChangeNotifier {
     _autosave?.cancel();
     _clock?.cancel();
     if (playing) playback.pause();
-    await backend.save();
-    await backend.close();
+    try {
+      await backend.close(projectId);
+    } catch (e) {
+      // Nothing is lost: the engine keeps the project open until it saves.
+      error = e.toString();
+    }
   }
 
   /// Runs an edit and shows its result; returns whether the engine accepted it.

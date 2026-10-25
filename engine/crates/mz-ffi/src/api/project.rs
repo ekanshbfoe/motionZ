@@ -596,6 +596,18 @@ pub fn edit_insert_element(element_id: String, at_ms: i64) -> Result<ProjectView
     })
 }
 
+/// Saves and closes `project_id` if it is still the open project. An editor closing late must
+/// not close a project opened after it.
+pub fn project_close_if_open(project_id: String) -> Result<()> {
+    with(|st| {
+        if let Some(s) = st.session.as_mut().filter(|s| s.id() == project_id) {
+            s.save()?;
+            st.session = None;
+        }
+        Ok(())
+    })
+}
+
 /// Saves and closes the open project.
 pub fn project_close() -> Result<()> {
     with(|st| {
@@ -1079,6 +1091,28 @@ pub(crate) mod tests {
         project_close().unwrap();
         project_open(pid, 8).unwrap();
         project_close().unwrap();
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_late_close_leaves_the_next_project_open() {
+        let _serial = SERIAL.lock().unwrap_or_else(|p| p.into_inner());
+        let root = std::env::temp_dir().join(format!("mz-ffi-late-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        projects_init(
+            root.join("users/local").to_string_lossy().into(),
+            root.join("cache").to_string_lossy().into(),
+            "dev".into(),
+        )
+        .unwrap();
+        let a = projects_create("A".into(), 100, 100, 30.0, 2000, 0, "project".into()).unwrap();
+        let b = projects_create("B".into(), 100, 100, 30.0, 2000, 0, "project".into()).unwrap();
+        project_open(a.clone(), 8).unwrap();
+        project_open(b.clone(), 8).unwrap();
+        project_close_if_open(a).unwrap();
+        assert_eq!(project_view().unwrap().title, "B", "B stays open");
+        project_close_if_open(b).unwrap();
+        assert!(project_view().is_err());
         let _ = std::fs::remove_dir_all(&root);
     }
 

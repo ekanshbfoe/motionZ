@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -104,7 +105,18 @@ class FakeBackend implements EditorBackend {
   void _snapshot() => p.history.add([for (final e in p.elements) e]);
 
   @override
-  Future<List<ProjectInfo>> list() async => [
+  Future<List<ProjectInfo>> list() async {
+    lists++;
+    return _list();
+  }
+
+  /// How many times the library was read.
+  var lists = 0;
+
+  /// Holds `close` until completed, like a slow save.
+  Completer<void>? closeGate;
+
+  List<ProjectInfo> _list() => [
     for (final x in projects.values)
       ProjectInfo(
         id: x.id,
@@ -299,7 +311,10 @@ class FakeBackend implements EditorBackend {
   }
 
   @override
-  Future<void> close() async => calls.add('close');
+  Future<void> close(String id) async {
+    await closeGate?.future;
+    calls.add('close');
+  }
 
   @override
   Future<bool> save() async {

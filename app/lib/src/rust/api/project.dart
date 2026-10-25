@@ -8,7 +8,7 @@ import 'media.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `decode_audio`, `edited`, `export_session`, `facts_for`, `group_info`, `id`, `ids`, `kind_name`, `now_ms`, `pcm_cache`, `probe_av`, `property`, `push_preview`, `rebuild_missing_audio`, `view`, `with_session`, `with`
+// These functions are ignored because they are not marked as `pub`: `decode_audio`, `edited`, `export_session`, `facts_for`, `finite`, `group_info`, `id`, `ids`, `kind_name`, `now_ms`, `pcm_cache`, `probe_av`, `property`, `push_preview`, `rebuild_missing_audio`, `view`, `with_session`, `with`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `State`
 
 /// Points the project store at the signed-in user's directory (`users/<id>`) and a cache directory.
@@ -164,6 +164,13 @@ Future<ProjectView> editInsertElement({
   elementId: elementId,
   atMs: atMs,
 );
+
+/// Saves and closes `project_id` if it is still the open project. An editor closing late must
+/// not close a project opened after it.
+Future<void> projectCloseIfOpen({required String projectId}) => RustLib
+    .instance
+    .api
+    .crateApiProjectProjectCloseIfOpen(projectId: projectId);
 
 /// Saves and closes the open project.
 Future<void> projectClose() =>

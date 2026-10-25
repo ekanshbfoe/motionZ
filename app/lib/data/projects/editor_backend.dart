@@ -69,7 +69,9 @@ abstract interface class EditorBackend {
   Future<void> rename(String id, String title);
 
   Future<rust.ProjectView> open(String id);
-  Future<void> close();
+
+  /// Saves and closes `id` if it is still the open project.
+  Future<void> close(String id);
   Future<bool> save();
 
   Future<rust.ProjectView> addShape(String kind, int atMs);
@@ -325,7 +327,7 @@ class EngineBackend implements EditorBackend {
       rust.projectOpen(projectId: id, undoBudgetMb: 64);
 
   @override
-  Future<void> close() => rust.projectClose();
+  Future<void> close(String id) => rust.projectCloseIfOpen(projectId: id);
 
   @override
   Future<bool> save() => rust.projectSave();

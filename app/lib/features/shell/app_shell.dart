@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
@@ -111,6 +113,7 @@ class AppShellState extends State<AppShell> {
   }
 
   Future<void> _pushEditor(String id) async {
+    final closing = Completer<Future<void>>();
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => EditorTheme(
@@ -120,10 +123,13 @@ class AppShellState extends State<AppShell> {
             playback: widget.playback,
             showPreview: widget.previewEnabled,
             fonts: widget.fonts,
+            onClosed: closing.complete,
           ),
         ),
       ),
     );
+    // The list shows the saved project: wait for the editor to finish saving it.
+    await (await closing.future);
     await widget.library.refresh();
   }
 
