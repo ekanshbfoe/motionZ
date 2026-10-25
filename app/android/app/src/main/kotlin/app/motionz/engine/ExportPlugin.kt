@@ -151,6 +151,11 @@ class ExportPlugin(private val activity: Activity, messenger: BinaryMessenger) :
             }.start()
         } else {
             // No shared-storage write without a permission before Android 10: let the user pick.
+            // One picker at a time: a second save would orphan the first one's answer.
+            if (pendingSave != null) {
+                result.error("busy", "a save is already waiting for its location", null)
+                return
+            }
             pendingSave = file to result
             val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
                 addCategory(Intent.CATEGORY_OPENABLE)
