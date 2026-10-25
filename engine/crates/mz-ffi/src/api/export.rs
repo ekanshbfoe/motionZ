@@ -390,13 +390,17 @@ pub fn export_start(options_json: String, out_path: String) -> Result<()> {
         let key = journal_key(&doc, &options_json);
         let mut video = std::collections::HashMap::new();
         let mut audio_pcm = std::collections::HashMap::new();
+        let mut undecoded = Vec::new();
         for (id, m) in &doc.media {
-            if let Some(p) = s.media_path(*id) {
-                video.insert(*id, p);
+            let path = s.media_path(*id);
+            if let Some(p) = &path {
+                video.insert(*id, p.clone());
             }
             let pcm = super::project::pcm_cache(cache, &m.sha256);
             if pcm.exists() {
                 audio_pcm.insert(*id, pcm);
+            } else if let (true, Some(p)) = (m.has_audio, path) {
+                undecoded.push((*id, p, pcm));
             }
         }
         Ok((
@@ -407,7 +411,20 @@ pub fn export_start(options_json: String, out_path: String) -> Result<()> {
                 audio_pcm,
             },
             key,
+            undecoded,
         ))
+    })
+    .and_then(|(s, mut i, k, undecoded)| {
+        // Decoded audio lives in the cache, which can be cleared: an export must not go out
+        // silent because of that, so missing decodes are made first (the preview gets them too).
+        for (id, src, dst) in undecoded {
+            super::project::decode_audio(&src, &dst)
+                .map_err(|e| anyhow!("audio could not be decoded for the export: {e}"))?;
+            if dst.exists() {
+                i.audio_pcm.insert(id, dst);
+            }
+        }
+        Ok((s, i, k))
     })?;
     CANCEL.store(false, Ordering::Relaxed);
     DONE.store(0, Ordering::Relaxed);

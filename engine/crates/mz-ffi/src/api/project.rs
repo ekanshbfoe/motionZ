@@ -767,7 +767,7 @@ pub fn edit_import_media(path: String, name: String, at_ms: i64) -> Result<Proje
 }
 
 #[cfg(target_os = "android")]
-fn decode_audio(src: &Path, dst: &Path) -> Result<()> {
+pub(crate) fn decode_audio(src: &Path, dst: &Path) -> Result<()> {
     std::fs::create_dir_all(dst.parent().unwrap())?;
     let tmp = dst.with_extension("part");
     mz_media::android::decode_audio_to_pcm(src, &tmp).map_err(|e| anyhow!("{e}"))?;
@@ -776,7 +776,7 @@ fn decode_audio(src: &Path, dst: &Path) -> Result<()> {
 }
 
 #[cfg(not(target_os = "android"))]
-fn decode_audio(_src: &Path, _dst: &Path) -> Result<()> {
+pub(crate) fn decode_audio(_src: &Path, _dst: &Path) -> Result<()> {
     Ok(())
 }
 
