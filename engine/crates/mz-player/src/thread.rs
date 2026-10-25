@@ -207,6 +207,8 @@ struct Loop {
     work: Option<RenderTarget>,
     scale_changes: u32,
     audio_sources: HashMap<Id, PathBuf>,
+    /// The media table last received, to free textures of media that changed or went away.
+    media_paths: HashMap<Id, PathBuf>,
     #[cfg(target_os = "android")]
     audio: Option<crate::audio_out::AudioOut>,
     #[cfg(target_os = "android")]
@@ -287,6 +289,7 @@ impl Loop {
             expression_errors: Vec::new(),
             scale_changes: 0,
             audio_sources: HashMap::new(),
+            media_paths: HashMap::new(),
             #[cfg(target_os = "android")]
             audio: None,
             #[cfg(target_os = "android")]
@@ -530,6 +533,11 @@ impl Loop {
     }
 
     fn set_media_provider(&mut self, paths: HashMap<Id, PathBuf>) {
+        // Uploaded stills of media that changed or went away would otherwise stay in GPU
+        // memory for as long as the preview lives.
+        let stale = mz_media::paths::stale(&self.media_paths, &paths);
+        self.renderer.evict_images(|id| !stale.contains(id));
+        self.media_paths = paths.clone();
         #[cfg(target_os = "android")]
         {
             if let Some(media) = self.android_media.as_mut() {
