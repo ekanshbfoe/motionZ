@@ -110,7 +110,12 @@ impl ImageProvider for AndroidMediaProvider {
         }
         if !self.decoders.contains_key(&media) {
             let path = self.paths.get(&media)?;
-            match VideoDecoder::open(path) {
+            let opened = if gpu.caps().external_images {
+                VideoDecoder::open(path)
+            } else {
+                VideoDecoder::open_cpu(path)
+            };
+            match opened {
                 Ok(mut d) => {
                     if let Some(s) = self.stall {
                         d.stall = s;

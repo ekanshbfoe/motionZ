@@ -167,6 +167,13 @@ impl VideoDecoder {
         Self::open_from(path, 0)
     }
 
+    /// Opens `path` for CPU conversion only: for GPUs that cannot sample the decoder's own
+    /// buffers (no `GL_OES_EGL_image_external_essl3`), where zero-copy frames never draw.
+    pub fn open_cpu(path: &Path) -> Result<Self, MediaError> {
+        // Setup 0 is zero copy; every later one converts on the CPU (see `setups`).
+        Self::open_from(path, 1)
+    }
+
     /// Opens `path` with the first setup from `first` on that the platform accepts.
     fn open_from(path: &Path, first: usize) -> Result<Self, MediaError> {
         let mut last_err = MediaError("no decoder setup".into());
