@@ -225,6 +225,16 @@ impl Codec {
             .ok_or_else(|| MediaError("null input surface".into()))
     }
 
+    /// Asks a running encoder for a sync (IDR) frame soon (`MediaCodec.PARAMETER_KEY_REQUEST_SYNC_FRAME`).
+    pub fn request_sync_frame(&self) -> Result<()> {
+        let mut params = MediaFormat::new();
+        params.set_i32("request-sync", 0);
+        check(
+            unsafe { sys::AMediaCodec_setParameters(self.raw.as_ptr(), params.as_ptr()) },
+            "setParameters(request-sync)",
+        )
+    }
+
     pub fn start(&mut self) -> Result<()> {
         check(
             unsafe { sys::AMediaCodec_start(self.raw.as_ptr()) },

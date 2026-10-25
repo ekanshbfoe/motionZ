@@ -386,8 +386,18 @@ pub fn export_video(
     }
     let mut frames = first_frame as u32;
     let mut scripts = crate::scripts::resolver();
+    // The first frame out of the encoder is always a sync frame; later ones are asked for when
+    // the encoder does not flag its own (see `ExportSettings::sync_frame_overdue`).
+    let mut asked_us = settings.frames().nth(first_frame).map(|j| j.pts_ns / 1000);
     report::stage(Stage::Render);
     for job in settings.frames().skip(first_frame) {
+        let pts_us = job.pts_ns / 1000;
+        let last_key = mux.last_key_us.max(asked_us).unwrap_or(pts_us);
+        if settings.sync_frame_overdue(last_key, pts_us) {
+            // Best effort: an encoder that refuses still exports, it just resumes from further back.
+            let _ = codec.request_sync_frame();
+            asked_us = Some(pts_us);
+        }
         let frame_doc = crate::scripts::frame(&mut scripts, doc, job.time);
         let req = RenderRequest {
             document: &frame_doc,

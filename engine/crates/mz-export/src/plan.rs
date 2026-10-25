@@ -85,6 +85,17 @@ impl ExportSettings {
         self.bitrate.unwrap_or_else(|| self.default_bitrate())
     }
 
+    /// Whether the encoder should be asked for a sync frame before the frame at `pts_us`, given
+    /// the latest key frame it produced or was asked for (`last_key_us`). Some encoders (the
+    /// software `OMX.google.h264.encoder` on Android 8) honour the key-frame interval with
+    /// non-IDR I-frames that are not flagged as sync samples, so the only key frame is frame 0:
+    /// players cannot seek and a killed export cannot resume. A quarter interval of slack leaves
+    /// encoders that do flag their own key frames (a few frames late, through the pipeline) alone.
+    pub fn sync_frame_overdue(&self, last_key_us: i64, pts_us: i64) -> bool {
+        let interval_us = (self.key_frame_interval.max(0.0) as f64 * 1e6) as i64;
+        interval_us > 0 && pts_us - last_key_us >= interval_us + interval_us / 4
+    }
+
     /// Every frame in order. Frame `n` renders the exact instant `start + n / fps` and is stamped
     /// with the same instant, so preview and export show identical frames at identical times.
     pub fn frames(&self) -> impl Iterator<Item = FrameJob> + '_ {
@@ -113,6 +124,22 @@ mod tests {
         assert_eq!(f[1].pts_ns, 33_333_333);
         assert!((f[1].time - 33.333333).abs() < 1e-6);
         assert_eq!(f[89].index, 89);
+    }
+
+    #[test]
+    fn sync_frames_are_requested_only_when_the_encoder_falls_behind() {
+        let mut s = ExportSettings::new(1280, 720, FrameRate::FPS_30, 0, 10_000);
+        let late: Vec<i64> = s
+            .frames()
+            .map(|f| f.index)
+            .filter(|&n| s.sync_frame_overdue(0, n * 1_000_000 / 30))
+            .take(1)
+            .collect();
+        // 1.25 s after frame 0: frame 38, well before a resume at frame 50 needs it.
+        assert_eq!(late, vec![38]);
+        assert!(!s.sync_frame_overdue(1_000_000, 2_000_000), "on time");
+        s.key_frame_interval = 0.0;
+        assert!(!s.sync_frame_overdue(0, 60_000_000), "all-intra or unset");
     }
 
     #[test]

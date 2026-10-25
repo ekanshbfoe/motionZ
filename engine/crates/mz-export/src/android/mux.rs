@@ -33,6 +33,8 @@ pub(crate) struct Mux {
     /// Leading audio access units still to drop (AAC priming), and the shift for the rest.
     pub(crate) audio_skip: u32,
     pub(crate) audio_shift_us: i64,
+    /// Presentation time of the latest video key frame written (or kept from a resumed journal).
+    pub(crate) last_key_us: Option<i64>,
     /// Nominal sample durations and the encoders' MIME types per kind.
     frame_us: [i64; 2],
     mimes: [String; 2],
@@ -65,6 +67,7 @@ impl Mux {
             eos: [!needed[0], !needed[1]],
             audio_skip: 0,
             audio_shift_us: 0,
+            last_key_us: resume.map(|r| r.video_pts_us),
             frame_us,
             mimes: mimes.map(str::to_owned),
         })
@@ -114,6 +117,9 @@ impl Mux {
             Kind::Audio => RecordKind::Audio,
         };
         let f = if flags & BUFFER_FLAG_KEY_FRAME != 0 {
+            if kind == Kind::Video {
+                self.last_key_us = Some(pts);
+            }
             FLAG_KEY_FRAME
         } else {
             0
