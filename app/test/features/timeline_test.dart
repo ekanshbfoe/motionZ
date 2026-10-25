@@ -66,6 +66,35 @@ void main() {
     },
   );
 
+  test('frame steps land on every frame at common rates', () async {
+    for (final fps in [24.0, 25.0, 29.97, 30.0, 60.0]) {
+      final b = FakeBackend();
+      final id = await b.create(
+        title: 'P',
+        width: 1080,
+        height: 1920,
+        fps: fps,
+        durationMs: 10000,
+        backgroundRgba: 0,
+      );
+      final c = EditorController(
+        backend: b,
+        projectId: id,
+        playback: FakePlayback(),
+      );
+      await c.open();
+      int frame() => (c.playheadMs * fps / 1000).floor();
+      for (var i = 1; i <= 90; i++) {
+        c.stepFrames(1);
+        expect(frame(), i, reason: '$fps fps, step $i');
+      }
+      for (var i = 89; i >= 80; i--) {
+        c.stepFrames(-1);
+        expect(frame(), i, reason: '$fps fps, back to $i');
+      }
+    }
+  });
+
   testWidgets('timeline paints clips, selection, keyframes and the playhead', (
     tester,
   ) async {

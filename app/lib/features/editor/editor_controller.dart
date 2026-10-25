@@ -39,7 +39,9 @@ class EditorController extends ChangeNotifier {
   int get durationMs => view?.durationMs ?? 0;
   double get fps => view?.fps ?? 30;
 
-  int get frameMs => (1000 / fps).round();
+  /// The frame showing at `ms`, and the first millisecond of a frame.
+  int frameAt(int ms) => (ms * fps / 1000).floor();
+  int frameStart(int frame) => (frame * 1000 / fps).ceil();
 
   Future<void> open() => _run(() => backend.open(projectId));
 
@@ -110,13 +112,14 @@ class EditorController extends ChangeNotifier {
   /// Moves the playhead to the frame containing `ms`.
   void seek(int ms) {
     final clamped = ms.clamp(0, durationMs > 0 ? durationMs - 1 : 0);
-    final frame = (clamped * fps / 1000).floor();
-    playheadMs = (frame * 1000 / fps).ceil();
+    playheadMs = frameStart(frameAt(clamped));
     playback.seek(playheadMs);
     notifyListeners();
   }
 
-  void stepFrames(int n) => seek(playheadMs + n * frameMs);
+  /// Moves by whole frames. Stepping in milliseconds drifts: 33 ms at 30 fps lands back on
+  /// the same frame every third step.
+  void stepFrames(int n) => seek(frameStart(frameAt(playheadMs) + n));
 
   // ------------------------------------------------------------ selection and layers
 
