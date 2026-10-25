@@ -240,6 +240,15 @@ pub fn split(doc: &mut Document, id: Id, t: Ms) -> Result<Id, EditError> {
     let scene = scene_mut(doc, &scope)?;
     let idx = scene.index_of(id).ok_or(EditError::NotFound(id))?;
     let original = (*scene.elements[idx]).clone();
+    // Loop, stretch, freeze and blank timing run from the group's own start: a right half
+    // would start the nested scene over at the cut.
+    if let Content::Group(g) = &original.content {
+        if g.retime.method != mz_model::content::RetimeMethod::Off {
+            return Err(EditError::Invalid(
+                "a group with Loop, Stretch, Freeze or Blank timing cannot be split".into(),
+            ));
+        }
+    }
     if t - original.span.start < MIN_DURATION || original.span.end - t < MIN_DURATION {
         return Err(EditError::Invalid(
             "split point must be inside the clip".into(),
@@ -642,6 +651,18 @@ mod tests {
         let right = split(&mut d, id, 1000).unwrap();
         assert!((shown(&d, right, 3000.0) - before).abs() < 1e-3);
         assert!((shown(&d, id, 500.0) - 500.0).abs() < 1e-3);
+    }
+
+    #[test]
+    fn retimed_groups_are_not_split() {
+        let a = animated_box(0, 2000);
+        let aid = a.id;
+        let mut d = doc_with(vec![a]);
+        let g = group(&mut d, &[aid].into(), "G").unwrap();
+        if let Content::Group(gc) = &mut std::sync::Arc::make_mut(&mut d.root.elements[0]).content {
+            gc.retime.method = mz_model::content::RetimeMethod::Loop;
+        }
+        assert!(matches!(split(&mut d, g, 1000), Err(EditError::Invalid(_))));
     }
 
     #[test]
