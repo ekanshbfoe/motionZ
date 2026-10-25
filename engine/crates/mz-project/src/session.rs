@@ -175,6 +175,11 @@ pub struct Session {
     clock: fn() -> i64,
 }
 
+/// The undo step that imports a medium and adds its layer.
+fn media_step(media: Id) -> String {
+    format!("media-{media}")
+}
+
 fn default_len(doc: &Document) -> Ms {
     doc.root.duration.clamp(1000, 5000)
 }
@@ -257,10 +262,12 @@ impl Session {
             has_audio: facts.has_audio,
             hdr: facts.hdr,
         };
-        self.editor.transact("Import media", None, |d, _| {
-            d.media.insert(id, item);
-            Ok(())
-        })?;
+        // Shares an undo step with the layer that shows it (see `add_media_layer`).
+        self.editor
+            .transact("Import media", Some(&media_step(id)), |d, _| {
+                d.media.insert(id, item);
+                Ok(())
+            })?;
         Ok(id)
     }
 
@@ -272,8 +279,18 @@ impl Session {
     // ------------------------------------------------------------- adding layers
 
     fn add(&mut self, label: &str, scope: &[Id], el: Element) -> Result<Id> {
+        self.add_in_step(label, None, scope, el)
+    }
+
+    fn add_in_step(
+        &mut self,
+        label: &str,
+        step: Option<&str>,
+        scope: &[Id],
+        el: Element,
+    ) -> Result<Id> {
         let id = el.id;
-        self.editor.transact(label, None, |d, sel| {
+        self.editor.transact(label, step, |d, sel| {
             ops::add_element(d, scope, None, el)?;
             sel.elements = BTreeSet::from([id]);
             Ok(())
@@ -399,7 +416,8 @@ impl Session {
             .unwrap_or("Media")
             .to_owned();
         let el = self.centred(&name, at, len, content);
-        self.add("Add media", &[], el)
+        // Right after its import, one Undo takes back the media and its layer together.
+        self.add_in_step("Add media", Some(&media_step(media)), &[], el)
     }
 
     // ------------------------------------------------------------- edits
@@ -1607,6 +1625,11 @@ mod tests {
         };
         let m = s.import_media(&src, "photo.jpeg_large", facts).unwrap();
         s.add_media_layer(m, 0).unwrap();
+        // Importing is one undo step: media and layer go together.
+        s.undo();
+        assert!(s.document().media.is_empty() && s.document().root.elements.is_empty());
+        s.redo();
+        assert_eq!(s.document().root.elements.len(), 1);
         s.save().unwrap();
         let item = s.document().media[&m].clone();
         assert!(s.store.media_path(&item).exists());
