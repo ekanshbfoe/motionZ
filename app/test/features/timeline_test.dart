@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_rust_bridge/flutter_rust_bridge.dart' show Int64List;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:motionz/data/projects/editor_backend.dart';
 import 'package:motionz/design/theme.dart';
 import 'package:motionz/features/editor/editor_controller.dart';
 import 'package:motionz/features/editor/timeline/timeline_layout.dart';
@@ -292,6 +294,29 @@ void main() {
     await tester.tapAt(bottomRow);
     await tester.pumpAndSettle();
     expect(c.single?.id, first);
+  });
+
+  test('very narrow clips can still be hit', () {
+    final e = ElementInfo(
+      id: 'a',
+      name: 'a',
+      kind: 'shape',
+      startMs: 1000,
+      endMs: 1030,
+      hidden: false,
+      locked: false,
+      selected: false,
+      keyframesMs: Int64List.fromList(const []),
+    );
+    final l = TimelineLayout(
+      elements: [e],
+      pxPerSecond: 120,
+      scroll: 0,
+      width: 400,
+    );
+    final x = l.x(1015);
+    final hit = l.hit(x, TimelineLayout.rulerHeight + 10);
+    expect(hit.element?.id, 'a');
   });
 
   test('ruler steps stay readable', () {

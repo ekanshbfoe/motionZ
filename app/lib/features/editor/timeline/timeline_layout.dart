@@ -48,7 +48,9 @@ class TimelineLayout {
     final e = r[row];
     final x0 = x(e.startMs);
     final x1 = x(e.endMs);
-    final grab = edgeGrab.clamp(4.0, (x1 - x0) / 3);
+    // A third of the clip, between 4 px and edgeGrab; `clamp` throws once a clip is narrower
+    // than 12 px.
+    final grab = math.min(edgeGrab, math.max(4.0, (x1 - x0) / 3));
     if ((px - x0).abs() <= grab) {
       return TimelineHit(TimelineRegion.startEdge, e);
     }
