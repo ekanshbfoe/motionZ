@@ -441,6 +441,7 @@ pub fn export_video(
         .map_err(err("end of stream"))?;
     let deadline = Instant::now() + Duration::from_secs(30);
     while !(mux.eos[0] && mux.eos[1]) {
+        report::check_cancel()?;
         if Instant::now() > deadline {
             return Err(ExportError("encoders did not finish".into()));
         }

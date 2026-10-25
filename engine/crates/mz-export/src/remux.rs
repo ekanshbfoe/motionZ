@@ -140,6 +140,7 @@ pub fn mux_journal(
         .collect();
     let by_track: HashMap<u8, &TrackFormat> = formats.iter().map(|f| (f.track, f)).collect();
     for r in &records {
+        crate::report::check_cancel()?;
         let track = match r.kind {
             RecordKind::Video => 0u8,
             RecordKind::Audio => 1,

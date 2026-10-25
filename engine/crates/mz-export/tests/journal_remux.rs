@@ -193,4 +193,19 @@ fn killed_export_resumes_and_muxes() {
         assert_eq!(video_frames(&out), 60, "{name}: every frame exactly once");
         assert!(decodes_cleanly(&out), "{name}");
     }
+
+    // Cancelling while the journal is muxed stops it.
+    struct Cancelled;
+    impl mz_export::report::Sink for Cancelled {
+        fn stage(&mut self, _: mz_export::report::Stage) {}
+        fn bytes(&mut self, _: u64) {}
+        fn cancelled(&mut self) -> bool {
+            true
+        }
+    }
+    let out = tmp("cancelled.mp4");
+    let r = mz_export::report::with_sink(Box::new(Cancelled), || {
+        mux_journal(&j, key, Container::Mp4, &out, [33_333, 21_333], false)
+    });
+    assert_eq!(r.unwrap_err().to_string(), "cancelled");
 }

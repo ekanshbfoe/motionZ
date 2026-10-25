@@ -260,6 +260,10 @@ impl mz_export::report::Sink for Telemetry {
         BYTES.store(bytes, Ordering::Relaxed);
     }
 
+    fn cancelled(&mut self) -> bool {
+        CANCEL.load(Ordering::Relaxed)
+    }
+
     fn preview_due(&mut self) -> Option<u32> {
         let max = PREVIEW_MAX.load(Ordering::Relaxed);
         let due = self

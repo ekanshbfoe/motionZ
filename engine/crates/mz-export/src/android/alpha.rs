@@ -261,6 +261,7 @@ pub fn export_alpha_webm(
     }
     let deadline = Instant::now() + Duration::from_secs(60);
     while !(mux.eos[0] && alpha_eos && mux.eos[1]) {
+        report::check_cancel()?;
         if Instant::now() > deadline {
             return Err(ExportError("encoders did not finish".into()));
         }

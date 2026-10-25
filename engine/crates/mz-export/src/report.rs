@@ -47,6 +47,11 @@ pub trait Sink {
     }
     /// A small top-down RGBA8 copy of frame `frame` (1-based).
     fn preview(&mut self, _frame: u32, _width: u32, _height: u32, _rgba: Vec<u8>) {}
+    /// Whether the user cancelled. Rendering checks through its progress callback; the stages
+    /// after it (draining the encoders, muxing, verifying) ask here.
+    fn cancelled(&mut self) -> bool {
+        false
+    }
 }
 
 thread_local! {
@@ -75,6 +80,15 @@ pub(crate) fn bytes(bytes: u64) {
             s.bytes(bytes)
         }
     });
+}
+
+/// Fails with "cancelled" once the user cancelled (see [`Sink::cancelled`]).
+pub(crate) fn check_cancel() -> Result<(), crate::ExportError> {
+    if SINK.with(|s| s.borrow_mut().as_mut().is_some_and(|s| s.cancelled())) {
+        Err(crate::ExportError("cancelled".into()))
+    } else {
+        Ok(())
+    }
 }
 
 pub(crate) fn preview_due() -> Option<u32> {
