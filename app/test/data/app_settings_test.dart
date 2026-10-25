@@ -21,6 +21,20 @@ void main() {
     expect(s.onboardingSeen, isFalse);
   });
 
+  test('quick changes in a row leave a complete file', () async {
+    final f = File('${dir.path}/settings.json');
+    final s = AppSettings(file: f);
+    await Future.wait([
+      for (var i = 0; i < 20; i++) s.setTheme(i.isEven ? 'light' : 'dark'),
+      s.setOnboardingSeen(true),
+    ]);
+    final again = AppSettings(file: f);
+    await again.load();
+    expect(again.theme, 'dark');
+    expect(again.onboardingSeen, isTrue);
+    expect(File('${f.path}.tmp').existsSync(), isFalse);
+  });
+
   test('preferences persist and mistyped values fall back', () async {
     final f = File('${dir.path}/settings.json');
     final s = AppSettings(file: f);

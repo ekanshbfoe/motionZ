@@ -198,12 +198,21 @@ class AppSettings extends ChangeNotifier {
     'savedColors': _savedColors,
   };
 
-  Future<void> _save() async {
+  /// Saves run one after another, each writing a temporary file and renaming it over the
+  /// old one: two quick changes interleaving, or the app dying mid-write, would otherwise leave
+  /// a broken file, and a broken file resets every setting (onboarding included).
+  Future<void> _saving = Future.value();
+
+  Future<void> _save() => _saving = _saving.then((_) => _write());
+
+  Future<void> _write() async {
     final f = file;
     if (f == null) return;
     try {
       await f.parent.create(recursive: true);
-      await f.writeAsString(jsonEncode(toJson()));
+      final tmp = File('${f.path}.tmp');
+      await tmp.writeAsString(jsonEncode(toJson()), flush: true);
+      await tmp.rename(f.path);
     } on FileSystemException {
       // Settings are a convenience; failing to keep them must not break the app.
     }
