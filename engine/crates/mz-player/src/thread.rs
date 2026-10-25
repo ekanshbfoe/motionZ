@@ -288,6 +288,16 @@ impl Loop {
         })
     }
 
+    /// Makes the playhead's current time the new base. Audio restarts from `base_ms`, and while
+    /// playing the clock comes from that audio, so restarting without this rewound playback to
+    /// the last play or seek on every edit.
+    fn rebase(&mut self) {
+        if self.playing {
+            self.base_ms = self.now_ms();
+            self.anchor = Instant::now();
+        }
+    }
+
     fn now_ms(&self) -> f64 {
         #[cfg(target_os = "android")]
         if let (true, Some(a)) = (self.playing, &self.audio) {
@@ -337,6 +347,7 @@ impl Loop {
                 }
                 self.doc = Some(d);
                 self.dirty = true;
+                self.rebase();
                 self.restart_audio();
             }
             Cmd::Play => {
@@ -364,6 +375,7 @@ impl Loop {
             }
             Cmd::AudioSources(src) => {
                 self.audio_sources = src;
+                self.rebase();
                 self.restart_audio();
             }
             Cmd::Resize(w, h) => {
@@ -687,6 +699,23 @@ mod tests {
         p.seek(1500.0).unwrap();
         std::thread::sleep(Duration::from_millis(100));
         assert!((p.stats().time_ms - 1500.0).abs() < 1.0);
+    }
+
+    #[test]
+    fn edits_while_playing_keep_the_playhead() {
+        let p = Player::spawn(Output::Offscreen(64, 36), (64, 36)).unwrap();
+        let doc = Arc::new(sample_document());
+        p.set_document(doc.clone()).unwrap();
+        p.play().unwrap();
+        std::thread::sleep(Duration::from_millis(500));
+        let before = p.stats().time_ms;
+        assert!(before > 200.0, "{before}");
+        p.set_document(doc).unwrap();
+        std::thread::sleep(Duration::from_millis(100));
+        assert!(
+            p.stats().time_ms >= before,
+            "an edit must not rewind playback"
+        );
     }
 
     #[test]
