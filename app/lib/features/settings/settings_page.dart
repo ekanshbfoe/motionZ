@@ -118,14 +118,14 @@ class _SettingsPageState extends State<SettingsPage> {
                 MzRow(
                   key: const Key('lang-system'),
                   title: l.systemLanguage,
-                  value: s.language == null ? '✓' : null,
+                  selected: s.language == null,
                   onTap: () => Navigator.pop(c, ''),
                 ),
                 for (final MapEntry(:key, :value) in languages.entries)
                   MzRow(
                     key: Key('lang-$key'),
                     title: value,
-                    value: s.language == key ? '✓' : null,
+                    selected: s.language == key,
                     onTap: () => Navigator.pop(c, key),
                   ),
               ],

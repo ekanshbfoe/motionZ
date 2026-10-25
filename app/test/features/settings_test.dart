@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import 'dart:ui' show Tristate;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:motionz/data/settings/app_settings.dart';
 import 'package:motionz/design/scale.dart';
@@ -82,6 +85,10 @@ void main() {
     await reveal(const Key('language'), up: true);
     await tester.tap(find.byKey(const Key('language')));
     await tester.pumpAndSettle();
+    // The language in use is marked, and announced as selected.
+    final system = tester.getSemantics(find.byKey(const Key('lang-system')));
+    expect(system.flagsCollection.isSelected, Tristate.isTrue);
+    expect(find.byIcon(Icons.check), findsOneWidget);
     await tester.tap(find.byKey(const Key('lang-fr')));
     await tester.pumpAndSettle();
     expect(settings.language, 'fr');

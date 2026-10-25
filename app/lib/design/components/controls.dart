@@ -106,7 +106,11 @@ class MzRow extends StatelessWidget {
     this.toggle,
     this.onToggle,
     this.onTap,
+    this.selected = false,
   });
+
+  /// The chosen one of a set (a language): a check mark, announced as selected.
+  final bool selected;
 
   final String title;
   final IconData? icon;
@@ -123,67 +127,75 @@ class MzRow extends StatelessWidget {
     final p = MzPalette.of(context);
     // One screen-reader item: the title, its line and the switch state together.
     return MergeSemantics(
-      child: InkWell(
-        onTap: toggle != null ? () => onToggle?.call(!toggle!) : onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: mzMinTouch),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            child: Row(
-              children: [
-                if (icon != null) ...[
-                  Icon(icon, size: MzSize.iconM, color: p.textMuted),
-                  const SizedBox(width: 12),
-                ],
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: MzType.body(
-                          size: 14,
-                          color: p.text,
-                          weight: FontWeight.w600,
-                        ),
-                      ),
-                      if (subtitle != null)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 2),
-                          child: Text(
-                            subtitle!,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: MzType.body(size: 12, color: p.textMuted),
+      child: Semantics(
+        selected: selected,
+        child: InkWell(
+          onTap: toggle != null ? () => onToggle?.call(!toggle!) : onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: mzMinTouch),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              child: Row(
+                children: [
+                  if (icon != null) ...[
+                    Icon(icon, size: MzSize.iconM, color: p.textMuted),
+                    const SizedBox(width: 12),
+                  ],
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: MzType.body(
+                            size: 14,
+                            color: p.text,
+                            weight: FontWeight.w600,
                           ),
                         ),
-                    ],
-                  ),
-                ),
-                if (value != null)
-                  Flexible(
-                    child: Padding(
-                      padding: const EdgeInsets.only(left: 8),
-                      child: Text(
-                        value!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: MzType.body(size: 12, color: p.textMuted),
-                      ),
+                        if (subtitle != null)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 2),
+                            child: Text(
+                              subtitle!,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: MzType.body(size: 12, color: p.textMuted),
+                            ),
+                          ),
+                      ],
                     ),
                   ),
-                if (toggle != null)
-                  MzToggle(value: toggle!, onChanged: onToggle)
-                else if (onTap != null)
-                  Icon(
-                    Icons.chevron_right,
-                    size: MzSize.iconM,
-                    color: p.textMuted,
-                  ),
-              ],
+                  if (selected)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 8),
+                      child: Icon(Icons.check, color: p.accent),
+                    ),
+                  if (value != null)
+                    Flexible(
+                      child: Padding(
+                        padding: const EdgeInsets.only(left: 8),
+                        child: Text(
+                          value!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: MzType.body(size: 12, color: p.textMuted),
+                        ),
+                      ),
+                    ),
+                  if (toggle != null)
+                    MzToggle(value: toggle!, onChanged: onToggle)
+                  else if (onTap != null && !selected)
+                    Icon(
+                      Icons.chevron_right,
+                      size: MzSize.iconM,
+                      color: p.textMuted,
+                    ),
+                ],
+              ),
             ),
           ),
         ),
