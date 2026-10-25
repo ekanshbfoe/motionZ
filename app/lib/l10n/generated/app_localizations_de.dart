@@ -1089,12 +1089,12 @@ class AppLocalizationsDe extends AppLocalizations {
   String get toolScripting => 'Skripte';
 
   @override
-  String get interfaceScale => 'Interface scale';
+  String get interfaceScale => 'Oberflächengröße';
 
   @override
   String get interfaceScaleHint =>
-      'Make everything bigger or smaller. Let go to apply.';
+      'Alles größer oder kleiner machen. Zum Übernehmen loslassen.';
 
   @override
-  String get interfaceScaleReset => 'Reset';
+  String get interfaceScaleReset => 'Zurücksetzen';
 }

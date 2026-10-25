@@ -1085,12 +1085,12 @@ class AppLocalizationsId extends AppLocalizations {
   String get toolScripting => 'Skrip';
 
   @override
-  String get interfaceScale => 'Interface scale';
+  String get interfaceScale => 'Skala antarmuka';
 
   @override
   String get interfaceScaleHint =>
-      'Make everything bigger or smaller. Let go to apply.';
+      'Perbesar atau perkecil semuanya. Lepaskan untuk menerapkan.';
 
   @override
-  String get interfaceScaleReset => 'Reset';
+  String get interfaceScaleReset => 'Atur ulang';
 }

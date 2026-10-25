@@ -327,5 +327,8 @@
   "toolMasks": "Mask",
   "toolExport4k": "Ekspor 4K",
   "toolCurves": "Kurva",
-  "toolScripting": "Skrip"
+  "toolScripting": "Skrip",
+  "interfaceScale": "Skala antarmuka",
+  "interfaceScaleHint": "Perbesar atau perkecil semuanya. Lepaskan untuk menerapkan.",
+  "interfaceScaleReset": "Atur ulang"
 }

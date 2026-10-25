@@ -327,5 +327,8 @@
   "toolMasks": "Masques",
   "toolExport4k": "Export 4K",
   "toolCurves": "Courbes",
-  "toolScripting": "Scripts"
+  "toolScripting": "Scripts",
+  "interfaceScale": "Taille de l’interface",
+  "interfaceScaleHint": "Agrandissez ou réduisez tout. Relâchez pour appliquer.",
+  "interfaceScaleReset": "Réinitialiser"
 }

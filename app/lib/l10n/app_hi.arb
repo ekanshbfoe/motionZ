@@ -327,5 +327,8 @@
   "toolMasks": "मास्क",
   "toolExport4k": "4K एक्सपोर्ट",
   "toolCurves": "कर्व",
-  "toolScripting": "स्क्रिप्टिंग"
+  "toolScripting": "स्क्रिप्टिंग",
+  "interfaceScale": "इंटरफ़ेस का आकार",
+  "interfaceScaleHint": "सब कुछ बड़ा या छोटा करें। लागू करने के लिए छोड़ें।",
+  "interfaceScaleReset": "रीसेट करें"
 }
