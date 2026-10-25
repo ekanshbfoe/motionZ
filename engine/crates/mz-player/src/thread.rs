@@ -494,7 +494,14 @@ impl Loop {
         // Swap does not block on every surface (offscreen, Flutter's texture producers), so pace to
         // the scene frame rate, capped at 60: drawing more frames than the scene has wastes battery.
         if self.playing {
-            let fps = doc.root.frame_rate.as_f64().min(self.fps_cap() as f64);
+            // At least 10 fps, so commands (pause, quit) never wait more than 100 ms even in
+            // very slow scenes.
+            let fps = doc
+                .root
+                .frame_rate
+                .as_f64()
+                .min(self.fps_cap() as f64)
+                .max(10.0);
             let frame = Duration::from_secs_f64(1.0 / fps);
             let due = self.last_present.map(|p| p + frame).unwrap_or(started);
             if let Some(rest) = due.checked_duration_since(Instant::now()) {
