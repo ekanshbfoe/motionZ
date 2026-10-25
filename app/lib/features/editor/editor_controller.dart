@@ -81,6 +81,12 @@ class EditorController extends ChangeNotifier {
       view = await op();
       error = null;
       ok = true;
+      // The length follows the content (ADR-0023): an edit can end the project before the
+      // playhead, which would leave new layers past the end and the preview wrapped to 0.
+      if (durationMs > 0 && playheadMs >= durationMs) {
+        playheadMs = frameStart(frameAt(durationMs - 1));
+        playback.seek(playheadMs);
+      }
       if (save) _scheduleSave();
     } catch (e) {
       error = describeError(e);

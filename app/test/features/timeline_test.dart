@@ -66,6 +66,39 @@ void main() {
     },
   );
 
+  test('the playhead stays inside a project that got shorter', () async {
+    final b = FakeBackend()..mediaMs = 25000;
+    final id = await b.create(
+      title: 'P',
+      width: 1080,
+      height: 1920,
+      fps: 30,
+      durationMs: 10000,
+      backgroundRgba: 0,
+    );
+    final c = EditorController(
+      backend: b,
+      projectId: id,
+      playback: FakePlayback(),
+    );
+    await c.open();
+    await c.addText('Title');
+    await c.importMedia('/long.mp4', 'long.mp4');
+    expect(c.durationMs, 25000);
+    c.seek(20000);
+    await c.deleteSelected();
+    expect(c.durationMs, lessThan(20000));
+    expect(c.playheadMs, lessThan(c.durationMs));
+    // New layers land inside the project.
+    await c.addShape('rectangle');
+    expect(c.elements.last.startMs, lessThan(c.durationMs));
+    // Undo brings the length back; the playhead stays where it was put.
+    final at = c.playheadMs;
+    await c.undo();
+    await c.undo();
+    expect(c.playheadMs, at);
+  });
+
   test('frame steps land on every frame at common rates', () async {
     for (final fps in [24.0, 25.0, 29.97, 30.0, 60.0]) {
       final b = FakeBackend();
