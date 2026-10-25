@@ -369,5 +369,6 @@
   "editFailed": "Action impossible : {reason}",
   "libraryLoadFailed": "Impossible de charger vos projets",
   "retry": "Réessayer",
-  "studioTemplates": "{count} modèles"
+  "studioTemplates": "{count} modèles",
+  "templatesFilterEmpty": "Aucun pour l’instant"
 }

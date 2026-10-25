@@ -712,5 +712,6 @@
         "type": "int"
       }
     }
-  }
+  },
+  "templatesFilterEmpty": "None here yet"
 }

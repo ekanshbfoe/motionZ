@@ -1238,4 +1238,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String studioTemplates(int count) {
     return '$count modèles';
   }
+
+  @override
+  String get templatesFilterEmpty => 'Aucun pour l’instant';
 }

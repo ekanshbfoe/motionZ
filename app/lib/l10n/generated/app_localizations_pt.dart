@@ -1230,4 +1230,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String studioTemplates(int count) {
     return '$count modelos';
   }
+
+  @override
+  String get templatesFilterEmpty => 'Nenhum por aqui ainda';
 }

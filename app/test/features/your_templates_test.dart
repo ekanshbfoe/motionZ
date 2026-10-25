@@ -132,8 +132,12 @@ void main() {
 
     await tester.tap(find.byKey(const Key('templateSearchToggle')));
     await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('templateSearch')), 'zzz');
+    await tester.pumpAndSettle();
+    expect(find.text('Nothing matches “zzz”'), findsOneWidget);
     await tester.enterText(find.byKey(const Key('templateSearch')), 'summ');
     await tester.pumpAndSettle();
+    expect(find.byKey(const Key('templatesNoMatch')), findsNothing);
     expect(card(saved), findsOneWidget);
     expect(card(imported), findsNothing);
     // Back closes the search, not the page.

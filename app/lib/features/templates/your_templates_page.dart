@@ -424,6 +424,20 @@ class _YourTemplatesPageState extends State<YourTemplatesPage> {
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
                 ),
               ),
+              if (shown.isEmpty)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    key: const Key('templatesNoMatch'),
+                    padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
+                    child: Text(
+                      (_query ?? '').trim().isEmpty
+                          ? l.templatesFilterEmpty
+                          : l.noMatches(_query!.trim()),
+                      textAlign: TextAlign.center,
+                      style: MzType.body(size: 13, color: p.textMuted),
+                    ),
+                  ),
+                ),
               SliverPadding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 sliver: SliverGrid.builder(

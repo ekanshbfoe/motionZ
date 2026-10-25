@@ -1236,4 +1236,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String studioTemplates(int count) {
     return '$count plantillas';
   }
+
+  @override
+  String get templatesFilterEmpty => 'Todavía no hay ninguna';
 }

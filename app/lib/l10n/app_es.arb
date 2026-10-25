@@ -369,5 +369,6 @@
   "editFailed": "No se pudo hacer: {reason}",
   "libraryLoadFailed": "No se pudieron cargar tus proyectos",
   "retry": "Reintentar",
-  "studioTemplates": "{count} plantillas"
+  "studioTemplates": "{count} plantillas",
+  "templatesFilterEmpty": "Todavía no hay ninguna"
 }

@@ -1231,4 +1231,7 @@ class AppLocalizationsHi extends AppLocalizations {
   String studioTemplates(int count) {
     return '$count टेम्पलेट';
   }
+
+  @override
+  String get templatesFilterEmpty => 'यहाँ अभी कोई नहीं';
 }

@@ -369,5 +369,6 @@
   "editFailed": "Não foi possível: {reason}",
   "libraryLoadFailed": "Não foi possível carregar seus projetos",
   "retry": "Tentar de novo",
-  "studioTemplates": "{count} modelos"
+  "studioTemplates": "{count} modelos",
+  "templatesFilterEmpty": "Nenhum por aqui ainda"
 }

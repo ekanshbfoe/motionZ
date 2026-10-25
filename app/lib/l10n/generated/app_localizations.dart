@@ -2327,6 +2327,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count} templates'**
   String studioTemplates(int count);
+
+  /// No description provided for @templatesFilterEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'None here yet'**
+  String get templatesFilterEmpty;
 }
 
 class _AppLocalizationsDelegate

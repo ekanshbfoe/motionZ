@@ -369,5 +369,6 @@
   "editFailed": "Tidak bisa dilakukan: {reason}",
   "libraryLoadFailed": "Proyek Anda tidak dapat dimuat",
   "retry": "Coba lagi",
-  "studioTemplates": "{count} template"
+  "studioTemplates": "{count} template",
+  "templatesFilterEmpty": "Belum ada"
 }

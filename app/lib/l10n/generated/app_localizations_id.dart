@@ -1232,4 +1232,7 @@ class AppLocalizationsId extends AppLocalizations {
   String studioTemplates(int count) {
     return '$count template';
   }
+
+  @override
+  String get templatesFilterEmpty => 'Belum ada';
 }

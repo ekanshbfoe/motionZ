@@ -1227,4 +1227,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String studioTemplates(int count) {
     return '$count templates';
   }
+
+  @override
+  String get templatesFilterEmpty => 'None here yet';
 }
