@@ -663,6 +663,56 @@ mod tests {
     }
 
     #[test]
+    fn exports_last_exactly_as_long_as_the_content() {
+        let _serial = crate::api::project::tests::SERIAL
+            .lock()
+            .unwrap_or_else(|p| p.into_inner());
+        let root = std::env::temp_dir().join(format!("mz-ffi-length-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        projects_init(
+            root.join("users/local").to_string_lossy().into(),
+            root.join("cache").to_string_lossy().into(),
+            "dev".into(),
+        )
+        .unwrap();
+        let pid = projects_create(
+            "L".into(),
+            108,
+            192,
+            30.0,
+            10_000,
+            0x203040ff,
+            "project".into(),
+        )
+        .unwrap();
+        project_open(pid, 32).unwrap();
+        let v = edit_add_shape("ellipse".into(), 0).unwrap();
+        let shape = v.elements[0].id.clone();
+        assert_eq!(v.duration_ms, 5_000, "the project hugs its only clip");
+
+        // A clip past the old 10 s end: playback and export follow it (ADR-0023).
+        let v = edit_trim(shape.clone(), false, 25_000, false).unwrap();
+        assert_eq!(v.duration_ms, 25_000);
+        let wav = root.join("long.wav");
+        export_start(r#"{"format":"wav"}"#.into(), wav.to_string_lossy().into()).unwrap();
+        let s = wait();
+        assert_eq!(s.state, "done", "{:?}", s.error);
+        assert_eq!(s.summary.unwrap().audio_frames, 25 * 48_000);
+
+        // No minimum: a 3 s project exports 3 s.
+        let v = edit_trim(shape, false, 3_000, false).unwrap();
+        assert_eq!(v.duration_ms, 3_000);
+        export_start(r#"{"format":"wav"}"#.into(), wav.to_string_lossy().into()).unwrap();
+        let s = wait();
+        assert_eq!(s.summary.unwrap().audio_frames, 3 * 48_000);
+
+        // Undo brings the 25 s back.
+        assert_eq!(edit_undo().unwrap().duration_ms, 25_000);
+        project_close().unwrap();
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
     fn options_can_name_an_encoder() {
         let doc = Document::new("d", 1280, 720, FrameRate::FPS_30, 1000, 0, "t");
         let o: Options =
