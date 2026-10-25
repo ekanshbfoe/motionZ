@@ -379,6 +379,25 @@ mod tests {
     use super::*;
 
     #[test]
+    fn the_program_cache_stays_bounded() {
+        let mut h = ScriptHost::new(Limits::default()).unwrap();
+        let input = Input {
+            time: 0.0,
+            value: &[1.0],
+            index: 0,
+            fps: 30.0,
+            duration: 1.0,
+            seed: 0,
+            keys: &[],
+            value_at: &|_| vec![0.0],
+        };
+        for i in 0..(MAX_PROGRAMS + 10) {
+            h.eval(&format!("value + {i}"), &input).unwrap();
+        }
+        assert!(h.programs.len() <= MAX_PROGRAMS);
+    }
+
+    #[test]
     fn return_inside_a_name_is_still_an_expression() {
         assert!(!has_return_statement("Math.max(value, returned)"));
         assert!(!has_return_statement("myreturn + 1"));
