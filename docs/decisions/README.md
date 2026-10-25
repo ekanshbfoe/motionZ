@@ -23,3 +23,4 @@
 | [0019](0019-scripting-engine.md) | QuickJS for expressions |
 | [0020](0020-project-library.md) | Project library: groups, elements, thumbnails and recents |
 | [0021](0021-design-system-v2.md) | Design system v2: orange tokens, dark and light, Archivo, springs |
+| [0022](0022-your-templates.md) | Your templates: an import library for .mzp packages |
