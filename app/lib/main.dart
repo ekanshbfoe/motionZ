@@ -19,6 +19,7 @@ import 'data/export/export_platform.dart';
 import 'data/fonts/font_manager.dart';
 import 'data/projects/editor_backend.dart';
 import 'data/settings/app_settings.dart';
+import 'design/scale.dart';
 import 'design/theme.dart';
 import 'design/tokens.dart';
 import 'features/home/home_tab.dart';
@@ -164,8 +165,9 @@ class MotionZApp extends StatelessWidget {
       theme: motionZTheme(MzPalette.light),
       darkTheme: motionZTheme(MzPalette.dark),
       themeMode: themeModeOf(s?.theme ?? 'dark'),
-      builder: (context, child) =>
-          MzReduceMotion(reduce: s?.reduceMotion ?? false, child: child!),
+      builder: (context, child) => MzScaledApp(
+        child: MzReduceMotion(reduce: s?.reduceMotion ?? false, child: child!),
+      ),
       locale: language == null ? null : Locale(language),
       localizationsDelegates: const [
         AppLocalizations.delegate,

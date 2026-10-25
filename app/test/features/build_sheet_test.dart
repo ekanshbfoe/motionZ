@@ -57,10 +57,18 @@ void main() {
       findsOneWidget,
     );
 
-    await tester.dragUntilVisible(
+    final aspects = tester.element(
+      find
+          .ancestor(
+            of: find.byKey(const Key('aspect-9:16')),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.scrollUntilVisible(
       find.byKey(const Key('aspect-custom')),
-      find.byKey(const Key('aspect-9:16')),
-      const Offset(-200, 0),
+      200,
+      scrollable: find.byElementPredicate((e) => e == aspects),
     );
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('aspect-custom')));

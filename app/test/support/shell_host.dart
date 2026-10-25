@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:motionz/app/settings_scope.dart';
 import 'package:motionz/data/settings/app_settings.dart';
+import 'package:motionz/design/scale.dart';
 import 'package:motionz/design/theme.dart';
 import 'package:motionz/design/tokens.dart';
 import 'package:motionz/features/projects/library.dart';
@@ -23,6 +24,7 @@ Widget shellApp(
   final app = MaterialApp(
     debugShowCheckedModeBanner: false,
     theme: motionZTheme(palette),
+    builder: (_, child) => MzScaledApp(child: child!),
     locale: locale,
     localizationsDelegates: const [
       AppLocalizations.delegate,

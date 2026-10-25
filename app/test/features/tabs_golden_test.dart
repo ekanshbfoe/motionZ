@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:motionz/design/scale.dart';
 import 'package:motionz/design/tokens.dart';
 import 'package:motionz/features/home/home_tab.dart';
 import 'package:motionz/features/projects/projects_tab.dart';
@@ -59,7 +60,7 @@ void main() {
       await tester.pumpAndSettle();
     }
     await expectLater(
-      find.byType(AppShell),
+      find.byType(MzScaledApp),
       matchesGoldenFile('goldens/$name.png'),
     );
   }
