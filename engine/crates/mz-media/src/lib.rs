@@ -7,6 +7,7 @@ pub mod images;
 mod info;
 pub mod paths;
 pub mod proxy;
+pub mod retry;
 pub mod select;
 pub mod yuv;
 

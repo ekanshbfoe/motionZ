@@ -17,6 +17,8 @@ pub struct AndroidMediaProvider {
     importer: HardwareBufferImporter,
     /// Uploaded textures and scratch buffers for the CPU (YUV) fallback.
     uploads: HashMap<Id, (Texture, Vec<u8>)>,
+    /// Video that failed to open or decode, retried only after a pause.
+    backoff: crate::retry::Backoff<Id>,
     pub errors: Vec<String>,
 }
 
@@ -28,6 +30,7 @@ impl AndroidMediaProvider {
             imported: HashMap::new(),
             importer,
             uploads: HashMap::new(),
+            backoff: Default::default(),
             errors: Vec::new(),
         }
     }
@@ -36,6 +39,7 @@ impl AndroidMediaProvider {
     /// change. Every edit sends the table again; reopening every decoder froze video previews.
     pub fn set_paths(&mut self, gpu: &Gpu, paths: HashMap<Id, PathBuf>) {
         for id in crate::paths::stale(&self.paths, &paths) {
+            self.backoff.forget(&id);
             self.decoders.remove(&id);
             if let Some(f) = self.imported.remove(&id) {
                 self.importer.release(gpu, f);
@@ -80,6 +84,10 @@ impl ImageProvider for AndroidMediaProvider {
     }
 
     fn video_frame(&mut self, gpu: &mut Gpu, media: Id, media_time_ms: f64) -> Option<Texture> {
+        let now = std::time::Instant::now();
+        if !self.backoff.ready(&media, now) {
+            return None;
+        }
         if !self.decoders.contains_key(&media) {
             let path = self.paths.get(&media)?;
             match VideoDecoder::open(path) {
@@ -88,6 +96,7 @@ impl ImageProvider for AndroidMediaProvider {
                 }
                 Err(e) => {
                     self.errors.push(e.to_string());
+                    self.backoff.failed(media, now);
                     return None;
                 }
             }
@@ -95,9 +104,15 @@ impl ImageProvider for AndroidMediaProvider {
         let dec = self.decoders.get_mut(&media)?;
         let (matrix, full) = (dec.matrix, dec.full_range);
         let frame = match dec.frame_at((media_time_ms * 1000.0).round() as i64) {
-            Ok(f) => f,
+            Ok(f) => {
+                self.backoff.succeeded(&media);
+                f
+            }
             Err(e) => {
+                // A decoder that stalled is in an unknown state: start it afresh next time.
                 self.errors.push(e.to_string());
+                self.decoders.remove(&media);
+                self.backoff.failed(media, now);
                 return None;
             }
         };
