@@ -86,11 +86,12 @@ impl AudioOut {
         sources: &HashMap<Id, PathBuf>,
         from_ms: f64,
     ) -> Result<AudioOut, String> {
+        // A cache that cannot be read (cleared, half written) silences only its own clips.
         let mut provider = PcmFileProvider::default();
         for (id, p) in sources {
-            provider
-                .files
-                .insert(*id, PcmFile::open(p).map_err(|e| e.to_string())?);
+            if let Ok(f) = PcmFile::open(p) {
+                provider.files.insert(*id, f);
+            }
         }
         let (mut tx, mut rx) = rtrb::RingBuffer::<f32>::new(AHEAD * CHANNELS * 2);
         let start_frame = (from_ms * RATE as f64 / 1000.0).round() as i64;
