@@ -219,6 +219,16 @@ pub(crate) fn id(s: &str) -> Result<Id> {
     s.parse::<Id>().map_err(|e| anyhow!("bad id {s}: {e}"))
 }
 
+/// Numbers from the app must be finite: a NaN or infinity would be saved as `null` and make the
+/// project unreadable.
+pub(crate) fn finite(values: &[f32]) -> Result<()> {
+    if values.iter().all(|v| v.is_finite()) {
+        Ok(())
+    } else {
+        bail!("not a number")
+    }
+}
+
 fn ids(v: &[String]) -> Result<BTreeSet<Id>> {
     parse_ids(v).map_err(|e| anyhow!(e))
 }
@@ -901,6 +911,7 @@ pub fn edit_set_property(
 ) -> Result<ProjectView> {
     let e = id(&element_id)?;
     let p = property(&name)?;
+    finite(&values)?;
     let v = match values.as_slice() {
         [x] => Value::Scalar(*x),
         [x, y] => Value::Vec2(Vec2::new(*x, *y)),
@@ -1037,6 +1048,36 @@ pub(crate) mod tests {
         assert!(project_element_outline(null.id.clone(), 0.0)
             .unwrap()
             .is_none());
+        project_close().unwrap();
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn numbers_that_are_not_finite_are_refused() {
+        let _serial = SERIAL.lock().unwrap_or_else(|p| p.into_inner());
+        let root = std::env::temp_dir().join(format!("mz-ffi-nan-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        projects_init(
+            root.join("users/local").to_string_lossy().into(),
+            root.join("cache").to_string_lossy().into(),
+            "dev".into(),
+        )
+        .unwrap();
+        let pid = projects_create("N".into(), 100, 100, 30.0, 2000, 0, "project".into()).unwrap();
+        project_open(pid.clone(), 8).unwrap();
+        let v = edit_add_shape("rectangle".into(), 0).unwrap();
+        let el = v.elements[0].id.clone();
+        let set = |values: Vec<f32>| {
+            edit_set_property(el.clone(), "opacity".into(), values, 0, false, false)
+        };
+        assert!(set(vec![f32::NAN]).is_err());
+        assert!(set(vec![f32::INFINITY]).is_err());
+        let shake = crate::api::compose::edit_set_shake(el.clone(), f32::NAN, 0.0, 1.0, 0.0);
+        assert!(shake.is_err());
+        assert!(set(vec![0.5]).is_ok());
+        // The project still saves and opens.
+        project_close().unwrap();
+        project_open(pid, 8).unwrap();
         project_close().unwrap();
         let _ = std::fs::remove_dir_all(&root);
     }

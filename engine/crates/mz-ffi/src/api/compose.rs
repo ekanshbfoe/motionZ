@@ -48,6 +48,7 @@ pub fn edit_set_shake(
     settle: f32,
 ) -> Result<ProjectView> {
     let e = id(&element_id)?;
+    crate::api::project::finite(&[strength, twist, speed, settle])?;
     edited(|s| Ok(s.set_shake(e, strength, twist, speed, settle)?))
 }
 

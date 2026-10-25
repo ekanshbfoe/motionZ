@@ -88,6 +88,9 @@ pub fn preview_pause() {
 
 #[flutter_rust_bridge::frb(sync)]
 pub fn preview_seek(ms: f64) {
+    if !ms.is_finite() {
+        return;
+    }
     preview_state::with(|s| {
         if let Some(p) = &s.player {
             let _ = p.seek(ms);
