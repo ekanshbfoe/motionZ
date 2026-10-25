@@ -130,6 +130,12 @@ impl HardwareBufferImporter {
         })
     }
 
+    /// Frees only the EGL image, for when the GL context and its textures are going away
+    /// anyway. EGL images belong to the display and would outlive the context.
+    pub fn forget(&self, frame: ImportedFrame) {
+        unsafe { (self.destroy_image)(self.display, frame.image) };
+    }
+
     pub fn release(&self, gpu: &Gpu, frame: ImportedFrame) {
         unsafe {
             gpu.gl().delete_texture(frame.texture.raw);

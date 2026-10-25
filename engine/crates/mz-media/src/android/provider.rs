@@ -82,6 +82,16 @@ impl AndroidMediaProvider {
     }
 }
 
+impl Drop for AndroidMediaProvider {
+    /// An export that fails returns before calling [`AndroidMediaProvider::release`]: its EGL
+    /// images are freed here (its textures go with the GL context).
+    fn drop(&mut self) {
+        for (_, f) in self.imported.drain() {
+            self.importer.forget(f);
+        }
+    }
+}
+
 impl ImageProvider for AndroidMediaProvider {
     fn image(&mut self, media: Id) -> Option<(u32, u32, Vec<u8>)> {
         let mut f = crate::images::FileImages::new(
