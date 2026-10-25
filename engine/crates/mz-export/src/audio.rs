@@ -40,6 +40,24 @@ pub fn export_audio(
         ExportFormat::Audio(k @ (AudioFormat::Wav | AudioFormat::Flac)) => k,
         _ => return Err(ExportError("WAV or FLAC expected".into())),
     };
+    let part = report::part_path(out);
+    let result = write(doc, s, kind, &part, sources, &mut progress);
+    report::finish_part(&part, out, result)?;
+    Ok(AudioReport {
+        frames: s.audio_frames(RATE) as u64,
+        elapsed_ms: started.elapsed().as_millis() as u64,
+        bytes: std::fs::metadata(out).map(|m| m.len()).unwrap_or(0),
+    })
+}
+
+fn write(
+    doc: &Document,
+    s: &ExportSettings,
+    kind: AudioFormat,
+    out: &Path,
+    sources: &mut dyn AudioProvider,
+    progress: &mut impl FnMut(u32, u32) -> bool,
+) -> Result<(), ExportError> {
     let file = BufWriter::new(Counted::new(File::create(out)?));
     enum Sink {
         Wav(WavWriter<BufWriter<Counted<File>>>),
@@ -79,12 +97,7 @@ pub fn export_audio(
         }
     }
     match kind {
-        AudioFormat::Wav => report::verify(out, 8, b"WAVE")?,
-        _ => report::verify(out, 0, b"fLaC")?,
+        AudioFormat::Wav => report::verify(out, 8, b"WAVE"),
+        _ => report::verify(out, 0, b"fLaC"),
     }
-    Ok(AudioReport {
-        frames: total as u64,
-        elapsed_ms: started.elapsed().as_millis() as u64,
-        bytes: std::fs::metadata(out).map(|m| m.len()).unwrap_or(0),
-    })
 }

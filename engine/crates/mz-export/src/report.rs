@@ -166,6 +166,32 @@ impl<W: io::Seek> io::Seek for Counted<W> {
 
 /// The verify stage: the file exists, is not empty and starts like its format should (`magic`
 /// at `offset`). A cheap check that catches truncated or misnamed output.
+/// Where an export is written until it is complete: a killed export must never leave a
+/// truncated file under the final name.
+pub(crate) fn part_path(out: &Path) -> std::path::PathBuf {
+    let mut p = out.as_os_str().to_owned();
+    p.push(".part");
+    p.into()
+}
+
+/// Moves a verified `.part` file to its final name, or removes it when the export failed.
+pub(crate) fn finish_part<T>(
+    part: &Path,
+    out: &Path,
+    result: Result<T, crate::ExportError>,
+) -> Result<T, crate::ExportError> {
+    match result {
+        Ok(v) => {
+            std::fs::rename(part, out)?;
+            Ok(v)
+        }
+        Err(e) => {
+            let _ = std::fs::remove_file(part);
+            Err(e)
+        }
+    }
+}
+
 pub(crate) fn verify(path: &Path, offset: usize, magic: &[u8]) -> Result<(), crate::ExportError> {
     stage(Stage::Verify);
     let mut head = vec![0u8; offset + magic.len()];

@@ -103,9 +103,26 @@ pub fn export_images(
         size: (w, h),
         scripts: std::cell::RefCell::new(crate::scripts::resolver()),
     };
-    let result = run(doc, s, out, r, images, &g, &mut progress);
+    let part = crate::report::part_path(out);
+    let result = run(doc, s, &part, r, images, &g, &mut progress);
     r.gpu.delete_target(g.target);
-    let frames = result?;
+    let frames = crate::report::finish_part(
+        &part,
+        out,
+        result.and_then(|f| {
+            verify_image(&part, s)?;
+            Ok(f)
+        }),
+    )?;
+    Ok(ImageReport {
+        frames,
+        elapsed_ms: started.elapsed().as_millis() as u64,
+        bytes: std::fs::metadata(out).map(|m| m.len()).unwrap_or(0),
+    })
+}
+
+/// Checks that an image export starts as its format does.
+fn verify_image(path: &Path, s: &ExportSettings) -> Result<(), ExportError> {
     let (offset, magic): (usize, &[u8]) = match s.format {
         ExportFormat::Gif { .. } => (0, b"GIF8"),
         ExportFormat::Webp { .. } => (8, b"WEBP"),
@@ -117,12 +134,7 @@ pub fn export_images(
         ExportFormat::Still { .. } => (0, b"\xff\xd8\xff"),
         ExportFormat::Video { .. } | ExportFormat::Audio(_) => (0, b""),
     };
-    crate::report::verify(out, offset, magic)?;
-    Ok(ImageReport {
-        frames,
-        elapsed_ms: started.elapsed().as_millis() as u64,
-        bytes: std::fs::metadata(out).map(|m| m.len()).unwrap_or(0),
-    })
+    crate::report::verify(path, offset, magic)
 }
 
 fn run(

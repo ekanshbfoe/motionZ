@@ -200,6 +200,29 @@ fn wav_and_flac_cover_the_range() {
 }
 
 #[test]
+fn unfinished_exports_never_take_the_final_name() {
+    let d = doc();
+    let s = ExportSettings {
+        format: ExportFormat::Audio(AudioFormat::Wav),
+        ..ExportSettings::new(64, 48, FrameRate::FPS_30, 0, 1000)
+    };
+    let p = out("partial.wav");
+    let part = out("partial.wav.part");
+    let _ = std::fs::remove_file(&p);
+    export_audio(&d, &s, &p, &mut Silence, |_, _| {
+        assert!(!p.exists(), "written under a temporary name");
+        assert!(part.exists());
+        true
+    })
+    .unwrap();
+    assert!(p.exists() && !part.exists());
+    // A cancelled export leaves nothing behind.
+    std::fs::remove_file(&p).unwrap();
+    assert!(export_audio(&d, &s, &p, &mut Silence, |_, _| false).is_err());
+    assert!(!p.exists() && !part.exists());
+}
+
+#[test]
 fn exports_evaluate_expressions() {
     let ctx = EglContext::new(Target::Headless).unwrap();
     let gpu = unsafe { Gpu::new(|n| ctx.get_proc_address(n)) }.unwrap();
