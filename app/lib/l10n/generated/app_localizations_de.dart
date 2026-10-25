@@ -1258,117 +1258,119 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get undo => 'Undo';
+  String get undo => 'Rückgängig';
 
   @override
   String undoNamed(String action) {
-    return 'Undo $action';
+    return '$action rückgängig';
   }
 
   @override
-  String get redo => 'Redo';
+  String get redo => 'Wiederholen';
 
   @override
-  String get previousFrame => 'Previous frame';
+  String get previousFrame => 'Vorheriges Bild';
 
   @override
-  String get nextFrame => 'Next frame';
+  String get nextFrame => 'Nächstes Bild';
 
   @override
-  String get play => 'Play';
+  String get play => 'Abspielen';
 
   @override
   String get pause => 'Pause';
 
   @override
-  String get zoomIn => 'Zoom in';
+  String get zoomIn => 'Vergrößern';
 
   @override
-  String get zoomOut => 'Zoom out';
+  String get zoomOut => 'Verkleinern';
 
   @override
-  String get timelineAddMedia => 'Add media';
+  String get timelineAddMedia => 'Medien hinzufügen';
 
   @override
-  String get timelineAddMusic => 'Add music';
+  String get timelineAddMusic => 'Musik hinzufügen';
 
   @override
-  String get timelineLabel => 'Timeline';
+  String get timelineLabel => 'Zeitleiste';
 
   @override
-  String get timelineHint => 'Tap a clip to select it, drag to scrub';
+  String get timelineHint =>
+      'Tippe auf einen Clip, um ihn auszuwählen, ziehe zum Scrubben';
 
   @override
-  String get canvasLabel => 'Canvas';
+  String get canvasLabel => 'Leinwand';
 
   @override
-  String get canvasHint => 'Tap a layer to select it, drag to move it';
+  String get canvasHint =>
+      'Tippe auf eine Ebene, um sie auszuwählen, ziehe, um sie zu verschieben';
 
   @override
-  String get edit => 'Edit';
+  String get edit => 'Bearbeiten';
 
   @override
-  String get rotateAndScale => 'Rotate and scale';
+  String get rotateAndScale => 'Drehen und skalieren';
 
   @override
-  String get showThisPage => 'Show this page';
+  String get showThisPage => 'Nur diese Seite';
 
   @override
-  String get showEverySection => 'Show every section';
+  String get showEverySection => 'Alle Abschnitte';
 
   @override
-  String get selectALayer => 'Select a layer';
+  String get selectALayer => 'Wähle eine Ebene';
 
   @override
-  String get scale => 'Scale';
+  String get scale => 'Skalierung';
 
   @override
-  String get rotation => 'Rotation';
+  String get rotation => 'Drehung';
 
   @override
-  String get opacity => 'Opacity';
+  String get opacity => 'Deckkraft';
 
   @override
-  String get colour => 'Colour';
+  String get colour => 'Farbe';
 
   @override
-  String get styleCorners => 'Corners';
+  String get styleCorners => 'Ecken';
 
   @override
-  String get styleFont => 'Font';
+  String get styleFont => 'Schrift';
 
   @override
-  String get styleRegular => 'Regular';
+  String get styleRegular => 'Normal';
 
   @override
-  String get styleBold => 'Bold';
+  String get styleBold => 'Fett';
 
   @override
-  String get alignLeft => 'Left';
+  String get alignLeft => 'Links';
 
   @override
-  String get alignCentre => 'Centre';
+  String get alignCentre => 'Mitte';
 
   @override
-  String get alignRight => 'Right';
+  String get alignRight => 'Rechts';
 
   @override
-  String get alignJustify => 'Justify';
+  String get alignJustify => 'Blocksatz';
 
   @override
-  String get styleSpacing => 'Spacing';
+  String get styleSpacing => 'Laufweite';
 
   @override
-  String get styleLines => 'Lines';
+  String get styleLines => 'Zeilenabstand';
 
   @override
-  String get styleFill => 'Fill';
+  String get styleFill => 'Füllung';
 
   @override
-  String get fillNone => 'None';
+  String get fillNone => 'Keine';
 
   @override
-  String get fillSolid => 'Solid';
+  String get fillSolid => 'Einfarbig';
 
   @override
   String get fillLinear => 'Linear';
@@ -1377,433 +1379,433 @@ class AppLocalizationsDe extends AppLocalizations {
   String get fillRadial => 'Radial';
 
   @override
-  String get fillSweep => 'Sweep';
+  String get fillSweep => 'Konisch';
 
   @override
-  String get gradientFrom => 'From';
+  String get gradientFrom => 'Von';
 
   @override
-  String get gradientTo => 'To';
+  String get gradientTo => 'Bis';
 
   @override
-  String get styleOutline => 'Outline';
+  String get styleOutline => 'Kontur';
 
   @override
-  String get strokeInside => 'Inside';
+  String get strokeInside => 'Innen';
 
   @override
-  String get strokeCentre => 'Centre';
+  String get strokeCentre => 'Mittig';
 
   @override
-  String get strokeOutside => 'Outside';
+  String get strokeOutside => 'Außen';
 
   @override
-  String get styleDashed => 'Dashed';
+  String get styleDashed => 'Gestrichelt';
 
   @override
-  String get trimFrom => 'Trim from';
+  String get trimFrom => 'Trimmen von';
 
   @override
-  String get trimTo => 'Trim to';
+  String get trimTo => 'Trimmen bis';
 
   @override
-  String get styleShadow => 'Shadow';
+  String get styleShadow => 'Schatten';
 
   @override
-  String get styleBlur => 'Blur';
+  String get styleBlur => 'Weichzeichnen';
 
   @override
-  String get styleDistance => 'Distance';
+  String get styleDistance => 'Abstand';
 
   @override
-  String get styleGlow => 'Glow';
+  String get styleGlow => 'Leuchten';
 
   @override
   String get styleRadius => 'Radius';
 
   @override
-  String get styleStrength => 'Strength';
+  String get styleStrength => 'Stärke';
 
   @override
-  String get styleBorder => 'Border';
+  String get styleBorder => 'Rahmen';
 
   @override
   String get composeThreeD => '3D';
 
   @override
-  String get composeDepth => 'Depth';
+  String get composeDepth => 'Tiefe';
 
   @override
-  String get composeTiltX => 'Tilt X';
+  String get composeTiltX => 'Neigung X';
 
   @override
-  String get composeTiltY => 'Tilt Y';
+  String get composeTiltY => 'Neigung Y';
 
   @override
-  String get cameraPerspective => 'Perspective';
+  String get cameraPerspective => 'Perspektive';
 
   @override
-  String get cameraFlat => 'Flat';
+  String get cameraFlat => 'Flach';
 
   @override
-  String get cameraLens => 'Lens';
+  String get cameraLens => 'Objektiv';
 
   @override
-  String get cameraFog => 'Fog';
+  String get cameraFog => 'Nebel';
 
   @override
-  String get cameraFogFar => 'Fog far';
+  String get cameraFogFar => 'Nebel fern';
 
   @override
-  String get cameraDepthOfField => 'Depth of field';
+  String get cameraDepthOfField => 'Tiefenschärfe';
 
   @override
-  String get cameraFocus => 'Focus';
+  String get cameraFocus => 'Fokus';
 
   @override
-  String get retimeOff => 'Off';
+  String get retimeOff => 'Aus';
 
   @override
-  String get retimeStretch => 'Stretch';
+  String get retimeStretch => 'Dehnen';
 
   @override
-  String get retimeFreezeEnd => 'Freeze end';
+  String get retimeFreezeEnd => 'Ende einfrieren';
 
   @override
-  String get retimeLoop => 'Loop';
+  String get retimeLoop => 'Schleife';
 
   @override
-  String get retimeLoopToFit => 'Loop to fit';
+  String get retimeLoopToFit => 'Schleife bis Ende';
 
   @override
-  String get retimePlayOnce => 'Play once';
+  String get retimePlayOnce => 'Einmal';
 
   @override
-  String get groupPassThrough => 'Pass-through';
+  String get groupPassThrough => 'Durchreichen';
 
   @override
-  String get groupIsolated => 'Isolated';
+  String get groupIsolated => 'Isoliert';
 
   @override
-  String get groupFixedSize => 'Fixed size';
+  String get groupFixedSize => 'Feste Größe';
 
   @override
-  String get groupFillClip => 'Fill clip';
+  String get groupFillClip => 'Clip füllen';
 
   @override
-  String get groupShowBackground => 'Show background';
+  String get groupShowBackground => 'Hintergrund zeigen';
 
   @override
   String get composeTiming => 'Timing';
 
   @override
-  String get composeSpeed => 'Speed';
+  String get composeSpeed => 'Tempo';
 
   @override
-  String get clipReverse => 'Reverse';
+  String get clipReverse => 'Rückwärts';
 
   @override
-  String get clipLoop => 'Loop';
+  String get clipLoop => 'Schleife';
 
   @override
-  String get clipFreezeFrame => 'Freeze frame';
+  String get clipFreezeFrame => 'Standbild';
 
   @override
-  String get clipTimeRemap => 'Time remap';
+  String get clipTimeRemap => 'Zeitverzerrung';
 
   @override
-  String get clipShows => 'Shows';
+  String get clipShows => 'Zeigt';
 
   @override
-  String get textAnimation => 'Text animation';
+  String get textAnimation => 'Textanimation';
 
   @override
-  String get addTextAnimation => 'Add text animation';
+  String get addTextAnimation => 'Textanimation hinzufügen';
 
   @override
   String get textAnimator => 'Animator';
 
   @override
-  String get animatorAmount => 'Amount';
+  String get animatorAmount => 'Anteil';
 
   @override
-  String get animatorTypewriter => 'Typewriter';
+  String get animatorTypewriter => 'Schreibmaschine';
 
   @override
-  String get animatorFadeUp => 'Fade up';
+  String get animatorFadeUp => 'Einblenden von unten';
 
   @override
-  String get animatorPopWords => 'Pop words';
+  String get animatorPopWords => 'Wörter poppen';
 
   @override
-  String get animatorWave => 'Wave';
+  String get animatorWave => 'Welle';
 
   @override
-  String get animatorScramble => 'Scramble';
+  String get animatorScramble => 'Durcheinander';
 
   @override
-  String get followLayer => 'Follow layer';
+  String get followLayer => 'Ebene folgen';
 
   @override
-  String get none => 'None';
+  String get none => 'Keine';
 
   @override
-  String get motionShake => 'Shake';
+  String get motionShake => 'Wackeln';
 
   @override
-  String get shakeTwist => 'Twist';
+  String get shakeTwist => 'Drehung';
 
   @override
-  String get shakeSettle => 'Settle (s)';
+  String get shakeSettle => 'Ausklingen (s)';
 
   @override
-  String get followPath => 'Follow path';
+  String get followPath => 'Pfad folgen';
 
   @override
-  String get followOrient => 'Turn with the path';
+  String get followOrient => 'Mit dem Pfad drehen';
 
   @override
-  String get followAlong => 'Along';
+  String get followAlong => 'Position';
 
   @override
-  String get morphInto => 'Morph into';
+  String get morphInto => 'Verwandeln in';
 
   @override
-  String get morph => 'Morph';
+  String get morph => 'Verwandlung';
 
   @override
   String get blendNormal => 'Normal';
 
   @override
-  String get blendDarken => 'Darken';
+  String get blendDarken => 'Abdunkeln';
 
   @override
-  String get blendMultiply => 'Multiply';
+  String get blendMultiply => 'Multiplizieren';
 
   @override
-  String get blendColorBurn => 'Color burn';
+  String get blendColorBurn => 'Farbig nachbelichten';
 
   @override
-  String get blendLinearBurn => 'Linear burn';
+  String get blendLinearBurn => 'Linear nachbelichten';
 
   @override
-  String get blendDarkerColor => 'Darker color';
+  String get blendDarkerColor => 'Dunklere Farbe';
 
   @override
-  String get blendLighten => 'Lighten';
+  String get blendLighten => 'Aufhellen';
 
   @override
-  String get blendScreen => 'Screen';
+  String get blendScreen => 'Negativ multiplizieren';
 
   @override
-  String get blendColorDodge => 'Color dodge';
+  String get blendColorDodge => 'Farbig abwedeln';
 
   @override
-  String get blendLinearDodge => 'Linear dodge';
+  String get blendLinearDodge => 'Linear abwedeln';
 
   @override
-  String get blendLighterColor => 'Lighter color';
+  String get blendLighterColor => 'Hellere Farbe';
 
   @override
-  String get blendOverlay => 'Overlay';
+  String get blendOverlay => 'Ineinanderkopieren';
 
   @override
-  String get blendSoftLight => 'Soft light';
+  String get blendSoftLight => 'Weiches Licht';
 
   @override
-  String get blendHardLight => 'Hard light';
+  String get blendHardLight => 'Hartes Licht';
 
   @override
-  String get blendVividLight => 'Vivid light';
+  String get blendVividLight => 'Strahlendes Licht';
 
   @override
-  String get blendLinearLight => 'Linear light';
+  String get blendLinearLight => 'Lineares Licht';
 
   @override
-  String get blendPinLight => 'Pin light';
+  String get blendPinLight => 'Lichtpunkt';
 
   @override
-  String get blendHardMix => 'Hard mix';
+  String get blendHardMix => 'Hart mischen';
 
   @override
-  String get blendDifference => 'Difference';
+  String get blendDifference => 'Differenz';
 
   @override
-  String get blendExclusion => 'Exclusion';
+  String get blendExclusion => 'Ausschluss';
 
   @override
-  String get blendSubtract => 'Subtract';
+  String get blendSubtract => 'Subtrahieren';
 
   @override
-  String get blendDivide => 'Divide';
+  String get blendDivide => 'Dividieren';
 
   @override
-  String get blendHue => 'Hue';
+  String get blendHue => 'Farbton';
 
   @override
-  String get blendSaturation => 'Saturation';
+  String get blendSaturation => 'Sättigung';
 
   @override
-  String get blendColor => 'Color';
+  String get blendColor => 'Farbe';
 
   @override
-  String get blendLuminosity => 'Luminosity';
+  String get blendLuminosity => 'Luminanz';
 
   @override
-  String get blendMask => 'Mask';
+  String get blendMask => 'Maske';
 
   @override
-  String get blendCutout => 'Cutout';
+  String get blendCutout => 'Ausschneiden';
 
   @override
-  String get blendIntersect => 'Intersect';
+  String get blendIntersect => 'Schnittmenge';
 
   @override
-  String get fxBlend => 'Blend';
+  String get fxBlend => 'Mischen';
 
   @override
-  String get fxClipToBelow => 'Clip to layer below';
+  String get fxClipToBelow => 'Auf Ebene darunter beschneiden';
 
   @override
   String fxEffectsCount(int n) {
-    return 'EFFECTS · $n';
+    return 'EFFEKTE · $n';
   }
 
   @override
-  String get fxAddEffect => 'Add effect';
+  String get fxAddEffect => 'Effekt hinzufügen';
 
   @override
-  String get fxTurnOff => 'Turn off';
+  String get fxTurnOff => 'Ausschalten';
 
   @override
-  String get fxTurnOn => 'Turn on';
+  String get fxTurnOn => 'Einschalten';
 
   @override
-  String get fxMoveUp => 'Move up';
+  String get fxMoveUp => 'Nach oben';
 
   @override
-  String get fxMoveDown => 'Move down';
+  String get fxMoveDown => 'Nach unten';
 
   @override
-  String get fxFold => 'Fold';
+  String get fxFold => 'Einklappen';
 
   @override
-  String get fxShowSettings => 'Show settings';
+  String get fxShowSettings => 'Einstellungen zeigen';
 
   @override
-  String get addExpression => 'Add expression';
+  String get addExpression => 'Ausdruck hinzufügen';
 
   @override
-  String get editExpression => 'Edit expression';
+  String get editExpression => 'Ausdruck bearbeiten';
 
   @override
-  String get addKeyframe => 'Add keyframe';
+  String get addKeyframe => 'Keyframe hinzufügen';
 
   @override
-  String get removeKeyframe => 'Remove keyframe';
+  String get removeKeyframe => 'Keyframe entfernen';
 
   @override
-  String get fxChooseCube => 'Choose .cube file';
+  String get fxChooseCube => '.cube-Datei wählen';
 
   @override
-  String get fxReplaceCube => 'Replace .cube file';
+  String get fxReplaceCube => '.cube-Datei ersetzen';
 
   @override
   String fxSearchEffects(int n) {
-    return 'Search $n effects';
+    return '$n Effekte durchsuchen';
   }
 
   @override
   String fxPreviewingLive(String name) {
-    return '$name\npreviewing live';
+    return '$name\nLive-Vorschau';
   }
 
   @override
   String exprTitle(String label) {
-    return 'Expression · $label';
+    return 'Ausdruck · $label';
   }
 
   @override
-  String get exprWiggle => 'Wiggle';
+  String get exprWiggle => 'Wackeln';
 
   @override
-  String get exprShake => 'Shake';
+  String get exprShake => 'Rütteln';
 
   @override
-  String get exprLoop => 'Loop';
+  String get exprLoop => 'Schleife';
 
   @override
-  String get exprPingPong => 'Ping-pong';
+  String get exprPingPong => 'Ping-Pong';
 
   @override
-  String get exprSpin => 'Spin';
+  String get exprSpin => 'Drehen';
 
   @override
-  String get exprPulse => 'Pulse';
+  String get exprPulse => 'Pulsieren';
 
   @override
-  String get exprClamp => 'Clamp';
+  String get exprClamp => 'Begrenzen';
 
   @override
-  String get exprApply => 'Apply';
+  String get exprApply => 'Anwenden';
 
   @override
-  String get fontsTitle => 'Fonts';
+  String get fontsTitle => 'Schriften';
 
   @override
-  String get importFontFile => 'Import a font file';
+  String get importFontFile => 'Schriftdatei importieren';
 
   @override
-  String get searchFonts => 'Search fonts';
+  String get searchFonts => 'Schriften suchen';
 
   @override
-  String get fontsOnDevice => 'On this device';
+  String get fontsOnDevice => 'Auf diesem Gerät';
 
   @override
-  String get fontBuiltIn => 'Built in';
+  String get fontBuiltIn => 'Integriert';
 
   @override
-  String get fontImported => 'Imported';
+  String get fontImported => 'Importiert';
 
   @override
   String fontDownloadFailed(String family, String error) {
-    return 'Could not download $family: $error';
+    return '$family konnte nicht geladen werden: $error';
   }
 
   @override
   String fontImportFailed(String name, String error) {
-    return 'Could not import $name: $error';
+    return '$name konnte nicht importiert werden: $error';
   }
 
   @override
-  String get shapesTitle => 'Shapes';
+  String get shapesTitle => 'Formen';
 
   @override
-  String get shapeFilled => 'Filled';
+  String get shapeFilled => 'Gefüllt';
 
   @override
-  String get shapeRectangle => 'Rectangle';
+  String get shapeRectangle => 'Rechteck';
 
   @override
-  String get shapeRounded => 'Rounded';
+  String get shapeRounded => 'Abgerundet';
 
   @override
   String get shapeEllipse => 'Ellipse';
 
   @override
-  String get pickFromCanvas => 'Pick from the canvas';
+  String get pickFromCanvas => 'Von der Leinwand aufnehmen';
 
   @override
-  String get coloursInProject => 'In this project';
+  String get coloursInProject => 'In diesem Projekt';
 
   @override
-  String get coloursSaved => 'Saved';
+  String get coloursSaved => 'Gespeichert';
 
   @override
-  String get saveColour => 'Save colour';
+  String get saveColour => 'Farbe speichern';
 
   @override
-  String get resetValue => 'Reset';
+  String get resetValue => 'Zurücksetzen';
 
   @override
   String dimensions(int width, int height) {
@@ -1816,10 +1818,10 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get widthByHeight => 'W × H';
+  String get widthByHeight => 'B × H';
 
   @override
-  String get widthShort => 'W';
+  String get widthShort => 'B';
 
   @override
   String get heightShort => 'H';
