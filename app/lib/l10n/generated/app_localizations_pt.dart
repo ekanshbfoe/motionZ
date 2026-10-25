@@ -1783,4 +1783,19 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get shapeEllipse => 'Ellipse';
+
+  @override
+  String get pickFromCanvas => 'Pick from the canvas';
+
+  @override
+  String get coloursInProject => 'In this project';
+
+  @override
+  String get coloursSaved => 'Saved';
+
+  @override
+  String get saveColour => 'Save colour';
+
+  @override
+  String get resetValue => 'Reset';
 }

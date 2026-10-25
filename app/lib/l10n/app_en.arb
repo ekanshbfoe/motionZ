@@ -958,5 +958,10 @@
   "shapeFilled": "Filled",
   "shapeRectangle": "Rectangle",
   "shapeRounded": "Rounded",
-  "shapeEllipse": "Ellipse"
+  "shapeEllipse": "Ellipse",
+  "pickFromCanvas": "Pick from the canvas",
+  "coloursInProject": "In this project",
+  "coloursSaved": "Saved",
+  "saveColour": "Save colour",
+  "resetValue": "Reset"
 }

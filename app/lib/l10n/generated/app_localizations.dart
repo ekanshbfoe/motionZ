@@ -3401,6 +3401,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Ellipse'**
   String get shapeEllipse;
+
+  /// No description provided for @pickFromCanvas.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick from the canvas'**
+  String get pickFromCanvas;
+
+  /// No description provided for @coloursInProject.
+  ///
+  /// In en, this message translates to:
+  /// **'In this project'**
+  String get coloursInProject;
+
+  /// No description provided for @coloursSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved'**
+  String get coloursSaved;
+
+  /// No description provided for @saveColour.
+  ///
+  /// In en, this message translates to:
+  /// **'Save colour'**
+  String get saveColour;
+
+  /// No description provided for @resetValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset'**
+  String get resetValue;
 }
 
 class _AppLocalizationsDelegate

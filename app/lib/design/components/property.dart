@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../l10n/l10n.dart';
 import '../tokens.dart';
 import 'sheet.dart';
 
@@ -65,6 +66,7 @@ class MzPropertyRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = MzPalette.of(context);
+    final l = context.l10n;
     final scripted = expression != null;
     final hot = keyed || scripted;
     return Column(
@@ -141,7 +143,7 @@ class MzPropertyRow extends StatelessWidget {
               if (onExpression != null)
                 IconButton(
                   key: expressionKey,
-                  tooltip: scripted ? 'Edit expression' : 'Add expression',
+                  tooltip: scripted ? l.editExpression : l.addExpression,
                   icon: Icon(
                     Icons.functions,
                     size: 19,
@@ -152,7 +154,7 @@ class MzPropertyRow extends StatelessWidget {
               if (onKeyframe != null)
                 IconButton(
                   key: keyframeKey,
-                  tooltip: keyed ? 'Remove keyframe' : 'Add keyframe',
+                  tooltip: keyed ? l.removeKeyframe : l.addKeyframe,
                   icon: Icon(
                     keyed ? Icons.diamond : Icons.diamond_outlined,
                     size: 18,
@@ -315,32 +317,34 @@ class _KeypadState extends State<_Keypad> {
         ),
       ),
     );
-    Widget step(String label, double Function(double) f) => Expanded(
-      child: Padding(
-        padding: const EdgeInsets.all(3),
-        child: Material(
-          color: p.raised,
-          borderRadius: const BorderRadius.all(Radius.circular(10)),
-          child: InkWell(
-            key: Key('step-$label'),
-            onTap: () => _apply(f),
-            child: SizedBox(
-              height: 36,
-              child: Center(
-                child: Text(
-                  label,
-                  style: MzType.body(
-                    size: 12,
-                    color: p.text,
-                    weight: FontWeight.w800,
+    // `name` keys the button (`step-Reset`) in every language; `label` is what it shows.
+    Widget step(String label, double Function(double) f, {String? name}) =>
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.all(3),
+            child: Material(
+              color: p.raised,
+              borderRadius: const BorderRadius.all(Radius.circular(10)),
+              child: InkWell(
+                key: Key('step-${name ?? label}'),
+                onTap: () => _apply(f),
+                child: SizedBox(
+                  height: 36,
+                  child: Center(
+                    child: Text(
+                      label,
+                      style: MzType.body(
+                        size: 12,
+                        color: p.text,
+                        weight: FontWeight.w800,
+                      ),
+                    ),
                   ),
                 ),
               ),
             ),
           ),
-        ),
-      ),
-    );
+        );
     return MzSheet(
       title: widget.label,
       body: SingleChildScrollView(
@@ -364,7 +368,12 @@ class _KeypadState extends State<_Keypad> {
                 step('−${widget.step}', (v) => v - widget.step),
                 step('+${widget.step}', (v) => v + widget.step),
                 step('×2', (v) => v * 2),
-                if (widget.reset != null) step('Reset', (_) => widget.reset!),
+                if (widget.reset != null)
+                  step(
+                    context.l10n.resetValue,
+                    (_) => widget.reset!,
+                    name: 'Reset',
+                  ),
               ],
             ),
             const SizedBox(height: 6),

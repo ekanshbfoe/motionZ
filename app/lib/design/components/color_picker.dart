@@ -1,17 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../l10n/l10n.dart';
 import '../tokens.dart';
 import 'pills.dart';
 import 'sheet.dart';
 
 /// The one colour picker (P15), for fills, outlines, shadows, text, backgrounds and effect
 /// colours. `onPreview` sees every change (to show it live); returns the chosen colour or null.
-/// `onEyedropper` (when given) picks a colour from the canvas.
+/// `onEyedropper` (when given) picks a colour from the canvas. The sheet is titled "Colour"
+/// unless `title` says what the colour is for.
 Future<Color?> showMzColorPicker(
   BuildContext context, {
   required Color initial,
-  String title = 'Colour',
+  String? title,
   List<Color> projectColors = const [],
   List<Color> saved = const [],
   ValueChanged<Color>? onSave,
@@ -23,7 +25,7 @@ Future<Color?> showMzColorPicker(
   min: 0.5,
   max: 0.95,
   builder: (context, scroll) => MzColorPicker(
-    title: title,
+    title: title ?? context.l10n.colour,
     initial: initial,
     projectColors: projectColors,
     saved: saved,
@@ -99,6 +101,7 @@ class _MzColorPickerState extends State<MzColorPicker> {
   @override
   Widget build(BuildContext context) {
     final p = MzPalette.of(context);
+    final l = context.l10n;
     final c = _color;
     Widget swatches(String label, List<Color> colors, {bool canAdd = false}) =>
         Column(
@@ -148,7 +151,7 @@ class _MzColorPickerState extends State<MzColorPicker> {
             ),
             onPressed: () => Navigator.of(context).pop(c),
             child: Text(
-              'Done',
+              l.done,
               style: MzType.body(color: p.onAccent, weight: FontWeight.w900),
             ),
           ),
@@ -217,7 +220,7 @@ class _MzColorPickerState extends State<MzColorPicker> {
                 ),
                 if (widget.onEyedropper != null)
                   IconButton(
-                    tooltip: 'Pick from the canvas',
+                    tooltip: l.pickFromCanvas,
                     icon: Icon(Icons.colorize, color: p.accent),
                     onPressed: () async {
                       final picked = await widget.onEyedropper!();
@@ -245,8 +248,8 @@ class _MzColorPickerState extends State<MzColorPicker> {
             ),
           ),
           if (widget.projectColors.isNotEmpty)
-            swatches('In this project', widget.projectColors),
-          swatches('Saved', _saved, canAdd: true),
+            swatches(l.coloursInProject, widget.projectColors),
+          swatches(l.coloursSaved, _saved, canAdd: true),
         ],
       ),
     );
@@ -313,7 +316,7 @@ class _SwatchTap extends StatelessWidget {
     final p = MzPalette.of(context);
     return Semantics(
       button: true,
-      label: color == null ? 'Save colour' : hexOf(color!),
+      label: color == null ? context.l10n.saveColour : hexOf(color!),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,

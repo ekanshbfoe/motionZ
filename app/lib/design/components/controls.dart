@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../l10n/l10n.dart';
 import '../tokens.dart';
 
 /// A small upper-case section label with an optional caption on the right
@@ -368,7 +369,7 @@ class MzSwatchRow extends StatelessWidget {
         if (onCustom != null)
           Semantics(
             button: true,
-            label: 'Custom colour',
+            label: context.l10n.colorCustom,
             child: GestureDetector(
               onTap: onCustom,
               child: SizedBox(
