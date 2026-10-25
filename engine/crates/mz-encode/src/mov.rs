@@ -58,6 +58,12 @@ pub struct MovWriter<W: Write + Seek> {
     mdat_start: u64,
 }
 
+/// µs → track ticks, to the nearest tick. Truncating puts every frame whose µs time was itself
+/// rounded down (frame 1 at 30 fps is 33 333 µs) one tick (11 µs at 90 kHz) early.
+fn ticks(us: i64, scale: i128) -> u64 {
+    ((us as i128 * scale + 500_000) / 1_000_000) as u64
+}
+
 fn boxed(kind: &[u8; 4], body: &[u8]) -> Vec<u8> {
     let mut v = Vec::with_capacity(body.len() + 8);
     v.extend_from_slice(&(body.len() as u32 + 8).to_be_bytes());
@@ -134,9 +140,8 @@ impl<W: Write + Seek> MovWriter<W> {
         self.out.write_all(data)?;
         t.sizes.push(data.len() as u32);
         t.offsets.push(offset);
-        t.times
-            .push((pts_us.max(0) as i128 * scale / 1_000_000) as u64);
-        t.last_duration = (duration_us.max(1) as i128 * scale / 1_000_000) as u64;
+        t.times.push(ticks(pts_us.max(0), scale));
+        t.last_duration = ticks(duration_us.max(1), scale);
         if keyframe {
             t.keys.push(t.sizes.len() as u32);
         }
@@ -335,5 +340,28 @@ fn sample_entry(tr: &MovTrack) -> Vec<u8> {
             v.extend(full(b"esds", 0, 0, &descriptor(0x03, &es)));
             boxed(b"mp4a", &v)
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ticks;
+
+    /// Frame times (ns, rounded to µs as MediaCodec carries them) land on their exact tick.
+    #[test]
+    fn frame_times_land_on_their_exact_tick() {
+        for (num, den, step) in [
+            (30i64, 1i64, 3000u64),
+            (24, 1, 3750),
+            (25, 1, 3600),
+            (60, 1, 1500),
+            (30000, 1001, 3003),
+        ] {
+            for n in 0..600i64 {
+                let us = (n * 1_000_000_000 * den / num + 500) / 1000;
+                assert_eq!(ticks(us, 90_000), n as u64 * step, "{num}/{den} frame {n}");
+            }
+        }
+        assert_eq!(ticks(21_333, 48_000), 1024);
     }
 }
