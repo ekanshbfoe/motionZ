@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:motionz/design/theme.dart';
 import 'package:motionz/design/tokens.dart';
 import 'package:motionz/features/onboarding/onboarding_page.dart';
+import 'package:motionz/l10n/generated/app_localizations.dart';
 
 import '../support/golden_fonts.dart';
 
@@ -55,6 +57,38 @@ void main() {
       expect(done, 1);
     },
   );
+
+  testWidgets('pill labels fit their pills with large German text', (
+    tester,
+  ) async {
+    phoneView(tester);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: motionZTheme(),
+        locale: const Locale('de'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: OnboardingPage(onDone: () {}),
+      ),
+    );
+    await tester.pump(const Duration(seconds: 3));
+    final pills = find.byWidgetPredicate(
+      (w) => w.runtimeType.toString() == '_PillView',
+    );
+    expect(pills, findsWidgets);
+    for (final e in pills.evaluate()) {
+      final text = find.descendant(
+        of: find.byWidget(e.widget),
+        matching: find.byType(RichText),
+      );
+      final para = tester.renderObject<RenderParagraph>(text.first);
+      final full = para.getMaxIntrinsicWidth(double.infinity);
+      expect(para.size.width, greaterThanOrEqualTo(full - 0.5));
+      expect(para.didExceedMaxLines, isFalse);
+    }
+  });
 
   testWidgets('a pill can be flicked', (tester) async {
     phoneView(tester);
