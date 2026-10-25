@@ -39,14 +39,20 @@ pub struct ManifestMedia {
     pub byte_len: u64,
 }
 
-fn media_entry_name(m: &MediaItem) -> String {
-    let ext: String = Path::new(&m.name)
+/// The extension a medium is stored and packaged under: its file name's, lower-cased, when it
+/// is 1 to 8 ASCII letters or digits; `bin` otherwise. The media store and packages share it,
+/// so a file imported from a package is found where the project looks for it.
+pub fn media_ext(name: &str) -> String {
+    Path::new(name)
         .extension()
         .and_then(|e| e.to_str())
         .map(|e| e.to_ascii_lowercase())
         .filter(|e| (1..=8).contains(&e.len()) && e.bytes().all(|b| b.is_ascii_alphanumeric()))
-        .unwrap_or_else(|| "bin".into());
-    format!("media/{}.{}", m.sha256, ext)
+        .unwrap_or_else(|| "bin".into())
+}
+
+fn media_entry_name(m: &MediaItem) -> String {
+    format!("media/{}.{}", m.sha256, media_ext(&m.name))
 }
 
 fn valid_media_name(name: &str) -> bool {

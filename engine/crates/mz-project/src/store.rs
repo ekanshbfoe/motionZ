@@ -271,12 +271,23 @@ impl ProjectStore {
 
     /// Where a media item's file lives: `media/<sha256>.<ext>`.
     pub fn media_path(&self, m: &MediaItem) -> PathBuf {
-        let ext = Path::new(&m.name)
+        let ext = mz_format::package::media_ext(&m.name);
+        let path = self.media_dir().join(format!("{}.{ext}", m.sha256));
+        if path.exists() {
+            return path;
+        }
+        // Builds before the shared rule stored any extension as it came.
+        let raw = Path::new(&m.name)
             .extension()
             .and_then(|e| e.to_str())
-            .unwrap_or("bin")
-            .to_ascii_lowercase();
-        self.media_dir().join(format!("{}.{ext}", m.sha256))
+            .map(|e| {
+                self.media_dir()
+                    .join(format!("{}.{}", m.sha256, e.to_ascii_lowercase()))
+            });
+        match raw {
+            Some(old) if old.exists() => old,
+            _ => path,
+        }
     }
 
     /// Writes project `id` with the media it uses as an `.mzp` package at `out`.

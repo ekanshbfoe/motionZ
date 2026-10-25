@@ -228,11 +228,7 @@ impl Session {
     /// Copies `src` into the content-addressed media store (if new) and registers it in the project.
     pub fn import_media(&mut self, src: &Path, name: &str, facts: MediaFacts) -> Result<Id> {
         let sha = mz_format::package::sha256_file(src)?;
-        let ext = Path::new(name)
-            .extension()
-            .and_then(|e| e.to_str())
-            .unwrap_or("bin")
-            .to_ascii_lowercase();
+        let ext = mz_format::package::media_ext(name);
         let dir = self.store.media_dir();
         std::fs::create_dir_all(&dir)?;
         let dst = dir.join(format!("{sha}.{ext}"));
@@ -1589,6 +1585,37 @@ mod tests {
             false,
         )
         .unwrap();
+        std::fs::remove_dir_all(s.store.root()).unwrap();
+    }
+
+    #[test]
+    fn unusual_media_names_survive_a_package_round_trip() {
+        let mut s = session("odd-ext");
+        let src = s.store.root().join("in");
+        std::fs::create_dir_all(s.store.root()).unwrap();
+        std::fs::write(&src, b"fake photo bytes").unwrap();
+        let facts = MediaFacts {
+            kind: MediaKind::Image,
+            mime: "image/jpeg".into(),
+            width: Some(10),
+            height: Some(10),
+            rotation: 0,
+            duration_ms: None,
+            fps: None,
+            has_audio: false,
+            hdr: false,
+        };
+        let m = s.import_media(&src, "photo.jpeg_large", facts).unwrap();
+        s.add_media_layer(m, 0).unwrap();
+        s.save().unwrap();
+        let item = s.document().media[&m].clone();
+        assert!(s.store.media_path(&item).exists());
+        let pkg = s.store.root().join("odd.mzp");
+        s.store.export_package(s.id(), &pkg).unwrap();
+        // Imported into another store, the media is found where the project looks for it.
+        let other = crate::store::ProjectStore::new(s.store.root().join("other"), "dev-2");
+        let doc = other.import_package(&pkg, 1).unwrap();
+        assert!(other.media_path(&doc.media[&m]).exists());
         std::fs::remove_dir_all(s.store.root()).unwrap();
     }
 
