@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:motionz/features/create/build_sheet.dart';
 import 'package:motionz/design/scale.dart';
 import 'package:motionz/design/tokens.dart';
 import 'package:motionz/features/home/home_tab.dart';
@@ -89,7 +90,12 @@ void main() {
       t,
       'build_sheet_small',
       device: MzDevice.small,
-      then: (_) => t.tap(find.byKey(const Key('newProject'))),
+      then: (_) {
+        // The default title carries today's date.
+        buildSheetNow = () => DateTime(2026, 10, 25);
+        addTearDown(() => buildSheetNow = DateTime.now);
+        return t.tap(find.byKey(const Key('newProject')));
+      },
     ),
   );
   testWidgets(

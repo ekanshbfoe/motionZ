@@ -96,6 +96,10 @@ int colorRgba(Color c) =>
     ((c.b * 255).round() << 8) |
     (c.a * 255).round();
 
+/// Today, for the default title; goldens pin it.
+@visibleForTesting
+DateTime Function() buildSheetNow = DateTime.now;
+
 /// The "Build Sheet" (P15): everything a new project or element needs, each a single tap.
 class BuildSheet extends StatefulWidget {
   const BuildSheet({
@@ -196,7 +200,7 @@ class _BuildSheetState extends State<BuildSheet> {
   String _defaultTitle() => _kind == 'element'
       ? context.l10n.elementN(widget.elementCount + 1)
       : context.l10n.untitledOn(
-          DateFormat.MMMd(context.l10n.localeName).format(DateTime.now()),
+          DateFormat.MMMd(context.l10n.localeName).format(buildSheetNow()),
         );
 
   /// Picks the preset (or custom size) matching a format.
