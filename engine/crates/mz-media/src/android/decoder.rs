@@ -98,7 +98,7 @@ impl DecodedFrame {
             |what: &str, e: ndk::media_error::MediaError| MediaError(format!("{what}: {e:?}"));
         let plane = |i: i32| -> Result<Plane<'_>, MediaError> {
             Ok(Plane {
-                data: self.image.plane_data(i).map_err(|e| err("plane data", e))?,
+                data: plane_data(&self.image, i)?,
                 row_stride: self
                     .image
                     .plane_row_stride(i)
@@ -123,6 +123,34 @@ impl DecodedFrame {
         );
         Ok(())
     }
+
+    /// Whether the CPU can read this frame. Some vendor decoders (Qualcomm on Android 16) hand a
+    /// YUV reader compressed buffers that cannot be locked: their planes come back null.
+    pub fn readable(&self) -> bool {
+        self.mode != ReaderMode::CpuYuv || plane_data(&self.image, 0).is_ok()
+    }
+}
+
+/// `Image::plane_data` without its undefined behaviour: ndk 0.9 builds a slice from whatever
+/// pointer `AImage_getPlaneData` returns, and a null one aborts the app.
+fn plane_data(image: &Image, plane: i32) -> Result<&[u8], MediaError> {
+    const _: () = assert!(
+        std::mem::size_of::<Image>() == std::mem::size_of::<std::ptr::NonNull<ndk_sys::AImage>>()
+    );
+    // SAFETY: `Image` is a single `NonNull<AImage>` (size checked above) that keeps the image
+    // alive for the returned borrow.
+    let raw: std::ptr::NonNull<ndk_sys::AImage> = unsafe { std::mem::transmute_copy(image) };
+    let mut ptr = std::ptr::null_mut();
+    let mut len = 0;
+    let status = unsafe { ndk_sys::AImage_getPlaneData(raw.as_ptr(), plane, &mut ptr, &mut len) };
+    if status != ndk_sys::media_status_t::AMEDIA_OK {
+        return Err(MediaError(format!("plane data: {status:?}")));
+    }
+    if ptr.is_null() || len <= 0 {
+        return Err(MediaError("plane data: not readable by the CPU".into()));
+    }
+    // SAFETY: a non-null pointer to `len` bytes that live as long as the image.
+    Ok(unsafe { std::slice::from_raw_parts(ptr, len as usize) })
 }
 
 pub struct VideoDecoder {
@@ -280,8 +308,15 @@ impl VideoDecoder {
         // Until a setup has produced a frame, give it a short budget and move on to the next
         // one (zero copy, CPU buffers, then software decoders) when it stays silent.
         while !self.produced && self.setup + 1 < self.setup_count {
-            match self.decode_to(t_us, FIRST_FRAME_BUDGET) {
-                Ok(_) => return Ok(self.current.as_ref().unwrap()),
+            let first = match self.decode_to(t_us, FIRST_FRAME_BUDGET) {
+                Ok(f) if f.readable() => Ok(()),
+                Ok(_) => Err(MediaError(
+                    "decoded frames are not readable by the CPU".into(),
+                )),
+                Err(e) => Err(e),
+            };
+            match first {
+                Ok(()) => return Ok(self.current.as_ref().unwrap()),
                 Err(e) => {
                     let path = self.path.clone();
                     let stall = self.stall;
