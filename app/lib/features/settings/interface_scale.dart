@@ -91,8 +91,8 @@ class _InterfaceScaleControlState extends State<InterfaceScaleControl> {
               const SizedBox(width: 8),
             ],
           ),
-          AnimatedSize(
-            duration: MzMotion.of(context, MzMotion.fast),
+          MzAnimatedSize(
+            duration: MzMotion.fast,
             alignment: Alignment.topCenter,
             child: _drag == null
                 ? Padding(

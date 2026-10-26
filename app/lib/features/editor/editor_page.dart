@@ -660,8 +660,8 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
                           padding: const EdgeInsets.only(top: _dockTop),
                           child: SafeArea(
                             top: false,
-                            child: AnimatedSize(
-                              duration: MzMotion.of(context, MzMotion.medium),
+                            child: MzAnimatedSize(
+                              duration: MzMotion.medium,
                               curve: MzMotion.standard,
                               alignment: Alignment.topCenter,
                               child: _dock(context, dockMax, h),

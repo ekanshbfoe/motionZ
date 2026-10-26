@@ -50,6 +50,35 @@ class MzSectionLabel extends StatelessWidget {
   }
 }
 
+/// [AnimatedSize] that just shows the child when motion is reduced: a zero-length
+/// AnimatedSize re-dirties its own layout and trips Flutter's layout assert.
+class MzAnimatedSize extends StatelessWidget {
+  const MzAnimatedSize({
+    super.key,
+    required this.duration,
+    required this.child,
+    this.curve = Curves.linear,
+    this.alignment = Alignment.center,
+  });
+
+  final Duration duration;
+  final Curve curve;
+  final AlignmentGeometry alignment;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final d = MzMotion.of(context, duration);
+    if (d == Duration.zero) return child;
+    return AnimatedSize(
+      duration: d,
+      curve: curve,
+      alignment: alignment,
+      child: child,
+    );
+  }
+}
+
 /// An on/off switch: orange track when on.
 class MzToggle extends StatelessWidget {
   const MzToggle({super.key, required this.value, required this.onChanged});

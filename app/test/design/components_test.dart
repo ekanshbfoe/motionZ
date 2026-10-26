@@ -279,4 +279,31 @@ void main() {
     expect((swatch, custom, pressed), (1, 1, 1));
     expect(find.byIcon(Icons.chevron_right), findsOneWidget);
   });
+
+  testWidgets('MzAnimatedSize resizes without animating when motion is off', (
+    tester,
+  ) async {
+    Widget box(double h) => MaterialApp(
+      home: MediaQuery(
+        data: const MediaQueryData(disableAnimations: true),
+        child: Scaffold(
+          body: LayoutBuilder(
+            builder: (_, _) => Column(
+              children: [
+                MzAnimatedSize(
+                  duration: MzMotion.medium,
+                  child: SizedBox(key: const Key('box'), height: h),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpWidget(box(10));
+    await tester.pumpWidget(box(50));
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    expect(tester.getSize(find.byKey(const Key('box'))).height, 50);
+  });
 }

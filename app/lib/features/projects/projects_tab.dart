@@ -671,8 +671,8 @@ class ProjectsTabState extends State<ProjectsTab> {
             )
           : null;
       rows.add(
-        AnimatedSize(
-          duration: MzMotion.of(context, MzMotion.slow),
+        MzAnimatedSize(
+          duration: MzMotion.slow,
           curve: MzMotion.standard,
           alignment: Alignment.topCenter,
           child: panel ?? const SizedBox(width: double.infinity),
