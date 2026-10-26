@@ -42,3 +42,5 @@
 {"day": "2026-10-26", "exit": 10, "form": "VIRTUAL", "matrix": "smoke", "model": "MediumPhone.arm", "results_dir": "motionz/20261026-080405-smoke", "version": "35"}
 {"day": "2026-10-26", "exit": 10, "form": "VIRTUAL", "matrix": "smoke", "model": "MediumPhone.arm", "results_dir": "motionz/20261026-081143-smoke", "version": "26"}
 {"day": "2026-10-26", "exit": 10, "form": "VIRTUAL", "matrix": "smoke", "model": "MediumPhone.arm", "results_dir": "motionz/20261026-081143-smoke", "version": "35"}
+{"day": "2026-10-26", "exit": 0, "form": "VIRTUAL", "matrix": "smoke", "model": "MediumPhone.arm", "results_dir": "motionz/20261026-150626-smoke", "version": "26"}
+{"day": "2026-10-26", "exit": 0, "form": "VIRTUAL", "matrix": "smoke", "model": "MediumPhone.arm", "results_dir": "motionz/20261026-150626-smoke", "version": "35"}
