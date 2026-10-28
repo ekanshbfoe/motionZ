@@ -127,7 +127,7 @@ impl DecodedFrame {
     /// Whether the CPU can read this frame. Some vendor decoders (Qualcomm on Android 16) hand a
     /// YUV reader compressed buffers that cannot be locked: their planes come back null.
     pub fn readable(&self) -> bool {
-        self.mode != ReaderMode::CpuYuv || plane_data(&self.image, 0).is_ok()
+        self.mode != ReaderMode::CpuYuv || (0..3).all(|i| plane_data(&self.image, i).is_ok())
     }
 }
 
@@ -305,28 +305,39 @@ impl VideoDecoder {
 
     /// The frame shown at media time `t_us`: the last frame at or before it.
     pub fn frame_at(&mut self, t_us: i64) -> Result<&DecodedFrame, MediaError> {
-        // Until a setup has produced a frame, give it a short budget and move on to the next
-        // one (zero copy, CPU buffers, then software decoders) when it stays silent.
-        while !self.produced && self.setup + 1 < self.setup_count {
-            let first = match self.decode_to(t_us, FIRST_FRAME_BUDGET) {
-                Ok(f) if f.readable() => Ok(()),
-                Ok(_) => Err(MediaError(
-                    "decoded frames are not readable by the CPU".into(),
-                )),
-                Err(e) => Err(e),
+        loop {
+            let last = self.setup + 1 >= self.setup_count;
+            // Until a setup has produced a frame, give it a short budget and move on to the next
+            // one (zero copy, CPU buffers, then software decoders) when it stays silent.
+            let budget = if self.produced || last {
+                self.stall
+            } else {
+                FIRST_FRAME_BUDGET
             };
-            match first {
+            let (outcome, unreadable) = match self.decode_to(t_us, budget) {
+                Ok(f) if f.readable() => (Ok(()), false),
+                Ok(_) => (
+                    Err(MediaError(
+                        "decoded frames are not readable by the CPU".into(),
+                    )),
+                    true,
+                ),
+                Err(e) => (Err(e), false),
+            };
+            match outcome {
                 Ok(()) => return Ok(self.current.as_ref().unwrap()),
-                Err(e) => {
+                // Some vendor decoders hand over unreadable buffers only now and then, so a
+                // setup can fail after its first frame too.
+                Err(e) if !last && (unreadable || !self.produced) => {
                     let path = self.path.clone();
                     let stall = self.stall;
                     *self = Self::open_from(&path, self.setup + 1)
                         .map_err(|e2| MediaError(format!("{}; fallback: {}", e.0, e2.0)))?;
                     self.stall = stall;
                 }
+                Err(e) => return Err(e),
             }
         }
-        self.decode_to(t_us, self.stall)
     }
 
     fn decode_to(&mut self, t_us: i64, max_stall: Duration) -> Result<&DecodedFrame, MediaError> {
