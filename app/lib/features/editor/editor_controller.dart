@@ -171,6 +171,33 @@ class EditorController extends ChangeNotifier {
     await _run(() => backend.split(e.id, playheadMs));
   }
 
+  // ------------------------------------------------------------ layer order
+
+  /// Moves a layer to `toIndex` in [elements] (bottom to top: the last one is in front).
+  Future<void> moveLayer(String id, int toIndex) async {
+    final from = elements.indexWhere((e) => e.id == id);
+    final to = toIndex.clamp(0, elements.length - 1);
+    if (from < 0 || from == to) return;
+    await _run(() => backend.reorder(id, to));
+  }
+
+  /// One step towards the front (+1) or the back (-1).
+  Future<void> stepLayer(String id, int by) =>
+      moveLayer(id, elements.indexWhere((e) => e.id == id) + by);
+
+  Future<void> layerToFront(String id) => moveLayer(id, elements.length - 1);
+  Future<void> layerToBack(String id) => moveLayer(id, 0);
+
+  Future<void> renameLayer(String id, String name) {
+    final n = name.trim();
+    if (n.isEmpty) return Future.value();
+    return _run(() => backend.renameLayer(id, n));
+  }
+
+  /// Hidden layers stay on the timeline but are left out of preview and export.
+  Future<void> setHidden(String id, bool hidden) =>
+      _run(() => backend.setHidden(id, hidden));
+
   /// Counts undos and redos: fields holding their own copy of a value (text) reload then.
   int history = 0;
 

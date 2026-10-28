@@ -21,6 +21,7 @@ class FakeElement {
   int end;
   String? text;
   bool selected = false;
+  bool hidden = false;
   double opacity = 1;
   double x = 500;
   double y = 500;
@@ -89,7 +90,7 @@ class FakeBackend implements EditorBackend {
           kind: e.kind,
           startMs: e.start,
           endMs: e.end,
-          hidden: false,
+          hidden: e.hidden,
           locked: false,
           selected: e.selected,
           keyframesMs: Int64List.fromList(e.keyframes.toList()..sort()),
@@ -432,6 +433,32 @@ class FakeBackend implements EditorBackend {
     final r = _add('${e.name} 2', e.kind, atMs)..end = e.end;
     e.end = atMs;
     r.selected = true;
+    return _view();
+  }
+
+  @override
+  Future<ProjectView> reorder(String id, int toIndex) async {
+    calls.add('reorder $id $toIndex');
+    _snapshot();
+    final e = p.elements.firstWhere((e) => e.id == id);
+    p.elements.remove(e);
+    p.elements.insert(toIndex.clamp(0, p.elements.length), e);
+    return _view();
+  }
+
+  @override
+  Future<ProjectView> renameLayer(String id, String name) async {
+    calls.add('renameLayer $name');
+    _snapshot();
+    p.elements.firstWhere((e) => e.id == id).name = name;
+    return _view();
+  }
+
+  @override
+  Future<ProjectView> setHidden(String id, bool hidden) async {
+    calls.add('setHidden $hidden');
+    _snapshot();
+    p.elements.firstWhere((e) => e.id == id).hidden = hidden;
     return _view();
   }
 

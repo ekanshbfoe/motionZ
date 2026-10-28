@@ -95,6 +95,11 @@ abstract interface class EditorBackend {
     bool gesture = false,
   });
   Future<rust.ProjectView> split(String id, int atMs);
+
+  /// Moves a layer to `toIndex` in the bottom-to-top layer list.
+  Future<rust.ProjectView> reorder(String id, int toIndex);
+  Future<rust.ProjectView> renameLayer(String id, String name);
+  Future<rust.ProjectView> setHidden(String id, bool hidden);
   Future<rust.ProjectView> setText(String id, String text);
   Future<rust.ProjectView> setProperty(
     String id,
@@ -378,6 +383,18 @@ class EngineBackend implements EditorBackend {
   @override
   Future<rust.ProjectView> split(String id, int atMs) =>
       rust.editSplit(elementId: id, atMs: atMs);
+
+  @override
+  Future<rust.ProjectView> reorder(String id, int toIndex) =>
+      rust.editReorder(elementId: id, toIndex: toIndex);
+
+  @override
+  Future<rust.ProjectView> renameLayer(String id, String name) =>
+      rust.editRename(elementId: id, name: name);
+
+  @override
+  Future<rust.ProjectView> setHidden(String id, bool hidden) =>
+      rust.editSetHidden(elementId: id, hidden: hidden);
 
   @override
   Future<rust.ProjectView> setText(String id, String text) =>
