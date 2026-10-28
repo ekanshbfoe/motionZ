@@ -1,2 +1,2 @@
-{"devices": [{"model": "RMX3231", "version": "30"}, {"model": "SC-51E", "version": "36"}], "matrix": "gpu-spread", "note": "bug sweep: video rotation, texture limits, failing-layer isolation, AAudio loop/reopen; SC-51E CPU-decode abort fix (2026-10-26)", "priority": 3, "queued": "2026-10-25"}
-{"devices": [{"model": "SC-51E", "version": "36"}], "features": "v8-bench", "matrix": "script-bench", "note": "P14 gate: QuickJS vs V8 on low- and high-end phones (ADR-0019)", "priority": 4, "queued": "2026-10-24"}
+{"devices": [{"model": "SC-51E", "version": "36"}], "matrix": "gpu-spread", "note": "verify 2026-10-28 fix: HEVC frames the CPU cannot read fall back to the software decoder (formats test)", "priority": 2, "queued": "2026-10-28"}
+{"devices": [{"model": "RMX3231", "version": "30"}], "matrix": "gpu-spread", "note": "bug sweep on Realme (skipped by Test Lab on 2026-10-27: device unavailable)", "priority": 3, "queued": "2026-10-28"}

@@ -44,3 +44,6 @@
 {"day": "2026-10-26", "exit": 10, "form": "VIRTUAL", "matrix": "smoke", "model": "MediumPhone.arm", "results_dir": "motionz/20261026-081143-smoke", "version": "35"}
 {"day": "2026-10-26", "exit": 0, "form": "VIRTUAL", "matrix": "smoke", "model": "MediumPhone.arm", "results_dir": "motionz/20261026-150626-smoke", "version": "26"}
 {"day": "2026-10-26", "exit": 0, "form": "VIRTUAL", "matrix": "smoke", "model": "MediumPhone.arm", "results_dir": "motionz/20261026-150626-smoke", "version": "35"}
+{"day": "2026-10-28", "exit": 0, "form": "PHYSICAL", "matrix": "gpu-spread", "model": "RMX3231", "results_dir": "motionz/20261027-074504-gpu-spread", "version": "30"}
+{"day": "2026-10-28", "exit": 0, "form": "PHYSICAL", "matrix": "gpu-spread", "model": "SC-51E", "results_dir": "motionz/20261027-074504-gpu-spread", "version": "36"}
+{"day": "2026-10-28", "exit": 10, "form": "PHYSICAL", "matrix": "script-bench", "model": "SC-51E", "results_dir": "motionz/20261028-085948-script-bench", "version": "36"}
