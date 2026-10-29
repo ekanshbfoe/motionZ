@@ -581,5 +581,7 @@
   "sendBackward": "पीछे भेजें",
   "bringToFront": "सबसे आगे लाएँ",
   "sendToBack": "सबसे पीछे भेजें",
-  "layerVisible": "दिखाएँ"
+  "layerVisible": "दिखाएँ",
+  "fullScreen": "पूरी स्क्रीन",
+  "exitFullScreen": "पूरी स्क्रीन से बाहर निकलें"
 }

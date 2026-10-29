@@ -581,5 +581,7 @@
   "sendBackward": "Mundur satu",
   "bringToFront": "Ke paling depan",
   "sendToBack": "Ke paling belakang",
-  "layerVisible": "Tampilkan"
+  "layerVisible": "Tampilkan",
+  "fullScreen": "Layar penuh",
+  "exitFullScreen": "Keluar dari layar penuh"
 }

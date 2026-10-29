@@ -1895,4 +1895,10 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get layerVisible => 'Anzeigen';
+
+  @override
+  String get fullScreen => 'Vollbild';
+
+  @override
+  String get exitFullScreen => 'Vollbild beenden';
 }

@@ -9,6 +9,7 @@ import '../../data/export/export_platform.dart';
 import '../../data/fonts/font_manager.dart';
 import '../../data/projects/editor_backend.dart';
 import '../../design/components/components.dart';
+import '../../design/theme.dart';
 import '../../design/tokens.dart';
 import '../../l10n/l10n.dart';
 import '../export/export_page.dart';
@@ -28,6 +29,7 @@ import 'editor_toolbars.dart';
 import 'tool_panels.dart';
 import 'inspector.dart';
 import 'playback.dart';
+import 'timeline/timeline_layout.dart' show formatTimecode;
 import 'timeline/timeline_view.dart';
 
 class EditorPage extends StatefulWidget {
@@ -460,6 +462,99 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
     );
   }
 
+  /// The preview fills the screen, on dark, with its own play bar.
+  bool _fullscreen = false;
+
+  /// Keeps the engine preview's texture when it moves in and out of full screen.
+  final _previewKey = GlobalKey();
+
+  Widget _previewOf(ProjectView v) => widget.showPreview
+      ? KeyedSubtree(
+          key: _previewKey,
+          child: EnginePreview(
+            key: const Key('enginePreview'),
+            aspectRatio: v.width / v.height,
+          ),
+        )
+      : const ColoredBox(color: MzColors.surfaceRaised);
+
+  Widget _fullscreenView(ProjectView v) {
+    final l = context.l10n;
+    return Theme(
+      data: motionZTheme(),
+      child: Builder(
+        builder: (context) {
+          final p = MzPalette.of(context);
+          return Scaffold(
+            key: const Key('fullscreenView'),
+            backgroundColor: MzColors.stage,
+            body: SafeArea(
+              child: Column(
+                children: [
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: EditorIconButton(
+                      key: const Key('exitFullscreen'),
+                      icon: Icons.fullscreen_exit,
+                      tooltip: l.exitFullScreen,
+                      onPressed: () => setState(() => _fullscreen = false),
+                    ),
+                  ),
+                  Expanded(
+                    child: Center(
+                      child: AspectRatio(
+                        aspectRatio: v.width / v.height,
+                        child: _previewOf(v),
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Row(
+                      children: [
+                        EditorIconButton(
+                          key: const Key('fullscreenPlay'),
+                          icon: c.playing ? Icons.pause : Icons.play_arrow,
+                          tooltip: c.playing ? l.pause : l.play,
+                          onPressed: c.togglePlay,
+                        ),
+                        Expanded(
+                          child: Slider(
+                            key: const Key('fullscreenScrub'),
+                            value: c.playheadMs
+                                .clamp(0, math.max(c.durationMs, 1))
+                                .toDouble(),
+                            max: math.max(c.durationMs, 1).toDouble(),
+                            onChangeStart: (_) {
+                              if (c.playing) c.pause();
+                            },
+                            onChanged: (x) => c.seek(x.round()),
+                          ),
+                        ),
+                        Text(
+                          formatTimecode(c.playheadMs, c.fps, frames: false),
+                          style: MzType.mono(size: 11, color: p.textMuted),
+                        ),
+                        EditorIconButton(
+                          icon: c.loop
+                              ? Icons.repeat_on_outlined
+                              : Icons.repeat,
+                          tooltip: c.loop ? l.loopOn : l.loopOff,
+                          onPressed: c.toggleLoop,
+                          color: c.loop ? p.accent : null,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   /// Whether Back has a level to step out of before it leaves the editor (Editor v3): a mode,
   /// then an open panel, then the selection.
   bool get _canStepOut =>
@@ -528,6 +623,15 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
         if (_drawingId != null && !c.elements.any((e) => e.id == _drawingId)) {
           _drawingId = null;
         }
+        if (_fullscreen && v != null) {
+          return PopScope(
+            canPop: false,
+            onPopInvokedWithResult: (didPop, _) {
+              if (!didPop) setState(() => _fullscreen = false);
+            },
+            child: _fullscreenView(v),
+          );
+        }
         return PopScope(
           canPop: !_canStepOut,
           onPopInvokedWithResult: (didPop, _) {
@@ -591,72 +695,83 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
                         children: [
                           SizedBox(
                             height: preview,
-                            child: Container(
-                              key: const Key('stage'),
-                              color: MzColors.stage,
-                              alignment: Alignment.center,
-                              padding: const EdgeInsets.all(MzSpace.s),
-                              child: AspectRatio(
-                                aspectRatio: v.width / v.height,
-                                child: Stack(
-                                  fit: StackFit.expand,
-                                  children: [
-                                    if (widget.showPreview)
-                                      EnginePreview(
-                                        key: const Key('enginePreview'),
-                                        aspectRatio: v.width / v.height,
-                                      )
-                                    else
-                                      const ColoredBox(
-                                        color: MzColors.surfaceRaised,
-                                      ),
-                                    if (_pen == null && _drawingId == null)
-                                      CanvasSelection(
-                                        c: c,
-                                        sceneSize: Size(
-                                          v.width.toDouble(),
-                                          v.height.toDouble(),
-                                        ),
-                                        onEdit: () {
-                                          final e = c.single;
-                                          if (e == null) return;
-                                          setState(() {
-                                            if (e.kind == 'text') {
-                                              _textId = e.id;
-                                            } else {
-                                              _page = pagesFor(
-                                                context,
-                                                e,
-                                              ).first.$1;
-                                            }
-                                          });
-                                        },
-                                      ),
-                                    if (_pen != null)
-                                      PenOverlay(
-                                        key: ValueKey(_penEditing ?? 'new'),
-                                        sceneSize: Size(
-                                          v.width.toDouble(),
-                                          v.height.toDouble(),
-                                        ),
-                                        points: _pen!,
-                                        closed: _penClosed,
-                                        onChanged: _penChanged,
-                                      ),
-                                    if (_drawingId != null)
-                                      DrawingOverlay(
-                                        sceneSize: Size(
-                                          v.width.toDouble(),
-                                          v.height.toDouble(),
-                                        ),
-                                        toLocal: _sceneToDrawing,
-                                        settings: _brush,
-                                        onStroke: (s) =>
-                                            c.addBrushStroke(_drawingId!, s),
-                                      ),
-                                  ],
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                Container(
+                                  key: const Key('stage'),
+                                  color: MzColors.stage,
+                                  alignment: Alignment.center,
+                                  padding: const EdgeInsets.all(MzSpace.s),
+                                  child: AspectRatio(
+                                    aspectRatio: v.width / v.height,
+                                    child: Stack(
+                                      fit: StackFit.expand,
+                                      children: [
+                                        _previewOf(v),
+                                        if (_pen == null && _drawingId == null)
+                                          CanvasSelection(
+                                            c: c,
+                                            sceneSize: Size(
+                                              v.width.toDouble(),
+                                              v.height.toDouble(),
+                                            ),
+                                            onEdit: () {
+                                              final e = c.single;
+                                              if (e == null) return;
+                                              setState(() {
+                                                if (e.kind == 'text') {
+                                                  _textId = e.id;
+                                                } else {
+                                                  _page = pagesFor(
+                                                    context,
+                                                    e,
+                                                  ).first.$1;
+                                                }
+                                              });
+                                            },
+                                          ),
+                                        if (_pen != null)
+                                          PenOverlay(
+                                            key: ValueKey(_penEditing ?? 'new'),
+                                            sceneSize: Size(
+                                              v.width.toDouble(),
+                                              v.height.toDouble(),
+                                            ),
+                                            points: _pen!,
+                                            closed: _penClosed,
+                                            onChanged: _penChanged,
+                                          ),
+                                        if (_drawingId != null)
+                                          DrawingOverlay(
+                                            sceneSize: Size(
+                                              v.width.toDouble(),
+                                              v.height.toDouble(),
+                                            ),
+                                            toLocal: _sceneToDrawing,
+                                            settings: _brush,
+                                            onStroke: (s) => c.addBrushStroke(
+                                              _drawingId!,
+                                              s,
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
                                 ),
-                              ),
+                                Positioned(
+                                  right: 0,
+                                  bottom: 0,
+                                  child: EditorIconButton(
+                                    key: const Key('fullscreen'),
+                                    icon: Icons.fullscreen,
+                                    tooltip: context.l10n.fullScreen,
+                                    onPressed: () => setState(() {
+                                      _fullscreen = true;
+                                    }),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                           EditorControlBar(c: c),

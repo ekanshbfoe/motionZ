@@ -581,5 +581,7 @@
   "sendBackward": "Enviar atrás",
   "bringToFront": "Traer al frente",
   "sendToBack": "Enviar al fondo",
-  "layerVisible": "Mostrar"
+  "layerVisible": "Mostrar",
+  "fullScreen": "Pantalla completa",
+  "exitFullScreen": "Salir de pantalla completa"
 }

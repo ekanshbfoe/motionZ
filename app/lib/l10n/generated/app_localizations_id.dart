@@ -1890,4 +1890,10 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get layerVisible => 'Tampilkan';
+
+  @override
+  String get fullScreen => 'Layar penuh';
+
+  @override
+  String get exitFullScreen => 'Keluar dari layar penuh';
 }

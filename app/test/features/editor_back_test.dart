@@ -61,4 +61,44 @@ void main() {
     await back();
     expect(find.byType(EditorPage), findsNothing);
   });
+
+  testWidgets('full screen shows the preview with a play bar; Back leaves it', (
+    tester,
+  ) async {
+    final backend = FakeBackend();
+    final id = await backend.create(
+      title: 'P',
+      width: 1080,
+      height: 1920,
+      fps: 30,
+      durationMs: 10000,
+      backgroundRgba: 0,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: motionZTheme(),
+        home: EditorPage(
+          backend: backend,
+          projectId: id,
+          playback: FakePlayback(),
+          showPreview: false,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('fullscreen')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('fullscreenView')), findsOneWidget);
+    expect(find.byKey(const Key('timeline')), findsNothing);
+    await tester.drag(
+      find.byKey(const Key('fullscreenScrub')),
+      const Offset(200, 0),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('fullscreenScrub')), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('fullscreenView')), findsNothing);
+    expect(find.byKey(const Key('timeline')), findsOneWidget);
+  });
 }

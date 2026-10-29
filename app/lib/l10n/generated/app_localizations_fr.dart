@@ -1897,4 +1897,10 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get layerVisible => 'Afficher';
+
+  @override
+  String get fullScreen => 'Plein écran';
+
+  @override
+  String get exitFullScreen => 'Quitter le plein écran';
 }

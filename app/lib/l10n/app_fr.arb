@@ -581,5 +581,7 @@
   "sendBackward": "Reculer",
   "bringToFront": "Mettre au premier plan",
   "sendToBack": "Mettre à l’arrière-plan",
-  "layerVisible": "Afficher"
+  "layerVisible": "Afficher",
+  "fullScreen": "Plein écran",
+  "exitFullScreen": "Quitter le plein écran"
 }

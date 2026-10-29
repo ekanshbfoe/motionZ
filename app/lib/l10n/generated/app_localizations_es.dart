@@ -1895,4 +1895,10 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get layerVisible => 'Mostrar';
+
+  @override
+  String get fullScreen => 'Pantalla completa';
+
+  @override
+  String get exitFullScreen => 'Salir de pantalla completa';
 }

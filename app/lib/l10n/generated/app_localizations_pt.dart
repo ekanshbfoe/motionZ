@@ -1889,4 +1889,10 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get layerVisible => 'Mostrar';
+
+  @override
+  String get fullScreen => 'Tela cheia';
+
+  @override
+  String get exitFullScreen => 'Sair da tela cheia';
 }

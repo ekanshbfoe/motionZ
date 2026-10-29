@@ -3599,6 +3599,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Show'**
   String get layerVisible;
+
+  /// No description provided for @fullScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Full screen'**
+  String get fullScreen;
+
+  /// No description provided for @exitFullScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Exit full screen'**
+  String get exitFullScreen;
 }
 
 class _AppLocalizationsDelegate

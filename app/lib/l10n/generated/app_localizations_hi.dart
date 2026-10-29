@@ -1889,4 +1889,10 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get layerVisible => 'दिखाएँ';
+
+  @override
+  String get fullScreen => 'पूरी स्क्रीन';
+
+  @override
+  String get exitFullScreen => 'पूरी स्क्रीन से बाहर निकलें';
 }

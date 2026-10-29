@@ -581,5 +581,7 @@
   "sendBackward": "Nach hinten",
   "bringToFront": "In den Vordergrund",
   "sendToBack": "In den Hintergrund",
-  "layerVisible": "Anzeigen"
+  "layerVisible": "Anzeigen",
+  "fullScreen": "Vollbild",
+  "exitFullScreen": "Vollbild beenden"
 }

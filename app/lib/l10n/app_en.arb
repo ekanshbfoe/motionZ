@@ -1010,5 +1010,7 @@
   "sendBackward": "Send backward",
   "bringToFront": "Bring to front",
   "sendToBack": "Send to back",
-  "layerVisible": "Show"
+  "layerVisible": "Show",
+  "fullScreen": "Full screen",
+  "exitFullScreen": "Exit full screen"
 }
