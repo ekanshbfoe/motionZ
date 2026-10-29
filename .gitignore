@@ -36,3 +36,4 @@ analysis/ultra-motion-6.6.6
 
 # Golden failures written by flutter test
 app/test/**/failures/
+__pycache__/

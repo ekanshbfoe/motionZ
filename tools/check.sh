@@ -22,6 +22,8 @@ step "cargo test"
 (cd "$root/engine" && cargo test --workspace -q)
 step "cargo deny"
 (cd "$root/engine" && cargo deny check licenses bans sources 2>&1 | tail -1)
+step "tools tests"
+python3 -m unittest discover -s "$root/tools/ftl" -q
 step "flutter analyze"
 (cd "$root/app" && flutter analyze --no-pub)
 step "flutter test"

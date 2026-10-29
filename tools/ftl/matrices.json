@@ -67,5 +67,50 @@
       "model": "SC-51E",
       "version": "36"
     }
-  ]
+  ],
+  "_standins": {
+    "_comment": "Closest catalog devices, in order, for a phone that does not start in time (same chip maker or tier, nearby Android). The last is a virtual device.",
+    "RMX3231": [
+      {
+        "model": "TECNO-BF6",
+        "version": "31"
+      },
+      {
+        "model": "a12",
+        "version": "31"
+      },
+      {
+        "model": "MediumPhone.arm",
+        "version": "30"
+      }
+    ],
+    "SC-51E": [
+      {
+        "model": "SCG13",
+        "version": "36"
+      },
+      {
+        "model": "SC-51C",
+        "version": "36"
+      },
+      {
+        "model": "MediumPhone.arm",
+        "version": "35"
+      }
+    ],
+    "a10": [
+      {
+        "model": "a12",
+        "version": "31"
+      },
+      {
+        "model": "a21",
+        "version": "31"
+      },
+      {
+        "model": "MediumPhone.arm",
+        "version": "30"
+      }
+    ]
+  }
 }

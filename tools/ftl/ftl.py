@@ -15,6 +15,9 @@ import pathlib
 import re
 import subprocess
 import sys
+import threading
+import time
+import urllib.request
 from zoneinfo import ZoneInfo
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -27,6 +30,12 @@ TEST_APK = ROOT / "app/build/app/outputs/apk/androidTest/debug/app-debug-android
 PACKAGE = "app.motionz"
 # Spark allows 10 virtual + 5 physical per day; keep one of each in reserve for re-runs.
 BUDGET = {"VIRTUAL": 9, "PHYSICAL": 4}
+# A device that has not started the test by then is treated as unavailable today: the matrix is
+# cancelled (no quota is used) and the run moves to a stand-in from matrices.json "_standins".
+START_LIMIT_S = 20 * 60
+# Days a queued device is retried before only its stand-ins run.
+MAX_TRIES = 3
+API = "https://testing.googleapis.com/v1/projects/motionz-01/testMatrices/"
 
 
 def today() -> str:
@@ -83,22 +92,65 @@ def run_devices(devices: list, label: str, note: str) -> dict:
     for d in devices:
         cmd.append(f"--device=model={d['model']},version={d['version']},locale=en,orientation=portrait")
     print("$", " ".join(cmd[:6]), "...", flush=True)
-    proc = subprocess.run(cmd, capture_output=True, text=True)
-    sys.stderr.write(proc.stderr[-4000:])
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    err = []
+    reader = threading.Thread(target=lambda: err.extend(proc.stderr), daemon=True)
+    reader.start()
+    start, not_started = time.monotonic(), []
+    while proc.poll() is None:
+        time.sleep(30)
+        m = re.search(r"\[(matrix-[a-z0-9]+)\]", "".join(err))
+        if m and time.monotonic() - start > START_LIMIT_S and not not_started:
+            states = execution_states(api("GET", m.group(1)))
+            if stalled(states):
+                not_started = [d["model"] for d in devices]
+                print(f"no device started within {START_LIMIT_S // 60} min: cancelling {m.group(1)}", flush=True)
+                api("POST", m.group(1) + ":cancel")
+    stdout = proc.stdout.read()
+    reader.join(5)
+    stderr = "".join(err)
+    sys.stderr.write(stderr[-4000:])
     outcomes = []
     try:
-        outcomes = json.loads(proc.stdout or "[]")
+        outcomes = json.loads(stdout or "[]")
     except json.JSONDecodeError:
         pass
-    m = (re.search(r"gs://([^/\s]+)/" + re.escape(results_dir), proc.stderr)
-         or re.search(r"storage/browser/([^/\s]+)/" + re.escape(results_dir), proc.stderr))
+    m = (re.search(r"gs://([^/\s]+)/" + re.escape(results_dir), stderr)
+         or re.search(r"storage/browser/([^/\s]+)/" + re.escape(results_dir), stderr))
     return {"results_dir": results_dir, "bucket": m.group(1) if m else None, "outcomes": outcomes,
-            "exit": proc.returncode, "stderr_tail": proc.stderr[-1500:], "note": note}
+            "exit": proc.returncode, "stderr_tail": stderr[-1500:], "note": note, "not_started": not_started}
+
+
+def api(method: str, path: str) -> dict:
+    token = subprocess.run(["gcloud", "auth", "print-access-token"], check=True, capture_output=True,
+                           text=True).stdout.strip()
+    req = urllib.request.Request(API + path, method=method, data=b"" if method == "POST" else None,
+                                 headers={"Authorization": f"Bearer {token}"})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        return json.loads(r.read() or b"{}")
+
+
+def execution_states(matrix_json: dict) -> list:
+    return [e.get("state", "") for e in matrix_json.get("testExecutions", [])]
+
+
+def stalled(states: list) -> bool:
+    """True when no device in the matrix has started (all still queued at Test Lab)."""
+    return bool(states) and all(s in ("PENDING", "VALIDATING") for s in states)
+
+
+def standin(model: str, standins: dict, forms: dict, used: dict, skip: set) -> dict | None:
+    """The first stand-in for `model` that is in the catalog, not skipped and within today's budget."""
+    for d in standins.get(model, []):
+        form = forms.get(d["model"])
+        if form and d["model"] not in skip and used[form] < BUDGET[form]:
+            return d
+    return None
 
 
 def record(devices: list, forms: dict, label: str, result: dict) -> None:
     rows = read_jsonl(LEDGER)
-    for d in devices:
+    for d in devices if not result.get("not_started") else []:
         rows.append({"day": today(), "form": forms[d["model"]], "model": d["model"], "version": d["version"],
                      "matrix": label, "results_dir": result["results_dir"], "exit": result["exit"]})
     write_jsonl(LEDGER, rows)
@@ -187,22 +239,42 @@ def build(features: str) -> None:
 
 def cmd_drain(_args) -> int:
     forms = device_forms()
+    standins = json.loads((HERE / "matrices.json").read_text()).get("_standins", {})
     # Entries needing a special build run last, after one rebuild per feature set.
     queue = sorted(read_jsonl(QUEUE),
                    key=lambda e: (e.get("features", ""), -e.get("priority", 0), e["queued"]))
     remaining, worst = [], 0
     built = ""
+    unavailable = set()
     for entry in queue:
-        now, later = split_by_budget(entry["devices"], forms)
+        tries = entry.get("tries", 0)
+        devices = entry["devices"]
+        if tries >= MAX_TRIES:
+            # Retried long enough: only stand-ins from now on.
+            devices = [standin(d["model"], standins, forms, used_today(), unavailable) or d for d in devices]
+        now, later = split_by_budget(devices, forms)
         if now and entry.get("features", "") != built:
             build(entry.get("features", ""))
             built = entry.get("features", "")
-        if now:
-            result = run_devices(now, entry["matrix"], f"(from queue {entry['queued']}) {entry.get('note') or ''}")
+        note = f"(from queue {entry['queued']}) {entry.get('note') or ''}"
+        while now:
+            result = run_devices(now, entry["matrix"], note)
             record(now, forms, entry["matrix"], result)
-            worst = max(worst, result["exit"])
+            worst = max(worst, result["exit"] if not result["not_started"] else 0)
+            if not result["not_started"]:
+                break
+            unavailable.update(result["not_started"])
+            tries += 1
+            # Keep the phone queued for another day; run the closest stand-in now.
+            later += [d for d in now if d["model"] in result["not_started"] and tries < MAX_TRIES]
+            subs = [standin(d["model"], standins, forms, used_today(), unavailable) for d in now
+                    if d["model"] in result["not_started"]]
+            now = [s for s in subs if s]
+            for orig, sub in zip(result["not_started"], now):
+                print(f"stand-in: {orig} -> {sub['model']}-{sub['version']}", flush=True)
+            note = f"{note} [stand-in for {', '.join(result['not_started'])}]"
         if later:
-            remaining.append({**entry, "devices": later})
+            remaining.append({**entry, "devices": later, "tries": tries})
     write_jsonl(QUEUE, remaining)
     print(f"queue: {len(remaining)} entr(ies) left")
     return worst
