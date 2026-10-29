@@ -20,7 +20,7 @@ use ndk::audio::{
 };
 
 use crate::audio_clock::{
-    heard_timeline_ms, looped_block, timestamp_usable, written_timeline_ms, DeviceTimestamp,
+    choose_clock, heard_timeline_ms, looped_block, written_timeline_ms, DeviceTimestamp,
 };
 
 /// Frames the producer keeps queued ahead of the device (≈ 60 ms).
@@ -39,8 +39,6 @@ pub struct AudioOut {
     stream: AudioStream,
     shared: Arc<Shared>,
     producer: Option<JoinHandle<()>>,
-    /// The last timestamp frame position and when it last moved (monotonic ns).
-    watch: Mutex<(i64, i64)>,
     /// Which clock the last [`AudioOut::now_ms`] used (for diagnostics).
     source: Mutex<&'static str>,
 }
@@ -182,7 +180,6 @@ impl AudioOut {
             stream,
             shared,
             producer: Some(producer),
-            watch: Mutex::new((0, 0)),
             source: Mutex::new("none"),
         })
     }
@@ -190,30 +187,25 @@ impl AudioOut {
     /// Timeline time (ms) of the sample the listener hears now.
     pub fn now_ms(&self) -> f64 {
         let start = self.shared.start_frame.load(Ordering::Relaxed);
-        let now = monotonic_ns();
-        if let Ok(t) = self.stream.timestamp(Clockid::Monotonic) {
+        let heard = self.stream.timestamp(Clockid::Monotonic).ok().map(|t| {
             let ts = DeviceTimestamp {
                 frame_position: t.frame_position,
                 time_ns: t.time_nanoseconds,
             };
-            let unchanged_for = {
-                let mut w = self.watch.lock().unwrap_or_else(|e| e.into_inner());
-                if w.0 != ts.frame_position || w.1 == 0 {
-                    *w = (ts.frame_position, now);
-                }
-                now - w.1
-            };
-            if timestamp_usable(ts, now, unchanged_for) {
-                self.set_source("timestamp");
-                return heard_timeline_ms(start, ts, now);
-            }
-        }
-        self.set_source("written");
-        written_timeline_ms(
+            heard_timeline_ms(start, ts, monotonic_ns())
+        });
+        let written = written_timeline_ms(
             start,
             self.stream.frames_read(),
             self.stream.buffer_size_in_frames() as i64,
-        )
+        );
+        let (ms, from_timestamp) = choose_clock(heard, written);
+        self.set_source(if from_timestamp {
+            "timestamp"
+        } else {
+            "written"
+        });
+        ms
     }
 
     fn set_source(&self, s: &'static str) {

@@ -19,12 +19,15 @@ pub fn heard_timeline_ms(start_frame: i64, ts: DeviceTimestamp, now_ns: i64) -> 
     frame * 1000.0 / RATE as f64
 }
 
-/// A device timestamp is trusted only while it is recent (not from the future, at most 1 s old)
-/// and its frame position moved within the last 500 ms. Some devices report timestamps that never
-/// advance; the clock then falls back to the frames the device has read.
-pub fn timestamp_usable(ts: DeviceTimestamp, now_ns: i64, unchanged_for_ns: i64) -> bool {
-    let age = now_ns - ts.time_ns;
-    (0..=1_000_000_000).contains(&age) && unchanged_for_ns <= 500_000_000
+/// Picks the master clock: the timestamp clock (`heard`), unless the frames the device has
+/// read (`written`, which always trails what is heard) are more than 250 ms ahead of it. That
+/// happens only when the device's timestamps stop advancing, as some devices do. Returns the
+/// time and whether the timestamp clock was used.
+pub fn choose_clock(heard: Option<f64>, written: f64) -> (f64, bool) {
+    match heard {
+        Some(h) if written - h <= 250.0 => (h, true),
+        _ => (written, false),
+    }
 }
 
 /// Fallback when no timestamp is available yet: frames handed to the device minus its buffering.
@@ -52,15 +55,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn stale_or_frozen_timestamps_are_not_trusted() {
-        let ts = DeviceTimestamp {
-            frame_position: 4800,
-            time_ns: 2_000_000_000,
-        };
-        assert!(timestamp_usable(ts, 2_010_000_000, 0));
-        assert!(!timestamp_usable(ts, 1_990_000_000, 0), "from the future");
-        assert!(!timestamp_usable(ts, 3_500_000_000, 0), "too old");
-        assert!(!timestamp_usable(ts, 2_010_000_000, 600_000_000), "frozen");
+    fn frozen_timestamps_give_way_to_frames_read() {
+        // Normal: the heard clock leads the frames read by the device buffer.
+        assert_eq!(choose_clock(Some(1060.0), 1000.0), (1060.0, true));
+        // Slow timestamp updates (emulators): a small lag is still the timestamp clock.
+        assert_eq!(choose_clock(Some(900.0), 1100.0), (900.0, true));
+        // Frozen timestamps: the device keeps reading frames.
+        assert_eq!(choose_clock(Some(20.0), 3000.0), (3000.0, false));
+        assert_eq!(choose_clock(None, 500.0), (500.0, false));
     }
 
     #[test]
