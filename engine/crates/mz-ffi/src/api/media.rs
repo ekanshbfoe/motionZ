@@ -260,10 +260,17 @@ mod frames {
     use std::path::Path;
 
     use anyhow::{anyhow, Result};
-    use mz_export::android::decode_frames_rgba;
+    use mz_export::android::decode_frames_rgba_via;
 
-    pub fn decode(path: &str, times_ms: Vec<f64>, width: u32, height: u32) -> Result<Vec<Vec<u8>>> {
-        decode_frames_rgba(Path::new(path), &times_ms, (width, height)).map_err(|e| anyhow!("{e}"))
+    pub fn decode(
+        path: &str,
+        times_ms: Vec<f64>,
+        width: u32,
+        height: u32,
+        cpu_only: bool,
+    ) -> Result<Vec<Vec<u8>>> {
+        decode_frames_rgba_via(Path::new(path), &times_ms, (width, height), cpu_only)
+            .map_err(|e| anyhow!("{e}"))
     }
 }
 
@@ -271,7 +278,7 @@ mod frames {
 mod frames {
     use anyhow::{bail, Result};
 
-    pub fn decode(_: &str, _: Vec<f64>, _: u32, _: u32) -> Result<Vec<Vec<u8>>> {
+    pub fn decode(_: &str, _: Vec<f64>, _: u32, _: u32, _: bool) -> Result<Vec<Vec<u8>>> {
         bail!("decoding needs Android's codecs")
     }
 }
@@ -373,5 +380,146 @@ pub fn decode_frames_rgba(
     width: u32,
     height: u32,
 ) -> Result<Vec<Vec<u8>>> {
-    frames::decode(&path, times_ms, width, height)
+    frames::decode(&path, times_ms, width, height, false)
+}
+
+/// [`decode_frames_rgba`] through the CPU conversion path only (device checks of the decoder
+/// fallback that GPUs without external images take).
+pub fn decode_frames_rgba_cpu(
+    path: String,
+    times_ms: Vec<f64>,
+    width: u32,
+    height: u32,
+) -> Result<Vec<Vec<u8>>> {
+    frames::decode(&path, times_ms, width, height, true)
+}
+
+/// Marks every track of the MP4/MOV at `path` as rotated by `degrees` (0, 90, 180 or 270) in its
+/// `tkhd` matrix, the way phone cameras store portrait video (device checks of rotation).
+pub fn tag_mp4_rotation(path: String, degrees: u32) -> Result<()> {
+    let mut data = std::fs::read(&path)?;
+    let n = set_tkhd_rotation(&mut data, degrees)?;
+    if n == 0 {
+        bail!("no track header in {path}");
+    }
+    std::fs::write(&path, data)?;
+    Ok(())
+}
+
+/// Writes the rotation matrix into every `tkhd` box inside `moov/trak`; returns how many.
+fn set_tkhd_rotation(data: &mut [u8], degrees: u32) -> Result<usize> {
+    const ONE: i32 = 0x1_0000;
+    let (a, b, c, d) = match degrees {
+        0 => (ONE, 0, 0, ONE),
+        90 => (0, ONE, -ONE, 0),
+        180 => (-ONE, 0, 0, -ONE),
+        270 => (0, -ONE, ONE, 0),
+        _ => bail!("rotation must be 0, 90, 180 or 270"),
+    };
+    let matrix = [a, b, 0, c, d, 0, 0, 0, 0x4000_0000];
+    let mut found = 0;
+    walk_boxes(data, 0, data.len(), &mut |data, body| {
+        // Matrix after version/flags, times, ids and duration (v0: 36 bytes, v1: 48).
+        let at = body + if data[body] == 1 { 52 } else { 40 };
+        for (i, v) in matrix.iter().enumerate() {
+            data[at + i * 4..at + i * 4 + 4].copy_from_slice(&v.to_be_bytes());
+        }
+        found += 1;
+    })?;
+    Ok(found)
+}
+
+/// Visits `tkhd` boxes under `moov`/`trak` between `from` and `to`.
+fn walk_boxes(
+    data: &mut [u8],
+    from: usize,
+    to: usize,
+    on_tkhd: &mut dyn FnMut(&mut [u8], usize),
+) -> Result<()> {
+    let mut at = from;
+    while at + 8 <= to {
+        let size = u32::from_be_bytes(data[at..at + 4].try_into()?) as usize;
+        let kind: [u8; 4] = data[at + 4..at + 8].try_into()?;
+        let (header, size) = match size {
+            1 if at + 16 <= to => (
+                16,
+                u64::from_be_bytes(data[at + 8..at + 16].try_into()?) as usize,
+            ),
+            0 => (8, to - at),
+            s => (8, s),
+        };
+        if size < header || at + size > to {
+            bail!("malformed box at byte {at}");
+        }
+        match &kind {
+            b"moov" | b"trak" => walk_boxes(data, at + header, at + size, on_tkhd)?,
+            // Version 0 headers hold 84 bytes, version 1 headers 96.
+            b"tkhd"
+                if size > header
+                    && size >= header + if data[at + header] == 1 { 96 } else { 84 } =>
+            {
+                on_tkhd(data, at + header)
+            }
+            _ => {}
+        }
+        at += size;
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod rotation_tests {
+    use super::set_tkhd_rotation;
+
+    fn mp4_box(kind: &[u8; 4], body: &[u8]) -> Vec<u8> {
+        let mut v = ((body.len() + 8) as u32).to_be_bytes().to_vec();
+        v.extend_from_slice(kind);
+        v.extend_from_slice(body);
+        v
+    }
+
+    fn file(version: u8) -> Vec<u8> {
+        let mut tkhd = vec![0u8; if version == 1 { 96 } else { 84 }];
+        tkhd[0] = version;
+        let trak = mp4_box(b"trak", &mp4_box(b"tkhd", &tkhd));
+        let mut f = mp4_box(b"ftyp", b"isom\0\0\0\0");
+        f.extend(mp4_box(b"moov", &trak));
+        f.extend(mp4_box(b"mdat", &[7; 16]));
+        f
+    }
+
+    fn matrix(f: &[u8], version: u8) -> Vec<i32> {
+        let tkhd = f.windows(4).position(|w| w == b"tkhd").unwrap() + 4;
+        let at = tkhd + if version == 1 { 52 } else { 40 };
+        (0..9)
+            .map(|i| i32::from_be_bytes(f[at + i * 4..at + i * 4 + 4].try_into().unwrap()))
+            .collect()
+    }
+
+    #[test]
+    fn writes_the_rotation_matrix_for_both_versions() {
+        for version in [0, 1] {
+            let mut f = file(version);
+            let before = f.len();
+            assert_eq!(set_tkhd_rotation(&mut f, 90).unwrap(), 1);
+            assert_eq!(f.len(), before);
+            assert_eq!(
+                matrix(&f, version),
+                [0, 0x10000, 0, -0x10000, 0, 0, 0, 0, 0x4000_0000]
+            );
+            assert!(f.ends_with(&[7; 16]), "media data untouched");
+        }
+    }
+
+    #[test]
+    fn refuses_odd_angles_and_broken_files() {
+        assert!(set_tkhd_rotation(&mut file(0), 45).is_err());
+        let mut f = file(0);
+        f[3] = 0xff; // ftyp claims more bytes than the file has
+        assert!(set_tkhd_rotation(&mut f, 90).is_err());
+        assert_eq!(
+            set_tkhd_rotation(&mut b"\0\0\0\x08free".to_vec(), 90).unwrap(),
+            0
+        );
+    }
 }

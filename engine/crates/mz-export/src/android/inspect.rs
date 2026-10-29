@@ -102,6 +102,16 @@ pub fn decode_frames_rgba(
     times_ms: &[f64],
     size: (u32, u32),
 ) -> Result<Vec<Vec<u8>>, ExportError> {
+    decode_frames_rgba_via(path, times_ms, size, false)
+}
+
+/// [`decode_frames_rgba`], optionally forcing the CPU conversion path.
+pub fn decode_frames_rgba_via(
+    path: &Path,
+    times_ms: &[f64],
+    size: (u32, u32),
+    cpu_only: bool,
+) -> Result<Vec<Vec<u8>>, ExportError> {
     let (doc, id) = video_document(path, 0)?;
     let ctx = EglContext::new(Target::Headless).map_err(|e| ExportError(e.to_string()))?;
     let gpu =
@@ -110,6 +120,9 @@ pub fn decode_frames_rgba(
     let max = gpu.caps().max_texture_size;
     let mut provider =
         AndroidMediaProvider::new(importer, HashMap::from([(id, path.to_path_buf())]), max);
+    if cpu_only {
+        provider.set_cpu_only();
+    }
     let mut renderer = Renderer::new(gpu);
     let target = renderer
         .gpu

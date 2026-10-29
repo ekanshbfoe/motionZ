@@ -7,6 +7,7 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
+// These functions are ignored because they are not marked as `pub`: `set_tkhd_rotation`, `walk_boxes`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `fmt`
 
 /// Renders the demo scene to an H.264 MP4 at `out_path`.
@@ -108,6 +109,28 @@ Future<List<Uint8List>> decodeFramesRgba({
   width: width,
   height: height,
 );
+
+/// [`decode_frames_rgba`] through the CPU conversion path only (device checks of the decoder
+/// fallback that GPUs without external images take).
+Future<List<Uint8List>> decodeFramesRgbaCpu({
+  required String path,
+  required List<double> timesMs,
+  required int width,
+  required int height,
+}) => RustLib.instance.api.crateApiMediaDecodeFramesRgbaCpu(
+  path: path,
+  timesMs: timesMs,
+  width: width,
+  height: height,
+);
+
+/// Marks every track of the MP4/MOV at `path` as rotated by `degrees` (0, 90, 180 or 270) in its
+/// `tkhd` matrix, the way phone cameras store portrait video (device checks of rotation).
+Future<void> tagMp4Rotation({required String path, required int degrees}) =>
+    RustLib.instance.api.crateApiMediaTagMp4Rotation(
+      path: path,
+      degrees: degrees,
+    );
 
 class AvSyncReport {
   final Float64List flashesMs;

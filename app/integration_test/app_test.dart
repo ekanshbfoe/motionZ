@@ -289,6 +289,148 @@ void main() {
     },
   );
 
+  testWidgets(
+    'rotated video is shown upright, and CPU decoding matches zero-copy frames',
+    (tester) async {
+      final dir = await getTemporaryDirectory();
+      final plain = '${dir.path}/plain.mp4';
+      final rotated = '${dir.path}/rotated.mp4';
+      final report = <String, Object?>{};
+      // Mean absolute difference per channel between two RGBA frames, with `map` giving the
+      // index in `b` for each pixel index of `a`.
+      double diff(List<int> a, List<int> b, int Function(int) map) {
+        var sum = 0;
+        for (var i = 0; i < a.length ~/ 4; i++) {
+          final j = map(i);
+          for (var k = 0; k < 3; k++) {
+            sum += (a[i * 4 + k] - b[j * 4 + k]).abs();
+          }
+        }
+        return sum / (a.length ~/ 4 * 3);
+      }
+
+      try {
+        await media.exportDemoMp4(
+          outPath: plain,
+          width: 320,
+          height: 180,
+          fps: 30,
+          durationMs: 1000,
+        );
+        const times = [0.0, 500.0];
+        // CPU conversion (GPUs without external images, and the fallback decoder setups).
+        final zero = await media.decodeFramesRgba(
+          path: plain,
+          timesMs: times,
+          width: 320,
+          height: 180,
+        );
+        final cpu = await media.decodeFramesRgbaCpu(
+          path: plain,
+          timesMs: times,
+          width: 320,
+          height: 180,
+        );
+        final cpuDiff = [
+          for (var i = 0; i < times.length; i++)
+            diff(cpu[i], zero[i], (j) => j),
+        ];
+        report['cpuVsZeroCopy'] = cpuDiff;
+        report['cpuMeanLevel'] =
+            cpu[1].fold<int>(0, (s, v) => s + v) / cpu[1].length;
+
+        // A phone-style portrait clip: the same pixels with a 90° rotation tag.
+        File(plain).copySync(rotated);
+        await media.tagMp4Rotation(path: rotated, degrees: 90);
+        final probe = await media.probeVideo(path: rotated);
+        report['probe'] = {
+          'width': probe.width,
+          'height': probe.height,
+          'rotation': probe.rotation,
+        };
+        final upright = await media.decodeFramesRgba(
+          path: rotated,
+          timesMs: const [500.0],
+          width: 180,
+          height: 320,
+        );
+        // Display pixel (x, y) of the clockwise-rotated frame comes from source (y, 179 - x).
+        final cw = diff(upright[0], zero[1], (i) {
+          final x = i % 180, y = i ~/ 180;
+          return (179 - x) * 320 + y;
+        });
+        final ccw = diff(upright[0], zero[1], (i) {
+          final x = i % 180, y = i ~/ 180;
+          return x * 320 + (319 - y);
+        });
+        report['rotatedDiff'] = {'clockwise': cw, 'counterClockwise': ccw};
+
+        expect(
+          cpuDiff.every((d) => d < 8),
+          isTrue,
+          reason: 'CPU frames: $cpuDiff',
+        );
+        expect(
+          report['cpuMeanLevel'] as double,
+          greaterThan(8),
+          reason: 'CPU frame is not black',
+        );
+        expect(probe.rotation, 90);
+        expect(cw, lessThan(12), reason: 'rotated clip shown upright');
+        expect(cw, lessThan(ccw), reason: 'rotated the right way');
+      } catch (err) {
+        report['error'] = err.toString();
+        rethrow;
+      } finally {
+        await Report.write(binding, 'rotationCpu', report);
+        for (final f in [plain, rotated]) {
+          if (File(f).existsSync()) File(f).deleteSync();
+        }
+      }
+    },
+  );
+
+  testWidgets('a short clip loops its audio without gaps or reopening', (
+    tester,
+  ) async {
+    final dir = await getTemporaryDirectory();
+    await app.start(home: const PreviewDemoPage());
+    await tester.pump(const Duration(milliseconds: 500));
+    // One second of content played for four: the preview loops it three times.
+    await preview.previewLoadAvSync(cacheDir: dir.path, seconds: 1);
+    preview.previewPlay();
+    final times = <double>[];
+    for (var i = 0; i < 40; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+      times.add(preview.previewStats().timeMs);
+    }
+    final s = preview.previewStats();
+    final wraps = [
+      for (var i = 1; i < times.length; i++)
+        if (times[i] < times[i - 1]) i,
+    ];
+    await Report.write(binding, 'audioLoop', {
+      'audioActive': s.audioActive,
+      'underruns': s.audioUnderruns,
+      'avOffsetMsP95': s.avOffsetMsP95,
+      'wraps': wraps.length,
+      'error': s.lastError,
+    });
+    preview.previewPause();
+    expect(wraps.length, greaterThanOrEqualTo(2), reason: 'playback looped');
+    expect(
+      s.audioActive,
+      isTrue,
+      reason: s.lastError ?? 'audio stopped at the loop',
+    );
+    expect(s.audioUnderruns, 0, reason: 'no gap at the loop point');
+    expect(
+      s.avOffsetMsP95,
+      lessThan(50),
+      reason: 'video still follows the audio clock',
+    );
+  });
+
   testWidgets('preview plays audio clocked by the audio device', (
     tester,
   ) async {

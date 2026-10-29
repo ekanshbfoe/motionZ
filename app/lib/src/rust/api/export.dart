@@ -8,9 +8,9 @@ import 'media.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `estimate`, `frame_rate`, `journal_key`, `run_codec`, `run_images`, `run`, `set_job`, `settings`, `summary`
+// These functions are ignored because they are not marked as `pub`: `check_room`, `estimate`, `frame_rate`, `free_space`, `journal_key`, `run_codec`, `run_images`, `run`, `set_job`, `settings`, `summary`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `Inputs`, `Job`, `Options`, `Telemetry`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `bytes`, `clone`, `fmt`, `preview_due`, `preview`, `stage`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `bytes`, `cancelled`, `clone`, `fmt`, `preview_due`, `preview`, `stage`
 // These functions are ignored (category: IgnoreBecauseOwnerTyShouldIgnore): `default`
 
 /// Expected size and duration of an export with `options_json` of the open project.

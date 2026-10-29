@@ -23,6 +23,9 @@ pub struct AndroidMediaProvider {
     backoff: crate::retry::Backoff<Id>,
     /// The longest a frame request may wait on a silent decoder (see [`VideoDecoder::stall`]).
     stall: Option<std::time::Duration>,
+    /// Decode through the CPU conversion even where zero-copy frames would work (device checks
+    /// of the path that GPUs without external images take).
+    cpu_only: bool,
     pub errors: Vec<String>,
 }
 
@@ -41,6 +44,7 @@ impl AndroidMediaProvider {
             uploads: HashMap::new(),
             backoff: Default::default(),
             stall: None,
+            cpu_only: false,
             errors: Vec::new(),
         }
     }
@@ -48,6 +52,11 @@ impl AndroidMediaProvider {
     /// Caps how long a frame may wait on a decoder. The preview sets a short cap: it renders on
     /// the thread that also takes commands, and a stalled decoder would hold it for seconds.
     /// Exports keep the decoder's own, longer patience.
+    /// Always decodes through the CPU conversion (see [`VideoDecoder::open_cpu`]).
+    pub fn set_cpu_only(&mut self) {
+        self.cpu_only = true;
+    }
+
     pub fn set_stall(&mut self, stall: std::time::Duration) {
         self.stall = Some(stall);
         for d in self.decoders.values_mut() {
@@ -120,7 +129,7 @@ impl ImageProvider for AndroidMediaProvider {
         }
         if !self.decoders.contains_key(&media) {
             let path = self.paths.get(&media)?;
-            let opened = if gpu.caps().external_images {
+            let opened = if gpu.caps().external_images && !self.cpu_only {
                 VideoDecoder::open(path)
             } else {
                 VideoDecoder::open_cpu(path)

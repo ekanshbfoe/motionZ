@@ -8,4 +8,4 @@ mod mux;
 pub use crate::ExportError;
 pub use alpha::export_alpha_webm;
 pub use encoder::{export_aac, export_video, make_proxy, ExportReport, MediaFiles};
-pub use inspect::{decode_frames_rgba, sample_times_us, video_document};
+pub use inspect::{decode_frames_rgba, decode_frames_rgba_via, sample_times_us, video_document};
