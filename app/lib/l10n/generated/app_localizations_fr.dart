@@ -1879,4 +1879,22 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get toolBlend => 'Fusion';
+
+  @override
+  String get toolLayer => 'Calque';
+
+  @override
+  String get bringForward => 'Avancer';
+
+  @override
+  String get sendBackward => 'Reculer';
+
+  @override
+  String get bringToFront => 'Mettre au premier plan';
+
+  @override
+  String get sendToBack => 'Mettre à l’arrière-plan';
+
+  @override
+  String get layerVisible => 'Afficher';
 }

@@ -575,5 +575,11 @@
   "toolTransform": "Transformar",
   "toolFill": "Color",
   "toolOutline": "Contorno",
-  "toolBlend": "Fusión"
+  "toolBlend": "Fusión",
+  "toolLayer": "Capa",
+  "bringForward": "Traer adelante",
+  "sendBackward": "Enviar atrás",
+  "bringToFront": "Traer al frente",
+  "sendToBack": "Enviar al fondo",
+  "layerVisible": "Mostrar"
 }

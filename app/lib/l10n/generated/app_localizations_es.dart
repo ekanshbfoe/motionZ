@@ -1877,4 +1877,22 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get toolBlend => 'Fusión';
+
+  @override
+  String get toolLayer => 'Capa';
+
+  @override
+  String get bringForward => 'Traer adelante';
+
+  @override
+  String get sendBackward => 'Enviar atrás';
+
+  @override
+  String get bringToFront => 'Traer al frente';
+
+  @override
+  String get sendToBack => 'Enviar al fondo';
+
+  @override
+  String get layerVisible => 'Mostrar';
 }

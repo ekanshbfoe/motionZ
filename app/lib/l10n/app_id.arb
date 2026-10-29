@@ -575,5 +575,11 @@
   "toolTransform": "Transformasi",
   "toolFill": "Warna",
   "toolOutline": "Garis",
-  "toolBlend": "Campur"
+  "toolBlend": "Campur",
+  "toolLayer": "Lapisan",
+  "bringForward": "Maju satu",
+  "sendBackward": "Mundur satu",
+  "bringToFront": "Ke paling depan",
+  "sendToBack": "Ke paling belakang",
+  "layerVisible": "Tampilkan"
 }

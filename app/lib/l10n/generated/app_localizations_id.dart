@@ -1872,4 +1872,22 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get toolBlend => 'Campur';
+
+  @override
+  String get toolLayer => 'Lapisan';
+
+  @override
+  String get bringForward => 'Maju satu';
+
+  @override
+  String get sendBackward => 'Mundur satu';
+
+  @override
+  String get bringToFront => 'Ke paling depan';
+
+  @override
+  String get sendToBack => 'Ke paling belakang';
+
+  @override
+  String get layerVisible => 'Tampilkan';
 }

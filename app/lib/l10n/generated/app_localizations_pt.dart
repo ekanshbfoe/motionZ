@@ -1871,4 +1871,22 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get toolBlend => 'Mesclar';
+
+  @override
+  String get toolLayer => 'Camada';
+
+  @override
+  String get bringForward => 'Trazer para frente';
+
+  @override
+  String get sendBackward => 'Enviar para trás';
+
+  @override
+  String get bringToFront => 'Trazer para o topo';
+
+  @override
+  String get sendToBack => 'Enviar para o fundo';
+
+  @override
+  String get layerVisible => 'Mostrar';
 }

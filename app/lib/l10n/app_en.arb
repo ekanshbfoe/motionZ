@@ -1004,5 +1004,11 @@
   "toolTransform": "Transform",
   "toolFill": "Colour",
   "toolOutline": "Outline",
-  "toolBlend": "Blend"
+  "toolBlend": "Blend",
+  "toolLayer": "Layer",
+  "bringForward": "Bring forward",
+  "sendBackward": "Send backward",
+  "bringToFront": "Bring to front",
+  "sendToBack": "Send to back",
+  "layerVisible": "Show"
 }

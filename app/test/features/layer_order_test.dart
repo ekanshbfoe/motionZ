@@ -1,6 +1,10 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:motionz/design/theme.dart';
+import 'package:motionz/features/editor/editor_page.dart';
 import 'package:motionz/features/editor/editor_controller.dart';
 
+import '../support/editor_helpers.dart';
 import '../support/fake_backend.dart';
 
 void main() {
@@ -59,5 +63,59 @@ void main() {
     expect(c.elements, hasLength(3));
     await c.setHidden(id, false);
     expect(c.elements.first.hidden, isFalse);
+  });
+
+  testWidgets('the Layer sheet moves, hides and renames a layer', (
+    tester,
+  ) async {
+    final backend = FakeBackend();
+    final id = await backend.create(
+      title: 'P',
+      width: 1080,
+      height: 1920,
+      fps: 30,
+      durationMs: 10000,
+      backgroundRgba: 0,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: motionZTheme(),
+        home: EditorPage(
+          backend: backend,
+          projectId: id,
+          playback: FakePlayback(),
+          showPreview: false,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await addFromDock(tester, 'add-rectangle', inspect: false);
+    await addFromDock(tester, 'add-ellipse', inspect: false);
+    final back = backend.p.elements.first.id;
+    await tester.tap(find.byKey(Key('layerName-$back')));
+    await tester.pumpAndSettle();
+    Future<void> tap(String key) async {
+      await tester.tap(find.byKey(Key(key)));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 2));
+    }
+
+    await tester.ensureVisible(find.byKey(const Key('tool-layer')));
+    await tester.pumpAndSettle();
+    await tap('tool-layer');
+    // At the back already: only the forward moves are offered.
+    expect(
+      tester.widget<ListTile>(find.byKey(const Key('layer-back'))).enabled,
+      isFalse,
+    );
+    await tap('layer-front');
+    expect(backend.calls, contains('reorder $back 1'));
+    expect(backend.p.elements.last.id, back);
+    await tap('layer-show');
+    expect(backend.p.elements.last.hidden, isTrue);
+    await tap('layer-rename');
+    await tester.enterText(find.byKey(const Key('nameField')), 'Card');
+    await tap('saveName');
+    expect(backend.p.elements.last.name, 'Card');
   });
 }

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../design/tokens.dart';
 import '../../l10n/l10n.dart';
 import 'dock.dart';
+import 'layer_sheet.dart';
 import 'editor_chrome.dart';
 import 'editor_controller.dart';
 
@@ -337,6 +338,13 @@ class LayerToolbar extends StatelessWidget {
               () => onOpenPage(id),
               badge: id == 'effects' && effects > 0 ? '$effects' : null,
             ),
+        if (e != null)
+          tool(
+            'tool-layer',
+            Icons.layers_outlined,
+            l.toolLayer,
+            () => showLayerSheet(context, c, e.id),
+          ),
         if (e != null)
           tool('tool-split', Icons.content_cut, l.split, c.splitSelected),
         if (onDraw != null) tool('tool-draw', Icons.brush, l.addDraw, onDraw!),

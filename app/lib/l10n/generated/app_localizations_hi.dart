@@ -1871,4 +1871,22 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get toolBlend => 'ब्लेंड';
+
+  @override
+  String get toolLayer => 'लेयर';
+
+  @override
+  String get bringForward => 'आगे लाएँ';
+
+  @override
+  String get sendBackward => 'पीछे भेजें';
+
+  @override
+  String get bringToFront => 'सबसे आगे लाएँ';
+
+  @override
+  String get sendToBack => 'सबसे पीछे भेजें';
+
+  @override
+  String get layerVisible => 'दिखाएँ';
 }

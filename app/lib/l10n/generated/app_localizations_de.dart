@@ -1877,4 +1877,22 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get toolBlend => 'Mischen';
+
+  @override
+  String get toolLayer => 'Ebene';
+
+  @override
+  String get bringForward => 'Nach vorne';
+
+  @override
+  String get sendBackward => 'Nach hinten';
+
+  @override
+  String get bringToFront => 'In den Vordergrund';
+
+  @override
+  String get sendToBack => 'In den Hintergrund';
+
+  @override
+  String get layerVisible => 'Anzeigen';
 }

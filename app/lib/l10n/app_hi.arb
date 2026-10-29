@@ -575,5 +575,11 @@
   "toolTransform": "ट्रांसफ़ॉर्म",
   "toolFill": "रंग",
   "toolOutline": "आउटलाइन",
-  "toolBlend": "ब्लेंड"
+  "toolBlend": "ब्लेंड",
+  "toolLayer": "लेयर",
+  "bringForward": "आगे लाएँ",
+  "sendBackward": "पीछे भेजें",
+  "bringToFront": "सबसे आगे लाएँ",
+  "sendToBack": "सबसे पीछे भेजें",
+  "layerVisible": "दिखाएँ"
 }

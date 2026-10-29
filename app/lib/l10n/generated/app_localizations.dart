@@ -3563,6 +3563,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Blend'**
   String get toolBlend;
+
+  /// No description provided for @toolLayer.
+  ///
+  /// In en, this message translates to:
+  /// **'Layer'**
+  String get toolLayer;
+
+  /// No description provided for @bringForward.
+  ///
+  /// In en, this message translates to:
+  /// **'Bring forward'**
+  String get bringForward;
+
+  /// No description provided for @sendBackward.
+  ///
+  /// In en, this message translates to:
+  /// **'Send backward'**
+  String get sendBackward;
+
+  /// No description provided for @bringToFront.
+  ///
+  /// In en, this message translates to:
+  /// **'Bring to front'**
+  String get bringToFront;
+
+  /// No description provided for @sendToBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Send to back'**
+  String get sendToBack;
+
+  /// No description provided for @layerVisible.
+  ///
+  /// In en, this message translates to:
+  /// **'Show'**
+  String get layerVisible;
 }
 
 class _AppLocalizationsDelegate

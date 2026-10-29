@@ -575,5 +575,11 @@
   "toolTransform": "Transform",
   "toolFill": "Farbe",
   "toolOutline": "Kontur",
-  "toolBlend": "Mischen"
+  "toolBlend": "Mischen",
+  "toolLayer": "Ebene",
+  "bringForward": "Nach vorne",
+  "sendBackward": "Nach hinten",
+  "bringToFront": "In den Vordergrund",
+  "sendToBack": "In den Hintergrund",
+  "layerVisible": "Anzeigen"
 }
