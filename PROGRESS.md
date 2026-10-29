@@ -50,6 +50,17 @@ Collected from your phone tests; acted on in the P15 UI redesign, apart from rea
 | 2026-10-23 | 9 | 4 | P4 preview: timed out, failed (report JSON), then passed. P5: failed (API 28 symbol), export passed on API 26 / decode failed. Physical pair ×2: deadlock at launch (fixed). Quota reached; smoke, smoke-min and physical-pair queued; a daily session job drains the queue at ~07:43 UTC |
 
 ## Session log
+### 2026-10-29
+- Editor v3 (approved mockups, design canvas row 15) on the branch `feat/editor-v3`, 8 commits:
+  - layers reorder, rename and hide from the controller;
+  - the timeline is a list of layer rows (44 dp): grip to drag up or down, kind icon, name (long-press for Rename / Duplicate / Delete), eye; hidden layers dimmed; tappable keyframes; timecode over the headers;
+  - a fixed preview (38% of the screen) with a full-screen mode;
+  - a control bar (undo, redo, previous / next keyframe, play, ◆ key at the playhead, loop);
+  - labelled bottom toolbars (Add: Media, Text, Shape, Audio, Draw, Pen, More; layer: Done, the property panels, Layer, Split, Duplicate, Delete) with property panels over the timeline;
+  - a Layer sheet (forward, backward, to front, to back, Show, Rename);
+  - Back steps out one level (mode, panel, selection, editor), and the canvas delete chip shows a bin;
+  - text mode: Cancel removes a new text layer or restores the old text, and the control bar gives way to the keyboard.
+  APK `motionZ-editor-v3`. Not merged into main.
 ### 2026-10-25
 - P15 density pass: whole-app scale, compact 8-point components, canvas keeps 45% of the editor, Interface scale slider in Settings (APK sent for phone testing; P15 stays open).
 - Your templates (ADR-0022): `.mzp` packages and saved projects in a library; strict package picker on Android plus a check of the picked file; "Upload XML file" placeholder.
