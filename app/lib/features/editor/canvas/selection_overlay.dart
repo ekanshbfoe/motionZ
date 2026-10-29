@@ -226,7 +226,13 @@ class _SelectionOverlayState extends State<CanvasSelection> {
               ),
             ),
             if (pts != null) ...[
-              chip(0, Icons.close, 'Delete', l.delete, c.deleteSelected),
+              chip(
+                0,
+                Icons.delete_outline,
+                'Delete',
+                l.delete,
+                c.deleteSelected,
+              ),
               chip(1, Icons.edit, 'Edit', l.edit, widget.onEdit),
               chip(
                 3,

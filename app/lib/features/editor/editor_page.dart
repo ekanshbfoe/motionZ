@@ -460,6 +460,33 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
     );
   }
 
+  /// Whether Back has a level to step out of before it leaves the editor (Editor v3): a mode,
+  /// then an open panel, then the selection.
+  bool get _canStepOut =>
+      _pen != null ||
+      _drawingId != null ||
+      (_textId != null && c.single?.id == _textId) ||
+      (_page != null && c.single != null) ||
+      c.selected.isNotEmpty;
+
+  void _stepOut() {
+    if (_pen != null) {
+      // A new path is cancelled; an edited one already has its changes.
+      setState(() => _pen = null);
+    } else if (_drawingId != null) {
+      setState(() => _drawingId = null);
+    } else if (_textId != null && c.single?.id == _textId) {
+      setState(() => _textId = null);
+    } else if (_page != null && c.single != null) {
+      setState(() {
+        _page = null;
+        _full = false;
+      });
+    } else {
+      c.select(const []);
+    }
+  }
+
   static Future<Directory> _defaultExportsDir() async =>
       Directory('${(await getTemporaryDirectory()).path}/exports')
           .create(recursive: true);
@@ -501,200 +528,213 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
         if (_drawingId != null && !c.elements.any((e) => e.id == _drawingId)) {
           _drawingId = null;
         }
-        return Scaffold(
-          appBar: _pen != null
-              ? ModeBar(
-                  mode: _penEditing != null
-                      ? context.l10n.penEditMode
-                      : context.l10n.penMode,
-                  layer: _penEditing == null ? '' : (c.single?.name ?? ''),
-                  onDone: _penDone,
-                  onCancel: _penEditing != null
-                      ? null
-                      : () => setState(() => _pen = null),
-                  doneKey: const Key('penDone'),
-                  cancelKey: const Key('penCancel'),
-                )
-              : _textId != null && c.single?.id == _textId
-              ? ModeBar(
-                  mode: context.l10n.textMode,
-                  layer: c.single?.name ?? '',
-                  onDone: () => setState(() => _textId = null),
-                  doneKey: const Key('textDone'),
-                )
-              : _drawingId != null
-              ? ModeBar(
-                  mode: context.l10n.drawMode,
-                  layer: c.single?.name ?? '',
-                  onDone: () => setState(() => _drawingId = null),
-                  doneKey: const Key('drawingDone'),
-                )
-              : EditorTopBar(
-                  title: v?.title ?? '',
-                  onClose: () => Navigator.of(context).maybePop(),
-                  onExport: v == null ? null : _export,
-                ),
-          body: v == null
-              ? Center(
-                  child: c.error != null
-                      ? Text(
-                          c.error!,
-                          style: TextStyle(color: MzPalette.of(context).danger),
-                        )
-                      : const CircularProgressIndicator(),
-                )
-              : LayoutBuilder(
-                  builder: (context, box) {
-                    final h = box.maxHeight;
-                    // A fixed share of the screen, but never more than half the editor.
-                    final preview = math.min(
-                      MediaQuery.sizeOf(context).height * previewShare,
-                      h * 0.5,
-                    );
-                    final toolbar = _toolbar();
-                    return Column(
-                      children: [
-                        SizedBox(
-                          height: preview,
-                          child: Container(
-                            key: const Key('stage'),
-                            color: MzColors.stage,
-                            alignment: Alignment.center,
-                            padding: const EdgeInsets.all(MzSpace.s),
-                            child: AspectRatio(
-                              aspectRatio: v.width / v.height,
-                              child: Stack(
-                                fit: StackFit.expand,
-                                children: [
-                                  if (widget.showPreview)
-                                    EnginePreview(
-                                      key: const Key('enginePreview'),
-                                      aspectRatio: v.width / v.height,
-                                    )
-                                  else
-                                    const ColoredBox(
-                                      color: MzColors.surfaceRaised,
-                                    ),
-                                  if (_pen == null && _drawingId == null)
-                                    CanvasSelection(
-                                      c: c,
-                                      sceneSize: Size(
-                                        v.width.toDouble(),
-                                        v.height.toDouble(),
+        return PopScope(
+          canPop: !_canStepOut,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) _stepOut();
+          },
+          child: Scaffold(
+            appBar: _pen != null
+                ? ModeBar(
+                    mode: _penEditing != null
+                        ? context.l10n.penEditMode
+                        : context.l10n.penMode,
+                    layer: _penEditing == null ? '' : (c.single?.name ?? ''),
+                    onDone: _penDone,
+                    onCancel: _penEditing != null
+                        ? null
+                        : () => setState(() => _pen = null),
+                    doneKey: const Key('penDone'),
+                    cancelKey: const Key('penCancel'),
+                  )
+                : _textId != null && c.single?.id == _textId
+                ? ModeBar(
+                    mode: context.l10n.textMode,
+                    layer: c.single?.name ?? '',
+                    onDone: () => setState(() => _textId = null),
+                    doneKey: const Key('textDone'),
+                  )
+                : _drawingId != null
+                ? ModeBar(
+                    mode: context.l10n.drawMode,
+                    layer: c.single?.name ?? '',
+                    onDone: () => setState(() => _drawingId = null),
+                    doneKey: const Key('drawingDone'),
+                  )
+                : EditorTopBar(
+                    title: v?.title ?? '',
+                    // The top bar's close always leaves; Back steps out a level at a time.
+                    onClose: () => Navigator.of(context).pop(),
+                    onExport: v == null ? null : _export,
+                  ),
+            body: v == null
+                ? Center(
+                    child: c.error != null
+                        ? Text(
+                            c.error!,
+                            style: TextStyle(
+                              color: MzPalette.of(context).danger,
+                            ),
+                          )
+                        : const CircularProgressIndicator(),
+                  )
+                : LayoutBuilder(
+                    builder: (context, box) {
+                      final h = box.maxHeight;
+                      // A fixed share of the screen, but never more than half the editor.
+                      final preview = math.min(
+                        MediaQuery.sizeOf(context).height * previewShare,
+                        h * 0.5,
+                      );
+                      final toolbar = _toolbar();
+                      return Column(
+                        children: [
+                          SizedBox(
+                            height: preview,
+                            child: Container(
+                              key: const Key('stage'),
+                              color: MzColors.stage,
+                              alignment: Alignment.center,
+                              padding: const EdgeInsets.all(MzSpace.s),
+                              child: AspectRatio(
+                                aspectRatio: v.width / v.height,
+                                child: Stack(
+                                  fit: StackFit.expand,
+                                  children: [
+                                    if (widget.showPreview)
+                                      EnginePreview(
+                                        key: const Key('enginePreview'),
+                                        aspectRatio: v.width / v.height,
+                                      )
+                                    else
+                                      const ColoredBox(
+                                        color: MzColors.surfaceRaised,
                                       ),
-                                      onEdit: () {
-                                        final e = c.single;
-                                        if (e == null) return;
-                                        setState(() {
-                                          if (e.kind == 'text') {
-                                            _textId = e.id;
-                                          } else {
-                                            _page = pagesFor(
-                                              context,
-                                              e,
-                                            ).first.$1;
-                                          }
-                                        });
-                                      },
-                                    ),
-                                  if (_pen != null)
-                                    PenOverlay(
-                                      key: ValueKey(_penEditing ?? 'new'),
-                                      sceneSize: Size(
-                                        v.width.toDouble(),
-                                        v.height.toDouble(),
+                                    if (_pen == null && _drawingId == null)
+                                      CanvasSelection(
+                                        c: c,
+                                        sceneSize: Size(
+                                          v.width.toDouble(),
+                                          v.height.toDouble(),
+                                        ),
+                                        onEdit: () {
+                                          final e = c.single;
+                                          if (e == null) return;
+                                          setState(() {
+                                            if (e.kind == 'text') {
+                                              _textId = e.id;
+                                            } else {
+                                              _page = pagesFor(
+                                                context,
+                                                e,
+                                              ).first.$1;
+                                            }
+                                          });
+                                        },
                                       ),
-                                      points: _pen!,
-                                      closed: _penClosed,
-                                      onChanged: _penChanged,
-                                    ),
-                                  if (_drawingId != null)
-                                    DrawingOverlay(
-                                      sceneSize: Size(
-                                        v.width.toDouble(),
-                                        v.height.toDouble(),
+                                    if (_pen != null)
+                                      PenOverlay(
+                                        key: ValueKey(_penEditing ?? 'new'),
+                                        sceneSize: Size(
+                                          v.width.toDouble(),
+                                          v.height.toDouble(),
+                                        ),
+                                        points: _pen!,
+                                        closed: _penClosed,
+                                        onChanged: _penChanged,
                                       ),
-                                      toLocal: _sceneToDrawing,
-                                      settings: _brush,
-                                      onStroke: (s) =>
-                                          c.addBrushStroke(_drawingId!, s),
-                                    ),
-                                ],
+                                    if (_drawingId != null)
+                                      DrawingOverlay(
+                                        sceneSize: Size(
+                                          v.width.toDouble(),
+                                          v.height.toDouble(),
+                                        ),
+                                        toLocal: _sceneToDrawing,
+                                        settings: _brush,
+                                        onStroke: (s) =>
+                                            c.addBrushStroke(_drawingId!, s),
+                                      ),
+                                  ],
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                        EditorControlBar(c: c),
-                        Expanded(
-                          child: LayoutBuilder(
-                            builder: (context, area) {
-                              final panel = _panel(context, area.maxHeight);
-                              return Stack(
-                                children: [
-                                  Positioned.fill(
-                                    child: TimelineView(
-                                      controller: c,
-                                      onAddMedia: _addMedia,
-                                      onAddAudio: _addAudio,
+                          EditorControlBar(c: c),
+                          Expanded(
+                            child: LayoutBuilder(
+                              builder: (context, area) {
+                                final panel = _panel(context, area.maxHeight);
+                                return Stack(
+                                  children: [
+                                    Positioned.fill(
+                                      child: TimelineView(
+                                        controller: c,
+                                        onAddMedia: _addMedia,
+                                        onAddAudio: _addAudio,
+                                      ),
                                     ),
-                                  ),
-                                  if (panel != null)
-                                    Positioned(
-                                      left: 0,
-                                      right: 0,
-                                      bottom: 0,
-                                      child: Container(
-                                        key: const Key('panel'),
-                                        decoration: BoxDecoration(
-                                          color: MzPalette.of(context).surface,
-                                          borderRadius:
-                                              const BorderRadius.vertical(
-                                                top: MzRadius.l,
+                                    if (panel != null)
+                                      Positioned(
+                                        left: 0,
+                                        right: 0,
+                                        bottom: 0,
+                                        child: Container(
+                                          key: const Key('panel'),
+                                          decoration: BoxDecoration(
+                                            color: MzPalette.of(context)
+                                                .surface,
+                                            borderRadius:
+                                                const BorderRadius.vertical(
+                                                  top: MzRadius.l,
+                                                ),
+                                            border: Border(
+                                              top: BorderSide(
+                                                color: MzPalette.of(context)
+                                                    .line,
                                               ),
-                                          border: Border(
-                                            top: BorderSide(
-                                              color: MzPalette.of(context).line,
                                             ),
                                           ),
-                                        ),
-                                        padding: const EdgeInsets.only(top: 8),
-                                        child: MzAnimatedSize(
-                                          duration: MzMotion.medium,
-                                          curve: MzMotion.standard,
-                                          alignment: Alignment.topCenter,
-                                          child: panel,
+                                          padding: const EdgeInsets.only(
+                                            top: 8,
+                                          ),
+                                          child: MzAnimatedSize(
+                                            duration: MzMotion.medium,
+                                            curve: MzMotion.standard,
+                                            alignment: Alignment.topCenter,
+                                            child: panel,
+                                          ),
                                         ),
                                       ),
-                                    ),
-                                ],
-                              );
-                            },
-                          ),
-                        ),
-                        Container(
-                          key: const Key('dock'),
-                          decoration: BoxDecoration(
-                            color: MzPalette.of(context).surface,
-                            border: Border(
-                              top: BorderSide(
-                                color: MzPalette.of(context).line,
-                              ),
+                                  ],
+                                );
+                              },
                             ),
                           ),
-                          child: SafeArea(
-                            top: false,
-                            child: toolbar == null
-                                ? const SizedBox(width: double.infinity)
-                                : SizedBox(
-                                    height: editorToolbarHeight,
-                                    child: toolbar,
-                                  ),
+                          Container(
+                            key: const Key('dock'),
+                            decoration: BoxDecoration(
+                              color: MzPalette.of(context).surface,
+                              border: Border(
+                                top: BorderSide(
+                                  color: MzPalette.of(context).line,
+                                ),
+                              ),
+                            ),
+                            child: SafeArea(
+                              top: false,
+                              child: toolbar == null
+                                  ? const SizedBox(width: double.infinity)
+                                  : SizedBox(
+                                      height: editorToolbarHeight,
+                                      child: toolbar,
+                                    ),
+                            ),
                           ),
-                        ),
-                      ],
-                    );
-                  },
-                ),
+                        ],
+                      );
+                    },
+                  ),
+          ),
         );
       },
     );
