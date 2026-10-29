@@ -19,7 +19,9 @@ use ndk::audio::{
     AudioStream, AudioStreamBuilder, Clockid,
 };
 
-use crate::audio_clock::{heard_timeline_ms, looped_block, written_timeline_ms, DeviceTimestamp};
+use crate::audio_clock::{
+    heard_timeline_ms, looped_block, timestamp_usable, written_timeline_ms, DeviceTimestamp,
+};
 
 /// Frames the producer keeps queued ahead of the device (≈ 60 ms).
 const AHEAD: usize = 2880;
@@ -37,6 +39,10 @@ pub struct AudioOut {
     stream: AudioStream,
     shared: Arc<Shared>,
     producer: Option<JoinHandle<()>>,
+    /// The last timestamp frame position and when it last moved (monotonic ns).
+    watch: Mutex<(i64, i64)>,
+    /// Which clock the last [`AudioOut::now_ms`] used (for diagnostics).
+    source: Mutex<&'static str>,
 }
 
 fn monotonic_ns() -> i64 {
@@ -176,27 +182,47 @@ impl AudioOut {
             stream,
             shared,
             producer: Some(producer),
+            watch: Mutex::new((0, 0)),
+            source: Mutex::new("none"),
         })
     }
 
     /// Timeline time (ms) of the sample the listener hears now.
     pub fn now_ms(&self) -> f64 {
         let start = self.shared.start_frame.load(Ordering::Relaxed);
-        match self.stream.timestamp(Clockid::Monotonic) {
-            Ok(ts) => heard_timeline_ms(
-                start,
-                DeviceTimestamp {
-                    frame_position: ts.frame_position,
-                    time_ns: ts.time_nanoseconds,
-                },
-                monotonic_ns(),
-            ),
-            Err(_) => written_timeline_ms(
-                start,
-                self.stream.frames_read(),
-                self.stream.buffer_size_in_frames() as i64,
-            ),
+        let now = monotonic_ns();
+        if let Ok(t) = self.stream.timestamp(Clockid::Monotonic) {
+            let ts = DeviceTimestamp {
+                frame_position: t.frame_position,
+                time_ns: t.time_nanoseconds,
+            };
+            let unchanged_for = {
+                let mut w = self.watch.lock().unwrap_or_else(|e| e.into_inner());
+                if w.0 != ts.frame_position || w.1 == 0 {
+                    *w = (ts.frame_position, now);
+                }
+                now - w.1
+            };
+            if timestamp_usable(ts, now, unchanged_for) {
+                self.set_source("timestamp");
+                return heard_timeline_ms(start, ts, now);
+            }
         }
+        self.set_source("written");
+        written_timeline_ms(
+            start,
+            self.stream.frames_read(),
+            self.stream.buffer_size_in_frames() as i64,
+        )
+    }
+
+    fn set_source(&self, s: &'static str) {
+        *self.source.lock().unwrap_or_else(|e| e.into_inner()) = s;
+    }
+
+    /// The clock the last reading came from: "timestamp" or "written".
+    pub fn clock_source(&self) -> &'static str {
+        *self.source.lock().unwrap_or_else(|e| e.into_inner())
     }
 
     /// Whether the stream died and has to be opened again.

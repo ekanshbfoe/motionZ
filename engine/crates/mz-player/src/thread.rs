@@ -543,6 +543,11 @@ impl Loop {
             {
                 s.audio_active = self.audio.is_some();
                 s.audio_underruns = self.audio.as_ref().map_or(0, |a| a.underruns());
+                s.audio_clock = self
+                    .audio
+                    .as_ref()
+                    .map_or("", |a| a.clock_source())
+                    .to_string();
             }
         }
     }

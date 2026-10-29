@@ -165,6 +165,7 @@ pub fn preview_debug() -> String {
                 "timeMs": st.time_ms,
                 "playing": st.playing,
                 "lastError": st.last_error,
+                "audioClock": st.audio_clock,
             })
         });
         serde_json::json!({

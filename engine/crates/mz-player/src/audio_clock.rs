@@ -19,6 +19,14 @@ pub fn heard_timeline_ms(start_frame: i64, ts: DeviceTimestamp, now_ns: i64) -> 
     frame * 1000.0 / RATE as f64
 }
 
+/// A device timestamp is trusted only while it is recent (not from the future, at most 1 s old)
+/// and its frame position moved within the last 500 ms. Some devices report timestamps that never
+/// advance; the clock then falls back to the frames the device has read.
+pub fn timestamp_usable(ts: DeviceTimestamp, now_ns: i64, unchanged_for_ns: i64) -> bool {
+    let age = now_ns - ts.time_ns;
+    (0..=1_000_000_000).contains(&age) && unchanged_for_ns <= 500_000_000
+}
+
 /// Fallback when no timestamp is available yet: frames handed to the device minus its buffering.
 pub fn written_timeline_ms(
     start_frame: i64,
@@ -42,6 +50,18 @@ pub fn looped_block(next: i64, loop_frames: i64, block: usize) -> (i64, usize) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn stale_or_frozen_timestamps_are_not_trusted() {
+        let ts = DeviceTimestamp {
+            frame_position: 4800,
+            time_ns: 2_000_000_000,
+        };
+        assert!(timestamp_usable(ts, 2_010_000_000, 0));
+        assert!(!timestamp_usable(ts, 1_990_000_000, 0), "from the future");
+        assert!(!timestamp_usable(ts, 3_500_000_000, 0), "too old");
+        assert!(!timestamp_usable(ts, 2_010_000_000, 600_000_000), "frozen");
+    }
 
     #[test]
     fn blocks_stop_at_the_loop_point_and_carry_on_from_zero() {
