@@ -919,6 +919,143 @@ void main() {
   );
 
   testWidgets(
+    'Editor v3: layer rows, Layer sheet, control bar, full screen and Back',
+    (tester) async {
+      final report = <String, Object?>{};
+      Future<void> settle([int ms = 800]) async {
+        for (var i = 0; i < ms ~/ 100; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+      }
+
+      List<String> order() =>
+          projects.projectView().elements.map((e) => e.id).toList();
+      Future<void> tapKey(String key) async {
+        final f = find.byKey(Key(key));
+        await tester.ensureVisible(f);
+        await tester.tap(f);
+        await settle();
+      }
+
+      Future<void> back() async {
+        await tester.binding.handlePopRoute();
+        await settle();
+      }
+
+      try {
+        await app.start();
+        await settle();
+        await skipIntro(tester);
+        await tester.tap(find.byKey(const Key('newProject')));
+        await settle();
+        await tester.tap(find.byKey(const Key('aspect-16:9')));
+        await settle(300);
+        await tester.tap(find.byKey(const Key('createProject')));
+        await settle(2000);
+
+        // Three layers from the Add toolbar; each add selects the new layer.
+        for (final shape in ['add-rectangle', 'add-ellipse', 'add-rounded']) {
+          if (find.byKey(const Key('deselect')).evaluate().isNotEmpty) {
+            await tapKey('deselect');
+          }
+          await tapKey('add-shape');
+          await tapKey(shape);
+          await settle(700);
+        }
+        final ids = order(); // bottom to top
+        report['added'] = ids.length;
+        expect(ids.length, 3);
+        final (a, b, top) = (ids[0], ids[1], ids[2]);
+
+        // Grip: drag the top row two rows down, to the bottom.
+        await tester.drag(
+          find.byKey(Key('layerGrip-$top')),
+          const Offset(0, 2 * 44 + 4),
+        );
+        await settle();
+        report['afterGrip'] = order();
+        expect(order(), [top, a, b]);
+
+        // Eye: hide and show.
+        await tapKey('layerEye-$a');
+        expect(projects.projectView().elements[1].hidden, isTrue);
+        await tapKey('layerEye-$a');
+        expect(projects.projectView().elements[1].hidden, isFalse);
+
+        // Long-press a name: Rename.
+        await tester.longPress(find.byKey(Key('layerName-$b')));
+        await settle();
+        await tapKey('layer-rename');
+        await tester.enterText(find.byKey(const Key('nameField')), 'Badge');
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await settle();
+        final renamed = projects.projectView().elements.firstWhere(
+          (e) => e.id == b,
+        );
+        expect(renamed.name, 'Badge');
+
+        // Layer sheet: to back, then to front, and the Show switch.
+        await tester.tap(find.byKey(Key('layerName-$b')));
+        await settle();
+        await tapKey('tool-layer');
+        await tapKey('layer-back');
+        expect(order().first, b);
+        await tapKey('layer-front');
+        expect(order().last, b);
+        await tapKey('layer-show');
+        expect(projects.projectView().elements.last.hidden, isTrue);
+        await tapKey('layer-show');
+        await back(); // closes the sheet
+        report['afterSheet'] = order();
+
+        // Control bar: key at 0, play a little, key again, step back to the first key.
+        preview.previewPause();
+        await tapKey('addKey');
+        await tapKey('play');
+        await settle(1200);
+        await tapKey('play');
+        await tapKey('addKey');
+        final keys = projects.projectView().elements.last.keyframesMs;
+        report['keyframesMs'] = keys.map((k) => k.toInt()).toList();
+        expect(keys.length, greaterThanOrEqualTo(2));
+        await tapKey('prevKey');
+        await settle(500);
+        report['afterPrevKeyMs'] = preview.previewStats().timeMs;
+        await tapKey('loop');
+        await tapKey('loop');
+
+        // Full screen: open, play, pause, leave with Back.
+        await tapKey('fullscreen');
+        expect(find.byKey(const Key('fullscreenView')), findsOneWidget);
+        await tapKey('fullscreenPlay');
+        await settle(600);
+        await tapKey('fullscreenPlay');
+        await back();
+        expect(find.byKey(const Key('fullscreenView')), findsNothing);
+        expect(find.byKey(const Key('enginePreview')), findsOneWidget);
+
+        // Back steps out one level at a time: panel, selection, editor.
+        await tapKey('prop-transform');
+        expect(find.byKey(const Key('panel')), findsOneWidget);
+        await back();
+        expect(find.byKey(const Key('panel')), findsNothing);
+        expect(find.byKey(const Key('deselect')), findsOneWidget);
+        await back();
+        expect(find.byKey(const Key('deselect')), findsNothing);
+        expect(find.byKey(const Key('add-shape')), findsOneWidget);
+        await back();
+        await settle(1500);
+        expect(find.byKey(const Key('enginePreview')), findsNothing);
+      } catch (err) {
+        report['error'] = err.toString();
+        rethrow;
+      } finally {
+        await Report.write(binding, 'editorV3', report);
+      }
+    },
+  );
+
+  testWidgets(
     'every export format, a 4K encode where offered, and resume after a kill',
     (tester) async {
       final report = <String, Object?>{};
