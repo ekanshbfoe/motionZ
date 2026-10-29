@@ -1852,4 +1852,31 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get layersNewOnTop => 'Les nouveaux calques apparaissent en haut';
+
+  @override
+  String get previousKeyframe => 'Image clé précédente';
+
+  @override
+  String get nextKeyframe => 'Image clé suivante';
+
+  @override
+  String get loopOn => 'Boucle activée';
+
+  @override
+  String get loopOff => 'Boucle désactivée';
+
+  @override
+  String get more => 'Plus';
+
+  @override
+  String get toolTransform => 'Transformer';
+
+  @override
+  String get toolFill => 'Couleur';
+
+  @override
+  String get toolOutline => 'Contour';
+
+  @override
+  String get toolBlend => 'Fusion';
 }

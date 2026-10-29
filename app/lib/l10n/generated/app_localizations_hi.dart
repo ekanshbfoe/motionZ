@@ -1844,4 +1844,31 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get layersNewOnTop => 'नई लेयर सबसे ऊपर आती हैं';
+
+  @override
+  String get previousKeyframe => 'पिछला कीफ़्रेम';
+
+  @override
+  String get nextKeyframe => 'अगला कीफ़्रेम';
+
+  @override
+  String get loopOn => 'लूप चालू';
+
+  @override
+  String get loopOff => 'लूप बंद';
+
+  @override
+  String get more => 'और';
+
+  @override
+  String get toolTransform => 'ट्रांसफ़ॉर्म';
+
+  @override
+  String get toolFill => 'रंग';
+
+  @override
+  String get toolOutline => 'आउटलाइन';
+
+  @override
+  String get toolBlend => 'ब्लेंड';
 }

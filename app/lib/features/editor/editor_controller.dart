@@ -116,7 +116,14 @@ class EditorController extends ChangeNotifier {
     playing = true;
     _clock?.cancel();
     _clock = Timer.periodic(const Duration(milliseconds: 33), (_) {
-      playheadMs = playback.timeMs().round();
+      final t = playback.timeMs().round();
+      // The engine always loops; without Loop, playback stops at the end instead.
+      if (!loop && t < playheadMs) {
+        pause();
+        seek(durationMs);
+        return;
+      }
+      playheadMs = t;
       notifyListeners();
     });
     notifyListeners();
@@ -137,6 +144,35 @@ class EditorController extends ChangeNotifier {
     playheadMs = frameStart(frameAt(clamped));
     playback.seek(playheadMs);
     notifyListeners();
+  }
+
+  /// Whether playback starts over at the end (the control bar's Loop).
+  bool loop = true;
+
+  void toggleLoop() {
+    loop = !loop;
+    notifyListeners();
+  }
+
+  /// The nearest keyframe before (`dir` < 0) or after the playhead: the selected layers', or
+  /// every layer's when none is selected. Null when there is none.
+  int? keyframeNear(int dir) {
+    final layers = selected.isEmpty ? elements : selected;
+    int? best;
+    for (final e in layers) {
+      for (final k in e.keyframesMs) {
+        final t = k.toInt();
+        if (dir < 0 ? t < playheadMs : t > playheadMs) {
+          if (best == null || (dir < 0 ? t > best : t < best)) best = t;
+        }
+      }
+    }
+    return best;
+  }
+
+  void stepKeyframe(int dir) {
+    final t = keyframeNear(dir);
+    if (t != null) seek(t);
   }
 
   /// Moves by whole frames. Stepping in milliseconds drifts: 33 ms at 30 fps lands back on
@@ -244,6 +280,28 @@ class EditorController extends ChangeNotifier {
       gesture: gesture,
     ),
   );
+
+  /// The properties the control bar's ◆ keys at once.
+  static const keyedTogether = ['position', 'scale', 'rotation', 'opacity'];
+
+  /// Whether the layer has a keyframe at the playhead.
+  bool keyedHere(String id) => propsOf(id)?.keyedHere.isNotEmpty ?? false;
+
+  /// The control bar's ◆: removes the layer's keyframes at the playhead, or keys its transform
+  /// and opacity there.
+  Future<void> toggleKeyHere(String id) async {
+    final props = propsOf(id);
+    if (props == null) return;
+    if (props.keyedHere.isNotEmpty) {
+      for (final name in props.keyedHere) {
+        await toggleKeyframe(id, name, true);
+      }
+    } else {
+      for (final name in keyedTogether) {
+        await toggleKeyframe(id, name, false);
+      }
+    }
+  }
 
   Future<void> toggleKeyframe(String id, String name, bool present) =>
       _run(() => backend.keyframe(id, name, playheadMs, add: !present));

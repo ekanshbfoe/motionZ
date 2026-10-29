@@ -1845,4 +1845,31 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get layersNewOnTop => 'Lapisan baru muncul di atas';
+
+  @override
+  String get previousKeyframe => 'Keyframe sebelumnya';
+
+  @override
+  String get nextKeyframe => 'Keyframe berikutnya';
+
+  @override
+  String get loopOn => 'Ulang aktif';
+
+  @override
+  String get loopOff => 'Ulang nonaktif';
+
+  @override
+  String get more => 'Lainnya';
+
+  @override
+  String get toolTransform => 'Transformasi';
+
+  @override
+  String get toolFill => 'Warna';
+
+  @override
+  String get toolOutline => 'Garis';
+
+  @override
+  String get toolBlend => 'Campur';
 }

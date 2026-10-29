@@ -1850,4 +1850,31 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get layersNewOnTop => 'Las capas nuevas aparecen arriba';
+
+  @override
+  String get previousKeyframe => 'Fotograma clave anterior';
+
+  @override
+  String get nextKeyframe => 'Siguiente fotograma clave';
+
+  @override
+  String get loopOn => 'Bucle activado';
+
+  @override
+  String get loopOff => 'Bucle desactivado';
+
+  @override
+  String get more => 'Más';
+
+  @override
+  String get toolTransform => 'Transformar';
+
+  @override
+  String get toolFill => 'Color';
+
+  @override
+  String get toolOutline => 'Contorno';
+
+  @override
+  String get toolBlend => 'Fusión';
 }

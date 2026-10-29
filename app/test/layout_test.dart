@@ -180,8 +180,8 @@ void main() {
     });
   }
 
-  /// The editor on `device`; returns the canvas's share of the editor's height after `then`.
-  Future<double> canvasShare(
+  /// The editor on `device`; returns the preview's height after `then`.
+  Future<double> previewHeight(
     WidgetTester tester,
     MzDevice device, {
     double text = 1,
@@ -216,38 +216,43 @@ void main() {
     await tester.pumpAndSettle();
     final stage = tester.getRect(find.byKey(const Key('stage')));
     final dock = tester.getRect(find.byKey(const Key('dock')));
-    return stage.height / (dock.bottom - stage.top);
+    final screen = tester.view.physicalSize / tester.view.devicePixelRatio;
+    expect(dock.bottom, lessThanOrEqualTo(screen.height + 0.01));
+    return stage.height;
   }
 
   for (final device in [MzDevice.tiny, MzDevice.small, MzDevice.standard]) {
-    group('the canvas keeps 45% of the editor on a ${device.name} phone', () {
-      testWidgets('with the Add dock', (tester) async {
-        expect(
-          await canvasShare(tester, device, text: 1.3),
-          greaterThanOrEqualTo(0.4499),
-        );
-      });
-      testWidgets('with a layer selected', (tester) async {
-        final share = await canvasShare(
-          tester,
-          device,
-          text: 1.3,
-          then: () => addFromDock(tester, 'add-rectangle', inspect: false),
-        );
-        expect(share, greaterThanOrEqualTo(0.4499));
-      });
-      testWidgets('with an inspector page, even shown in full', (tester) async {
-        final share = await canvasShare(
-          tester,
-          device,
-          text: 1.3,
-          then: () => addFromDock(tester, 'add-rectangle'),
-        );
-        expect(share, greaterThanOrEqualTo(0.4499));
+    group('the preview never changes size on a ${device.name} phone', () {
+      testWidgets('in every mode', (tester) async {
+        final base = await previewHeight(tester, device, text: 1.3);
+        expect(base, greaterThan(0));
+        for (final (name, then) in <(String, Future<void> Function())>[
+          (
+            'layer selected',
+            () => addFromDock(tester, 'add-rectangle', inspect: false),
+          ),
+          ('inspector page', () => addFromDock(tester, 'add-rectangle')),
+          ('pen', () => addFromDock(tester, 'add-pen', inspect: false)),
+          ('drawing', () => addFromDock(tester, 'add-drawing', inspect: false)),
+          (
+            'text',
+            () async {
+              await tester.ensureVisible(find.byKey(const Key('add-text')));
+              await tester.pumpAndSettle();
+              await tester.tap(find.byKey(const Key('add-text')));
+            },
+          ),
+        ]) {
+          expect(
+            await previewHeight(tester, device, text: 1.3, then: then),
+            base,
+            reason: name,
+          );
+        }
       });
       testWidgets('picker sheets fit at 130% text', (tester) async {
         for (final k in ['add-shape', 'add-media', 'add-elements']) {
-          await canvasShare(
+          await previewHeight(
             tester,
             device,
             text: 1.3,
@@ -255,26 +260,6 @@ void main() {
           );
           expect(find.byType(BottomSheet), findsOneWidget, reason: k);
         }
-      });
-      testWidgets('with the pen, drawing and text panels', (tester) async {
-        for (final k in ['add-pen', 'add-drawing']) {
-          final share = await canvasShare(
-            tester,
-            device,
-            then: () => addFromDock(tester, k, inspect: false),
-          );
-          expect(share, greaterThanOrEqualTo(0.4499), reason: k);
-        }
-        final share = await canvasShare(
-          tester,
-          device,
-          then: () async {
-            await tester.ensureVisible(find.byKey(const Key('add-text')));
-            await tester.pumpAndSettle();
-            await tester.tap(find.byKey(const Key('add-text')));
-          },
-        );
-        expect(share, greaterThanOrEqualTo(0.4499), reason: 'text');
       });
     });
   }

@@ -100,6 +100,8 @@ void main() {
     expect((p0['x'] as num) < 0 && (p0['y'] as num) < 0, isTrue);
 
     // Edit: drag the second point; the geometry is patched.
+    await tester.ensureVisible(find.byKey(const Key('tool-path')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('tool-path')));
     await tester.pumpAndSettle();
     final drag = await tester.startGesture(at(0.8, 0.2));

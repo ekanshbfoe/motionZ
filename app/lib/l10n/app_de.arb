@@ -566,5 +566,14 @@
   "layerShow": "Ebene einblenden",
   "layerHide": "Ebene ausblenden",
   "layerReorder": "Zum Umordnen ziehen",
-  "layersNewOnTop": "Neue Ebenen erscheinen oben"
+  "layersNewOnTop": "Neue Ebenen erscheinen oben",
+  "previousKeyframe": "Vorheriger Keyframe",
+  "nextKeyframe": "Nächster Keyframe",
+  "loopOn": "Schleife an",
+  "loopOff": "Schleife aus",
+  "more": "Mehr",
+  "toolTransform": "Transform",
+  "toolFill": "Farbe",
+  "toolOutline": "Kontur",
+  "toolBlend": "Mischen"
 }

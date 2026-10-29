@@ -995,5 +995,14 @@
   "layerShow": "Show layer",
   "layerHide": "Hide layer",
   "layerReorder": "Drag to reorder",
-  "layersNewOnTop": "New layers appear on top"
+  "layersNewOnTop": "New layers appear on top",
+  "previousKeyframe": "Previous keyframe",
+  "nextKeyframe": "Next keyframe",
+  "loopOn": "Loop on",
+  "loopOff": "Loop off",
+  "more": "More",
+  "toolTransform": "Transform",
+  "toolFill": "Colour",
+  "toolOutline": "Outline",
+  "toolBlend": "Blend"
 }

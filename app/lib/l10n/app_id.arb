@@ -566,5 +566,14 @@
   "layerShow": "Tampilkan lapisan",
   "layerHide": "Sembunyikan lapisan",
   "layerReorder": "Seret untuk mengurutkan",
-  "layersNewOnTop": "Lapisan baru muncul di atas"
+  "layersNewOnTop": "Lapisan baru muncul di atas",
+  "previousKeyframe": "Keyframe sebelumnya",
+  "nextKeyframe": "Keyframe berikutnya",
+  "loopOn": "Ulang aktif",
+  "loopOff": "Ulang nonaktif",
+  "more": "Lainnya",
+  "toolTransform": "Transformasi",
+  "toolFill": "Warna",
+  "toolOutline": "Garis",
+  "toolBlend": "Campur"
 }

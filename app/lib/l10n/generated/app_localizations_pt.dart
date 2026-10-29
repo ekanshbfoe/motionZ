@@ -1844,4 +1844,31 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get layersNewOnTop => 'Novas camadas aparecem no topo';
+
+  @override
+  String get previousKeyframe => 'Quadro-chave anterior';
+
+  @override
+  String get nextKeyframe => 'Próximo quadro-chave';
+
+  @override
+  String get loopOn => 'Repetição ativada';
+
+  @override
+  String get loopOff => 'Repetição desativada';
+
+  @override
+  String get more => 'Mais';
+
+  @override
+  String get toolTransform => 'Transformar';
+
+  @override
+  String get toolFill => 'Cor';
+
+  @override
+  String get toolOutline => 'Contorno';
+
+  @override
+  String get toolBlend => 'Mesclar';
 }

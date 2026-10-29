@@ -29,7 +29,12 @@ Future<void> addFromDock(
     await tester.pumpAndSettle();
   }
 
-  if (viaShapes) {
+  const viaMore = {'add-elements', 'add-camera', 'add-null', 'add-adjustment'};
+  if (viaMore.contains(key)) {
+    await tapTile('add-more');
+    await tester.tap(find.byKey(Key(key)));
+    await tester.pumpAndSettle();
+  } else if (viaShapes) {
     await tapTile('add-shape');
     await tester.tap(find.byKey(Key(key)));
     await tester.pumpAndSettle();

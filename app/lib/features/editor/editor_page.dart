@@ -24,10 +24,10 @@ import 'pickers/media_sheet.dart';
 import 'pickers/shape_sheet.dart';
 import 'dock.dart';
 import 'editor_controller.dart';
+import 'editor_toolbars.dart';
 import 'tool_panels.dart';
 import 'inspector.dart';
 import 'playback.dart';
-import 'timeline/timeline_layout.dart';
 import 'timeline/timeline_view.dart';
 
 class EditorPage extends StatefulWidget {
@@ -334,17 +334,14 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
   /// The layer the dock shows; another selection closes the page, which may not exist for it.
   String? _pageLayer;
 
+  /// The preview's share of the screen height (Editor v3): fixed, so it never jumps as
+  /// panels open and close.
+  static const previewShare = 0.38;
+
+  /// A property panel's height over the timeline.
+  static const _panelHeight = 324.0;
+
   /// The page is dragged up to show every section.
-  /// The share of the editor's height the canvas always keeps.
-  static const canvasShare = 0.45;
-
-  /// The timeline at its fullest: the ruler and three rows.
-  static const _timelineHeight =
-      TimelineLayout.rulerHeight + 3 * TimelineLayout.rowHeight;
-
-  /// The gap above the dock's content.
-  static const _dockTop = 8.0;
-
   bool _full = false;
 
   /// The text layer being typed into, or null outside text mode.
@@ -356,8 +353,8 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
     if (mounted && e?.kind == 'text') setState(() => _textId = e!.id);
   }
 
-  /// The dock for the current mode, never taller than `max` (what the canvas leaves).
-  Widget _dock(BuildContext context, double max, double screen) {
+  /// The panel over the timeline for the current mode, or null; never taller than `max`.
+  Widget? _panel(BuildContext context, double max) {
     final e = c.single;
     if (e?.id != _pageLayer) {
       _pageLayer = e?.id;
@@ -367,11 +364,6 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
     final page = e == null ? null : _page;
     Widget fit(double h, Widget child) =>
         SizedBox(height: math.min(h, max), child: child);
-    // Docks with a natural height scroll rather than overflow when the room is short.
-    Widget natural(Widget child) => ConstrainedBox(
-      constraints: BoxConstraints(maxHeight: max),
-      child: SingleChildScrollView(child: child),
-    );
     if (_pen != null) {
       return fit(
         152,
@@ -398,12 +390,15 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
       return fit(152, DrawPanel(settings: _brush));
     }
     if (_textId != null && e?.id == _textId) {
-      return natural(
-        TextPanel(
-          key: ValueKey(_textId),
-          c: c,
-          id: _textId!,
-          onPickFont: widget.fonts == null ? null : _pickFont,
+      return ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: max),
+        child: SingleChildScrollView(
+          child: TextPanel(
+            key: ValueKey(_textId),
+            c: c,
+            id: _textId!,
+            onPickFont: widget.fonts == null ? null : _pickFont,
+          ),
         ),
       );
     }
@@ -415,7 +410,7 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
           )
           .$3;
       return fit(
-        _full ? max : math.max(screen * 0.3, 160),
+        _full ? max : _panelHeight,
         InspectorPanel(
           c: c,
           title: _full ? e.name : title,
@@ -435,28 +430,32 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
         ),
       );
     }
+    return null;
+  }
+
+  /// The bottom toolbar: adding layers, or the selected layer's tools. None while a mode
+  /// (pen, drawing, typing) has its own Done.
+  Widget? _toolbar() {
+    if (_pen != null || _drawingId != null) return null;
+    if (_textId != null && c.single?.id == _textId) return null;
     if (c.selected.isNotEmpty) {
-      return natural(
-        EditDock(
-          c: c,
-          onOpenPage: (id) => setState(() => _page = id),
-          onDraw: c.single?.kind == 'drawing' ? _startDrawing : null,
-          onEditPath: _isPath(c.single) ? _editPath : null,
-        ),
+      return LayerToolbar(
+        c: c,
+        onOpenPage: (id) => setState(() => _page = id),
+        onDraw: c.single?.kind == 'drawing' ? _startDrawing : null,
+        onEditPath: _isPath(c.single) ? _editPath : null,
       );
     }
-    return natural(
-      AddDock(
-        c: c,
-        actions: AddActions(
-          media: _addMedia,
-          audio: _addAudio,
-          shape: _shapePicker,
-          draw: _startDrawing,
-          pen: _startPen,
-          elements: _addElement,
-          text: _addText,
-        ),
+    return AddToolbar(
+      c: c,
+      actions: AddActions(
+        media: _addMedia,
+        audio: _addAudio,
+        shape: _shapePicker,
+        draw: _startDrawing,
+        pen: _startPen,
+        elements: _addElement,
+        text: _addText,
       ),
     );
   }
@@ -547,25 +546,16 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
               : LayoutBuilder(
                   builder: (context, box) {
                     final h = box.maxHeight;
-                    final inset = MediaQuery.paddingOf(context).bottom;
-                    // Showing every inspector section covers the timeline.
-                    final full = _full && _page != null && c.single != null;
-                    final timeline = full
-                        ? 0.0
-                        : (h * 0.18).clamp(84.0, _timelineHeight);
-                    // The canvas keeps its share; the dock gives way first.
-                    final dockMax = math.max(
-                      0.0,
-                      h * (1 - canvasShare) -
-                          mzEditorTouch -
-                          timeline -
-                          inset -
-                          _dockTop -
-                          1, // the dock's top line
+                    // A fixed share of the screen, but never more than half the editor.
+                    final preview = math.min(
+                      MediaQuery.sizeOf(context).height * previewShare,
+                      h * 0.5,
                     );
+                    final toolbar = _toolbar();
                     return Column(
                       children: [
-                        Expanded(
+                        SizedBox(
+                          height: preview,
                           child: Container(
                             key: const Key('stage'),
                             color: MzColors.stage,
@@ -634,38 +624,71 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
                             ),
                           ),
                         ),
-                        EditorTransport(c: c),
-                        if (!full)
-                          SizedBox(
-                            height: timeline,
-                            child: TimelineView(
-                              controller: c,
-                              onAddMedia: _addMedia,
-                              onAddAudio: _addAudio,
-                            ),
+                        EditorControlBar(c: c),
+                        Expanded(
+                          child: LayoutBuilder(
+                            builder: (context, area) {
+                              final panel = _panel(context, area.maxHeight);
+                              return Stack(
+                                children: [
+                                  Positioned.fill(
+                                    child: TimelineView(
+                                      controller: c,
+                                      onAddMedia: _addMedia,
+                                      onAddAudio: _addAudio,
+                                    ),
+                                  ),
+                                  if (panel != null)
+                                    Positioned(
+                                      left: 0,
+                                      right: 0,
+                                      bottom: 0,
+                                      child: Container(
+                                        key: const Key('panel'),
+                                        decoration: BoxDecoration(
+                                          color: MzPalette.of(context).surface,
+                                          borderRadius:
+                                              const BorderRadius.vertical(
+                                                top: MzRadius.l,
+                                              ),
+                                          border: Border(
+                                            top: BorderSide(
+                                              color: MzPalette.of(context).line,
+                                            ),
+                                          ),
+                                        ),
+                                        padding: const EdgeInsets.only(top: 8),
+                                        child: MzAnimatedSize(
+                                          duration: MzMotion.medium,
+                                          curve: MzMotion.standard,
+                                          alignment: Alignment.topCenter,
+                                          child: panel,
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              );
+                            },
                           ),
+                        ),
                         Container(
                           key: const Key('dock'),
                           decoration: BoxDecoration(
                             color: MzPalette.of(context).surface,
-                            borderRadius: const BorderRadius.vertical(
-                              top: MzRadius.l,
-                            ),
                             border: Border(
                               top: BorderSide(
                                 color: MzPalette.of(context).line,
                               ),
                             ),
                           ),
-                          padding: const EdgeInsets.only(top: _dockTop),
                           child: SafeArea(
                             top: false,
-                            child: MzAnimatedSize(
-                              duration: MzMotion.medium,
-                              curve: MzMotion.standard,
-                              alignment: Alignment.topCenter,
-                              child: _dock(context, dockMax, h),
-                            ),
+                            child: toolbar == null
+                                ? const SizedBox(width: double.infinity)
+                                : SizedBox(
+                                    height: editorToolbarHeight,
+                                    child: toolbar,
+                                  ),
                           ),
                         ),
                       ],

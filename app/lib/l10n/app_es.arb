@@ -566,5 +566,14 @@
   "layerShow": "Mostrar capa",
   "layerHide": "Ocultar capa",
   "layerReorder": "Arrastra para reordenar",
-  "layersNewOnTop": "Las capas nuevas aparecen arriba"
+  "layersNewOnTop": "Las capas nuevas aparecen arriba",
+  "previousKeyframe": "Fotograma clave anterior",
+  "nextKeyframe": "Siguiente fotograma clave",
+  "loopOn": "Bucle activado",
+  "loopOff": "Bucle desactivado",
+  "more": "Más",
+  "toolTransform": "Transformar",
+  "toolFill": "Color",
+  "toolOutline": "Contorno",
+  "toolBlend": "Fusión"
 }

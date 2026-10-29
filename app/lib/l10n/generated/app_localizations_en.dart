@@ -1838,4 +1838,31 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get layersNewOnTop => 'New layers appear on top';
+
+  @override
+  String get previousKeyframe => 'Previous keyframe';
+
+  @override
+  String get nextKeyframe => 'Next keyframe';
+
+  @override
+  String get loopOn => 'Loop on';
+
+  @override
+  String get loopOff => 'Loop off';
+
+  @override
+  String get more => 'More';
+
+  @override
+  String get toolTransform => 'Transform';
+
+  @override
+  String get toolFill => 'Colour';
+
+  @override
+  String get toolOutline => 'Outline';
+
+  @override
+  String get toolBlend => 'Blend';
 }

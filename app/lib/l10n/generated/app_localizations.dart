@@ -3509,6 +3509,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'New layers appear on top'**
   String get layersNewOnTop;
+
+  /// No description provided for @previousKeyframe.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous keyframe'**
+  String get previousKeyframe;
+
+  /// No description provided for @nextKeyframe.
+  ///
+  /// In en, this message translates to:
+  /// **'Next keyframe'**
+  String get nextKeyframe;
+
+  /// No description provided for @loopOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Loop on'**
+  String get loopOn;
+
+  /// No description provided for @loopOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Loop off'**
+  String get loopOff;
+
+  /// No description provided for @more.
+  ///
+  /// In en, this message translates to:
+  /// **'More'**
+  String get more;
+
+  /// No description provided for @toolTransform.
+  ///
+  /// In en, this message translates to:
+  /// **'Transform'**
+  String get toolTransform;
+
+  /// No description provided for @toolFill.
+  ///
+  /// In en, this message translates to:
+  /// **'Colour'**
+  String get toolFill;
+
+  /// No description provided for @toolOutline.
+  ///
+  /// In en, this message translates to:
+  /// **'Outline'**
+  String get toolOutline;
+
+  /// No description provided for @toolBlend.
+  ///
+  /// In en, this message translates to:
+  /// **'Blend'**
+  String get toolBlend;
 }
 
 class _AppLocalizationsDelegate

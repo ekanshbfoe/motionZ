@@ -566,5 +566,14 @@
   "layerShow": "Afficher le calque",
   "layerHide": "Masquer le calque",
   "layerReorder": "Faites glisser pour réorganiser",
-  "layersNewOnTop": "Les nouveaux calques apparaissent en haut"
+  "layersNewOnTop": "Les nouveaux calques apparaissent en haut",
+  "previousKeyframe": "Image clé précédente",
+  "nextKeyframe": "Image clé suivante",
+  "loopOn": "Boucle activée",
+  "loopOff": "Boucle désactivée",
+  "more": "Plus",
+  "toolTransform": "Transformer",
+  "toolFill": "Couleur",
+  "toolOutline": "Contour",
+  "toolBlend": "Fusion"
 }

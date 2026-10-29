@@ -566,5 +566,14 @@
   "layerShow": "लेयर दिखाएँ",
   "layerHide": "लेयर छिपाएँ",
   "layerReorder": "क्रम बदलने के लिए खींचें",
-  "layersNewOnTop": "नई लेयर सबसे ऊपर आती हैं"
+  "layersNewOnTop": "नई लेयर सबसे ऊपर आती हैं",
+  "previousKeyframe": "पिछला कीफ़्रेम",
+  "nextKeyframe": "अगला कीफ़्रेम",
+  "loopOn": "लूप चालू",
+  "loopOff": "लूप बंद",
+  "more": "और",
+  "toolTransform": "ट्रांसफ़ॉर्म",
+  "toolFill": "रंग",
+  "toolOutline": "आउटलाइन",
+  "toolBlend": "ब्लेंड"
 }

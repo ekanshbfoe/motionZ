@@ -566,5 +566,14 @@
   "layerShow": "Mostrar camada",
   "layerHide": "Ocultar camada",
   "layerReorder": "Arraste para reordenar",
-  "layersNewOnTop": "Novas camadas aparecem no topo"
+  "layersNewOnTop": "Novas camadas aparecem no topo",
+  "previousKeyframe": "Quadro-chave anterior",
+  "nextKeyframe": "Próximo quadro-chave",
+  "loopOn": "Repetição ativada",
+  "loopOff": "Repetição desativada",
+  "more": "Mais",
+  "toolTransform": "Transformar",
+  "toolFill": "Cor",
+  "toolOutline": "Contorno",
+  "toolBlend": "Mesclar"
 }
