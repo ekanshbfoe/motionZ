@@ -101,4 +101,36 @@ void main() {
     expect(find.byKey(const Key('fullscreenView')), findsNothing);
     expect(find.byKey(const Key('timeline')), findsOneWidget);
   });
+
+  testWidgets('Cancel in text mode removes a new text layer', (tester) async {
+    final backend = FakeBackend();
+    final id = await backend.create(
+      title: 'P',
+      width: 1080,
+      height: 1920,
+      fps: 30,
+      durationMs: 10000,
+      backgroundRgba: 0,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: motionZTheme(),
+        home: EditorPage(
+          backend: backend,
+          projectId: id,
+          playback: FakePlayback(),
+          showPreview: false,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('add-text')));
+    await tester.pumpAndSettle();
+    expect(backend.p.elements, hasLength(1));
+    await tester.tap(find.byKey(const Key('textCancel')));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 2));
+    expect(backend.p.elements, isEmpty);
+    expect(find.byKey(const Key('textDone')), findsNothing);
+  });
 }

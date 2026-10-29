@@ -349,10 +349,33 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
   /// The text layer being typed into, or null outside text mode.
   String? _textId;
 
+  /// What Cancel restores in text mode: the text before typing, or null for a layer added
+  /// for it (Cancel then removes it).
+  String? _textBefore;
+
+  void _editText(ElementInfo e, {bool added = false}) => setState(() {
+    _textId = e.id;
+    _textBefore = added ? null : (e.text ?? '');
+  });
+
   Future<void> _addText() async {
     await c.addText();
     final e = c.single;
-    if (mounted && e?.kind == 'text') setState(() => _textId = e!.id);
+    if (mounted && e?.kind == 'text') _editText(e!, added: true);
+  }
+
+  Future<void> _cancelText() async {
+    final id = _textId;
+    if (id == null) return;
+    setState(() => _textId = null);
+    final before = _textBefore;
+    if (before == null) {
+      c.select([id]);
+      await c.deleteSelected();
+    } else if (c.elements.where((e) => e.id == id).firstOrNull?.text !=
+        before) {
+      await c.setText(id, before);
+    }
   }
 
   /// The panel over the timeline for the current mode, or null; never taller than `max`.
@@ -656,7 +679,9 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
                     mode: context.l10n.textMode,
                     layer: c.single?.name ?? '',
                     onDone: () => setState(() => _textId = null),
+                    onCancel: _cancelText,
                     doneKey: const Key('textDone'),
+                    cancelKey: const Key('textCancel'),
                   )
                 : _drawingId != null
                 ? ModeBar(
@@ -691,6 +716,10 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
                         h * 0.5,
                       );
                       final toolbar = _toolbar();
+                      final typing =
+                          _textId != null &&
+                          c.single?.id == _textId &&
+                          MediaQuery.viewInsetsOf(context).bottom > 0;
                       return Column(
                         children: [
                           SizedBox(
@@ -721,7 +750,7 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
                                               if (e == null) return;
                                               setState(() {
                                                 if (e.kind == 'text') {
-                                                  _textId = e.id;
+                                                  _editText(e);
                                                 } else {
                                                   _page = pagesFor(
                                                     context,
@@ -774,7 +803,8 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
                               ],
                             ),
                           ),
-                          EditorControlBar(c: c),
+                          // Typing: the keyboard takes the bottom, the text panel sits on it.
+                          if (!typing) EditorControlBar(c: c),
                           Expanded(
                             child: LayoutBuilder(
                               builder: (context, area) {
