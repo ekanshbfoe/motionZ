@@ -561,5 +561,10 @@
   "heightShort": "H",
   "unitPx": "px",
   "unitFps": "fps",
-  "gifAsStill": "GIFs werden als Standbild importiert: das erste Bild"
+  "gifAsStill": "GIFs werden als Standbild importiert: das erste Bild",
+  "renameLayer": "Ebene umbenennen",
+  "layerShow": "Ebene einblenden",
+  "layerHide": "Ebene ausblenden",
+  "layerReorder": "Zum Umordnen ziehen",
+  "layersNewOnTop": "Neue Ebenen erscheinen oben"
 }

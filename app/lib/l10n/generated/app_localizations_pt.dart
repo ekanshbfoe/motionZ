@@ -1829,4 +1829,19 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get gifAsStill =>
       'GIFs entram como imagem estática: o primeiro quadro';
+
+  @override
+  String get renameLayer => 'Renomear camada';
+
+  @override
+  String get layerShow => 'Mostrar camada';
+
+  @override
+  String get layerHide => 'Ocultar camada';
+
+  @override
+  String get layerReorder => 'Arraste para reordenar';
+
+  @override
+  String get layersNewOnTop => 'Novas camadas aparecem no topo';
 }

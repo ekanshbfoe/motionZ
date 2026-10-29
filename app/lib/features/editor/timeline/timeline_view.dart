@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../../design/tokens.dart';
 import '../../../l10n/l10n.dart';
 import '../editor_controller.dart';
+import 'timeline_headers.dart';
 import 'timeline_layout.dart';
 import 'timeline_painter.dart';
 
@@ -13,9 +14,10 @@ enum _Mode { none, scrub, scroll, move, trimStart, trimEnd, zoom }
 /// sideways.
 const _scrollSlop = 8.0;
 
-/// The editor timeline (P15): the playhead stays in the middle and the clips move under it.
-/// Tap to select, drag empty space or the ruler to scrub, drag a clip to move it, drag its
-/// edges to trim, pinch to zoom. An empty project shows "+ Add media / + Add music" rows.
+/// The editor timeline (Editor v3): a header per layer on the left (see [TimelineHeaders]),
+/// clips on the right with the playhead in the middle. Tap to select, tap a keyframe to go to
+/// it, drag empty space or the ruler to scrub, drag a clip to move it, drag its edges to trim,
+/// pinch to zoom. An empty project shows "+ Add media / + Add music" rows.
 class TimelineView extends StatefulWidget {
   const TimelineView({
     super.key,
@@ -114,6 +116,10 @@ class _TimelineViewState extends State<TimelineView> {
           TimelineRegion.endEdge:
         c.select([hit.element!.id]);
         HapticFeedback.selectionClick();
+      case TimelineRegion.keyframe:
+        c.select([hit.element!.id]);
+        c.seek(hit.keyframeMs!);
+        HapticFeedback.selectionClick();
       case TimelineRegion.empty:
         c.select(const []);
     }
@@ -144,7 +150,7 @@ class _TimelineViewState extends State<TimelineView> {
     switch (hit.region) {
       case TimelineRegion.ruler:
         _startScrub();
-      case TimelineRegion.body:
+      case TimelineRegion.body || TimelineRegion.keyframe:
         _mode = _Mode.move;
         _dragId = hit.element!.id;
       case TimelineRegion.startEdge:
@@ -232,36 +238,58 @@ class _TimelineViewState extends State<TimelineView> {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, box) {
+        // The clips share the width with the header column.
+        final width = box.maxWidth - TimelineLayout.headerWidth;
         return ListenableBuilder(
           listenable: c,
           builder: (context, _) {
             _height = box.maxHeight;
-            _fitRowScroll(box.maxWidth);
-            return Listener(
-              onPointerDown: (e) => _down = e.localPosition,
-              child: Semantics(
-                label: context.l10n.timelineLabel,
-                hint: context.l10n.timelineHint,
-                child: GestureDetector(
-                  key: const Key('timeline'),
-                  behavior: HitTestBehavior.opaque,
-                  onTapUp: (d) => _onTapUp(d, box.maxWidth),
-                  onLongPressStart: (d) => _onLongPress(d, box.maxWidth),
-                  onScaleStart: (d) => _onStart(d, box.maxWidth),
-                  onScaleUpdate: (d) => _onUpdate(d, box.maxWidth),
-                  onScaleEnd: _onEnd,
-                  child: CustomPaint(
-                    size: Size(box.maxWidth, box.maxHeight),
-                    painter: TimelinePainter(
-                      layout: _layout(box.maxWidth),
-                      playheadMs: c.playheadMs,
-                      durationMs: c.durationMs,
-                      palette: MzPalette.of(context),
-                      ghosts: _ghosts(context),
+            _fitRowScroll(width);
+            final layout = _layout(width);
+            return Row(
+              children: [
+                SizedBox(
+                  width: TimelineLayout.headerWidth,
+                  child: TimelineHeaders(
+                    controller: c,
+                    layout: layout,
+                    onScroll: (dy) => setState(() {
+                      _rowScroll = (_rowScroll - dy).clamp(
+                        0,
+                        layout.maxRowScroll(_height),
+                      );
+                    }),
+                  ),
+                ),
+                Expanded(
+                  child: Listener(
+                    onPointerDown: (e) => _down = e.localPosition,
+                    child: Semantics(
+                      label: context.l10n.timelineLabel,
+                      hint: context.l10n.timelineHint,
+                      child: GestureDetector(
+                        key: const Key('timeline'),
+                        behavior: HitTestBehavior.opaque,
+                        onTapUp: (d) => _onTapUp(d, width),
+                        onLongPressStart: (d) => _onLongPress(d, width),
+                        onScaleStart: (d) => _onStart(d, width),
+                        onScaleUpdate: (d) => _onUpdate(d, width),
+                        onScaleEnd: _onEnd,
+                        child: CustomPaint(
+                          size: Size(width, box.maxHeight),
+                          painter: TimelinePainter(
+                            layout: layout,
+                            playheadMs: c.playheadMs,
+                            durationMs: c.durationMs,
+                            palette: MzPalette.of(context),
+                            ghosts: _ghosts(context),
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ),
-              ),
+              ],
             );
           },
         );

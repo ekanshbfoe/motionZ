@@ -561,5 +561,10 @@
   "heightShort": "T",
   "unitPx": "px",
   "unitFps": "fps",
-  "gifAsStill": "GIF masuk sebagai gambar diam: frame pertama"
+  "gifAsStill": "GIF masuk sebagai gambar diam: frame pertama",
+  "renameLayer": "Ganti nama lapisan",
+  "layerShow": "Tampilkan lapisan",
+  "layerHide": "Sembunyikan lapisan",
+  "layerReorder": "Seret untuk mengurutkan",
+  "layersNewOnTop": "Lapisan baru muncul di atas"
 }

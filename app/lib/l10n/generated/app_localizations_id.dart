@@ -1830,4 +1830,19 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get gifAsStill => 'GIF masuk sebagai gambar diam: frame pertama';
+
+  @override
+  String get renameLayer => 'Ganti nama lapisan';
+
+  @override
+  String get layerShow => 'Tampilkan lapisan';
+
+  @override
+  String get layerHide => 'Sembunyikan lapisan';
+
+  @override
+  String get layerReorder => 'Seret untuk mengurutkan';
+
+  @override
+  String get layersNewOnTop => 'Lapisan baru muncul di atas';
 }

@@ -121,12 +121,12 @@ class TimelinePainter extends CustomPainter {
   void _clip(Canvas canvas, Size size, int row) {
     final l = layout;
     final e = l.rows[row];
-    final top = l.rowTop(row) + 3;
+    final top = l.rowTop(row) + 4;
     final rect = Rect.fromLTRB(
       l.x(e.startMs),
       top,
       l.x(e.endMs),
-      top + TimelineLayout.rowHeight - 6,
+      top + TimelineLayout.rowHeight - 8,
     );
     if (rect.right < 0 || rect.left > size.width) return;
     final base = MzColors.clip(e.kind);
@@ -150,7 +150,7 @@ class TimelinePainter extends CustomPainter {
       );
       canvas.drawRRect(
         RRect.fromRectAndCorners(
-          Rect.fromLTWH(rect.left - 9, rect.top, 9, rect.height),
+          Rect.fromLTWH(rect.left - 14, rect.top, 14, rect.height),
           topLeft: const Radius.circular(5),
           bottomLeft: const Radius.circular(5),
         ),
@@ -158,7 +158,7 @@ class TimelinePainter extends CustomPainter {
       );
       canvas.drawRRect(
         RRect.fromRectAndCorners(
-          Rect.fromLTWH(rect.right, rect.top, 9, rect.height),
+          Rect.fromLTWH(rect.right, rect.top, 14, rect.height),
           topRight: const Radius.circular(5),
           bottomRight: const Radius.circular(5),
         ),
@@ -173,7 +173,7 @@ class TimelinePainter extends CustomPainter {
         text: name,
         style: const TextStyle(
           color: MzColors.onImage,
-          fontSize: 10,
+          fontSize: 11,
           fontWeight: FontWeight.w600,
         ),
       ),
@@ -181,20 +181,24 @@ class TimelinePainter extends CustomPainter {
       maxLines: 1,
       ellipsis: '…',
     )..layout(maxWidth: math.max(0, rect.width - 14));
-    tp.paint(canvas, Offset(math.max(rect.left, 0) + 8, rect.top + 2));
-    final cy = rect.bottom - 5;
+    tp.paint(canvas, Offset(math.max(rect.left, 0) + 8, rect.top + 3));
+    // Keyframes big enough to tap; the one under the playhead is outlined.
+    final cy = rect.bottom - 8;
     final kf = Paint()..color = MzColors.keyframe;
+    final on = Paint()
+      ..color = palette.text
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5;
     for (final t in e.keyframesMs) {
       final x = l.x(t.toInt());
-      canvas.drawPath(
-        Path()
-          ..moveTo(x, cy - 3)
-          ..lineTo(x + 3, cy)
-          ..lineTo(x, cy + 3)
-          ..lineTo(x - 3, cy)
-          ..close(),
-        kf,
-      );
+      final d = Path()
+        ..moveTo(x, cy - 5)
+        ..lineTo(x + 5, cy)
+        ..lineTo(x, cy + 5)
+        ..lineTo(x - 5, cy)
+        ..close();
+      canvas.drawPath(d, kf);
+      if ((t.toInt() - playheadMs).abs() < 1) canvas.drawPath(d, on);
     }
     canvas.restore();
   }

@@ -990,5 +990,10 @@
   "heightShort": "H",
   "unitPx": "px",
   "unitFps": "fps",
-  "gifAsStill": "GIFs come in as a still image: the first frame"
+  "gifAsStill": "GIFs come in as a still image: the first frame",
+  "renameLayer": "Rename layer",
+  "layerShow": "Show layer",
+  "layerHide": "Hide layer",
+  "layerReorder": "Drag to reorder",
+  "layersNewOnTop": "New layers appear on top"
 }

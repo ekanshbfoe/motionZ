@@ -561,5 +561,10 @@
   "heightShort": "H",
   "unitPx": "px",
   "unitFps": "i/s",
-  "gifAsStill": "Les GIF sont importés en image fixe : la première image"
+  "gifAsStill": "Les GIF sont importés en image fixe : la première image",
+  "renameLayer": "Renommer le calque",
+  "layerShow": "Afficher le calque",
+  "layerHide": "Masquer le calque",
+  "layerReorder": "Faites glisser pour réorganiser",
+  "layersNewOnTop": "Les nouveaux calques apparaissent en haut"
 }

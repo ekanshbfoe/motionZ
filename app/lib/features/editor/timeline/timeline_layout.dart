@@ -12,8 +12,14 @@ class TimelineLayout {
     this.rowScroll = 0,
   });
 
-  static const rulerHeight = 20.0;
-  static const rowHeight = 32.0;
+  static const rulerHeight = 24.0;
+  static const rowHeight = 44.0;
+
+  /// The column of layer headers (grip, kind, name, eye) left of the clips.
+  static const headerWidth = 148.0;
+
+  /// How close (px) a tap must land to a keyframe diamond to pick it.
+  static const keyframeGrab = 10.0;
   static const leftPad = 16.0;
   static const edgeGrab = 12.0;
 
@@ -55,17 +61,25 @@ class TimelineLayout {
       return TimelineHit(TimelineRegion.startEdge, e);
     }
     if ((px - x1).abs() <= grab) return TimelineHit(TimelineRegion.endEdge, e);
+    for (final t in e.keyframesMs) {
+      if ((px - x(t.toInt())).abs() <= keyframeGrab) {
+        return TimelineHit(TimelineRegion.keyframe, e, t.toInt());
+      }
+    }
     if (px > x0 && px < x1) return TimelineHit(TimelineRegion.body, e);
     return const TimelineHit(TimelineRegion.empty);
   }
 }
 
-enum TimelineRegion { ruler, body, startEdge, endEdge, empty }
+enum TimelineRegion { ruler, body, startEdge, endEdge, keyframe, empty }
 
 class TimelineHit {
-  const TimelineHit(this.region, [this.element]);
+  const TimelineHit(this.region, [this.element, this.keyframeMs]);
   final TimelineRegion region;
   final ElementInfo? element;
+
+  /// The keyframe's time, for [TimelineRegion.keyframe].
+  final int? keyframeMs;
 }
 
 /// Snaps a time to the start of its frame.
@@ -81,6 +95,16 @@ int rulerStepMs(double pxPerSecond, {double minPx = 70}) {
     if (s * pxPerSecond / 1000 >= minPx) return s;
   }
   return steps.last;
+}
+
+/// `m:ss.ff` (minutes, seconds, frames), or `m:ss` without `frames`.
+String formatTimecode(int ms, double fps, {bool frames = true}) {
+  final m = ms ~/ 60000;
+  final s = (ms % 60000) ~/ 1000;
+  final head = '$m:${s.toString().padLeft(2, '0')}';
+  if (!frames) return head;
+  final f = ((ms % 1000) * fps / 1000).floor();
+  return '$head.${f.toString().padLeft(2, '0')}';
 }
 
 String formatTime(int ms) {

@@ -1829,4 +1829,19 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get gifAsStill => 'GIF स्थिर इमेज के रूप में आता है: पहला फ़्रेम';
+
+  @override
+  String get renameLayer => 'लेयर का नाम बदलें';
+
+  @override
+  String get layerShow => 'लेयर दिखाएँ';
+
+  @override
+  String get layerHide => 'लेयर छिपाएँ';
+
+  @override
+  String get layerReorder => 'क्रम बदलने के लिए खींचें';
+
+  @override
+  String get layersNewOnTop => 'नई लेयर सबसे ऊपर आती हैं';
 }

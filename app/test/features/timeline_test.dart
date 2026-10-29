@@ -162,7 +162,7 @@ void main() {
         home: Scaffold(
           body: SizedBox(
             width: 800,
-            height: 220,
+            height: 260,
             child: TimelineView(controller: c),
           ),
         ),
@@ -183,7 +183,7 @@ void main() {
         home: Scaffold(
           body: SizedBox(
             width: 800,
-            height: 220,
+            height: 260,
             child: TimelineView(controller: c!),
           ),
         ),
@@ -191,10 +191,10 @@ void main() {
     );
     final b = c.backend as FakeBackend;
     // The top row is the last-added ellipse, starting at the playhead (1500 ms), which sits in
-    // the middle (x = 400): grab its body to the right of the trim edge.
+    // the middle of the clips: grab its body to the right of the trim edge.
+    final clips = tester.getRect(find.byKey(const Key('timeline')));
     final start =
-        tester.getTopLeft(find.byType(TimelineView)) +
-        const Offset(460, TimelineLayout.rulerHeight + 20);
+        clips.topCenter + const Offset(60, TimelineLayout.rulerHeight + 20);
     final g = await tester.startGesture(start);
     await g.moveBy(const Offset(30, 0));
     await g.moveBy(const Offset(30, 0));
@@ -261,7 +261,7 @@ void main() {
     );
     final first = c.elements.first.id; // the bottom row
     final bottomRow =
-        tester.getTopLeft(find.byType(TimelineView)) +
+        tester.getTopLeft(find.byKey(const Key('timeline'))) +
         const Offset(220, height - 8);
     // Before scrolling, the bottom of the timeline is the third row.
     await tester.tapAt(bottomRow);
@@ -272,7 +272,8 @@ void main() {
 
     // A vertical drag scrolls the rows; the fifth is then at the bottom.
     await tester.dragFrom(
-      tester.getTopLeft(find.byType(TimelineView)) + const Offset(220, 90),
+      tester.getTopLeft(find.byKey(const Key('timeline'))) +
+          const Offset(220, 90),
       const Offset(0, -120),
     );
     await tester.pumpAndSettle();
@@ -284,7 +285,8 @@ void main() {
 
     // Selecting a layer elsewhere scrolls its row into view.
     await tester.dragFrom(
-      tester.getTopLeft(find.byType(TimelineView)) + const Offset(220, 60),
+      tester.getTopLeft(find.byKey(const Key('timeline'))) +
+          const Offset(220, 60),
       const Offset(0, 200),
     );
     await tester.pumpAndSettle();
@@ -329,7 +331,7 @@ void main() {
         home: Scaffold(
           body: SizedBox(
             width: 800,
-            height: 220,
+            height: 260,
             child: TimelineView(controller: c),
           ),
         ),
@@ -339,7 +341,8 @@ void main() {
     c.play();
     // Below the rows: empty timeline.
     await tester.dragFrom(
-      tester.getTopLeft(find.byType(TimelineView)) + const Offset(400, 200),
+      tester.getTopLeft(find.byKey(const Key('timeline'))) +
+          const Offset(300, 240),
       const Offset(-120, 0),
     );
     await tester.pump(const Duration(milliseconds: 100));
@@ -353,5 +356,85 @@ void main() {
     expect(rulerStepMs(10), 10000);
     expect(snapToFrame(50, 30), 34);
     expect(formatTime(65500), '1:05.5');
+    expect(formatTimecode(2500, 30), '0:02.15');
+    expect(formatTimecode(65500, 30, frames: false), '1:05');
+  });
+
+  Future<EditorController> pumpRows(WidgetTester tester) async {
+    final c = await tester.runAsync(controller);
+    addTearDown(c!.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: motionZTheme(),
+        home: Scaffold(
+          body: SizedBox(
+            width: 800,
+            height: 260,
+            child: TimelineView(controller: c),
+          ),
+        ),
+      ),
+    );
+    return c;
+  }
+
+  Future<void> settle(WidgetTester tester) async {
+    await tester.pumpAndSettle(const Duration(milliseconds: 10));
+    await tester.pump(const Duration(seconds: 2));
+  }
+
+  testWidgets('the eye hides and shows a layer', (tester) async {
+    final c = await pumpRows(tester);
+    final top = c.elements.last.id;
+    await tester.tap(find.byKey(Key('layerEye-$top')));
+    await settle(tester);
+    expect(c.elements.last.hidden, isTrue);
+    await tester.tap(find.byKey(Key('layerEye-$top')));
+    await settle(tester);
+    expect(c.elements.last.hidden, isFalse);
+  });
+
+  testWidgets('dragging a grip down moves the layer back', (tester) async {
+    final c = await pumpRows(tester);
+    final top = c.elements.last.id;
+    final b = c.backend as FakeBackend;
+    // Two rows down: from the front (index 3) to index 1.
+    await tester.drag(
+      find.byKey(Key('layerGrip-$top')),
+      const Offset(0, TimelineLayout.rowHeight * 2 + 4),
+    );
+    await settle(tester);
+    expect(b.calls, contains('reorder $top 1'));
+    expect(c.elements[1].id, top);
+  });
+
+  testWidgets('tapping a name selects; long-press renames', (tester) async {
+    final c = await pumpRows(tester);
+    final first = c.elements.first.id;
+    await tester.tap(find.byKey(Key('layerName-$first')));
+    await settle(tester);
+    expect(c.single?.id, first);
+    await tester.longPress(find.byKey(Key('layerName-$first')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('layer-rename')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('nameField')), 'Logo');
+    await tester.tap(find.byKey(const Key('saveName')));
+    await settle(tester);
+    expect(c.elements.first.name, 'Logo');
+  });
+
+  testWidgets('tapping a keyframe goes to it', (tester) async {
+    final c = await pumpRows(tester);
+    // The bottom row (media, keyframes at 500 and 2000 ms) is the fourth.
+    c.seek(1500);
+    await tester.pump();
+    final clips = tester.getRect(find.byKey(const Key('timeline')));
+    final y = TimelineLayout.rulerHeight + TimelineLayout.rowHeight * 3.5;
+    // 2000 ms is 500 ms (60 px) right of the playhead in the middle.
+    await tester.tapAt(clips.topCenter + Offset(60, y));
+    await settle(tester);
+    expect(c.playheadMs, 2000);
+    expect(c.single?.id, c.elements.first.id);
   });
 }

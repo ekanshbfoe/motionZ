@@ -1,0 +1,369 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../../../data/projects/editor_backend.dart';
+import '../../../design/tokens.dart';
+import '../../../l10n/l10n.dart';
+import '../../projects/project_actions.dart' show askName;
+import '../editor_controller.dart';
+import 'timeline_layout.dart';
+
+/// The icon for a layer kind in the timeline's header column.
+IconData kindIcon(String kind) => switch (kind) {
+  'media' => Icons.movie_outlined,
+  'audio' => Icons.music_note_outlined,
+  'text' => Icons.title,
+  'shape' => Icons.category_outlined,
+  'group' => Icons.folder_outlined,
+  'drawing' => Icons.brush_outlined,
+  'path' => Icons.gesture,
+  'camera' => Icons.videocam_outlined,
+  'null' => Icons.crop_free,
+  'adjustment' => Icons.tune,
+  _ => Icons.layers_outlined,
+};
+
+/// The timeline's left column (Editor v3): the timecode over one header per row, top layer
+/// first. Each header has a grip to drag the layer up or down, the kind, the name (tap to
+/// select, long-press for Rename / Duplicate / Delete) and an eye to hide it.
+class TimelineHeaders extends StatefulWidget {
+  const TimelineHeaders({
+    super.key,
+    required this.controller,
+    required this.layout,
+    required this.onScroll,
+  });
+  final EditorController controller;
+  final TimelineLayout layout;
+
+  /// Rows dragged up or down by `dy` on the column (not on a grip).
+  final ValueChanged<double> onScroll;
+
+  @override
+  State<TimelineHeaders> createState() => _TimelineHeadersState();
+}
+
+class _TimelineHeadersState extends State<TimelineHeaders> {
+  /// The layer being dragged by its grip, how far it has moved and where it started.
+  String? _dragId;
+  double _dragDy = 0;
+  int _fromRow = 0;
+
+  EditorController get c => widget.controller;
+
+  int get _targetRow {
+    final n = widget.layout.rows.length;
+    return (_fromRow + (_dragDy / TimelineLayout.rowHeight).round()).clamp(
+      0,
+      n - 1,
+    );
+  }
+
+  void _dragStart(String id, int row) {
+    setState(() {
+      _dragId = id;
+      _fromRow = row;
+      _dragDy = 0;
+    });
+    HapticFeedback.mediumImpact();
+  }
+
+  void _dragUpdate(DragUpdateDetails d) {
+    final before = _targetRow;
+    setState(() => _dragDy += d.delta.dy);
+    if (_targetRow != before) HapticFeedback.selectionClick();
+  }
+
+  void _dragEnd() {
+    final id = _dragId;
+    if (id == null) return;
+    final target = _targetRow;
+    setState(() => _dragId = null);
+    // Rows run top layer first; the element list runs bottom-to-top.
+    if (target != _fromRow) c.moveLayer(id, c.elements.length - 1 - target);
+  }
+
+  Future<void> _menu(ElementInfo e) async {
+    c.select([e.id]);
+    HapticFeedback.mediumImpact();
+    final l = context.l10n;
+    final p = MzPalette.of(context);
+    Widget row(
+      String key,
+      IconData icon,
+      String title, {
+      bool danger = false,
+    }) => ListTile(
+      key: Key('layer-$key'),
+      leading: Icon(icon, color: danger ? p.danger : null),
+      title: Text(
+        title,
+        style: MzType.body(
+          size: 15,
+          weight: FontWeight.w600,
+          color: danger ? p.danger : null,
+        ),
+      ),
+      onTap: () => Navigator.pop(context, key),
+    );
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (s) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Text(
+                e.name,
+                style: MzType.title(color: MzPalette.of(s).text),
+              ),
+            ),
+            row('rename', Icons.drive_file_rename_outline, l.rename),
+            row('duplicate', Icons.copy_all_outlined, l.duplicate),
+            row('delete', Icons.delete_outline, l.delete, danger: true),
+          ],
+        ),
+      ),
+    );
+    if (!mounted) return;
+    switch (action) {
+      case 'rename':
+        final name = await askName(
+          context,
+          title: l.renameLayer,
+          initial: e.name,
+        );
+        if (name != null) await c.renameLayer(e.id, name);
+      case 'duplicate':
+        await c.duplicateSelected();
+      case 'delete':
+        await c.deleteSelected();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = MzPalette.of(context);
+    final l = widget.layout;
+    final rows = l.rows;
+    // Row tops inside the area under the ruler.
+    double top(int r) => l.rowTop(r) - TimelineLayout.rulerHeight;
+    Widget header(int r) {
+      final e = rows[r];
+      final dragging = e.id == _dragId;
+      return Positioned(
+        key: ValueKey(e.id),
+        left: 0,
+        right: 0,
+        top: top(r) + (dragging ? _dragDy : 0),
+        height: TimelineLayout.rowHeight,
+        child: _HeaderRow(
+          element: e,
+          lifted: dragging,
+          onTap: () {
+            c.select([e.id]);
+            HapticFeedback.selectionClick();
+          },
+          onLongPress: () => _menu(e),
+          onEye: () => c.setHidden(e.id, !e.hidden),
+          onDragStart: () => _dragStart(e.id, r),
+          onDragUpdate: _dragUpdate,
+          onDragEnd: _dragEnd,
+        ),
+      );
+    }
+
+    final lifted = rows.indexWhere((e) => e.id == _dragId);
+    final t = lifted >= 0 ? _targetRow : 0;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onVerticalDragUpdate: (d) => widget.onScroll(d.delta.dy),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: p.background,
+          border: Border(right: BorderSide(color: p.line)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              height: TimelineLayout.rulerHeight,
+              alignment: Alignment.centerLeft,
+              padding: const EdgeInsets.only(left: 12),
+              decoration: BoxDecoration(
+                border: Border(bottom: BorderSide(color: p.line)),
+              ),
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text: formatTimecode(c.playheadMs, c.fps),
+                      style: MzType.mono(size: 11, color: p.text),
+                    ),
+                    TextSpan(
+                      text:
+                          ' / ${formatTimecode(c.durationMs, c.fps, frames: false)}',
+                      style: MzType.mono(size: 11, color: p.textMuted),
+                    ),
+                  ],
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.clip,
+              ),
+            ),
+            Expanded(
+              child: ClipRect(
+                child: Stack(
+                  children: [
+                    for (var r = 0; r < rows.length; r++)
+                      if (r != lifted) header(r),
+                    if (rows.isNotEmpty)
+                      Positioned(
+                        left: 12,
+                        right: 8,
+                        top: top(rows.length) + 8,
+                        child: Text(
+                          context.l10n.layersNewOnTop,
+                          maxLines: 2,
+                          style: MzType.body(size: 11, color: p.textMuted),
+                        ),
+                      ),
+                    if (lifted >= 0) ...[
+                      // Where the lifted row will land.
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        top: top(t > _fromRow ? t + 1 : t) - 1.5,
+                        height: 3,
+                        child: ColoredBox(color: p.accent),
+                      ),
+                      header(lifted),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _HeaderRow extends StatelessWidget {
+  const _HeaderRow({
+    required this.element,
+    required this.lifted,
+    required this.onTap,
+    required this.onLongPress,
+    required this.onEye,
+    required this.onDragStart,
+    required this.onDragUpdate,
+    required this.onDragEnd,
+  });
+  final ElementInfo element;
+  final bool lifted;
+  final VoidCallback onTap;
+  final VoidCallback onLongPress;
+  final VoidCallback onEye;
+  final VoidCallback onDragStart;
+  final GestureDragUpdateCallback onDragUpdate;
+  final VoidCallback onDragEnd;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = MzPalette.of(context);
+    final l = context.l10n;
+    final e = element;
+    final dim = e.hidden ? 0.4 : 1.0;
+    final name = e.text?.isNotEmpty == true ? e.text! : e.name;
+    return Material(
+      color: lifted
+          ? p.surface
+          : e.selected
+          ? p.accent.withValues(alpha: 0.14)
+          : Colors.transparent,
+      elevation: lifted ? 6 : 0,
+      child: Row(
+        children: [
+          // The selected row's accent bar.
+          Container(
+            width: 3,
+            color: e.selected ? p.accent : Colors.transparent,
+          ),
+          GestureDetector(
+            key: Key('layerGrip-${e.id}'),
+            behavior: HitTestBehavior.opaque,
+            onVerticalDragStart: (_) => onDragStart(),
+            onVerticalDragUpdate: onDragUpdate,
+            onVerticalDragEnd: (_) => onDragEnd(),
+            onVerticalDragCancel: onDragEnd,
+            child: Semantics(
+              label: l.layerReorder,
+              child: SizedBox(
+                width: 24,
+                height: TimelineLayout.rowHeight,
+                child: Icon(Icons.drag_indicator, size: 18, color: p.textMuted),
+              ),
+            ),
+          ),
+          Expanded(
+            child: GestureDetector(
+              key: Key('layerName-${e.id}'),
+              behavior: HitTestBehavior.opaque,
+              onTap: onTap,
+              onLongPress: onLongPress,
+              child: Opacity(
+                opacity: dim,
+                child: Row(
+                  children: [
+                    Icon(
+                      kindIcon(e.kind),
+                      size: 16,
+                      color: MzColors.clip(e.kind),
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: MzType.body(
+                          size: 13,
+                          weight: e.selected
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                          color: p.text,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          SizedBox(
+            width: 36,
+            height: TimelineLayout.rowHeight,
+            child: IconButton(
+              key: Key('layerEye-${e.id}'),
+              padding: EdgeInsets.zero,
+              tooltip: e.hidden ? l.layerShow : l.layerHide,
+              iconSize: 18,
+              color: e.hidden ? p.textMuted : p.text,
+              icon: Icon(
+                e.hidden
+                    ? Icons.visibility_off_outlined
+                    : Icons.visibility_outlined,
+              ),
+              onPressed: onEye,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

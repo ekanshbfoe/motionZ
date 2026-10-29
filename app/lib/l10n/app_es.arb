@@ -561,5 +561,10 @@
   "heightShort": "Al",
   "unitPx": "px",
   "unitFps": "fps",
-  "gifAsStill": "Los GIF se importan como imagen fija: el primer fotograma"
+  "gifAsStill": "Los GIF se importan como imagen fija: el primer fotograma",
+  "renameLayer": "Renombrar capa",
+  "layerShow": "Mostrar capa",
+  "layerHide": "Ocultar capa",
+  "layerReorder": "Arrastra para reordenar",
+  "layersNewOnTop": "Las capas nuevas aparecen arriba"
 }

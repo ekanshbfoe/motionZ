@@ -1835,4 +1835,19 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get gifAsStill =>
       'Los GIF se importan como imagen fija: el primer fotograma';
+
+  @override
+  String get renameLayer => 'Renombrar capa';
+
+  @override
+  String get layerShow => 'Mostrar capa';
+
+  @override
+  String get layerHide => 'Ocultar capa';
+
+  @override
+  String get layerReorder => 'Arrastra para reordenar';
+
+  @override
+  String get layersNewOnTop => 'Las capas nuevas aparecen arriba';
 }

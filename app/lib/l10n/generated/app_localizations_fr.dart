@@ -1837,4 +1837,19 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get gifAsStill =>
       'Les GIF sont importés en image fixe : la première image';
+
+  @override
+  String get renameLayer => 'Renommer le calque';
+
+  @override
+  String get layerShow => 'Afficher le calque';
+
+  @override
+  String get layerHide => 'Masquer le calque';
+
+  @override
+  String get layerReorder => 'Faites glisser pour réorganiser';
+
+  @override
+  String get layersNewOnTop => 'Les nouveaux calques apparaissent en haut';
 }

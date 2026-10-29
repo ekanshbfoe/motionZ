@@ -561,5 +561,10 @@
   "heightShort": "A",
   "unitPx": "px",
   "unitFps": "fps",
-  "gifAsStill": "GIFs entram como imagem estática: o primeiro quadro"
+  "gifAsStill": "GIFs entram como imagem estática: o primeiro quadro",
+  "renameLayer": "Renomear camada",
+  "layerShow": "Mostrar camada",
+  "layerHide": "Ocultar camada",
+  "layerReorder": "Arraste para reordenar",
+  "layersNewOnTop": "Novas camadas aparecem no topo"
 }

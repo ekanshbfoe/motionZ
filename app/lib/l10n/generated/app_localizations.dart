@@ -3479,6 +3479,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'GIFs come in as a still image: the first frame'**
   String get gifAsStill;
+
+  /// No description provided for @renameLayer.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename layer'**
+  String get renameLayer;
+
+  /// No description provided for @layerShow.
+  ///
+  /// In en, this message translates to:
+  /// **'Show layer'**
+  String get layerShow;
+
+  /// No description provided for @layerHide.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide layer'**
+  String get layerHide;
+
+  /// No description provided for @layerReorder.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag to reorder'**
+  String get layerReorder;
+
+  /// No description provided for @layersNewOnTop.
+  ///
+  /// In en, this message translates to:
+  /// **'New layers appear on top'**
+  String get layersNewOnTop;
 }
 
 class _AppLocalizationsDelegate

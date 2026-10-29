@@ -1823,4 +1823,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get gifAsStill => 'GIFs come in as a still image: the first frame';
+
+  @override
+  String get renameLayer => 'Rename layer';
+
+  @override
+  String get layerShow => 'Show layer';
+
+  @override
+  String get layerHide => 'Hide layer';
+
+  @override
+  String get layerReorder => 'Drag to reorder';
+
+  @override
+  String get layersNewOnTop => 'New layers appear on top';
 }

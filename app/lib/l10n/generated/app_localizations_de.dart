@@ -1835,4 +1835,19 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get gifAsStill =>
       'GIFs werden als Standbild importiert: das erste Bild';
+
+  @override
+  String get renameLayer => 'Ebene umbenennen';
+
+  @override
+  String get layerShow => 'Ebene einblenden';
+
+  @override
+  String get layerHide => 'Ebene ausblenden';
+
+  @override
+  String get layerReorder => 'Zum Umordnen ziehen';
+
+  @override
+  String get layersNewOnTop => 'Neue Ebenen erscheinen oben';
 }
