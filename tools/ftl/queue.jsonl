@@ -1,2 +1,1 @@
-{"devices": [{"model": "SC-51E", "version": "36"}], "matrix": "gpu-spread", "note": "verify 2026-10-28 fix: HEVC frames the CPU cannot read fall back to the software decoder (formats test)", "priority": 4, "queued": "2026-10-28"}
-{"devices": [{"model": "RMX3231", "version": "30"}], "matrix": "gpu-spread", "note": "bug sweep on Realme (Test Lab did not start it on 2026-10-27, 2026-10-28 or 2026-10-29)", "priority": 3, "queued": "2026-10-28"}
+{"devices": [{"model": "RMX3231", "version": "30"}], "matrix": "gpu-spread", "note": "bug sweep on Realme (Test Lab did not start it on 2026-10-27, 2026-10-28 or 2026-10-29)", "priority": 3, "queued": "2026-10-28", "tries": 1}

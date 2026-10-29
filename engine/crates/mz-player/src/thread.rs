@@ -493,7 +493,8 @@ impl Loop {
         let work_ms = started.elapsed().as_secs_f32() * 1000.0;
         #[cfg(target_os = "android")]
         if let (true, Some(a)) = (self.playing, &self.audio) {
-            self.av_offsets.push((t - a.now_ms()).abs() as f32);
+            self.av_offsets
+                .push(loop_offset_ms(t, a.now_ms(), duration) as f32);
         }
         if self.playing && self.governor.frame(work_ms).is_some() {
             self.scale_changes += 1;
@@ -721,6 +722,15 @@ impl Loop {
     }
 }
 
+/// How far the frame at `t` is from the audio heard at `heard`, both within a loop of
+/// `duration` ms. A looping audio stream's clock keeps counting through every loop while `t`
+/// wraps, so the distance is taken around the loop.
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+fn loop_offset_ms(t: f64, heard: f64, duration: f64) -> f64 {
+    let d = (t - heard).rem_euclid(duration);
+    d.min(duration - d)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -810,5 +820,15 @@ mod tests {
         assert_eq!(p.probe(32, 18, Duration::from_secs(2)).unwrap()[3], 255);
         p.pause().unwrap();
         assert_eq!(wait_for(1.0).preview_scale, 1.0);
+    }
+
+    #[test]
+    fn audio_video_offset_is_measured_within_the_loop() {
+        use super::loop_offset_ms;
+        // Third loop of a 1 s clip: the audio clock reads 3004 ms, the frame is at 2 ms.
+        assert!((loop_offset_ms(2.0, 3004.0, 1000.0) - 2.0).abs() < 1e-9);
+        // Video slightly ahead across the loop point.
+        assert!((loop_offset_ms(1.0, 999.0, 1000.0) - 2.0).abs() < 1e-9);
+        assert!((loop_offset_ms(500.0, 480.0, 1000.0) - 20.0).abs() < 1e-9);
     }
 }
