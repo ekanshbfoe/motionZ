@@ -1,1 +1,2 @@
 {"devices": [{"model": "RMX3231", "version": "30"}], "matrix": "gpu-spread", "note": "bug sweep on Realme (Test Lab did not start it on 2026-10-27, 2026-10-28 or 2026-10-29)", "priority": 3, "queued": "2026-10-28", "tries": 1}
+{"devices": [{"model": "a10", "version": "29"}, {"model": "SC-51E", "version": "36"}], "matrix": "physical-pair", "note": "Editor v3 final build: audio clock guard on A10 (preview froze with audio), loop fix on S24", "priority": 5, "queued": "2026-10-29"}

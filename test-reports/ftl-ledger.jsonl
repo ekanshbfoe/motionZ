@@ -47,3 +47,13 @@
 {"day": "2026-10-28", "exit": 0, "form": "PHYSICAL", "matrix": "gpu-spread", "model": "RMX3231", "results_dir": "motionz/20261027-074504-gpu-spread", "version": "30"}
 {"day": "2026-10-28", "exit": 0, "form": "PHYSICAL", "matrix": "gpu-spread", "model": "SC-51E", "results_dir": "motionz/20261027-074504-gpu-spread", "version": "36"}
 {"day": "2026-10-28", "exit": 10, "form": "PHYSICAL", "matrix": "script-bench", "model": "SC-51E", "results_dir": "motionz/20261028-085948-script-bench", "version": "36"}
+{"day": "2026-10-29", "exit": 10, "form": "PHYSICAL", "matrix": "gpu-spread", "model": "SC-51E", "results_dir": "motionz/20261029-140741-gpu-spread", "version": "36"}
+{"day": "2026-10-29", "exit": 20, "form": "PHYSICAL", "matrix": "gpu-spread", "model": "TECNO-BF6", "results_dir": "motionz/20261029-143359-gpu-spread", "version": "31"}
+{"day": "2026-10-29", "exit": 0, "form": "PHYSICAL", "matrix": "highend", "model": "SC-51E", "results_dir": "motionz/20261029-144604-highend", "version": "36"}
+{"day": "2026-10-29", "exit": 10, "form": "PHYSICAL", "matrix": "lowend", "model": "a10", "results_dir": "motionz/20261029-145150-lowend", "version": "29"}
+{"day": "2026-10-29", "exit": 10, "form": "VIRTUAL", "matrix": "smoke", "model": "MediumPhone.arm", "results_dir": "motionz/20261029-150134-smoke", "version": "26"}
+{"day": "2026-10-29", "exit": 10, "form": "VIRTUAL", "matrix": "smoke", "model": "MediumPhone.arm", "results_dir": "motionz/20261029-150134-smoke", "version": "35"}
+{"day": "2026-10-29", "exit": 15, "form": "VIRTUAL", "matrix": "smoke", "model": "MediumPhone.arm", "results_dir": "motionz/20261029-151731-smoke", "version": "26"}
+{"day": "2026-10-29", "exit": 15, "form": "VIRTUAL", "matrix": "smoke", "model": "MediumPhone.arm", "results_dir": "motionz/20261029-151731-smoke", "version": "35"}
+{"day": "2026-10-29", "exit": 10, "form": "VIRTUAL", "matrix": "smoke", "model": "MediumPhone.arm", "results_dir": "motionz/20261029-154424-smoke", "version": "26"}
+{"day": "2026-10-29", "exit": 10, "form": "VIRTUAL", "matrix": "smoke", "model": "MediumPhone.arm", "results_dir": "motionz/20261029-154424-smoke", "version": "35"}
