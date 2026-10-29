@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -24,8 +26,12 @@ class TimelineView extends StatefulWidget {
     required this.controller,
     this.onAddMedia,
     this.onAddAudio,
+    this.coveredBottom = 0,
   });
   final EditorController controller;
+
+  /// How much of the timeline's bottom a panel covers: the selected row is kept above it.
+  final double coveredBottom;
 
   /// The empty project's ghost rows.
   final VoidCallback? onAddMedia;
@@ -57,6 +63,13 @@ class _TimelineViewState extends State<TimelineView> {
 
   EditorController get c => widget.controller;
 
+  @override
+  void didUpdateWidget(TimelineView old) {
+    super.didUpdateWidget(old);
+    // A panel opened, closed or changed size: bring the selected row back into view.
+    if (old.coveredBottom != widget.coveredBottom) _shownSelection = null;
+  }
+
   /// Scroll that keeps the playhead in the middle.
   double _scrollFor(double width) =>
       TimelineLayout.leftPad + c.playheadMs * c.pxPerSecond / 1000 - width / 2;
@@ -73,7 +86,12 @@ class _TimelineViewState extends State<TimelineView> {
   /// row into view.
   void _fitRowScroll(double width) {
     final l = _layout(width);
-    final max = l.maxRowScroll(_height);
+    // The part not under a panel, never less than the ruler and one row.
+    final visible = math.max(
+      _height - widget.coveredBottom,
+      TimelineLayout.rulerHeight + TimelineLayout.rowHeight,
+    );
+    final max = l.maxRowScroll(visible);
     final selected = c.single?.id;
     if (selected != null && selected != _shownSelection) {
       final row = l.rows.indexWhere((e) => e.id == selected);
@@ -82,8 +100,8 @@ class _TimelineViewState extends State<TimelineView> {
         final bottom = top + TimelineLayout.rowHeight;
         if (top - _rowScroll < TimelineLayout.rulerHeight) {
           _rowScroll = top - TimelineLayout.rulerHeight;
-        } else if (bottom - _rowScroll > _height) {
-          _rowScroll = bottom - _height;
+        } else if (bottom - _rowScroll > visible) {
+          _rowScroll = bottom - visible;
         }
       }
     }

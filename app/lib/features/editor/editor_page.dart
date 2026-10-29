@@ -816,6 +816,9 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
                                         controller: c,
                                         onAddMedia: _addMedia,
                                         onAddAudio: _addAudio,
+                                        coveredBottom: panel is SizedBox
+                                            ? panel.height ?? 0
+                                            : 0,
                                       ),
                                     ),
                                     if (panel != null)

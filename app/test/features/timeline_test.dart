@@ -298,6 +298,74 @@ void main() {
     expect(c.single?.id, first);
   });
 
+  testWidgets('the selected row stays above a panel that opens over it', (
+    tester,
+  ) async {
+    final c = await tester.runAsync(() async {
+      final b = FakeBackend();
+      final id = await b.create(
+        title: 'T',
+        width: 1080,
+        height: 1920,
+        fps: 30,
+        durationMs: 8000,
+        backgroundRgba: 0,
+      );
+      final c = EditorController(
+        backend: b,
+        projectId: id,
+        playback: FakePlayback(),
+      );
+      await c.open();
+      for (var i = 0; i < 6; i++) {
+        await c.addShape('rectangle');
+      }
+      return c;
+    });
+    addTearDown(c!.dispose);
+    const height = TimelineLayout.rulerHeight + 6 * TimelineLayout.rowHeight;
+    const covered = 3 * TimelineLayout.rowHeight;
+    final cover = ValueNotifier<double>(0);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              width: 400,
+              height: height,
+              child: ValueListenableBuilder<double>(
+                valueListenable: cover,
+                builder: (_, v, _) =>
+                    TimelineView(controller: c, coveredBottom: v),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final first = c.elements.first.id; // the bottom row
+    c.select([first]);
+    await tester.pumpAndSettle();
+    final row = find.byKey(Key('layerGrip-$first'));
+    // Every row fits: nothing scrolls yet, the row is at the very bottom.
+    expect(tester.getBottomLeft(row).dy, closeTo(height, 1));
+
+    cover.value = covered;
+    await tester.pumpAndSettle();
+    expect(
+      tester.getBottomLeft(row).dy,
+      lessThanOrEqualTo(height - covered + 0.5),
+    );
+
+    // Closing the panel lets the rows settle back.
+    cover.value = 0;
+    await tester.pumpAndSettle();
+    c.select(const []);
+    await tester.pumpAndSettle();
+    expect(tester.getBottomLeft(row).dy, closeTo(height, 1));
+  });
+
   test('very narrow clips can still be hit', () {
     final e = ElementInfo(
       id: 'a',
