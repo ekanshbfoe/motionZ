@@ -20,7 +20,7 @@ use ndk::audio::{
 };
 
 use crate::audio_clock::{
-    choose_clock, heard_timeline_ms, looped_block, written_timeline_ms, DeviceTimestamp,
+    choose_clock, heard_timeline_ms, looped_block, written_timeline_ms, DeviceTimestamp, StallGuard,
 };
 
 /// Frames the producer keeps queued ahead of the device (≈ 60 ms).
@@ -41,6 +41,7 @@ pub struct AudioOut {
     producer: Option<JoinHandle<()>>,
     /// Which clock the last [`AudioOut::now_ms`] used (for diagnostics).
     source: Mutex<&'static str>,
+    guard: Mutex<StallGuard>,
 }
 
 fn monotonic_ns() -> i64 {
@@ -181,6 +182,7 @@ impl AudioOut {
             shared,
             producer: Some(producer),
             source: Mutex::new("none"),
+            guard: Mutex::new(StallGuard::new(from_ms, monotonic_ns())),
         })
     }
 
@@ -200,7 +202,14 @@ impl AudioOut {
             self.stream.buffer_size_in_frames() as i64,
         );
         let (ms, from_timestamp) = choose_clock(heard, written);
-        self.set_source(if from_timestamp {
+        let (ms, stalled) = self
+            .guard
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .check(ms, monotonic_ns());
+        self.set_source(if stalled {
+            "wall"
+        } else if from_timestamp {
             "timestamp"
         } else {
             "written"
@@ -212,7 +221,7 @@ impl AudioOut {
         *self.source.lock().unwrap_or_else(|e| e.into_inner()) = s;
     }
 
-    /// The clock the last reading came from: "timestamp" or "written".
+    /// The clock the last reading came from: "timestamp", "written" or "wall".
     pub fn clock_source(&self) -> &'static str {
         *self.source.lock().unwrap_or_else(|e| e.into_inner())
     }

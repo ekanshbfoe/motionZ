@@ -30,6 +30,41 @@ pub fn choose_clock(heard: Option<f64>, written: f64) -> (f64, bool) {
     }
 }
 
+/// Keeps the clock moving when the audio device stops consuming frames (some devices never
+/// start the stream): after 250 ms without the audio clock advancing, time runs on from its last
+/// value at wall-clock speed, 250 ms behind, so the picture never freezes.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct StallGuard {
+    last_ms: f64,
+    last_change_ns: i64,
+}
+
+impl StallGuard {
+    pub const LIMIT_MS: f64 = 250.0;
+
+    pub fn new(from_ms: f64, now_ns: i64) -> Self {
+        Self {
+            last_ms: from_ms,
+            last_change_ns: now_ns,
+        }
+    }
+
+    /// The time to show for an audio clock reading `audio_ms`, and whether it was stalled.
+    pub fn check(&mut self, audio_ms: f64, now_ns: i64) -> (f64, bool) {
+        if audio_ms > self.last_ms + 0.5 {
+            self.last_ms = audio_ms;
+            self.last_change_ns = now_ns;
+            return (audio_ms, false);
+        }
+        let idle = (now_ns - self.last_change_ns) as f64 / 1e6;
+        if idle > Self::LIMIT_MS {
+            (self.last_ms + idle - Self::LIMIT_MS, true)
+        } else {
+            (audio_ms.max(self.last_ms), false)
+        }
+    }
+}
+
 /// Fallback when no timestamp is available yet: frames handed to the device minus its buffering.
 pub fn written_timeline_ms(
     start_frame: i64,
@@ -63,6 +98,22 @@ mod tests {
         // Frozen timestamps: the device keeps reading frames.
         assert_eq!(choose_clock(Some(20.0), 3000.0), (3000.0, false));
         assert_eq!(choose_clock(None, 500.0), (500.0, false));
+    }
+
+    #[test]
+    fn a_stalled_audio_clock_runs_on_at_wall_speed() {
+        let ms = 1_000_000;
+        let mut g = StallGuard::new(0.0, 0);
+        // Moving audio is followed as is.
+        assert_eq!(g.check(10.0, 10 * ms), (10.0, false));
+        // Briefly still: hold the last value.
+        assert_eq!(g.check(10.0, 200 * ms), (10.0, false));
+        // Still for longer than the limit: carry on smoothly from the last value.
+        assert_eq!(g.check(10.0, 300 * ms), (50.0, true));
+        assert_eq!(g.check(10.0, 1300 * ms), (1050.0, true));
+        // A device that never starts still advances from the start.
+        let mut g = StallGuard::new(2000.0, 0);
+        assert_eq!(g.check(2000.0, 1250 * ms), (3000.0, true));
     }
 
     #[test]
