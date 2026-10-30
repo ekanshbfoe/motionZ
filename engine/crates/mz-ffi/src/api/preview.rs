@@ -166,6 +166,8 @@ pub fn preview_debug() -> String {
                 "playing": st.playing,
                 "lastError": st.last_error,
                 "audioClock": st.audio_clock,
+                "audioOpens": st.audio_opens,
+                "audioOpenMsMax": st.audio_open_ms_max,
             })
         });
         serde_json::json!({

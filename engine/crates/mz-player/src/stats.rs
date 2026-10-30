@@ -74,6 +74,9 @@ pub struct PlayerStats {
     pub last_error: Option<String>,
     /// Where the audio clock reads from: "timestamp", "written" or empty without audio.
     pub audio_clock: String,
+    /// Audio streams opened since the player started, and the slowest open (diagnostics).
+    pub audio_opens: u32,
+    pub audio_open_ms_max: f64,
     /// Elements in the document the player last received (diagnostics).
     pub document_elements: u32,
     /// Revision of that document (diagnostics: tells which version is on screen).

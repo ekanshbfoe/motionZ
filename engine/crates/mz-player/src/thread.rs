@@ -37,6 +37,9 @@ pub enum PlayerError {
 /// off); exports wait longer.
 #[cfg(target_os = "android")]
 const PREVIEW_DECODE_STALL: Duration = Duration::from_millis(1500);
+/// Audio device losses tolerated before playback carries on without sound.
+#[cfg(target_os = "android")]
+const MAX_AUDIO_LOSSES: u32 = 3;
 
 impl std::fmt::Display for PlayerError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -211,6 +214,13 @@ struct Loop {
     media_paths: HashMap<Id, PathBuf>,
     #[cfg(target_os = "android")]
     audio: Option<crate::audio_out::AudioOut>,
+    /// Audio devices lost so far, and when to try opening the stream again. Opening blocks
+    /// this thread, so a device that keeps dropping its stream is retried a few times with a
+    /// pause, then playback carries on without sound instead of stalling on every frame.
+    #[cfg(target_os = "android")]
+    audio_losses: u32,
+    #[cfg(target_os = "android")]
+    audio_retry_at: Option<Instant>,
     #[cfg(target_os = "android")]
     android_media: Option<mz_media::android::AndroidMediaProvider>,
     av_offsets: FrameTimes,
@@ -292,6 +302,10 @@ impl Loop {
             media_paths: HashMap::new(),
             #[cfg(target_os = "android")]
             audio: None,
+            #[cfg(target_os = "android")]
+            audio_losses: 0,
+            #[cfg(target_os = "android")]
+            audio_retry_at: None,
             #[cfg(target_os = "android")]
             android_media: None,
             av_offsets: FrameTimes::default(),
@@ -448,6 +462,18 @@ impl Loop {
         if self.audio.as_ref().is_some_and(|a| a.lost()) {
             self.base_ms = self.audio.as_ref().map_or(self.base_ms, |a| a.now_ms());
             self.anchor = Instant::now();
+            self.stop_audio();
+            self.audio_losses += 1;
+            self.audio_retry_at = (self.audio_losses <= MAX_AUDIO_LOSSES).then(|| {
+                Instant::now() + Duration::from_millis(500 * u64::from(self.audio_losses))
+            });
+            if let Ok(mut s) = self.stats.lock() {
+                s.last_error = Some(format!("audio: device lost ({}×)", self.audio_losses));
+            }
+        }
+        #[cfg(target_os = "android")]
+        if self.audio_retry_at.is_some_and(|at| Instant::now() >= at) {
+            self.audio_retry_at = None;
             self.restart_audio();
         }
         let duration = doc.root.duration.max(1) as f64;
@@ -596,7 +622,15 @@ impl Loop {
             if let Some(doc) = &self.doc {
                 if mz_audio::mixer::has_audio(doc) {
                     let at = self.base_ms;
-                    match crate::audio_out::AudioOut::start(doc.clone(), &self.audio_sources, at) {
+                    let opened = Instant::now();
+                    let started =
+                        crate::audio_out::AudioOut::start(doc.clone(), &self.audio_sources, at);
+                    if let Ok(mut s) = self.stats.lock() {
+                        s.audio_opens += 1;
+                        let ms = opened.elapsed().as_secs_f64() * 1000.0;
+                        s.audio_open_ms_max = s.audio_open_ms_max.max(ms);
+                    }
+                    match started {
                         Ok(a) => self.audio = Some(a),
                         Err(e) => {
                             if let Ok(mut s) = self.stats.lock() {
