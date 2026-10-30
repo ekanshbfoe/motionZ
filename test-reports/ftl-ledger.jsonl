@@ -57,3 +57,9 @@
 {"day": "2026-10-29", "exit": 15, "form": "VIRTUAL", "matrix": "smoke", "model": "MediumPhone.arm", "results_dir": "motionz/20261029-151731-smoke", "version": "35"}
 {"day": "2026-10-29", "exit": 10, "form": "VIRTUAL", "matrix": "smoke", "model": "MediumPhone.arm", "results_dir": "motionz/20261029-154424-smoke", "version": "26"}
 {"day": "2026-10-29", "exit": 10, "form": "VIRTUAL", "matrix": "smoke", "model": "MediumPhone.arm", "results_dir": "motionz/20261029-154424-smoke", "version": "35"}
+{"day": "2026-10-29", "exit": 0, "form": "VIRTUAL", "matrix": "smoke-min", "model": "MediumPhone.arm", "results_dir": "motionz/20261029-165712-smoke-min", "version": "26"}
+{"day": "2026-10-30", "exit": 10, "form": "PHYSICAL", "matrix": "physical-pair", "model": "a10", "results_dir": "motionz/20261030-071851-physical-pair", "version": "29"}
+{"day": "2026-10-30", "exit": 10, "form": "PHYSICAL", "matrix": "physical-pair", "model": "SC-51E", "results_dir": "motionz/20261030-071851-physical-pair", "version": "36"}
+{"day": "2026-10-30", "exit": 20, "form": "PHYSICAL", "matrix": "gpu-spread", "model": "TECNO-BF6", "results_dir": "motionz/20261030-075310-gpu-spread", "version": "31"}
+{"day": "2026-10-30", "exit": 10, "form": "PHYSICAL", "matrix": "lowend", "model": "a10", "results_dir": "motionz/20261030-080158-lowend", "version": "29"}
+{"day": "2026-10-30", "exit": 0, "form": "VIRTUAL", "matrix": "smoke-min", "model": "MediumPhone.arm", "results_dir": "motionz/20261030-081711-smoke-min", "version": "26"}
