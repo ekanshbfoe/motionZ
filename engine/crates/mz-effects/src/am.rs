@@ -387,33 +387,33 @@ fn param(p: roxmltree::Node<'_, '_>, am: &mut AmEffect, labels: &mut usize) -> O
 
 /// The AM header both stages share: built-in uniforms, varyings and the image struct. Original
 /// code reproducing the names and meanings Gold's shaders expect (ADR-0024).
-const COMMON: &str = r#"uniform vec2 acProjectSize;
-uniform vec2 acScreenSize;
-uniform vec2 acPreviewSize;
-uniform vec2 acLayerScale;
-uniform vec2 acLayerCenter;
-uniform vec2 acLayerCenterNorm;
-uniform vec2 acLayerPivot;
-uniform vec2 acLayerSize;
-uniform vec2 acLayerSizeNorm;
-uniform vec2 acVelocity;
-uniform float acAngularVelocity;
-uniform float acScaleVelocity;
-uniform float acTime;
-uniform float acStartTime;
-uniform float acEndTime;
-uniform int acPass;
-uniform int acIter;
-uniform mat3 acLayerTransform;
-uniform mat4 acScreenToLayer;
-uniform mat4 acLayerToScreen;
-uniform mat4 acVtoRSpace;
+const COMMON: &str = r#"uniform highp vec2 acProjectSize;
+uniform highp vec2 acScreenSize;
+uniform highp vec2 acPreviewSize;
+uniform highp vec2 acLayerScale;
+uniform highp vec2 acLayerCenter;
+uniform highp vec2 acLayerCenterNorm;
+uniform highp vec2 acLayerPivot;
+uniform highp vec2 acLayerSize;
+uniform highp vec2 acLayerSizeNorm;
+uniform highp vec2 acVelocity;
+uniform highp float acAngularVelocity;
+uniform highp float acScaleVelocity;
+uniform highp float acTime;
+uniform highp float acStartTime;
+uniform highp float acEndTime;
+uniform highp int acPass;
+uniform highp int acIter;
+uniform highp mat3 acLayerTransform;
+uniform highp mat4 acScreenToLayer;
+uniform highp mat4 acLayerToScreen;
+uniform highp mat4 acVtoRSpace;
 uniform bool acShowGuides;
 varying vec2 acScreenNorm;
 varying vec2 acLayerNorm;
 struct AC_ImageInfo {
     sampler2D texture;
-    vec2 size;
+    highp vec2 size;
 };
 "#;
 
@@ -437,16 +437,37 @@ fn uniforms(def: &EffectDef, am: &AmEffect, s: &mut String) {
             ParamKind::Orient { .. } => "mat4",
             ParamKind::Layer | ParamKind::Lut | ParamKind::Label { .. } => continue,
         };
-        s.push_str(&format!("uniform {ty} {};\n", p.name));
+        // Both stages declare every uniform; precisions must match for the program to link.
+        let q = if ty == "bool" { "" } else { "highp " };
+        s.push_str(&format!("uniform {q}{ty} {};\n", p.name));
     }
     for (name, _) in &am.constants {
         if def.param(name).is_none() {
-            s.push_str(&format!("uniform float {name};\n"));
+            s.push_str(&format!("uniform highp float {name};\n"));
         }
     }
     for t in &am.textures {
         s.push_str(&format!("uniform AC_ImageInfo {};\n", t.id));
     }
+}
+
+/// Helpers AM's header provides that effects call without defining (`saturate`), added only
+/// when a shader uses one and does not define it itself.
+fn helpers(body: &str) -> String {
+    let mut out = String::new();
+    let defines = |name: &str| {
+        ["float ", "vec2 ", "vec3 ", "vec4 "].iter().any(|t| {
+            body.contains(&format!("{t}{name}(")) || body.contains(&format!("{t}{name} ("))
+        })
+    };
+    if body.contains("saturate(") && !defines("saturate") {
+        for t in ["float", "vec2", "vec3", "vec4"] {
+            out.push_str(&format!(
+                "{t} saturate({t} x) {{ return clamp(x, 0.0, 1.0); }}\n"
+            ));
+        }
+    }
+    out
 }
 
 /// The complete fragment shader for `shader` of `def`.
@@ -464,6 +485,7 @@ vec2 getTexSize(vec2 size) {
 "#,
     );
     uniforms(def, am, &mut s);
+    s.push_str(&helpers(&shader.fragment));
     s.push_str("#line 1\n");
     s.push_str(&shader.fragment);
     s.push('\n');
@@ -563,9 +585,9 @@ mod tests {
         let fs = fragment_source(&d, am, am.shader(0).unwrap());
         assert!(fs.starts_with("#version 100"));
         assert!(fs.contains("uniform AC_ImageInfo inputImg;"));
-        assert!(fs.contains("uniform float radius;"));
-        assert!(fs.contains("uniform int quality;"));
-        assert!(fs.contains("uniform vec3 rotate;"));
+        assert!(fs.contains("uniform highp float radius;"));
+        assert!(fs.contains("uniform highp int quality;"));
+        assert!(fs.contains("uniform highp vec3 rotate;"));
         let vs = vertex_source(&d, am, am.shader(0).unwrap());
         assert!(vs.contains("acScreenNorm = vec2(a_pos.x, 1.0 - a_pos.y);"));
     }

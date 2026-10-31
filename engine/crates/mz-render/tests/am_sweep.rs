@@ -2,7 +2,8 @@
 //! the driver rejects, broken pixels, effects that draw nothing or change nothing. Known issues
 //! live in `engine/effects/gm/known-issues.txt`; the test fails on anything new and on fixed
 //! entries that can be removed. `MZ_SWEEP_WRITE=1` rewrites the file; `MZ_SWEEP_ONLY=<substring>`
-//! limits the run to matching ids.
+//! limits the run to matching ids; `MZ_SWEEP_PNG=<dir>` also writes each frame there (contact
+//! sheets: `tools/effects/sheets.py`).
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -113,6 +114,10 @@ fn every_gold_effect_renders() {
     let gpu = unsafe { Gpu::new(|n| ctx.get_proc_address(n)) }.unwrap();
     let mut r = Renderer::new(gpu);
     let only = std::env::var("MZ_SWEEP_ONLY").ok();
+    let png = std::env::var("MZ_SWEEP_PNG").ok();
+    if let Some(dir) = &png {
+        std::fs::create_dir_all(dir).unwrap();
+    }
     let base = render(&mut r, &scene(None)).unwrap();
     let mut found: BTreeMap<String, String> = BTreeMap::new();
     let started = std::time::Instant::now();
@@ -122,8 +127,23 @@ fn every_gold_effect_renders() {
             continue;
         }
         count += 1;
-        let kind = match render(&mut r, &scene(Some(default_instance(def)))) {
-            Err(e) if e.contains("shader") || e.contains("link") => "compile".to_owned(),
+        let result = render(&mut r, &scene(Some(default_instance(def))));
+        if let (Some(dir), Ok(px)) = (&png, &result) {
+            let img = Rgba8Image {
+                width: W,
+                height: H,
+                pixels: px.clone(),
+            };
+            img.write_png(&Path::new(dir).join(format!("{}.png", def.id)))
+                .unwrap();
+        }
+        let kind = match result {
+            Err(e) if e.contains("shader") || e.contains("link") => {
+                if only.is_some() {
+                    eprintln!("{}: {e}", def.id);
+                }
+                "compile".to_owned()
+            }
             Err(e) => format!(
                 "error {}",
                 e.lines()
