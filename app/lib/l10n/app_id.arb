@@ -669,5 +669,8 @@
   "saveAsElement": "Simpan sebagai elemen",
   "saveAsElementHint": "pakai di proyek mana pun",
   "savedAsElement": "“{name}” disimpan ke elemen Anda",
-  "layersMenu": "Menu lapisan"
+  "layersMenu": "Menu lapisan",
+  "canvasTools": "Zoom dan panduan kanvas",
+  "canvasGrid": "Kisi",
+  "canvasSafeAreas": "Area aman"
 }

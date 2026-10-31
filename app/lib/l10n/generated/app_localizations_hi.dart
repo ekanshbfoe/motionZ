@@ -2182,4 +2182,13 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get layersMenu => 'लेयर मेनू';
+
+  @override
+  String get canvasTools => 'कैनवास ज़ूम और गाइड';
+
+  @override
+  String get canvasGrid => 'ग्रिड';
+
+  @override
+  String get canvasSafeAreas => 'सुरक्षित क्षेत्र';
 }

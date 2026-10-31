@@ -669,5 +669,8 @@
   "saveAsElement": "Enregistrer comme élément",
   "saveAsElementHint": "réutilisable partout",
   "savedAsElement": "« {name} » enregistré dans vos éléments",
-  "layersMenu": "Menu des calques"
+  "layersMenu": "Menu des calques",
+  "canvasTools": "Zoom et repères du canevas",
+  "canvasGrid": "Grille",
+  "canvasSafeAreas": "Zones de sécurité"
 }

@@ -669,5 +669,8 @@
   "saveAsElement": "Guardar como elemento",
   "saveAsElementHint": "úsalo en cualquier proyecto",
   "savedAsElement": "“{name}” guardado en tus elementos",
-  "layersMenu": "Menú de capas"
+  "layersMenu": "Menú de capas",
+  "canvasTools": "Zoom y guías del lienzo",
+  "canvasGrid": "Cuadrícula",
+  "canvasSafeAreas": "Zonas seguras"
 }

@@ -24,6 +24,7 @@ import 'transform/transform_panel.dart';
 import 'pen/pen_overlay.dart';
 import '../preview/engine_preview.dart';
 import 'editor_chrome.dart';
+import 'canvas/canvas_zoom.dart';
 import 'canvas/selection_overlay.dart';
 import 'pickers/elements_sheet.dart';
 import 'pickers/media_sheet.dart';
@@ -800,59 +801,78 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
                                   color: MzColors.stage,
                                   alignment: Alignment.center,
                                   padding: const EdgeInsets.all(MzSpace.s),
-                                  child: AspectRatio(
-                                    aspectRatio: v.width / v.height,
-                                    child: Stack(
-                                      fit: StackFit.expand,
-                                      children: [
-                                        _previewOf(v),
-                                        if (_pen == null && _drawingId == null)
-                                          CanvasSelection(
-                                            c: c,
-                                            sceneSize: Size(
-                                              v.width.toDouble(),
-                                              v.height.toDouble(),
-                                            ),
-                                            onEdit: () {
-                                              final e = c.single;
-                                              if (e == null) return;
-                                              setState(() {
-                                                if (e.kind == 'text') {
-                                                  _editText(e);
-                                                } else {
-                                                  _page = pagesFor(
-                                                    context,
-                                                    e,
-                                                  ).first.$1;
-                                                }
-                                              });
-                                            },
-                                          ),
-                                        if (_pen != null)
-                                          PenOverlay(
-                                            key: ValueKey(_penEditing ?? 'new'),
-                                            sceneSize: Size(
-                                              v.width.toDouble(),
-                                              v.height.toDouble(),
-                                            ),
-                                            points: _pen!,
-                                            closed: _penClosed,
-                                            onChanged: _penChanged,
-                                          ),
-                                        if (_drawingId != null)
-                                          DrawingOverlay(
-                                            sceneSize: Size(
-                                              v.width.toDouble(),
-                                              v.height.toDouble(),
-                                            ),
-                                            toLocal: _sceneToDrawing,
-                                            settings: _brush,
-                                            onStroke: (s) => c.addBrushStroke(
-                                              _drawingId!,
-                                              s,
-                                            ),
-                                          ),
-                                      ],
+                                  child: CanvasZoom(
+                                    c: c,
+                                    child: Center(
+                                      child: AspectRatio(
+                                        aspectRatio: v.width / v.height,
+                                        child: Stack(
+                                          fit: StackFit.expand,
+                                          children: [
+                                            _previewOf(v),
+                                            if (c.canvasGrid || c.canvasSafe)
+                                              IgnorePointer(
+                                                child: CustomPaint(
+                                                  painter: CanvasGuides(
+                                                    grid: c.canvasGrid,
+                                                    safe: c.canvasSafe,
+                                                    color: MzColors.onImage,
+                                                  ),
+                                                ),
+                                              ),
+                                            if (_pen == null &&
+                                                _drawingId == null)
+                                              CanvasSelection(
+                                                c: c,
+                                                sceneSize: Size(
+                                                  v.width.toDouble(),
+                                                  v.height.toDouble(),
+                                                ),
+                                                onEdit: () {
+                                                  final e = c.single;
+                                                  if (e == null) return;
+                                                  setState(() {
+                                                    if (e.kind == 'text') {
+                                                      _editText(e);
+                                                    } else {
+                                                      _page = pagesFor(
+                                                        context,
+                                                        e,
+                                                      ).first.$1;
+                                                    }
+                                                  });
+                                                },
+                                              ),
+                                            if (_pen != null)
+                                              PenOverlay(
+                                                key: ValueKey(
+                                                  _penEditing ?? 'new',
+                                                ),
+                                                sceneSize: Size(
+                                                  v.width.toDouble(),
+                                                  v.height.toDouble(),
+                                                ),
+                                                points: _pen!,
+                                                closed: _penClosed,
+                                                onChanged: _penChanged,
+                                              ),
+                                            if (_drawingId != null)
+                                              DrawingOverlay(
+                                                sceneSize: Size(
+                                                  v.width.toDouble(),
+                                                  v.height.toDouble(),
+                                                ),
+                                                toLocal: _sceneToDrawing,
+                                                settings: _brush,
+                                                onStroke: (s) =>
+                                                    c.addBrushStroke(
+                                                      _drawingId!,
+                                                      s,
+                                                    ),
+                                              ),
+                                          ],
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 ),

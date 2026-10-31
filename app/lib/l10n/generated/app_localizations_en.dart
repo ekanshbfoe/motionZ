@@ -2176,4 +2176,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get layersMenu => 'Layers menu';
+
+  @override
+  String get canvasTools => 'Canvas zoom and guides';
+
+  @override
+  String get canvasGrid => 'Grid';
+
+  @override
+  String get canvasSafeAreas => 'Safe areas';
 }

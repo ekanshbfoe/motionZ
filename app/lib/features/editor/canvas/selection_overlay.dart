@@ -80,13 +80,28 @@ class _SelectionOverlayState extends State<CanvasSelection> {
     final e = c.single;
     final start = _start;
     if (e == null || start == null) return;
+    if (c.canvasPinching) return;
     _moved += delta * _k(box);
     var at = start + _moved;
     final centre = widget.sceneSize.center(Offset.zero);
     final snap = 12 * _k(box);
-    _snapX = (at.dx - centre.dx).abs() < snap;
-    _snapY = (at.dy - centre.dy).abs() < snap;
+    // Snapping (on by default, the canvas rail turns it off): the centre lines, and with
+    // the grid showing, its lines too.
+    _snapX = c.canvasSnap && (at.dx - centre.dx).abs() < snap;
+    _snapY = c.canvasSnap && (at.dy - centre.dy).abs() < snap;
     at = Offset(_snapX ? centre.dx : at.dx, _snapY ? centre.dy : at.dy);
+    if (c.canvasSnap && c.canvasGrid) {
+      double grid(double v, double side) {
+        final step = side / 12;
+        final g = (v / step).roundToDouble() * step;
+        return (g - v).abs() < snap ? g : v;
+      }
+
+      at = Offset(
+        _snapX ? at.dx : grid(at.dx, widget.sceneSize.width),
+        _snapY ? at.dy : grid(at.dy, widget.sceneSize.height),
+      );
+    }
     c.setProperty(e.id, 'position', [at.dx, at.dy]);
     setState(() {});
   }

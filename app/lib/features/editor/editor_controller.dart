@@ -205,6 +205,21 @@ class EditorController extends ChangeNotifier {
   Future<void> duplicateSelected() =>
       _run(() => backend.duplicate_(selected.map((e) => e.id).toList()));
 
+  // ------------------------------------------------------------ canvas guides
+
+  /// The canvas rail's grid, snapping and safe areas.
+  bool canvasGrid = false, canvasSnap = true, canvasSafe = false;
+
+  /// Two fingers are zooming the canvas: one-finger layer drags pause.
+  bool canvasPinching = false;
+
+  void setCanvasGuides({bool? grid, bool? snap, bool? safe}) {
+    canvasGrid = grid ?? canvasGrid;
+    canvasSnap = snap ?? canvasSnap;
+    canvasSafe = safe ?? canvasSafe;
+    notifyListeners();
+  }
+
   // ------------------------------------------------------------ selection tools
 
   /// Layers copied with Copy, kept for Paste in this or another project.

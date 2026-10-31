@@ -2184,4 +2184,13 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get layersMenu => 'Menu lapisan';
+
+  @override
+  String get canvasTools => 'Zoom dan panduan kanvas';
+
+  @override
+  String get canvasGrid => 'Kisi';
+
+  @override
+  String get canvasSafeAreas => 'Area aman';
 }

@@ -669,5 +669,8 @@
   "saveAsElement": "Salvar como elemento",
   "saveAsElementHint": "use em qualquer projeto",
   "savedAsElement": "“{name}” salvo nos seus elementos",
-  "layersMenu": "Menu de camadas"
+  "layersMenu": "Menu de camadas",
+  "canvasTools": "Zoom e guias da tela",
+  "canvasGrid": "Grade",
+  "canvasSafeAreas": "Áreas seguras"
 }

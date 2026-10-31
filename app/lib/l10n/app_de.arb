@@ -669,5 +669,8 @@
   "saveAsElement": "Als Element speichern",
   "saveAsElementHint": "in jedem Projekt nutzbar",
   "savedAsElement": "„{name}“ in deinen Elementen gespeichert",
-  "layersMenu": "Ebenenmenü"
+  "layersMenu": "Ebenenmenü",
+  "canvasTools": "Leinwand-Zoom und Hilfslinien",
+  "canvasGrid": "Raster",
+  "canvasSafeAreas": "Sichere Bereiche"
 }

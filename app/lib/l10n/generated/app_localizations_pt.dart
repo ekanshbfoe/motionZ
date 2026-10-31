@@ -2183,4 +2183,13 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get layersMenu => 'Menu de camadas';
+
+  @override
+  String get canvasTools => 'Zoom e guias da tela';
+
+  @override
+  String get canvasGrid => 'Grade';
+
+  @override
+  String get canvasSafeAreas => 'Áreas seguras';
 }

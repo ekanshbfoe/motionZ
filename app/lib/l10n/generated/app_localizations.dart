@@ -4127,6 +4127,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Layers menu'**
   String get layersMenu;
+
+  /// No description provided for @canvasTools.
+  ///
+  /// In en, this message translates to:
+  /// **'Canvas zoom and guides'**
+  String get canvasTools;
+
+  /// No description provided for @canvasGrid.
+  ///
+  /// In en, this message translates to:
+  /// **'Grid'**
+  String get canvasGrid;
+
+  /// No description provided for @canvasSafeAreas.
+  ///
+  /// In en, this message translates to:
+  /// **'Safe areas'**
+  String get canvasSafeAreas;
 }
 
 class _AppLocalizationsDelegate

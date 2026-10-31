@@ -2193,4 +2193,13 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get layersMenu => 'Menu des calques';
+
+  @override
+  String get canvasTools => 'Zoom et repères du canevas';
+
+  @override
+  String get canvasGrid => 'Grille';
+
+  @override
+  String get canvasSafeAreas => 'Zones de sécurité';
 }

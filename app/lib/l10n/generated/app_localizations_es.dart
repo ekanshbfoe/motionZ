@@ -2190,4 +2190,13 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get layersMenu => 'Menú de capas';
+
+  @override
+  String get canvasTools => 'Zoom y guías del lienzo';
+
+  @override
+  String get canvasGrid => 'Cuadrícula';
+
+  @override
+  String get canvasSafeAreas => 'Zonas seguras';
 }

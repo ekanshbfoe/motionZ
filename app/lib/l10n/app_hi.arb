@@ -669,5 +669,8 @@
   "saveAsElement": "एलिमेंट के रूप में सहेजें",
   "saveAsElementHint": "किसी भी प्रोजेक्ट में उपयोग करें",
   "savedAsElement": "“{name}” आपके एलिमेंट में सहेजा गया",
-  "layersMenu": "लेयर मेनू"
+  "layersMenu": "लेयर मेनू",
+  "canvasTools": "कैनवास ज़ूम और गाइड",
+  "canvasGrid": "ग्रिड",
+  "canvasSafeAreas": "सुरक्षित क्षेत्र"
 }

@@ -75,7 +75,7 @@ void main() {
       await tester.tap(find.byKey(const Key('menu-select')));
       await tester.pumpAndSettle();
       final [a, e] = b.p.elements;
-    e.x = 800;
+      e.x = 800;
       await tester.tap(find.byKey(Key('layerTick-${a.id}')));
       await tester.pumpAndSettle();
       expect(find.text('2 selected'), findsOneWidget);
@@ -95,6 +95,23 @@ void main() {
       expect(b.p.elements, hasLength(4));
     },
   );
+
+  testWidgets('canvas rail zooms, fits and toggles guides', (tester) async {
+    await editor(tester);
+    await addFromDock(tester, 'add-rectangle', inspect: false);
+    await tester.tap(find.byKey(const Key('canvasRail')));
+    await tester.pumpAndSettle();
+    expect(find.text('100%'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('canvasZoomOut')));
+    await tester.pumpAndSettle();
+    expect(find.text('80%'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('canvasGrid')));
+    await tester.pumpAndSettle();
+    expect(find.byType(CustomPaint), findsWidgets);
+    await tester.tap(find.byKey(const Key('canvasFit')));
+    await tester.pumpAndSettle();
+    expect(find.text('100%'), findsOneWidget);
+  });
 
   testWidgets('Fit zooms the timeline to the project', (tester) async {
     await editor(tester);

@@ -2188,4 +2188,13 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get layersMenu => 'Ebenenmenü';
+
+  @override
+  String get canvasTools => 'Leinwand-Zoom und Hilfslinien';
+
+  @override
+  String get canvasGrid => 'Raster';
+
+  @override
+  String get canvasSafeAreas => 'Sichere Bereiche';
 }
