@@ -441,3 +441,49 @@ fn effect_cost() {
     std::fs::write(&path, text).unwrap();
     eprintln!("timed {n} effects into {}", path.display());
 }
+
+/// Every Gold shader passes glslangValidator, which holds GLSL ES 1.00 as strictly as Mali
+/// drivers do (no `int` overloads of `min`/`max`, no implicit int→float).
+#[test]
+fn gold_shaders_pass_glslang() {
+    if std::process::Command::new("glslangValidator")
+        .arg("--version")
+        .output()
+        .is_err()
+    {
+        eprintln!("glslangValidator not installed; skipping (scripts/setup-build-toolchain.sh)");
+        return;
+    }
+    let dir = std::env::temp_dir().join(format!("mz-am-glsl-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut failures = Vec::new();
+    for def in registry().effects.iter() {
+        let Some(am) = &def.am else { continue };
+        for (i, sh) in am.shaders.iter().enumerate() {
+            let srcs = [
+                ("frag", mz_effects::am::fragment_source(def, am, sh)),
+                ("vert", mz_effects::am::vertex_source(def, am, sh)),
+            ];
+            for (stage, src) in srcs {
+                let f = dir.join(format!("{}-{i}.{stage}", def.id));
+                std::fs::write(&f, &src).unwrap();
+                let o = std::process::Command::new("glslangValidator")
+                    .arg(&f)
+                    .output()
+                    .unwrap();
+                if !o.status.success() {
+                    let log = String::from_utf8_lossy(&o.stdout);
+                    let first = log.lines().find(|l| l.starts_with("ERROR")).unwrap_or("");
+                    failures.push(format!("{} {stage}{i}: {first}", def.id));
+                }
+            }
+        }
+    }
+    std::fs::remove_dir_all(dir).unwrap();
+    assert!(
+        failures.is_empty(),
+        "{} shaders fail:\n{}",
+        failures.len(),
+        failures.join("\n")
+    );
+}
