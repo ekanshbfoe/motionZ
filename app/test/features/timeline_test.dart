@@ -168,6 +168,8 @@ void main() {
         ),
       ),
     );
+    // Waveforms arrive after the first frame.
+    await tester.pumpAndSettle();
     await expectLater(
       find.byType(TimelineView),
       matchesGoldenFile('goldens/timeline.png'),

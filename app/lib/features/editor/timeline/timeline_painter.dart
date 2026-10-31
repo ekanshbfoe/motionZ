@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../data/projects/editor_backend.dart';
 import '../../../design/tokens.dart';
+import 'clip_thumbs.dart';
 import 'timeline_layout.dart';
 
 class TimelinePainter extends CustomPainter {
@@ -13,7 +14,8 @@ class TimelinePainter extends CustomPainter {
     required this.durationMs,
     this.palette = MzPalette.dark,
     this.ghosts = const [],
-  });
+    this.thumbs,
+  }) : super(repaint: thumbs);
 
   final TimelineLayout layout;
   final int playheadMs;
@@ -22,6 +24,9 @@ class TimelinePainter extends CustomPainter {
 
   /// Dashed "+ Add …" rows shown while the project is empty.
   final List<String> ghosts;
+
+  /// Filmstrips and waveforms inside media and audio clips.
+  final ClipThumbs? thumbs;
 
   TextStyle get _label => TextStyle(
     color: palette.textMuted,
@@ -129,6 +134,51 @@ class TimelinePainter extends CustomPainter {
     }
   }
 
+  /// A filmstrip inside video clips and a waveform inside clips with sound.
+  void _thumbnails(Canvas canvas, RRect rr, ElementInfo e) {
+    final t = thumbs;
+    if (t == null || (e.kind != 'media' && e.kind != 'audio')) return;
+    final rect = rr.outerRect;
+    canvas.save();
+    canvas.clipRRect(rr);
+    final film = e.kind == 'media' ? t.filmstrip(e) : null;
+    if (film != null) {
+      final fw = rect.height * ClipThumbs.frameWidth / ClipThumbs.frameHeight;
+      final paint = Paint()..filterQuality = FilterQuality.low;
+      for (var x = rect.left; x < rect.right; x += fw) {
+        final i = ((x - rect.left) / rect.width * film.length).floor().clamp(
+          0,
+          film.length - 1,
+        );
+        final img = film[i];
+        canvas.drawImageRect(
+          img,
+          Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
+          Rect.fromLTWH(x, rect.top, fw, rect.height),
+          paint,
+        );
+      }
+      // Keeps the name readable over the pictures.
+      canvas.drawRect(rect, Paint()..color = MzColors.shade);
+    }
+    final wave = t.waveform(e);
+    if (wave != null) {
+      final bar = Paint()
+        ..color = MzColors.onImage.withValues(alpha: film == null ? 0.55 : 0.4);
+      final w = rect.width / wave.length;
+      final mid = rect.top + rect.height * 0.62;
+      final reach = rect.height * 0.34;
+      for (var i = 0; i < wave.length; i++) {
+        final h = math.max(1.0, wave[i] * reach);
+        canvas.drawRect(
+          Rect.fromLTWH(rect.left + i * w, mid - h / 2, math.max(1, w - 1), h),
+          bar,
+        );
+      }
+    }
+    canvas.restore();
+  }
+
   /// A thin light line where one piece of a split clip meets the next.
   void _cuts(Canvas canvas, int row) {
     final l = layout;
@@ -170,6 +220,7 @@ class TimelinePainter extends CustomPainter {
             ? base.withValues(alpha: 0.35)
             : base.withValues(alpha: 0.9),
     );
+    _thumbnails(canvas, rr, e);
     if (e.selected) {
       // Orange means selected: an outline and trim handles outside the clip's ends.
       final accent = Paint()..color = palette.accent;

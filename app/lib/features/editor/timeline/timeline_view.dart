@@ -7,6 +7,7 @@ import '../../../design/components/components.dart';
 import '../../../design/tokens.dart';
 import '../../../l10n/l10n.dart';
 import '../editor_controller.dart';
+import 'clip_thumbs.dart';
 import 'timeline_headers.dart';
 import 'timeline_layout.dart';
 import 'timeline_painter.dart';
@@ -53,6 +54,14 @@ class _TimelineViewState extends State<TimelineView> {
   double _dragStartX = 0;
   int _sentDeltaMs = 0;
   int? _lastTrimMs;
+
+  late final _thumbs = ClipThumbs(c.backend);
+
+  @override
+  void dispose() {
+    _thumbs.dispose();
+    super.dispose();
+  }
 
   /// The edge's time, shown while trimming.
   int? _trimLabelMs;
@@ -355,6 +364,7 @@ class _TimelineViewState extends State<TimelineView> {
                                 durationMs: c.durationMs,
                                 palette: MzPalette.of(context),
                                 ghosts: _ghosts(context),
+                                thumbs: _thumbs,
                               ),
                             ),
                             Positioned(
