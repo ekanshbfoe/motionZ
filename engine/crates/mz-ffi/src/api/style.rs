@@ -48,17 +48,37 @@ pub struct ShapeParamInfo {
 pub struct ShapeInfo {
     pub id: String,
     pub label: String,
+    /// The picker group, one of [shapes_groups].
+    pub group: String,
+    /// Extra words the picker's search matches, space-separated.
+    pub keywords: String,
+    /// Width over height when added.
+    pub aspect: f32,
+    /// A line: added as an outline, never filled.
+    pub open: bool,
     pub params: Vec<ShapeParamInfo>,
 }
 
-/// The parametric shape library for the shape picker.
+/// The shape picker's groups, in order.
+#[flutter_rust_bridge::frb(sync)]
+pub fn shapes_groups() -> Vec<String> {
+    mz_vector::shapes::GROUPS
+        .iter()
+        .map(|g| g.to_string())
+        .collect()
+}
+
+/// The shape library for the shape picker: the adjustable shapes, then the picture shapes.
 #[flutter_rust_bridge::frb(sync)]
 pub fn shapes_library() -> Vec<ShapeInfo> {
-    mz_vector::shapes::LIBRARY
-        .iter()
+    mz_vector::shapes::all()
         .map(|d| ShapeInfo {
             id: d.id.into(),
             label: d.label.into(),
+            group: d.group.into(),
+            keywords: d.keywords.into(),
+            aspect: d.aspect,
+            open: d.open,
             params: d
                 .params
                 .iter()
@@ -71,6 +91,16 @@ pub fn shapes_library() -> Vec<ShapeInfo> {
                 .collect(),
         })
         .collect()
+}
+
+/// Shape `shape_id` with its default values in a `width × height` box centred on the origin,
+/// as flat commands for drawing the picker's tiles: 0 move x y, 1 line x y, 2 quad cx cy x y,
+/// 3 cubic c1x c1y c2x c2y x y, 4 close. Empty for an unknown shape.
+#[flutter_rust_bridge::frb(sync)]
+pub fn shape_outline(shape_id: String, width: f32, height: f32) -> Vec<f32> {
+    mz_vector::shapes::get(&shape_id).map_or_else(Vec::new, |def| {
+        mz_vector::shapes::commands(&def.path(width, height, &Default::default()))
+    })
 }
 
 pub fn edit_add_library_shape(shape_id: String, at_ms: i64) -> Result<ProjectView> {

@@ -775,11 +775,54 @@ class FakeBackend implements EditorBackend {
     ShapeInfo(
       id: 'star',
       label: 'Star',
+      group: 'basic',
+      keywords: '',
+      aspect: 1,
+      open: false,
       params: [
         ShapeParamInfo(name: 'points', defaultValue: 5, min: 3, max: 12),
       ],
     ),
-    ShapeInfo(id: 'heart', label: 'Heart', params: []),
+    ShapeInfo(
+      id: 'heart',
+      label: 'Heart',
+      group: 'basic',
+      keywords: 'love',
+      aspect: 1,
+      open: false,
+      params: [],
+    ),
+    ShapeInfo(
+      id: 'rocket',
+      label: 'Rocket',
+      group: 'objects',
+      keywords: 'space launch',
+      aspect: 1,
+      open: false,
+      params: [],
+    ),
+  ];
+
+  @override
+  List<String> shapeGroups() => const [
+    'basic',
+    'arrows',
+    'callouts',
+    'symbols',
+    'nature',
+    'objects',
+    'people',
+    'decor',
+  ];
+
+  /// Every shape is a box.
+  @override
+  List<double> shapeOutline(String id, double width, double height) => [
+    0, -width / 2, -height / 2, //
+    1, width / 2, -height / 2,
+    1, width / 2, height / 2,
+    1, -width / 2, height / 2,
+    4,
   ];
 
   @override

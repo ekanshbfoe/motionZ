@@ -1403,6 +1403,26 @@ const ARC: &[ShapeParam] = &[
     p("inner", 0.6, 0.0, 0.98),
 ];
 
+/// `path` as flat commands, the same encoding as the picture shapes: 0 move x y, 1 line x y,
+/// 2 quad cx cy x y, 3 cubic c1x c1y c2x c2y x y, 4 close.
+pub fn commands(path: &Path) -> Vec<f32> {
+    use lyon::path::Event;
+    let mut out = Vec::new();
+    for e in path.iter() {
+        match e {
+            Event::Begin { at } => out.extend([0.0, at.x, at.y]),
+            Event::Line { to, .. } => out.extend([1.0, to.x, to.y]),
+            Event::Quadratic { ctrl, to, .. } => out.extend([2.0, ctrl.x, ctrl.y, to.x, to.y]),
+            Event::Cubic {
+                ctrl1, ctrl2, to, ..
+            } => out.extend([3.0, ctrl1.x, ctrl1.y, ctrl2.x, ctrl2.y, to.x, to.y]),
+            Event::End { close: true, .. } => out.push(4.0),
+            Event::End { .. } => {}
+        }
+    }
+    out
+}
+
 /// Every shape: the adjustable ones, then the picture shapes.
 pub fn all() -> impl Iterator<Item = &'static ShapeDef> {
     LIBRARY.iter().chain(ICONS)
@@ -1478,6 +1498,16 @@ mod tests {
                 def.id
             );
         }
+    }
+
+    #[test]
+    fn commands_round_trip_a_picture_shape() {
+        let def = get("check").unwrap();
+        let cmds = commands(&def.path(1.0, 1.0, &BTreeMap::new()));
+        assert_eq!(cmds[0], 0.0);
+        assert_eq!(cmds.last(), Some(&4.0));
+        let back = icon_path(&cmds, 1.0, 1.0);
+        assert_eq!(commands(&back), cmds);
     }
 
     #[test]

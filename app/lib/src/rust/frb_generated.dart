@@ -79,7 +79,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => -530696817;
+  int get rustContentHash => 41853121;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -617,6 +617,14 @@ abstract class RustLibApi extends BaseApi {
     required String sourceCode,
     required List<double> value,
   });
+
+  Float32List crateApiStyleShapeOutline({
+    required String shapeId,
+    required double width,
+    required double height,
+  });
+
+  List<String> crateApiStyleShapesGroups();
 
   List<ShapeInfo> crateApiStyleShapesLibrary();
 
@@ -4567,6 +4575,67 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
+  Float32List crateApiStyleShapeOutline({
+    required String shapeId,
+    required double width,
+    required double height,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(shapeId, serializer);
+          sse_encode_f_32(width, serializer);
+          sse_encode_f_32(height, serializer);
+          return pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 123,
+          )!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_prim_f_32_strict,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiStyleShapeOutlineConstMeta,
+        argValues: [shapeId, width, height],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStyleShapeOutlineConstMeta => const TaskConstMeta(
+    debugName: "shape_outline",
+    argNames: ["shapeId", "width", "height"],
+  );
+
+  @override
+  List<String> crateApiStyleShapesGroups() {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          return pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 124,
+          )!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_String,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiStyleShapesGroupsConstMeta,
+        argValues: [],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiStyleShapesGroupsConstMeta =>
+      const TaskConstMeta(debugName: "shapes_groups", argNames: []);
+
+  @override
   List<ShapeInfo> crateApiStyleShapesLibrary() {
     return handler.executeSync(
       SyncTask(
@@ -4575,7 +4644,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 123,
+            funcId: 125,
           )!;
         },
         codec: SseCodec(
@@ -4606,7 +4675,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 124,
+            funcId: 126,
             port: port_,
           );
         },
@@ -4637,7 +4706,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 125,
+            funcId: 127,
             port: port_,
           );
         },
@@ -4667,7 +4736,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 126,
+            funcId: 128,
             port: port_,
           );
         },
@@ -4698,7 +4767,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 127,
+            funcId: 129,
             port: port_,
           );
         },
@@ -5236,12 +5305,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ShapeInfo dco_decode_shape_info(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 3)
-      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    if (arr.length != 7)
+      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
     return ShapeInfo(
       id: dco_decode_String(arr[0]),
       label: dco_decode_String(arr[1]),
-      params: dco_decode_list_shape_param_info(arr[2]),
+      group: dco_decode_String(arr[2]),
+      keywords: dco_decode_String(arr[3]),
+      aspect: dco_decode_f_32(arr[4]),
+      open: dco_decode_bool(arr[5]),
+      params: dco_decode_list_shape_param_info(arr[6]),
     );
   }
 
@@ -6065,8 +6138,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_id = sse_decode_String(deserializer);
     var var_label = sse_decode_String(deserializer);
+    var var_group = sse_decode_String(deserializer);
+    var var_keywords = sse_decode_String(deserializer);
+    var var_aspect = sse_decode_f_32(deserializer);
+    var var_open = sse_decode_bool(deserializer);
     var var_params = sse_decode_list_shape_param_info(deserializer);
-    return ShapeInfo(id: var_id, label: var_label, params: var_params);
+    return ShapeInfo(
+      id: var_id,
+      label: var_label,
+      group: var_group,
+      keywords: var_keywords,
+      aspect: var_aspect,
+      open: var_open,
+      params: var_params,
+    );
   }
 
   @protected
@@ -6736,6 +6821,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(self.id, serializer);
     sse_encode_String(self.label, serializer);
+    sse_encode_String(self.group, serializer);
+    sse_encode_String(self.keywords, serializer);
+    sse_encode_f_32(self.aspect, serializer);
+    sse_encode_bool(self.open, serializer);
     sse_encode_list_shape_param_info(self.params, serializer);
   }
 

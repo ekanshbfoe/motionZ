@@ -26,9 +26,25 @@ Future<ProjectView> editSetStyle({
   gesture: gesture,
 );
 
-/// The parametric shape library for the shape picker.
+/// The shape picker's groups, in order.
+List<String> shapesGroups() => RustLib.instance.api.crateApiStyleShapesGroups();
+
+/// The shape library for the shape picker: the adjustable shapes, then the picture shapes.
 List<ShapeInfo> shapesLibrary() =>
     RustLib.instance.api.crateApiStyleShapesLibrary();
+
+/// Shape `shape_id` with its default values in a `width × height` box centred on the origin,
+/// as flat commands for drawing the picker's tiles: 0 move x y, 1 line x y, 2 quad cx cy x y,
+/// 3 cubic c1x c1y c2x c2y x y, 4 close. Empty for an unknown shape.
+Float32List shapeOutline({
+  required String shapeId,
+  required double width,
+  required double height,
+}) => RustLib.instance.api.crateApiStyleShapeOutline(
+  shapeId: shapeId,
+  width: width,
+  height: height,
+);
 
 Future<ProjectView> editAddLibraryShape({
   required String shapeId,
@@ -97,16 +113,39 @@ class FontNeed {
 class ShapeInfo {
   final String id;
   final String label;
+
+  /// The picker group, one of [shapes_groups].
+  final String group;
+
+  /// Extra words the picker's search matches, space-separated.
+  final String keywords;
+
+  /// Width over height when added.
+  final double aspect;
+
+  /// A line: added as an outline, never filled.
+  final bool open;
   final List<ShapeParamInfo> params;
 
   const ShapeInfo({
     required this.id,
     required this.label,
+    required this.group,
+    required this.keywords,
+    required this.aspect,
+    required this.open,
     required this.params,
   });
 
   @override
-  int get hashCode => id.hashCode ^ label.hashCode ^ params.hashCode;
+  int get hashCode =>
+      id.hashCode ^
+      label.hashCode ^
+      group.hashCode ^
+      keywords.hashCode ^
+      aspect.hashCode ^
+      open.hashCode ^
+      params.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -115,6 +154,10 @@ class ShapeInfo {
           runtimeType == other.runtimeType &&
           id == other.id &&
           label == other.label &&
+          group == other.group &&
+          keywords == other.keywords &&
+          aspect == other.aspect &&
+          open == other.open &&
           params == other.params;
 }
 

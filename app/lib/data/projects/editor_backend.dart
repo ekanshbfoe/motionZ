@@ -181,6 +181,13 @@ abstract interface class EditorBackend {
     bool gesture = false,
   });
   List<rust_style.ShapeInfo> shapeLibrary();
+
+  /// The shape picker's groups, in order.
+  List<String> shapeGroups();
+
+  /// Shape `id` in a `width × height` box centred on the origin, as flat drawing commands
+  /// (see `shape_outline` in the engine). Empty for an unknown shape.
+  List<double> shapeOutline(String id, double width, double height);
   Future<rust.ProjectView> addLibraryShape(String shapeId, int atMs);
   Future<rust.ProjectView> addDrawing(int atMs);
 
@@ -584,6 +591,13 @@ class EngineBackend implements EditorBackend {
 
   @override
   List<rust_style.ShapeInfo> shapeLibrary() => rust_style.shapesLibrary();
+
+  @override
+  List<String> shapeGroups() => rust_style.shapesGroups();
+
+  @override
+  List<double> shapeOutline(String id, double width, double height) =>
+      rust_style.shapeOutline(shapeId: id, width: width, height: height);
 
   @override
   Future<rust.ProjectView> addLibraryShape(String shapeId, int atMs) =>
