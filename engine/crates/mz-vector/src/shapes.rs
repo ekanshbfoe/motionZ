@@ -7,6 +7,10 @@ use std::f32::consts::{FRAC_PI_2, PI, TAU};
 use lyon::math::{point, Point};
 use lyon::path::{Path, Winding};
 
+mod icons;
+
+pub use icons::ICONS;
+
 /// A parameter of a parametric shape.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ShapeParam {
@@ -40,7 +44,7 @@ pub struct ShapeDef {
     pub open: bool,
     /// Width over height when added: a ribbon is wide, a drop is tall.
     pub aspect: f32,
-    build: BuildFn,
+    build: Build,
 }
 
 /// The picker groups, in order.
@@ -50,6 +54,13 @@ pub const GROUPS: &[&str] = &[
 
 /// Builds a shape's path in a `w × h` box from its parameter values.
 type BuildFn = fn(w: f32, h: f32, v: &dyn Fn(&str) -> f32) -> Path;
+
+enum Build {
+    Fn(BuildFn),
+    /// A picture shape: commands in a unit box centred on the origin (see `icons.rs`):
+    /// 0 move x y, 1 line x y, 2 quad cx cy x y, 3 cubic c1x c1y c2x c2y x y, 4 close.
+    Icon(&'static [f32]),
+}
 
 const fn shape(
     id: &'static str,
@@ -68,7 +79,27 @@ const fn shape(
         even_odd: false,
         open: false,
         aspect: 1.0,
-        build,
+        build: Build::Fn(build),
+    }
+}
+
+const fn icon(
+    id: &'static str,
+    label: &'static str,
+    group: &'static str,
+    keywords: &'static str,
+    path: &'static [f32],
+) -> ShapeDef {
+    ShapeDef {
+        id,
+        label,
+        group,
+        keywords,
+        params: &[],
+        even_odd: false,
+        open: false,
+        aspect: 1.0,
+        build: Build::Icon(path),
     }
 }
 
@@ -110,8 +141,52 @@ impl ShapeDef {
                 .unwrap_or(0.0);
             def.map_or(raw, |d| raw.clamp(d.min, d.max))
         };
-        (self.build)(w.max(0.0), h.max(0.0), &get)
+        match self.build {
+            Build::Fn(f) => f(w.max(0.0), h.max(0.0), &get),
+            Build::Icon(cmds) => icon_path(cmds, w.max(0.0), h.max(0.0)),
+        }
     }
+}
+
+fn icon_path(cmds: &[f32], w: f32, h: f32) -> Path {
+    let mut b = Path::builder();
+    let q = |i: usize| point(cmds[i] * w, cmds[i + 1] * h);
+    let (mut i, mut open) = (0, false);
+    while i < cmds.len() {
+        match cmds[i] as u8 {
+            0 => {
+                if open {
+                    b.end(true);
+                }
+                b.begin(q(i + 1));
+                open = true;
+                i += 3;
+            }
+            1 => {
+                b.line_to(q(i + 1));
+                i += 3;
+            }
+            2 => {
+                b.quadratic_bezier_to(q(i + 1), q(i + 3));
+                i += 5;
+            }
+            3 => {
+                b.cubic_bezier_to(q(i + 1), q(i + 3), q(i + 5));
+                i += 7;
+            }
+            _ => {
+                if open {
+                    b.close();
+                }
+                open = false;
+                i += 1;
+            }
+        }
+    }
+    if open {
+        b.end(true);
+    }
+    b.build()
 }
 
 fn ellipse_pt(cx: f32, cy: f32, rx: f32, ry: f32, a: f32) -> Point {
@@ -1328,8 +1403,13 @@ const ARC: &[ShapeParam] = &[
     p("inner", 0.6, 0.0, 0.98),
 ];
 
+/// Every shape: the adjustable ones, then the picture shapes.
+pub fn all() -> impl Iterator<Item = &'static ShapeDef> {
+    LIBRARY.iter().chain(ICONS)
+}
+
 pub fn get(id: &str) -> Option<&'static ShapeDef> {
-    LIBRARY.iter().find(|s| s.id == id)
+    all().find(|s| s.id == id)
 }
 
 #[cfg(test)]
@@ -1363,6 +1443,40 @@ mod tests {
                 fill(&path, def.even_odd, 0.2)
             };
             assert!(!mesh.is_empty(), "{} produced no triangles", def.id);
+        }
+    }
+
+    #[test]
+    fn picture_shapes_fill_their_box() {
+        let mut ids = std::collections::BTreeSet::new();
+        for def in all() {
+            assert!(ids.insert(def.id), "{} twice", def.id);
+            assert!(
+                GROUPS.contains(&def.group),
+                "{}: group {}",
+                def.id,
+                def.group
+            );
+        }
+        for def in ICONS {
+            let path = def.path(100.0, 100.0, &BTreeMap::new());
+            let r = lyon::algorithms::aabb::bounding_box(path.iter());
+            assert!(
+                r.min.x >= -50.5 && r.max.x <= 50.5 && r.min.y >= -50.5 && r.max.y <= 50.5,
+                "{} out of bounds: {r:?}",
+                def.id
+            );
+            // Drawn big enough to read: most of the box on its longer side.
+            assert!(
+                r.width().max(r.height()) > 60.0,
+                "{} is tiny: {r:?}",
+                def.id
+            );
+            assert!(
+                fill(&path, false, 0.2).area() > 300.0,
+                "{} has no area",
+                def.id
+            );
         }
     }
 

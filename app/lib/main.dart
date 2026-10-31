@@ -63,6 +63,13 @@ Future<AppServices> start({Widget? home}) async {
     yield LicenseEntryWithLineBreaks(const [
       'Archivo',
     ], await rootBundle.loadString('assets/fonts/Archivo-OFL.txt'));
+    // The picture shapes (mz-vector `shapes/icons.rs`).
+    yield LicenseEntryWithLineBreaks(
+      const ['Material Symbols'],
+      await rootBundle.loadString(
+        'assets/licenses/MaterialSymbols-Apache-2.0.txt',
+      ),
+    );
   });
   if (!_engineReady) {
     await RustLib.init();

@@ -33,6 +33,7 @@ Every direct dependency, with its licence and why it was chosen (ADR-0013). Tran
 | unicode-linebreak | 0.1 | Apache-2.0 | mz-text | Line break opportunities (UAX #14) |
 | unicode-segmentation | 1 | MIT/Apache-2.0 | mz-text | Grapheme clusters for font fallback (UAX #29) |
 | Noto Color Emoji (COLRv1) | 2.x | SIL OFL 1.1 | engine/assets/fonts | Bundled vector colour emoji, identical on every device (licence alongside) |
+| Material Symbols (svg-400, rounded, filled) | 0.48.0 | Apache-2.0 | mz-vector `shapes/icons.rs` | 92 picture shapes, converted to path data by `tools/shapes/icons.py`; licence in `app/assets/licenses` and the app's licence page |
 | proptest | 1 | MIT/Apache-2.0 | dev-dependency | Property tests for time maths, easing and format round-trips |
 
 ## Dart / Flutter (app)

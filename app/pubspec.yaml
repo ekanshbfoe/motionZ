@@ -32,6 +32,7 @@ flutter:
   assets:
     - assets/fonts/google-fonts.json
     - assets/fonts/Archivo-OFL.txt
+    - assets/licenses/
     - assets/legal/
   fonts:
     # Display and UI type (ADR-0021): one variable font, width and weight set per style.
