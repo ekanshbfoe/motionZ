@@ -973,6 +973,8 @@ void main() {
             await tapKey('deselect');
           }
           await tapKey('add-shape');
+          // Once a shape was added the sheet opens on Recent.
+          await tapKey('shapeGroup-basic');
           await tapKey(shape);
           await settle(700);
         }
