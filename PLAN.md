@@ -332,6 +332,10 @@ The approved design lives on the design canvas (https://claude.ai/artifact/KfL8N
 12. **Stop-and-ask:** the final privacy and terms wording, the feedback address and the social links; each is built behind config and hidden until you supply it.
 13. **Gate:** widget tests and goldens for every redesigned screen at phone and tablet sizes (light as well where the light theme applies), the end-to-end integration test covering the new flows, and your sign-off on a phone build.
 
+### P15.5: Effects library
+Every visible Gold Motion 7.0.2 effect (1,455) with the same settings, a browser for beginners and pros, checked mostly on the host. Plan: `docs/plans/effects-library.md`; decision: ADR-0024. Branch `feat/effects`.
+- **Gate:** every effect compiles and renders non-blank on the host sweep, the on-device compile run passes on the physical pair, goldens per category, and your sign-off on a phone build.
+
 ### P16: Hardening and release candidate (blueprint M11)
 1. Performance budgets enforced via the Test Lab perf scenario (§11): cold start, preview fps, export speed and memory peaks per tier.
 2. Robustness: kill during save or export, low storage, missing media, GL context loss, OOM, and interrupted audio focus (calls, Bluetooth switches).
