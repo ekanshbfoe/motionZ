@@ -2362,4 +2362,9 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get shapeNoResults =>
       'Keine Form gefunden. Versuche ein anderes Wort.';
+
+  @override
+  String shapeHandle(String param) {
+    return 'Umformen: ziehen, um $param zu ändern';
+  }
 }

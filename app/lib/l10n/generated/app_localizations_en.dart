@@ -2348,4 +2348,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get shapeNoResults => 'No shapes match. Try another word.';
+
+  @override
+  String shapeHandle(String param) {
+    return 'Reshape: drag to change $param';
+  }
 }

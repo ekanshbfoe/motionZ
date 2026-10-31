@@ -1232,5 +1232,13 @@
   "shapeGroupPeople": "People & hands",
   "shapeGroupDecor": "Badges & decor",
   "shapeSearchHint": "Search shapes: heart, arrow, badge…",
-  "shapeNoResults": "No shapes match. Try another word."
+  "shapeNoResults": "No shapes match. Try another word.",
+  "shapeHandle": "Reshape: drag to change {param}",
+  "@shapeHandle": {
+    "placeholders": {
+      "param": {
+        "type": "String"
+      }
+    }
+  }
 }

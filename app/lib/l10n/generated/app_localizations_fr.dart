@@ -2366,4 +2366,9 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get shapeNoResults => 'Aucune forme trouvée. Essayez un autre mot.';
+
+  @override
+  String shapeHandle(String param) {
+    return 'Remodeler : faites glisser pour changer $param';
+  }
 }

@@ -4451,6 +4451,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No shapes match. Try another word.'**
   String get shapeNoResults;
+
+  /// No description provided for @shapeHandle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reshape: drag to change {param}'**
+  String shapeHandle(String param);
 }
 
 class _AppLocalizationsDelegate

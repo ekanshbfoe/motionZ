@@ -723,5 +723,6 @@
   "shapeGroupPeople": "Personnes et mains",
   "shapeGroupDecor": "Badges et déco",
   "shapeSearchHint": "Chercher : cœur, flèche, badge…",
-  "shapeNoResults": "Aucune forme trouvée. Essayez un autre mot."
+  "shapeNoResults": "Aucune forme trouvée. Essayez un autre mot.",
+  "shapeHandle": "Remodeler : faites glisser pour changer {param}"
 }

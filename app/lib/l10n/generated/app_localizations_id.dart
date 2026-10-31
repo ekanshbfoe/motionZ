@@ -2356,4 +2356,9 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get shapeNoResults => 'Tidak ada bentuk yang cocok. Coba kata lain.';
+
+  @override
+  String shapeHandle(String param) {
+    return 'Ubah bentuk: seret untuk mengubah $param';
+  }
 }

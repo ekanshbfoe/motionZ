@@ -2,9 +2,11 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../../data/projects/editor_backend.dart';
 import '../../../design/tokens.dart';
 import '../../../l10n/l10n.dart';
 import '../editor_controller.dart';
+import '../style/style_json.dart';
 
 /// Is `p` inside the quad `q` (x/y pairs, any winding)?
 bool quadContains(List<double> q, Offset p) {
@@ -21,7 +23,8 @@ bool quadContains(List<double> q, Offset p) {
 
 /// On the canvas (P15): tap a layer to select it; the selected layer gets an orange frame with
 /// four chips (delete, edit, duplicate, rotate/scale), can be dragged to move, and snaps to the
-/// canvas centre with a cyan guide.
+/// canvas centre with a cyan guide. An adjustable shape also shows white dots that reshape it
+/// (a star's inner corners, an arrow's head) when dragged.
 class CanvasSelection extends StatefulWidget {
   const CanvasSelection({
     super.key,
@@ -145,6 +148,26 @@ class _SelectionOverlayState extends State<CanvasSelection> {
     c.endGesture();
   }
 
+  /// A reshaping dot dragged to `scene`: its parameter follows, within its range.
+  void _reshape(String param, Offset scene) {
+    final e = c.single;
+    if (e == null) return;
+    final ms = c.playheadMs.toDouble();
+    final v = c.backend.shapeHandleValue(e.id, param, scene.dx, scene.dy, ms);
+    final g = c.styleOf(e.id)?['geometry'] as Json?;
+    if (v == null || g == null || g['type'] != 'parametric') return;
+    final def = c.shapeLibrary.where((d) => d.id == g['shape']).firstOrNull;
+    final info = def?.params.where((x) => x.name == param).firstOrNull;
+    if (info == null) return;
+    final params = Json.of(g['params'] as Json? ?? const {});
+    c.setStyle(e.id, {
+      'geometry': withKey(g, 'params', {
+        ...params,
+        param: {'type': 'float', 'v': fixed(v.clamp(info.min, info.max))},
+      }),
+    }, gesture: true);
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = MzPalette.of(context);
@@ -212,6 +235,48 @@ class _SelectionOverlayState extends State<CanvasSelection> {
           );
         }
 
+        final handles = e == null || c.playing
+            ? const <ShapeHandleInfo>[]
+            : c.backend.shapeHandles(e.id, c.playheadMs.toDouble());
+        // A white dot with an orange ring inside a 40 dp touch area.
+        Widget dot(ShapeHandleInfo h) {
+          final at = Offset(h.x, h.y) / k;
+          return Positioned(
+            left: at.dx - 20,
+            top: at.dy - 20,
+            child: Semantics(
+              label: l.shapeHandle(h.param),
+              child: GestureDetector(
+                key: Key('shapeHandle-${h.param}'),
+                behavior: HitTestBehavior.opaque,
+                onPanUpdate: (d) {
+                  final box = context.findRenderObject() as RenderBox?;
+                  if (box == null) return;
+                  _reshape(h.param, box.globalToLocal(d.globalPosition) * k);
+                },
+                onPanEnd: (_) => c.endGesture(),
+                child: SizedBox.square(
+                  dimension: 40,
+                  child: Center(
+                    child: Container(
+                      width: 18,
+                      height: 18,
+                      decoration: BoxDecoration(
+                        color: p.text,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: p.accent, width: 3),
+                        boxShadow: const [
+                          BoxShadow(color: MzColors.shadow, blurRadius: 4),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+        }
+
         return Stack(
           clipBehavior: Clip.none,
           children: [
@@ -265,6 +330,7 @@ class _SelectionOverlayState extends State<CanvasSelection> {
                 turn: true,
               ),
             ],
+            for (final h in handles) dot(h),
           ],
         );
       },

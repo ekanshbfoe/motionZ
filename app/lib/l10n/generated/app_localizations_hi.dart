@@ -2354,4 +2354,9 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get shapeNoResults => 'कोई आकार नहीं मिला। दूसरा शब्द आज़माएँ।';
+
+  @override
+  String shapeHandle(String param) {
+    return 'आकार बदलें: $param बदलने के लिए खींचें';
+  }
 }

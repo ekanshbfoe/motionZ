@@ -723,5 +723,6 @@
   "shapeGroupPeople": "Personas y manos",
   "shapeGroupDecor": "Insignias y adornos",
   "shapeSearchHint": "Busca formas: corazón, flecha, insignia…",
-  "shapeNoResults": "Ninguna forma coincide. Prueba otra palabra."
+  "shapeNoResults": "Ninguna forma coincide. Prueba otra palabra.",
+  "shapeHandle": "Remodelar: arrastra para cambiar {param}"
 }

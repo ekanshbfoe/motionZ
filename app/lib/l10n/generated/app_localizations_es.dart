@@ -2362,4 +2362,9 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get shapeNoResults => 'Ninguna forma coincide. Prueba otra palabra.';
+
+  @override
+  String shapeHandle(String param) {
+    return 'Remodelar: arrastra para cambiar $param';
+  }
 }

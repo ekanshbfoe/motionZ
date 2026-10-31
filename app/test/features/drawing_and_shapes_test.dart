@@ -164,4 +164,25 @@ void main() {
     expect(find.byKey(const Key('shape-rocket')), findsOneWidget);
     expect(find.byKey(const Key('add-rectangle')), findsNothing);
   });
+
+  testWidgets('dragging a shape dot on the canvas reshapes it', (tester) async {
+    final backend = await _editor(tester);
+    await addFromDock(tester, 'add-shapes');
+    await tester.tap(find.byKey(const Key('shape-star')));
+    await tester.pumpAndSettle();
+    final dot = find.byKey(const Key('shapeHandle-inner'));
+    expect(dot, findsOneWidget);
+    await tester.drag(dot, const Offset(30, 0));
+    await tester.pumpAndSettle();
+    expect(backend.calls, contains('handle inner'));
+    final geometry = backend.patches.last['geometry'] as Map<String, Object?>;
+    final inner = (geometry['params'] as Map)['inner'] as Map;
+    // Pulled further out than its 40 px start (0.4), clamped to the range.
+    final v = ((inner['v'] as Map)['value'] as num).toDouble();
+    expect(v, greaterThan(0.4));
+    expect(v, lessThanOrEqualTo(1));
+    expect(backend.calls.last, 'endGesture');
+    // Lets the autosave timer fire.
+    await tester.pump(const Duration(seconds: 2));
+  });
 }

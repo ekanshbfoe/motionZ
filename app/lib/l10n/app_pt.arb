@@ -723,5 +723,6 @@
   "shapeGroupPeople": "Pessoas e mãos",
   "shapeGroupDecor": "Selos e enfeites",
   "shapeSearchHint": "Buscar formas: coração, seta, selo…",
-  "shapeNoResults": "Nenhuma forma encontrada. Tente outra palavra."
+  "shapeNoResults": "Nenhuma forma encontrada. Tente outra palavra.",
+  "shapeHandle": "Remodelar: arraste para mudar {param}"
 }

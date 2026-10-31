@@ -723,5 +723,6 @@
   "shapeGroupPeople": "लोग और हाथ",
   "shapeGroupDecor": "बैज और सजावट",
   "shapeSearchHint": "आकार खोजें: दिल, तीर, बैज…",
-  "shapeNoResults": "कोई आकार नहीं मिला। दूसरा शब्द आज़माएँ।"
+  "shapeNoResults": "कोई आकार नहीं मिला। दूसरा शब्द आज़माएँ।",
+  "shapeHandle": "आकार बदलें: {param} बदलने के लिए खींचें"
 }

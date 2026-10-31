@@ -723,5 +723,6 @@
   "shapeGroupPeople": "Orang & tangan",
   "shapeGroupDecor": "Lencana & hiasan",
   "shapeSearchHint": "Cari bentuk: hati, panah, lencana…",
-  "shapeNoResults": "Tidak ada bentuk yang cocok. Coba kata lain."
+  "shapeNoResults": "Tidak ada bentuk yang cocok. Coba kata lain.",
+  "shapeHandle": "Ubah bentuk: seret untuk mengubah {param}"
 }
