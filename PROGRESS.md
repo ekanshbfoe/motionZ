@@ -49,7 +49,7 @@ Collected from your phone tests; acted on in the P15 UI redesign, apart from rea
 | Date (Pacific) | Virtual | Physical | Notes |
 |---|---|---|---|
 | 2026-10-22 | 2 | 0 | smoke: boot + ping passed on API 26 and 35 |
-| 2026-10-30 | 1 | 4 | physical-pair (SC-51E 14/14, A10 12/14 audio preview), gpu-spread RMX3231 (cancelled, not started) → TECNO-BF6 (infrastructure error), lowend A10 (still 12/14), smoke-min API 26 14/14 |
+| 2026-10-30 | 4 | 4 | physical-pair (SC-51E 14/14, A10 12/14 audio preview), gpu-spread RMX3231 (cancelled, not started) → TECNO-BF6 (infrastructure error), lowend A10 (still 12/14), smoke-min API 26 14/14 |; smoke-min API 26 on Timeline v3: Test Lab infrastructure error on all 3 attempts (no test result)
 | 2026-10-29 | 8 | 4 | Bug sweep and Editor v3 build: SC-51E ×2 (14/14 after the loop-offset fix), TECNO-BF6 for RMX3231 (infrastructure error), A10 (audio clock finding), smoke ×4 (API 35 inconclusive every time, Test Lab infrastructure; API 26 once stalled in the styles export with the log cut off); physical pair queued for the audio clock fix |
 | 2026-10-25 | 4 | 4 | Queue drained on the P15 build: smoke ×2, gpu-spread, script-bench (a10). Same 3 failures everywhere (fixed the same day, see Device findings); SC-51E script-bench, smoke and gpu-spread reruns queued |
 | 2026-10-24 | 6 | 4 | Queue drained (physical pair: deadlock fixed, 3 test failures each; API 26 crash on reader close). Two smoke reruns after fixes; physical pair rerun on the fixed build |
