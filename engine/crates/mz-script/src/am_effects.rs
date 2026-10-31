@@ -114,18 +114,35 @@ pub fn run(
             continue;
         };
         let get = |path: &[&str], or: f32| num(&r, path).unwrap_or(or);
+        // Only what the script changed is pinned: untouched tracks keep their animation, so
+        // the renderer still sees the layer move (motion blur reads that).
+        let differs = |a: f32, b: f32| (a - b).abs() > 1e-4;
         let tr = &mut e.transform;
-        tr.position = Track::fixed(Vec3::new(
+        let p2 = Vec3::new(
             get(&["transform", "location", "x"], pos.x),
             get(&["transform", "location", "y"], pos.y),
             get(&["transform", "location", "z"], pos.z),
-        ));
-        tr.scale = Track::fixed(Vec2::new(
+        );
+        if differs(p2.x, pos.x) || differs(p2.y, pos.y) || differs(p2.z, pos.z) {
+            tr.position = Track::fixed(p2);
+        }
+        let s2 = Vec2::new(
             get(&["transform", "scale", "x"], scale.x),
             get(&["transform", "scale", "y"], scale.y),
-        ));
-        tr.rotation = Track::fixed(get(&["transform", "angle"], tr.rotation.sample(ctx)));
-        tr.opacity = Track::fixed(get(&["alpha"], tr.opacity.sample(ctx)).clamp(0.0, 1.0));
+        );
+        if differs(s2.x, scale.x) || differs(s2.y, scale.y) {
+            tr.scale = Track::fixed(s2);
+        }
+        let angle = tr.rotation.sample(ctx);
+        let a2 = get(&["transform", "angle"], angle);
+        if differs(a2, angle) {
+            tr.rotation = Track::fixed(a2);
+        }
+        let alpha = tr.opacity.sample(ctx);
+        let o2 = get(&["alpha"], alpha).clamp(0.0, 1.0);
+        if differs(o2, alpha) {
+            tr.opacity = Track::fixed(o2);
+        }
         if let (Content::Text(c), Some(s)) = (&mut e.content, r.get("text").and_then(Json::as_str))
         {
             c.text = s.to_owned();

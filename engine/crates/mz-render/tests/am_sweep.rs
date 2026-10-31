@@ -57,7 +57,13 @@ fn scene(effect: Option<EffectInstance>) -> Document {
             muted: true,
         }),
     );
-    photo.transform.position = Track::fixed(Vec3::new(960.0, 540.0, 0.0));
+    // Moving and turning, so effects driven by the layer's motion (motion blur, shakes) act.
+    photo.transform.position = Track::keyed(vec![
+        Keyframe::new(0.0, Vec3::new(200.0, 540.0, 0.0)),
+        Keyframe::new(1.0, Vec3::new(1720.0, 540.0, 0.0)),
+    ]);
+    photo.transform.rotation =
+        Track::keyed(vec![Keyframe::new(0.0, 0.0), Keyframe::new(1.0, 60.0)]);
     photo.effects = effect.into_iter().collect();
     let mut dot = Element::new(
         "dot",
@@ -80,7 +86,20 @@ fn render(r: &mut Renderer, doc: &Document) -> Result<Vec<u8>, String> {
         static SCRIPTS: std::cell::RefCell<mz_script::resolve::FrameResolver> =
             std::cell::RefCell::new(mz_script::resolve::FrameResolver::new(Default::default()).unwrap());
     }
-    let resolved = SCRIPTS.with(|s| s.borrow_mut().resolve(doc, 1000.0).document);
+    let out = SCRIPTS.with(|s| s.borrow_mut().resolve(doc, 1000.0));
+    if std::env::var("MZ_SWEEP_ONLY").is_ok() {
+        for (_, e) in &out.errors {
+            eprintln!("script: {e}");
+        }
+        if let Some(d) = &out.document {
+            for e in &d.root.elements {
+                for fx in &e.effects {
+                    eprintln!("{} groups {:?}", fx.effect, mz_effects::am::groups(fx));
+                }
+            }
+        }
+    }
+    let resolved = out.document;
     let doc = resolved.as_ref().unwrap_or(doc);
     let req = RenderRequest {
         document: doc,
@@ -100,12 +119,14 @@ fn problem(base: &[u8], px: &[u8]) -> Option<&'static str> {
     if px.len() != base.len() {
         return Some("size");
     }
-    let diff: u64 = px
-        .iter()
-        .zip(base)
-        .map(|(a, b)| (*a as i32 - *b as i32).unsigned_abs() as u64)
-        .sum();
-    if diff == 0 {
+    // A real change, not the anti-aliasing difference of drawing through a layer: at least
+    // 0.2 % of pixels differ clearly.
+    let changed = px
+        .chunks_exact(4)
+        .zip(base.chunks_exact(4))
+        .filter(|(a, b)| a.iter().zip(*b).any(|(x, y)| x.abs_diff(*y) > 12))
+        .count();
+    if changed * 500 < px.len() / 4 {
         return Some("no-change");
     }
     None

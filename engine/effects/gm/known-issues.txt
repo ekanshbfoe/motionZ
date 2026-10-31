@@ -1,5 +1,4 @@
 # Gold effects with known issues (tests/am_sweep.rs); regenerate with MZ_SWEEP_WRITE=1.
-636f6d2e616c6967687463726561746976652e656666656374732e7267626d6f626c7572 no-change
 com.alightcreative.effect.growparts no-change
 com.alightcreative.effect.morphpath no-change
 com.alightcreative.effect.movealongpath no-change
@@ -20,19 +19,12 @@ com.alightcreative.effects.drawing.stroketaper no-change
 com.alightcreative.effects.facemotion no-change
 com.alightcreative.effects.fade no-change
 com.alightcreative.effects.featherfalls no-change
-com.alightcreative.effects.fencingwire no-change
 com.alightcreative.effects.freepalette no-change
 com.alightcreative.effects.ghost no-change
 com.alightcreative.effects.gm_text_cascade no-change
 com.alightcreative.effects.gm_text_casewave no-change
 com.alightcreative.effects.gm_text_glitch no-change
 com.alightcreative.effects.gm_text_marquee no-change
-com.alightcreative.effects.moblurae no-change
-com.alightcreative.effects.moblurplus no-change
-com.alightcreative.effects.motionblur no-change
-com.alightcreative.effects.motionblur2 no-change
-com.alightcreative.effects.motionblur3 no-change
-com.alightcreative.effects.motionblur4 no-change
 com.alightcreative.effects.parenthelper no-change
 com.alightcreative.effects.qualityfixer no-change
 com.alightcreative.effects.repeat no-change
@@ -42,7 +34,6 @@ com.alightcreative.effects.repeat.line no-change
 com.alightcreative.effects.repeat.path no-change
 com.alightcreative.effects.repeat.radial no-change
 com.alightcreative.effects.repeat.scatter no-change
-com.alightcreative.effects.rgbmoblur no-change
 com.alightcreative.effects.rockfield no-change
 com.alightcreative.effects.s_pixelsort_v4 compile
 com.alightcreative.effects.simplegrid no-change
