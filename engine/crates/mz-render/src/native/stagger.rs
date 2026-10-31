@@ -24,6 +24,16 @@ impl Shape {
             _ => Shape::Ramp,
         }
     }
+
+    /// The text effects' numbering: Square, Smooth, Triangle, Ramp.
+    pub(crate) fn text(v: i32) -> Shape {
+        match v {
+            1 => Shape::Smooth,
+            2 => Shape::Triangle,
+            3 => Shape::Ramp,
+            _ => Shape::Square,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -65,6 +75,8 @@ pub(crate) fn shuffle_seed(seed: f32, multiplier: i64) -> i64 {
 
 /// The repeat effects' seed multiplier.
 pub(crate) const REPEAT_SEED: i64 = 35_432_882_176;
+/// The text effects' seed multiplier.
+pub(crate) const TEXT_SEED: i64 = 35_432_883_143;
 
 impl Stagger {
     /// The amount for each of `n` items, in their natural order.

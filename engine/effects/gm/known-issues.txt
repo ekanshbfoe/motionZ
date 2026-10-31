@@ -27,8 +27,5 @@ com.alightcreative.effects.simplegrid no-change
 com.alightcreative.effects.starburst no-change
 com.alightcreative.effects.starglowparticle no-change
 com.alightcreative.effects.synthwave no-change
-com.alightcreative.effects.textspacing no-change
-com.alightcreative.effects.texttransform no-change
 com.alightcreative.effects.vshake no-change
 com.alightcreative.effects.vshakenew no-change
-com.goldmotion.effects.aetextbounce no-change

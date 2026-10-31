@@ -148,3 +148,92 @@ fn time_quantization_holds_each_step() {
         assert!(lit(&px, 100, 90) > 200, "held at {t}");
     }
 }
+
+fn text(s: &str) -> Element {
+    use mz_model::content::{TextContent, TextStyle};
+    let mut e = Element::new(
+        "text",
+        Lifespan::new(0, 2000),
+        Content::Text(TextContent {
+            text: s.into(),
+            style: TextStyle {
+                size: Track::fixed(40.0),
+                ..Default::default()
+            },
+            fill: Fill::solid(Color::WHITE),
+            animators: Vec::new(),
+        }),
+    );
+    e.transform.position = Track::fixed(Vec3::new(160.0, 90.0, 0.0));
+    e
+}
+
+/// The lit area's left, right, top and bottom.
+fn extent(px: &[u8]) -> [u32; 4] {
+    let mut b = [W, 0, H, 0];
+    for y in 0..H {
+        for x in 0..W {
+            if lit(px, x, y) > 128 {
+                b = [b[0].min(x), b[1].max(x), b[2].min(y), b[3].max(y)];
+            }
+        }
+    }
+    b
+}
+
+#[test]
+fn text_spacing_spreads_letters_and_lines() {
+    let plain = extent(&render(vec![text("abc\nabc")], 0.0));
+    let mut t = text("abc\nabc");
+    t.effects = vec![effect(
+        "com.alightcreative.effects.textspacing",
+        &[("letterspacing", f(0.5)), ("linespacing", f(2.0))],
+    )];
+    let wide = extent(&render(vec![t], 0.0));
+    assert!(
+        wide[1] - wide[0] > plain[1] - plain[0] + 20,
+        "{plain:?} {wide:?}"
+    );
+    assert!(
+        wide[3] - wide[2] > plain[3] - plain[2] + 20,
+        "{plain:?} {wide:?}"
+    );
+}
+
+#[test]
+fn text_transform_moves_the_letters_in_its_range() {
+    let plain = extent(&render(vec![text("abcd")], 0.0));
+    let mut t = text("abcd");
+    t.effects = vec![effect(
+        "com.alightcreative.effects.texttransform",
+        &[
+            ("offset", Param::Vec2(Track::fixed(Vec2::new(0.0, -50.0)))),
+            ("end", f(0.5)),
+        ],
+    )];
+    let moved = extent(&render(vec![t], 0.0));
+    // The first half rises; the rest stays, so the text spans further up.
+    assert!(moved[2] + 40 < plain[2], "{plain:?} {moved:?}");
+    assert_eq!(moved[3], plain[3]);
+}
+
+#[test]
+fn gm_text_animator_bounces_letters_in() {
+    let plain = extent(&render(vec![text("abcd")], 0.0));
+    let at = |phase: f32| {
+        let mut t = text("abcd");
+        t.effects = vec![effect(
+            "com.goldmotion.effects.aetextbounce",
+            &[
+                ("shape", Param::Choice("Square - Hard Cut".into())),
+                ("start", f(0.0)),
+                ("end", f(phase)),
+            ],
+        )];
+        extent(&render(vec![t], 0.0))
+    };
+    // Bounce In: letters outside the window sit 150 px up (off this frame); fully inside the
+    // window they have landed.
+    assert!(at(0.0)[2] >= H || at(0.0)[0] >= W, "{:?}", at(0.0));
+    assert_eq!(at(1.0), plain);
+}

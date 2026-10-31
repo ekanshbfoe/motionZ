@@ -57,6 +57,11 @@ fn contours(path: &Path) -> Vec<Contour> {
     out
 }
 
+/// The path's contours as separate paths, in order.
+pub fn split_contours(path: &Path) -> Vec<Path> {
+    contours(path).into_iter().map(|c| c.path).collect()
+}
+
 /// Appends the part of `c` between distances `from..to` (`to` may exceed the length on closed
 /// contours, wrapping around the start).
 fn append_range(

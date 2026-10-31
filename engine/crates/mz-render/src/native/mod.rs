@@ -12,6 +12,7 @@ use mz_model::effect::EffectInstance;
 use mz_model::{Affine2, Element, EvalCtx};
 
 pub(crate) mod stagger;
+pub(crate) mod text;
 
 use stagger::{shuffle_seed, Shape, Stagger, REPEAT_SEED};
 
@@ -40,7 +41,24 @@ pub(crate) fn is_copies(id: &str) -> bool {
 
 /// Effects applied while the element is drawn, which leave the effect chain alone.
 pub(crate) fn is_element_fx(id: &str) -> bool {
-    matches!(id, TIME_QUANT)
+    matches!(
+        id,
+        TIME_QUANT | text::TEXT_SPACING | text::TEXT_TRANSFORM | text::TEXT_ANIMATOR
+    )
+}
+
+/// The element as Gold's element effects leave it (text spacing), or `None` when none apply.
+pub(crate) fn prepare(el: &Element, ctx: EvalCtx) -> Option<Element> {
+    if !el
+        .effects
+        .iter()
+        .any(|e| e.enabled && is_element_fx(&e.effect))
+    {
+        return None;
+    }
+    let mut out = el.clone();
+    let changed = text::spacing(&mut out, ctx);
+    changed.then_some(out)
 }
 
 /// The first enabled instance of effect `id` on `el` (Gold reads only the first).

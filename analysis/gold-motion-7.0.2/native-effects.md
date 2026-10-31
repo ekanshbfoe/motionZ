@@ -35,3 +35,18 @@ Where to look: string-literal effect ids survive in a few classes only. Most of 
 - **Obs:** `scene/rendering/RenderEnvironmentTimeOffset` is the time-shifted environment AM uses for drawing a layer at another time. Its caller is not in the jadx output.
 - **Obs:** the XML tip (`effect_tip_echokf` in `com/goldmotion/pnkj/R.java`): echoes come from the layer's keyframe animation.
 - **Inf:** Echo Keyframes draws Count echoes of the layer as it was Seconds × *i* earlier (negative Seconds: later). Keyframes hold outside the layer's span, as `KeyableKt.valueAtTime` clamps. Echo *i* has opacity Alpha^*i*. Composite Behind puts the echoes under the layer and Atop over it.
+
+## Text Spacing, Text Transform and GM Text Animator
+
+`com.alightcreative.effects.textspacing`, `com.alightcreative.effects.texttransform`, `com.goldmotion.effects.aetextbounce`.
+
+- **Obs:** `scene/StyleParams.Companion.forElement(el, t)` takes the first visible `com.alightcreative.effects.textspacing` and reads `letterspacing` (default 0) and `linespacing` (default 1) into `StyleParams(letterSpacing, lineSpacing)` for text layout. motionZ adds Letter Spacing to the layer's letter spacing (ems, as Android's `Paint.letterSpacing`) and multiplies its line spacing by Line Spacing (`native::text::spacing`). **Inf:** the em unit. Its use site is obfuscated.
+- **Obs:** the text renderer in `scene/SceneElementType.java` (the text type's `render`, around lines 740–1300) picks the first visible `com.alightcreative.effects.texttransform` **or** `com.goldmotion.effects.aetextbounce` and reads `offset`, `start`, `end`, `component` (default 1), `phase`, `angle`, `scale`, `stretch`, `alpha`, `easeIn`, `easeOut`, `overlap`, `shape`, `anchor`, `seed`, `randomOrder`, `useFillColor` and `fillColor`.
+  - Each component gets an amount from the same stagger as the repeat effects, without Invert. The shuffle seed is `15234322 + 35432883143 · seed`.
+  - Shapes: 0 square, 1 smooth, 2 triangle. The decompiled branch for 3 is garbled, and motionZ uses the ramp that GM labels it.
+  - The amount then goes through `com.goldmotion.textanim.GmCurve.XF(params, env, amount)`. Text Transform has no `gmPreset`, so the curve passes the amount through clamped to 0..1.
+- **Obs:** with Anchor = Layer, the component is drawn with the layer transform changed by the amount *v*: location plus `offset · v · layerScale`, rotation plus `angle · v`, and scale plus `(scale · v, scale · v + stretch · v)`. With Anchor = Component it moves by the offset and scales and turns about its own centre (`Rectangle.getCx/getCy`).
+  - Opacity is `opacity + alpha · v` for negative Alpha and `opacity − (1 − v) · alpha` otherwise. Override Fill Colour mixes the fill towards Fill Colour by *v*.
+  - The decompiled Component branch rotates by `angle · v + 1`. motionZ treats the `+ 1` as a decompilation artefact and leaves it out.
+- **Obs:** `GmCurve` has 12 presets plus None. motionZ ports their formulas (`native::text::shape`): Bounce In, Bounce Out, Elastic, Back, Spring, Wave, Pulse, Wobble, Smooth Settle, Expo Snap, Rubber Band and Double Bounce. The port includes Direction (backward = `1 − p`), Hold (stretches progress by `1 / (1 − hold)`), Secondary Wobble (`secondary · (1 − p)^(2·damping + 1) · sin(2.5 · 2π · freq · p + 2π · phase)`) and the frequency clamp (`≤ 0 → 2`, max 24).
+- **Inf:** components. Contour is each closed outline of each glyph, Letter is each drawn glyph (spaces take no slot), and Word and Line follow the layout. GM labels component 0 "Whole Text", and motionZ treats it as one component for GM. For Text Transform, 0 is Contour as Gold's code has it.

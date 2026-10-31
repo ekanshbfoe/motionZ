@@ -17,6 +17,9 @@ impl Renderer {
         stats: &mut FrameStats,
     ) -> Result<(), RenderError> {
         let ctx = el.ctx_at(req.time);
+        // Gold's element effects (text spacing, stroke overrides) change what is drawn.
+        let prepared = crate::native::prepare(el, ctx);
+        let el = prepared.as_ref().unwrap_or(el);
         let screen_scale = m.determinant().abs().sqrt().max(1e-3);
         let stroke = el.decorations.stroke.as_ref().filter(|_| pass.strokes());
         // Inside and outside strokes are drawn twice as wide, then masked to the fill's shape.
@@ -49,7 +52,8 @@ impl Renderer {
                     -layout.height / 2.0,
                 );
                 let tolerance = 0.2 / screen_scale;
-                if !t.animators.is_empty() {
+                let gold = crate::native::text::TextFx::of(el, ctx);
+                if !t.animators.is_empty() || gold.is_some() {
                     let text = AnimatedText {
                         el,
                         t,
@@ -58,6 +62,7 @@ impl Renderer {
                         stroke,
                         stroke_scale,
                         tolerance,
+                        gold,
                     };
                     return self.draw_animated_text(&text, req, m, opacity, pass, images, stats);
                 }
@@ -412,7 +417,8 @@ impl Renderer {
     }
 
     /// Text with animators: each glyph drawn on its own with the combined animator change
-    /// (offset, scale and rotation around the glyph's centre, opacity, fill, tracking).
+    /// (offset, scale and rotation around the glyph's centre, opacity, fill, tracking), and
+    /// Gold's text transform per contour, letter, word or line on top.
     #[allow(clippy::too_many_arguments)]
     fn draw_animated_text(
         &mut self,
@@ -424,6 +430,7 @@ impl Renderer {
         images: &mut dyn ImageProvider,
         stats: &mut FrameStats,
     ) -> Result<(), RenderError> {
+        use crate::native::text::Component;
         use mz_model::text_animator::{glyph_change, UnitIndex};
         let (el, t, layout) = (a.el, a.t, a.layout);
         let ctx = el.ctx_at(req.time);
@@ -461,6 +468,82 @@ impl Renderer {
         let words = word + 1;
         let bounds = [-w / 2.0, -h / 2.0, w / 2.0, h / 2.0];
         let size = layout.size;
+        // Each glyph's pieces: the whole glyph, or its contours for Gold's Contour component.
+        let contours = a
+            .gold
+            .as_ref()
+            .is_some_and(|g| g.component == Component::Contour);
+        let pieces: Vec<Vec<mz_vector::Path>> = glyphs
+            .iter()
+            .map(|(_, geom)| {
+                if contours {
+                    strokeops::split_contours(&geom.mono)
+                } else {
+                    vec![geom.mono.clone()]
+                }
+            })
+            .collect();
+        // Gold's units: which unit each piece belongs to, and each unit's centre.
+        let mut letter = 0usize;
+        let mut contour = 0usize;
+        let unit_of: Vec<Vec<usize>> = glyphs
+            .iter()
+            .enumerate()
+            .map(|(i, (g, _))| match a.gold.as_ref().map(|g| g.component) {
+                Some(Component::Whole) | None => vec![0; pieces[i].len()],
+                Some(Component::Contour) => (0..pieces[i].len())
+                    .map(|_| {
+                        contour += 1;
+                        contour - 1
+                    })
+                    .collect(),
+                Some(Component::Letter) => {
+                    let at = letter;
+                    if !is_space(g.cluster) {
+                        letter += 1;
+                    }
+                    vec![at; pieces[i].len()]
+                }
+                Some(Component::Word) => vec![word_of[i]; pieces[i].len()],
+                Some(Component::Line) => {
+                    vec![line_of.get(i).copied().unwrap_or(0); pieces[i].len()]
+                }
+            })
+            .collect();
+        let units = unit_of.iter().flatten().max().map_or(0, |u| u + 1);
+        let mut unit_bounds: Vec<Option<[f32; 4]>> = vec![None; units];
+        for (ps, us) in pieces.iter().zip(&unit_of) {
+            for (p, &u) in ps.iter().zip(us) {
+                if let Some(b) = mz_vector::path_bounds(p) {
+                    let ub = unit_bounds[u].get_or_insert(b);
+                    *ub = [
+                        ub[0].min(b[0]),
+                        ub[1].min(b[1]),
+                        ub[2].max(b[2]),
+                        ub[3].max(b[3]),
+                    ];
+                }
+            }
+        }
+        let gold_pieces: Vec<crate::native::text::Piece> = match &a.gold {
+            Some(g) => {
+                // Letters count only what is drawn; spaces share the next letter's amount.
+                let n = match g.component {
+                    Component::Letter => letter.max(1),
+                    _ => units,
+                };
+                let amounts = g.amounts(n);
+                (0..units)
+                    .map(|u| {
+                        let c = unit_bounds[u].map_or(Vec2::ZERO, |b| {
+                            Vec2::new((b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0)
+                        });
+                        g.piece(amounts.get(u).copied().unwrap_or(0.0), c)
+                    })
+                    .collect()
+            }
+            None => Vec::new(),
+        };
         let mut extra = 0.0f32;
         let mut last_line = usize::MAX;
         for (i, (g, geom)) in glyphs.iter().enumerate() {
@@ -482,10 +565,6 @@ impl Renderer {
             );
             let shift = extra;
             extra += ch.tracking * size;
-            let o = opacity * ch.opacity;
-            if o <= 0.0 {
-                continue;
-            }
             // Transform around the glyph's centre.
             let c = mz_vector::path_bounds(&geom.mono)
                 .or_else(|| {
@@ -498,43 +577,73 @@ impl Renderer {
                     g.x - w / 2.0 + size * 0.3,
                     g.y - h / 2.0 - size * 0.35,
                 ));
-            let gm = m
-                .then_after(Affine2::translate(
-                    c.x + ch.offset.x + shift,
-                    c.y + ch.offset.y,
-                ))
+            let animated = Affine2::translate(c.x + ch.offset.x + shift, c.y + ch.offset.y)
                 .then_after(Affine2::rotate_deg(ch.rotation))
                 .then_after(Affine2::scale(ch.scale, ch.scale))
                 .then_after(Affine2::translate(-c.x, -c.y));
-            if let Some(st) = a.stroke {
-                self.draw_stroke(&geom.mono, st, a.stroke_scale, ctx, o, gm, a.tolerance);
-            }
-            if !pass.fills() {
-                continue;
-            }
-            let base = pass.fill_override(&t.fill);
-            let mixed;
-            let fill = match (ch.fill, base) {
-                (Some((col, k)), Fill::Solid { color }) if pass != Pass::Mask => {
-                    let c0: Color = color.sample(ctx);
-                    mixed =
-                        Fill::solid(<Color as mz_model::Interpolate>::interpolate(&c0, &col, k));
-                    &mixed
+            for (k, path) in pieces[i].iter().enumerate() {
+                let gp = gold_pieces.get(unit_of[i][k]);
+                let o = opacity * ch.opacity * gp.map_or(1.0, |p| p.opacity);
+                if o <= 0.0 {
+                    continue;
                 }
-                _ => base,
-            };
-            if let Some(paint) = self.resolve_fill(fill, el, req, o, bounds, images, stats)? {
-                let mesh = mz_vector::fill(&geom.mono, false, a.tolerance);
-                self.draw_paint(&mesh, gm, &paint);
-            }
-            for layer in &geom.color {
-                let mesh = mz_vector::fill(&layer.path, false, a.tolerance);
-                let paint = if pass == Pass::Mask {
-                    Paint::Solid([1.0; 4])
-                } else {
-                    glyph_paint(&layer.paint, o)
+                let gm = m
+                    .then_after(gp.map_or(Affine2::IDENTITY, |p| p.m))
+                    .then_after(animated);
+                if let Some(st) = a.stroke {
+                    self.draw_stroke(path, st, a.stroke_scale, ctx, o, gm, a.tolerance);
+                }
+                if !pass.fills() {
+                    continue;
+                }
+                let base = pass.fill_override(&t.fill);
+                let mixed;
+                let fill = match base {
+                    Fill::Solid { color } if pass != Pass::Mask => {
+                        let mut col: Color = color.sample(ctx);
+                        let mix = <Color as mz_model::Interpolate>::interpolate;
+                        if let Some((to, k)) = ch.fill {
+                            col = mix(&col, &to, k);
+                        }
+                        if let Some((to, k)) = gp.and_then(|p| p.fill) {
+                            col = mix(&col, &to, k);
+                        }
+                        mixed = Fill::solid(col);
+                        &mixed
+                    }
+                    _ => base,
                 };
-                self.draw_paint(&mesh, gm, &paint);
+                if let Some(paint) = self.resolve_fill(fill, el, req, o, bounds, images, stats)? {
+                    let mesh = mz_vector::fill(path, false, a.tolerance);
+                    self.draw_paint(&mesh, gm, &paint);
+                }
+                // Colour glyphs (emoji) go with the glyph's first piece.
+                if k > 0 {
+                    continue;
+                }
+                for layer in &geom.color {
+                    let mesh = mz_vector::fill(&layer.path, false, a.tolerance);
+                    let paint = if pass == Pass::Mask {
+                        Paint::Solid([1.0; 4])
+                    } else {
+                        glyph_paint(&layer.paint, o)
+                    };
+                    self.draw_paint(&mesh, gm, &paint);
+                }
+            }
+            // A glyph with no outline still carries its colour layers.
+            if pieces[i].is_empty() && pass.fills() {
+                let o = opacity * ch.opacity;
+                let gm = m.then_after(animated);
+                for layer in &geom.color {
+                    let mesh = mz_vector::fill(&layer.path, false, a.tolerance);
+                    let paint = if pass == Pass::Mask {
+                        Paint::Solid([1.0; 4])
+                    } else {
+                        glyph_paint(&layer.paint, o)
+                    };
+                    self.draw_paint(&mesh, gm, &paint);
+                }
             }
         }
         stats.layers_drawn += 1;
@@ -767,6 +876,8 @@ pub(super) struct AnimatedText<'a> {
     pub(super) stroke: Option<&'a Stroke>,
     pub(super) stroke_scale: f32,
     pub(super) tolerance: f32,
+    /// Gold's Text Transform or GM Text Animator.
+    pub(super) gold: Option<crate::native::text::TextFx>,
 }
 
 #[cfg(test)]
