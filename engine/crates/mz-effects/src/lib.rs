@@ -10,6 +10,7 @@ use mz_model::effect::{EffectInstance, Param};
 use mz_model::{Color, EvalCtx, Id, Track, Vec2};
 use serde::Deserialize;
 
+pub mod am;
 pub mod cube;
 
 mod sources {
@@ -246,15 +247,28 @@ pub struct EffectDef {
     pub id: String,
     pub name: String,
     pub category: String,
+    #[serde(default)]
+    pub description: String,
+    #[serde(default)]
+    pub tags: Vec<String>,
+    /// Where a converted effect came from (Gold XML path); empty for our own.
+    #[serde(default)]
+    pub origin: String,
+    /// Internal or deprecated: renders in old projects, not offered in the browser.
+    #[serde(default)]
+    pub hidden: bool,
     #[serde(default, rename = "param")]
     pub params: Vec<ParamDef>,
     #[serde(default)]
     pub margin: Margin,
-    #[serde(rename = "pass")]
+    #[serde(default, rename = "pass")]
     pub passes: Vec<PassDef>,
     /// Shader helpers shared by this effect's passes.
     #[serde(default)]
     pub common: String,
+    /// A Gold Motion effect run by the AM runtime (ADR-0024).
+    #[serde(skip)]
+    pub am: Option<std::sync::Arc<am::AmEffect>>,
 }
 
 /// A parameter's value for one frame, as handed to a shader.
@@ -661,6 +675,25 @@ impl ParamKind {
     }
 }
 
+/// The embedded Gold XMLs as `(path, xml)`.
+fn am_sources() -> Vec<(String, String)> {
+    let Ok(blob) = miniz_oxide::inflate::decompress_to_vec(sources::AM) else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    let mut parts = blob.split(|b| *b == 0);
+    while let (Some(path), Some(xml)) = (parts.next(), parts.next()) {
+        if path.is_empty() {
+            break;
+        }
+        out.push((
+            String::from_utf8_lossy(path).into_owned(),
+            String::from_utf8_lossy(xml).into_owned(),
+        ));
+    }
+    out
+}
+
 /// Every effect, parsed once.
 pub struct Registry {
     pub effects: Vec<EffectDef>,
@@ -687,8 +720,24 @@ pub fn registry() -> &'static Registry {
         effects: sources::SOURCES
             .iter()
             .filter_map(|(_, src)| EffectDef::parse(src).ok())
+            .chain(
+                am_sources()
+                    .iter()
+                    .filter_map(|(path, xml)| am::parse(xml, path).ok()),
+            )
             .collect(),
     })
+}
+
+/// Each embedded Gold XML with its parse result (tests and tooling).
+pub fn am_parsed() -> Vec<(String, Result<EffectDef, String>)> {
+    am_sources()
+        .into_iter()
+        .map(|(path, xml)| {
+            let r = am::parse(&xml, &path);
+            (path, r)
+        })
+        .collect()
 }
 
 /// Each embedded manifest with its parse result (tests and tooling).
@@ -885,6 +934,11 @@ glsl = "vec4 effect(vec2 uv) { return mz_sample(uv); }"
                 category,
                 "{path}: ids start with their folder"
             );
+        }
+        let am = am_parsed();
+        for (path, def) in &am {
+            let def = def.as_ref().unwrap_or_else(|e| panic!("{path}: {e}"));
+            assert!(ids.insert(def.id.clone()), "duplicate id {}", def.id);
         }
         assert_eq!(registry().effects.len(), ids.len());
     }

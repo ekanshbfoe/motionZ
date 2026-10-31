@@ -1,0 +1,579 @@
+//! Gold Motion / Alight Motion effect XMLs (ADR-0024), loaded as they are: parameters, the pass
+//! graph, shader groups and scripts. Shader bodies are GLSL ES 1.00 written against the AM header,
+//! which [`fragment_source`] and [`vertex_source`] supply.
+
+use std::sync::Arc;
+
+use crate::{Display, EffectDef, Margin, ParamDef, ParamKind, ParamUi, Unit};
+
+/// What an AM effect needs beyond its parameters.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct AmEffect {
+    pub textures: Vec<AmTexture>,
+    /// Empty: one pass straight to the output.
+    pub passes: Vec<AmPass>,
+    /// By group; a script picks which groups run (group 0 without one).
+    pub shaders: Vec<AmShader>,
+    /// `animate(env, el, p)` run every frame.
+    pub script: Option<String>,
+    /// A built-in script (`com.alightcreative.script.*`).
+    pub external_script: Option<String>,
+    /// The parameter giving how many times the pass chain repeats.
+    pub iterations: Option<String>,
+    /// `compat="acScreenNorm-y"`: screen coordinates run top-down for this shader.
+    pub flip_y: bool,
+    /// `shader` (the default), `text`, `drawing` or `video`.
+    pub kind: String,
+    /// Fixed values for parameters without UI (`<float id value>`, `<param>`).
+    pub constants: Vec<(String, f32)>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct AmTexture {
+    pub id: String,
+    pub src: TexSrc,
+    /// A buffer's size is the screen's divided by this.
+    pub downsample: f32,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum TexSrc {
+    /// The layer as it arrives at this effect.
+    Content,
+    /// A pass target.
+    Buffer,
+    /// The composition under the layer.
+    Comp,
+    /// A bundled image, by path relative to the effects folder.
+    Image(String),
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct AmPass {
+    /// The buffer this pass renders into; None renders the effect's output.
+    pub target: Option<String>,
+    /// Runs another effect (by id) instead of this effect's shader.
+    pub effect: Option<String>,
+    /// Values for the other effect's parameters.
+    pub values: Vec<(String, f32)>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct AmShader {
+    pub group: i32,
+    pub fragment: String,
+    pub vertex: Option<String>,
+    /// `precision="medium"`.
+    pub medium: bool,
+}
+
+impl AmEffect {
+    /// The shader of `group`, falling back to the first one.
+    pub fn shader(&self, group: i32) -> Option<&AmShader> {
+        self.shaders
+            .iter()
+            .find(|s| s.group == group)
+            .or_else(|| self.shaders.first())
+    }
+}
+
+fn floats(s: &str) -> Vec<f32> {
+    s.split(',')
+        .filter_map(|v| v.trim().parse::<f32>().ok())
+        .collect()
+}
+
+fn float(s: Option<&str>, or: f32) -> f32 {
+    s.and_then(|v| v.trim().parse::<f32>().ok()).unwrap_or(or)
+}
+
+fn pair(s: Option<&str>) -> Option<[f32; 2]> {
+    let v = floats(s?);
+    (v.len() >= 2).then(|| [v[0], v[1]])
+}
+
+/// `#AARRGGBB` or `#RRGGBB` as straight RGBA.
+fn color(s: Option<&str>) -> [f32; 4] {
+    let hex = s.unwrap_or("#FFFFFFFF").trim().trim_start_matches('#');
+    let Ok(n) = u32::from_str_radix(hex, 16) else {
+        return [1.0; 4];
+    };
+    let n = if hex.len() <= 6 { 0xFF00_0000 | n } else { n };
+    let c = |shift: u32| ((n >> shift) & 0xFF) as f32 / 255.0;
+    [c(16), c(8), c(0), c(24)]
+}
+
+fn display(t: Option<&str>) -> Display {
+    match t.unwrap_or("") {
+        "integer" => Display::Integer,
+        "percent" => Display::Percent,
+        "relative-percent" => Display::RelativePercent,
+        "angle" => Display::Angle,
+        "angle-range" => Display::AngleRange,
+        "seconds" => Display::Seconds,
+        "frames" => Display::Frames,
+        "hz" => Display::Hz,
+        "rpm" => Display::Rpm,
+        "kelvin" => Display::Kelvin,
+        _ => Display::Number,
+    }
+}
+
+fn targets(s: Option<&str>) -> Vec<String> {
+    s.map(|t| {
+        t.split(',')
+            .map(|x| x.trim().to_owned())
+            .filter(|x| !x.is_empty())
+            .collect()
+    })
+    .unwrap_or_default()
+}
+
+fn ident_ok(s: &str) -> bool {
+    !s.is_empty() && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+}
+
+/// Parses one effect XML. `path` is where it came from (kept as the effect's origin).
+pub fn parse(xml: &str, path: &str) -> Result<EffectDef, String> {
+    let doc = roxmltree::Document::parse(xml).map_err(|e| format!("{path}: {e}"))?;
+    let root = doc.root_element();
+    if root.tag_name().name() != "effect" {
+        return Err(format!("{path}: not an effect"));
+    }
+    let a = |n: &str| root.attribute(n);
+    let id = a("id").ok_or_else(|| format!("{path}: no id"))?.to_owned();
+    let flag = |n: &str| a(n) == Some("true");
+    let mut am = AmEffect {
+        flip_y: a("compat").is_some_and(|c| c.contains("acScreenNorm-y")),
+        kind: a("type").unwrap_or("shader").to_owned(),
+        ..Default::default()
+    };
+    let mut params = Vec::new();
+    let mut labels = 0;
+    for node in root.children().filter(|n| n.is_element()) {
+        match node.tag_name().name() {
+            "params" => {
+                for p in node.children().filter(|n| n.is_element()) {
+                    if let Some(def) = param(p, &mut am, &mut labels) {
+                        params.push(def);
+                    }
+                }
+            }
+            "passes" => {
+                for p in node.children().filter(|n| n.has_tag_name("pass")) {
+                    am.passes.push(AmPass {
+                        target: p.attribute("target").map(str::to_owned),
+                        effect: p.attribute("effect").map(str::to_owned),
+                        values: p
+                            .children()
+                            .filter(|n| n.has_tag_name("float"))
+                            .filter_map(|f| {
+                                Some((
+                                    f.attribute("id")?.to_owned(),
+                                    float(f.attribute("value"), 0.0),
+                                ))
+                            })
+                            .collect(),
+                    });
+                }
+            }
+            "shader" => {
+                let src = node.text().unwrap_or("").to_owned();
+                let group = node
+                    .attribute("group")
+                    .and_then(|g| g.trim().parse().ok())
+                    .unwrap_or(0);
+                let medium = node.attribute("precision") == Some("medium");
+                let vertex = node.attribute("type") == Some("vertex");
+                match am.shaders.iter_mut().find(|s| s.group == group) {
+                    Some(s) if vertex => s.vertex = Some(src),
+                    Some(s) => {
+                        s.fragment = src;
+                        s.medium = medium;
+                    }
+                    None => am.shaders.push(AmShader {
+                        group,
+                        fragment: if vertex { String::new() } else { src.clone() },
+                        vertex: vertex.then_some(src),
+                        medium,
+                    }),
+                }
+            }
+            "script" => {
+                if let Some(ext) = node.attribute("external") {
+                    am.external_script = Some(ext.to_owned());
+                } else {
+                    am.script = node.text().map(str::to_owned);
+                }
+            }
+            "iterations" => am.iterations = node.attribute("param").map(str::to_owned),
+            _ => {}
+        }
+    }
+    am.shaders.retain(|s| !s.fragment.trim().is_empty());
+    if am.shaders.is_empty() && am.kind == "shader" {
+        return Err(format!("{path}: no fragment shader"));
+    }
+    Ok(EffectDef {
+        id,
+        name: a("name").unwrap_or("").to_owned(),
+        category: a("category").unwrap_or("other").to_owned(),
+        description: a("desc").or(a("description")).unwrap_or("").to_owned(),
+        tags: targets(a("tags")),
+        origin: path.to_owned(),
+        hidden: flag("internal") || flag("deprecated") || flag("hidden"),
+        params,
+        margin: Margin::default(),
+        passes: Vec::new(),
+        common: String::new(),
+        am: Some(Arc::new(am)),
+    })
+}
+
+fn param(p: roxmltree::Node<'_, '_>, am: &mut AmEffect, labels: &mut usize) -> Option<ParamDef> {
+    let at = |n: &str| p.attribute(n);
+    let tag = p.tag_name().name();
+    let mut name = at("id").unwrap_or("").to_owned();
+    let label = at("label").or(at("text")).unwrap_or("").to_owned();
+    let mut ui = ParamUi {
+        step: at("step").and_then(|s| s.trim().parse().ok()),
+        display: display(at("type")),
+        ticks: at("ticks").map(floats).unwrap_or_default(),
+        snap: at("snap").map(floats).unwrap_or_default(),
+        logscale: at("logscale") == Some("true"),
+        hidden: at("enabled") == Some("false"),
+        targets: targets(at("enableTargets").or(at("enablestarget"))),
+    };
+    let kind = match tag {
+        "slider" | "spinner" => {
+            let default = float(at("default"), 0.0);
+            let (mut min, mut max) = (float(at("min"), default), float(at("max"), default));
+            if min > max {
+                std::mem::swap(&mut min, &mut max);
+            }
+            ParamKind::Float {
+                default,
+                min: min.min(default),
+                max: max.max(default),
+                unit: Unit::None,
+            }
+        }
+        "switch" | "checkbox" => ParamKind::Bool {
+            default: at("default") == Some("true"),
+        },
+        "color" => ParamKind::Color {
+            default: color(at("default")),
+            alpha: at("alpha") != Some("false"),
+        },
+        "point" => ParamKind::Offset {
+            default: pair(at("default")).unwrap_or([0.0, 0.0]),
+            min: pair(at("min")),
+            max: pair(at("max")),
+        },
+        "selector" => {
+            let mut options = Vec::new();
+            let mut values = Vec::new();
+            let mut option_targets = Vec::new();
+            for (i, c) in p
+                .children()
+                .filter(|n| n.has_tag_name("choice"))
+                .enumerate()
+            {
+                let v = c
+                    .attribute("value")
+                    .and_then(|v| v.trim().parse().ok())
+                    .unwrap_or(i as i32);
+                let mut l = c.attribute("label").unwrap_or("").to_owned();
+                if l.is_empty() || options.contains(&l) {
+                    l = format!("{l} {v}").trim().to_owned();
+                }
+                options.push(l);
+                values.push(v);
+                option_targets.push(targets(c.attribute("enableTargets")));
+            }
+            if options.is_empty() {
+                return None;
+            }
+            let want = at("default")
+                .and_then(|d| d.trim().parse::<i32>().ok())
+                .unwrap_or(values[0]);
+            let default = values.iter().position(|v| *v == want).unwrap_or(0);
+            if option_targets.iter().all(Vec::is_empty) {
+                option_targets.clear();
+            }
+            ParamKind::Choice {
+                options,
+                default,
+                values,
+                targets: option_targets,
+            }
+        }
+        "xyz" => {
+            let d = at("default").map(floats).unwrap_or_default();
+            let fill = if at("type") == Some("scale") {
+                1.0
+            } else {
+                0.0
+            };
+            let get = |i: usize| d.get(i).copied().unwrap_or(fill);
+            ui.display = Display::Number;
+            ParamKind::Vec3 {
+                default: [get(0), get(1), get(2)],
+            }
+        }
+        "orient" => ParamKind::Orient {
+            invert: at("invert") == Some("true"),
+        },
+        "hue-disc" => ParamKind::Hue {
+            bias: at("bias") == Some("true"),
+        },
+        "section" | "tip" => {
+            *labels += 1;
+            name = format!("_label{labels}");
+            ParamKind::Label { tip: tag == "tip" }
+        }
+        "texture" => {
+            let src = match at("srcType").unwrap_or("content") {
+                "buffer" => TexSrc::Buffer,
+                "comp" => TexSrc::Comp,
+                "image" => TexSrc::Image(at("src").unwrap_or("").to_owned()),
+                _ => TexSrc::Content,
+            };
+            am.textures.push(AmTexture {
+                id: name,
+                src,
+                downsample: float(at("downsample"), 1.0).max(1.0),
+            });
+            return None;
+        }
+        "float" => {
+            am.constants.push((name, float(at("value"), 0.0)));
+            return None;
+        }
+        "param" => {
+            match at("type") {
+                Some("texture") => am.textures.push(AmTexture {
+                    id: name,
+                    src: TexSrc::Content,
+                    downsample: 1.0,
+                }),
+                Some("bool") => {
+                    return Some(ParamDef {
+                        name,
+                        label,
+                        kind: ParamKind::Bool { default: false },
+                        ui: ParamUi {
+                            hidden: true,
+                            ..Default::default()
+                        },
+                    })
+                }
+                _ => am.constants.push((name, 0.0)),
+            }
+            return None;
+        }
+        _ => return None,
+    };
+    if !ident_ok(&name) {
+        return None;
+    }
+    Some(ParamDef {
+        name,
+        label,
+        kind,
+        ui,
+    })
+}
+
+/// The AM header both stages share: built-in uniforms, varyings and the image struct. Original
+/// code reproducing the names and meanings Gold's shaders expect (ADR-0024).
+const COMMON: &str = r#"uniform vec2 acProjectSize;
+uniform vec2 acScreenSize;
+uniform vec2 acPreviewSize;
+uniform vec2 acLayerScale;
+uniform vec2 acLayerCenter;
+uniform vec2 acLayerCenterNorm;
+uniform vec2 acLayerPivot;
+uniform vec2 acLayerSize;
+uniform vec2 acLayerSizeNorm;
+uniform vec2 acVelocity;
+uniform float acAngularVelocity;
+uniform float acScaleVelocity;
+uniform float acTime;
+uniform float acStartTime;
+uniform float acEndTime;
+uniform int acPass;
+uniform int acIter;
+uniform mat3 acLayerTransform;
+uniform mat4 acScreenToLayer;
+uniform mat4 acLayerToScreen;
+uniform mat4 acVtoRSpace;
+uniform bool acShowGuides;
+varying vec2 acScreenNorm;
+varying vec2 acLayerNorm;
+struct AC_ImageInfo {
+    sampler2D texture;
+    vec2 size;
+};
+"#;
+
+fn precision(medium: bool) -> &'static str {
+    if medium {
+        "precision mediump float;\nprecision mediump int;\n"
+    } else {
+        "#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\nprecision highp int;\n#else\nprecision mediump float;\nprecision mediump int;\n#endif\n"
+    }
+}
+
+fn uniforms(def: &EffectDef, am: &AmEffect, s: &mut String) {
+    for p in &def.params {
+        let ty = match p.kind {
+            ParamKind::Float { .. } => "float",
+            ParamKind::Int { .. } | ParamKind::Choice { .. } => "int",
+            ParamKind::Bool { .. } => "bool",
+            ParamKind::Color { .. } => "vec4",
+            ParamKind::Point { .. } | ParamKind::Offset { .. } => "vec2",
+            ParamKind::Vec3 { .. } | ParamKind::Hue { .. } => "vec3",
+            ParamKind::Orient { .. } => "mat4",
+            ParamKind::Layer | ParamKind::Lut | ParamKind::Label { .. } => continue,
+        };
+        s.push_str(&format!("uniform {ty} {};\n", p.name));
+    }
+    for (name, _) in &am.constants {
+        if def.param(name).is_none() {
+            s.push_str(&format!("uniform float {name};\n"));
+        }
+    }
+    for t in &am.textures {
+        s.push_str(&format!("uniform AC_ImageInfo {};\n", t.id));
+    }
+}
+
+/// The complete fragment shader for `shader` of `def`.
+pub fn fragment_source(def: &EffectDef, am: &AmEffect, shader: &AmShader) -> String {
+    let mut s = String::from("#version 100\n");
+    s.push_str(precision(shader.medium));
+    s.push_str(COMMON);
+    s.push_str(
+        r#"vec4 texture2DCv(sampler2D tex, vec2 position) {
+    return texture2D(tex, (vec4(position.xy, 0.0, 1.0) * acVtoRSpace).xy);
+}
+vec2 getTexSize(vec2 size) {
+    return (vec4(size.xy, 0.0, 1.0) * acVtoRSpace).xy;
+}
+"#,
+    );
+    uniforms(def, am, &mut s);
+    s.push_str("#line 1\n");
+    s.push_str(&shader.fragment);
+    s.push('\n');
+    s
+}
+
+/// The vertex shader: the AM header, `vertShaderInit()` feeding the varyings, then the effect's
+/// own vertex body or a plain `main`.
+pub fn vertex_source(def: &EffectDef, am: &AmEffect, shader: &AmShader) -> String {
+    let mut s = String::from("#version 100\nprecision highp float;\nprecision highp int;\n");
+    s.push_str(COMMON);
+    s.push_str("attribute vec2 a_pos;\n");
+    uniforms(def, am, &mut s);
+    let flip = if am.flip_y {
+        "1.0 - a_pos.y"
+    } else {
+        "a_pos.y"
+    };
+    s.push_str(&format!(
+        "void vertShaderInit() {{\n    gl_Position = vec4(a_pos * 2.0 - 1.0, 0.0, 1.0);\n    acScreenNorm = vec2(a_pos.x, {flip});\n    acLayerNorm = (vec4(a_pos, 0.0, 1.0) * acScreenToLayer).xy;\n}}\n"
+    ));
+    match &shader.vertex {
+        Some(v) => {
+            s.push_str("#line 1\n");
+            s.push_str(v);
+            s.push('\n');
+        }
+        None => s.push_str("void main() {\n    vertShaderInit();\n}\n"),
+    }
+    s
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const BLUR: &str = r##"<?xml version='1.0' encoding='UTF-8' ?>
+<effect id="com.alightcreative.effects.camera_lens_blur" name="Camera Lens Blur" desc="Blur"
+ category="blur" tags="blur,lens" compat="acScreenNorm-y">
+<params>
+<texture id="inputImg" srcType="content" />
+<texture id="h" srcType="buffer" downsample="2" />
+<section text="Blur" />
+<spinner id="radius" default="12.0" min="0.0" max="200.0" step="0.1" label="Radius" type="percent" ticks="10,20" />
+<selector id="quality" style="radio" default="2" label="Quality">
+<choice label="Low" value="1" /><choice label="Medium" value="2" /><choice label="High" value="3" enableTargets="radius" />
+</selector>
+<color id="tint" default="#80FF0000" label="Tint" alpha="true" />
+<point id="center" default="960,540" label="Center" />
+<switch id="on" default="true" label="On" enableTargets="radius,tint" />
+<xyz id="rotate" label="Rotation" type="rotate" />
+</params>
+<passes><pass target="h" /><pass target="h" effect="com.alightcreative.effects.gaussianblur"><float id="strength" value="0.5" /></pass><pass /></passes>
+<shader type="fragment" precision="high"><![CDATA[void main(){ gl_FragColor = texture2DCv(inputImg.texture, acScreenNorm) * radius; }]]></shader>
+</effect>"##;
+
+    #[test]
+    fn reads_params_passes_and_shaders() {
+        let d = parse(BLUR, "effects/camera_lens_blur.xml").unwrap();
+        let am = d.am.as_ref().unwrap();
+        assert_eq!(d.name, "Camera Lens Blur");
+        assert_eq!(d.tags, ["blur", "lens"]);
+        assert!(am.flip_y);
+        assert_eq!(am.textures.len(), 2);
+        assert_eq!(am.textures[1].downsample, 2.0);
+        assert_eq!(am.passes.len(), 3);
+        assert_eq!(am.passes[1].values, [("strength".to_owned(), 0.5)]);
+        let names: Vec<&str> = d.params.iter().map(|p| p.name.as_str()).collect();
+        assert_eq!(
+            names,
+            ["_label1", "radius", "quality", "tint", "center", "on", "rotate"]
+        );
+        let radius = d.param("radius").unwrap();
+        assert_eq!(radius.ui.display, Display::Percent);
+        assert_eq!(radius.ui.ticks, [10.0, 20.0]);
+        match &d.param("quality").unwrap().kind {
+            ParamKind::Choice {
+                default,
+                values,
+                targets,
+                ..
+            } => {
+                assert_eq!(*default, 1);
+                assert_eq!(values, &[1, 2, 3]);
+                assert_eq!(targets[2], ["radius"]);
+            }
+            k => panic!("{k:?}"),
+        }
+        assert_eq!(
+            d.param("tint").unwrap().kind,
+            ParamKind::Color {
+                default: [1.0, 0.0, 0.0, 128.0 / 255.0],
+                alpha: true
+            }
+        );
+        assert_eq!(d.param("on").unwrap().ui.targets, ["radius", "tint"]);
+        let fs = fragment_source(&d, am, am.shader(0).unwrap());
+        assert!(fs.starts_with("#version 100"));
+        assert!(fs.contains("uniform AC_ImageInfo inputImg;"));
+        assert!(fs.contains("uniform float radius;"));
+        assert!(fs.contains("uniform int quality;"));
+        assert!(fs.contains("uniform vec3 rotate;"));
+        let vs = vertex_source(&d, am, am.shader(0).unwrap());
+        assert!(vs.contains("acScreenNorm = vec2(a_pos.x, 1.0 - a_pos.y);"));
+    }
+
+    #[test]
+    fn rejects_effects_without_a_shader() {
+        let bad = BLUR.replace("type=\"fragment\"", "type=\"vertex\"");
+        assert!(parse(&bad, "x.xml").is_err());
+        assert!(parse("<scene/>", "x.xml").is_err());
+    }
+}

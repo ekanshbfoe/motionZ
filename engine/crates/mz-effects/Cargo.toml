@@ -11,3 +11,8 @@ publish.workspace = true
 mz-model = { path = "../mz-model" }
 serde = { version = "1", features = ["derive"] }
 toml = "0.8"
+roxmltree = "0.20"
+miniz_oxide = "0.8"
+
+[build-dependencies]
+miniz_oxide = "0.8"
