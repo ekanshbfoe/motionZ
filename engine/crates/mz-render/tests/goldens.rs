@@ -982,12 +982,15 @@ fn every_library_shape() {
     let mut doc = Document::new("library", 640, 640, FrameRate::FPS_30, 2000, 0, "test");
     doc.root.background = Color::rgba(0.08, 0.08, 0.1, 1.0);
     let lib = mz_vector::shapes::LIBRARY;
-    assert!(lib.len() <= 16, "grow the grid");
+    // A square grid with room for every shape.
+    let cols = (lib.len() as f32).sqrt().ceil() as usize;
+    let cell = 640 / cols as u32;
+    let half = cell / 2;
     doc.root.elements = lib
         .iter()
         .enumerate()
         .map(|(i, def)| {
-            let (col, row) = ((i % 4) as f32, (i / 4) as f32);
+            let (col, row) = ((i % cols) as f32, (i / cols) as f32);
             let hue = i as f32 / lib.len() as f32;
             let c = Color::rgba(
                 0.4 + 0.6 * hue,
@@ -997,8 +1000,11 @@ fn every_library_shape() {
             );
             let mut e = shape(
                 def.id,
-                parametric(def.id, 120.0, &[]),
-                (80.0 + col * 160.0, 80.0 + row * 160.0),
+                parametric(def.id, cell as f32 * 0.75, &[]),
+                (
+                    half as f32 + col * cell as f32,
+                    half as f32 + row * cell as f32,
+                ),
                 c,
             );
             // Open shapes (the line) only show their outline.
@@ -1009,10 +1015,14 @@ fn every_library_shape() {
     let img = render_doc(&mut r, &doc, (640, 640));
     // Every cell has some shape pixels.
     for (i, def) in lib.iter().enumerate() {
-        let (cx, cy) = (80 + (i % 4) as u32 * 160, 80 + (i / 4) as u32 * 160);
-        let lit = (cx - 60..cx + 60)
-            .step_by(4)
-            .flat_map(|x| (cy - 60..cy + 60).step_by(4).map(move |y| (x, y)))
+        let (cx, cy) = (
+            half + (i % cols) as u32 * cell,
+            half + (i / cols) as u32 * cell,
+        );
+        let r = cell * 3 / 8;
+        let lit = (cx - r..cx + r)
+            .step_by(2)
+            .flat_map(|x| (cy - r..cy + r).step_by(2).map(move |y| (x, y)))
             .filter(|&(x, y)| img.get(x, y)[1] > 60)
             .count();
         assert!(lit > 20, "{} renders nothing", def.id);

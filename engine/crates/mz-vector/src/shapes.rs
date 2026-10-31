@@ -29,14 +29,74 @@ const fn p(name: &'static str, default: f32, min: f32, max: f32) -> ShapeParam {
 pub struct ShapeDef {
     pub id: &'static str,
     pub label: &'static str,
+    /// The picker group: see [GROUPS].
+    pub group: &'static str,
+    /// Extra words the picker's search matches, space-separated.
+    pub keywords: &'static str,
     pub params: &'static [ShapeParam],
     /// Whether contours should be filled even-odd (shapes with holes).
     pub even_odd: bool,
+    /// An open line (drawn with a stroke, never filled).
+    pub open: bool,
+    /// Width over height when added: a ribbon is wide, a drop is tall.
+    pub aspect: f32,
     build: BuildFn,
 }
 
+/// The picker groups, in order.
+pub const GROUPS: &[&str] = &[
+    "basic", "arrows", "callouts", "symbols", "nature", "objects", "people", "decor",
+];
+
 /// Builds a shape's path in a `w × h` box from its parameter values.
 type BuildFn = fn(w: f32, h: f32, v: &dyn Fn(&str) -> f32) -> Path;
+
+const fn shape(
+    id: &'static str,
+    label: &'static str,
+    group: &'static str,
+    keywords: &'static str,
+    params: &'static [ShapeParam],
+    build: BuildFn,
+) -> ShapeDef {
+    ShapeDef {
+        id,
+        label,
+        group,
+        keywords,
+        params,
+        even_odd: false,
+        open: false,
+        aspect: 1.0,
+        build,
+    }
+}
+
+impl ShapeDef {
+    const fn even_odd(mut self) -> Self {
+        self.even_odd = true;
+        self
+    }
+
+    const fn open(mut self) -> Self {
+        self.open = true;
+        self
+    }
+
+    const fn aspect(mut self, aspect: f32) -> Self {
+        self.aspect = aspect;
+        self
+    }
+
+    /// The size to add the shape at, fitting `side` on its longer edge.
+    pub fn size(&self, side: f32) -> (f32, f32) {
+        if self.aspect >= 1.0 {
+            (side, side / self.aspect)
+        } else {
+            (side * self.aspect, side)
+        }
+    }
+}
 
 impl ShapeDef {
     /// Builds the path; missing parameters use defaults, all values are clamped to their ranges.
@@ -252,6 +312,33 @@ fn arc(w: f32, h: f32, v: &dyn Fn(&str) -> f32) -> Path {
     b.build()
 }
 
+fn half(w: f32, h: f32, v: &dyn Fn(&str) -> f32) -> Path {
+    // The top half of an ellipse filling the box, flat edge down; `inner` hollows it out.
+    let (rx, ry, k) = (w / 2.0, h, v("inner"));
+    let steps = 96;
+    let at = |r: f32, i: usize| {
+        ellipse_pt(
+            0.0,
+            h / 2.0,
+            rx * r,
+            ry * r,
+            PI + PI * i as f32 / steps as f32,
+        )
+    };
+    let mut b = Path::builder();
+    b.begin(at(1.0, 0));
+    for i in 1..=steps {
+        b.line_to(at(1.0, i));
+    }
+    if k > 0.001 {
+        for i in (0..=steps).rev() {
+            b.line_to(at(k, i));
+        }
+    }
+    b.close();
+    b.build()
+}
+
 fn heart(w: f32, h: f32, _v: &dyn Fn(&str) -> f32) -> Path {
     let (sx, sy) = (w / 2.0, h / 2.0);
     let q = |x: f32, y: f32| point(x * sx, y * sy);
@@ -404,142 +491,841 @@ fn wave(w: f32, h: f32, v: &dyn Fn(&str) -> f32) -> Path {
     b.build()
 }
 
+fn close_poly(pts: &[Point]) -> Path {
+    rounded_polygon(pts, 0.0)
+}
+
+fn sparkle(w: f32, h: f32, v: &dyn Fn(&str) -> f32) -> Path {
+    // Tips joined by curves pulled towards the centre: a twinkle.
+    let n = v("points").round() as usize;
+    let pinch = v("pinch");
+    let (rx, ry) = (w / 2.0, h / 2.0);
+    let mut b = Path::builder();
+    for i in 0..=n {
+        let a = -FRAC_PI_2 + TAU * i as f32 / n as f32;
+        let tip = ellipse_pt(0.0, 0.0, rx, ry, a);
+        if i == 0 {
+            b.begin(tip);
+            continue;
+        }
+        let mid = a - PI / n as f32;
+        let k = 1.0 - pinch;
+        b.quadratic_bezier_to(ellipse_pt(0.0, 0.0, rx * k * 0.5, ry * k * 0.5, mid), tip);
+    }
+    b.close();
+    b.build()
+}
+
+fn drop(w: f32, h: f32, v: &dyn Fn(&str) -> f32) -> Path {
+    // A round bottom pulled up to a tip; `point` sharpens it.
+    let (hw, hh) = (w / 2.0, h / 2.0);
+    let r = hw.min(h * 0.5);
+    let cy = hh - r;
+    let k = 1.0 - v("point");
+    let mut b = Path::builder();
+    b.begin(point(0.0, -hh));
+    b.cubic_bezier_to(
+        point(hw * (0.1 + 0.6 * k), -hh + h * 0.22),
+        point(hw, cy - r * 0.7),
+        point(hw, cy),
+    );
+    b.cubic_bezier_to(
+        point(hw, cy + r * 0.55),
+        point(hw * 0.55, hh),
+        point(0.0, hh),
+    );
+    b.cubic_bezier_to(
+        point(-hw * 0.55, hh),
+        point(-hw, cy + r * 0.55),
+        point(-hw, cy),
+    );
+    b.cubic_bezier_to(
+        point(-hw, cy - r * 0.7),
+        point(-hw * (0.1 + 0.6 * k), -hh + h * 0.22),
+        point(0.0, -hh),
+    );
+    b.close();
+    b.build()
+}
+
+fn trapezoid(w: f32, h: f32, v: &dyn Fn(&str) -> f32) -> Path {
+    let (hw, hh) = (w / 2.0, h / 2.0);
+    let t = hw * v("top");
+    rounded_polygon(
+        &[point(-t, -hh), point(t, -hh), point(hw, hh), point(-hw, hh)],
+        v("roundness"),
+    )
+}
+
+fn parallelogram(w: f32, h: f32, v: &dyn Fn(&str) -> f32) -> Path {
+    let (hw, hh) = (w / 2.0, h / 2.0);
+    let s = w * v("slant") / 2.0;
+    rounded_polygon(
+        &[
+            point(-hw + 2.0 * s, -hh),
+            point(hw, -hh),
+            point(hw - 2.0 * s, hh),
+            point(-hw, hh),
+        ],
+        v("roundness"),
+    )
+}
+
+fn frame(w: f32, h: f32, v: &dyn Fn(&str) -> f32) -> Path {
+    let (hw, hh) = (w / 2.0, h / 2.0);
+    let t = v("thickness") * w.min(h) / 2.0;
+    let mut b = Path::builder();
+    for (x, y, wind) in [(hw, hh, true), (hw - t, hh - t, false)] {
+        if x <= 0.0 || y <= 0.0 {
+            continue;
+        }
+        let pts = [point(-x, -y), point(x, -y), point(x, y), point(-x, y)];
+        let order: Vec<_> = if wind {
+            pts.to_vec()
+        } else {
+            pts.iter().rev().copied().collect()
+        };
+        b.begin(order[0]);
+        for q in &order[1..] {
+            b.line_to(*q);
+        }
+        b.close();
+    }
+    b.build()
+}
+
+/// A closed outline whose radius at angle `a` (from the top, clockwise) is `r(a)` of the box.
+fn polar(w: f32, h: f32, steps: usize, r: impl Fn(f32) -> f32) -> Path {
+    let pts: Vec<_> = (0..steps)
+        .map(|i| {
+            let a = TAU * i as f32 / steps as f32;
+            let k = r(a);
+            ellipse_pt(0.0, 0.0, w / 2.0 * k, h / 2.0 * k, a - FRAC_PI_2)
+        })
+        .collect();
+    close_poly(&pts)
+}
+
+fn scallop(w: f32, h: f32, v: &dyn Fn(&str) -> f32) -> Path {
+    // A circle with round bumps: a seal or price badge.
+    let n = v("bumps").round();
+    let d = v("depth");
+    polar(w, h, 360, |a| {
+        1.0 - d + d * ((a * n / 2.0).sin().abs()).powf(0.6)
+    })
+}
+
+fn flower(w: f32, h: f32, v: &dyn Fn(&str) -> f32) -> Path {
+    let n = v("petals").round();
+    let inner = v("inner");
+    polar(w, h, 360, |a| {
+        inner + (1.0 - inner) * ((a * n / 2.0).cos().abs())
+    })
+}
+
+fn squircle(w: f32, h: f32, v: &dyn Fn(&str) -> f32) -> Path {
+    // A superellipse: 2 is an ellipse, higher squares it off.
+    let e = 2.0 / v("curve");
+    let pts: Vec<_> = (0..256)
+        .map(|i| {
+            let a = TAU * i as f32 / 256.0;
+            let (c, s) = (a.cos(), a.sin());
+            point(
+                w / 2.0 * c.signum() * c.abs().powf(e),
+                h / 2.0 * s.signum() * s.abs().powf(e),
+            )
+        })
+        .collect();
+    close_poly(&pts)
+}
+
+fn chevron(w: f32, h: f32, v: &dyn Fn(&str) -> f32) -> Path {
+    let (hw, hh) = (w / 2.0, h / 2.0);
+    let t = w * v("thickness");
+    rounded_polygon(
+        &[
+            point(-hw, -hh),
+            point(-hw + t, -hh),
+            point(hw, 0.0),
+            point(-hw + t, hh),
+            point(-hw, hh),
+            point(hw - t, 0.0),
+        ],
+        v("roundness"),
+    )
+}
+
+fn double_arrow(w: f32, h: f32, v: &dyn Fn(&str) -> f32) -> Path {
+    let (hw, hh) = (w / 2.0, h / 2.0);
+    let head = (w * v("head")).min(hw);
+    let shaft = h * v("shaft") / 2.0;
+    rounded_polygon(
+        &[
+            point(-hw, 0.0),
+            point(-hw + head, -hh),
+            point(-hw + head, -shaft),
+            point(hw - head, -shaft),
+            point(hw - head, -hh),
+            point(hw, 0.0),
+            point(hw - head, hh),
+            point(hw - head, shaft),
+            point(-hw + head, shaft),
+            point(-hw + head, hh),
+        ],
+        v("roundness"),
+    )
+}
+
+fn zigzag(w: f32, h: f32, v: &dyn Fn(&str) -> f32) -> Path {
+    let n = (v("zigs").round() as usize).max(1) * 2;
+    let mut b = Path::builder();
+    for i in 0..=n {
+        let x = -w / 2.0 + w * i as f32 / n as f32;
+        let y = if i % 2 == 0 { h / 2.0 } else { -h / 2.0 };
+        if i == 0 {
+            b.begin(point(x, y));
+        } else {
+            b.line_to(point(x, y));
+        }
+    }
+    b.end(false);
+    b.build()
+}
+
+fn spiral(w: f32, h: f32, v: &dyn Fn(&str) -> f32) -> Path {
+    let turns = v("turns");
+    let steps = (turns * 64.0).ceil().max(16.0) as usize;
+    let mut b = Path::builder();
+    for i in 0..=steps {
+        let t = i as f32 / steps as f32;
+        let a = TAU * turns * t;
+        let q = ellipse_pt(0.0, 0.0, w / 2.0 * t, h / 2.0 * t, a - FRAC_PI_2);
+        if i == 0 {
+            b.begin(q);
+        } else {
+            b.line_to(q);
+        }
+    }
+    b.end(false);
+    b.build()
+}
+
+fn round_bubble(w: f32, h: f32, v: &dyn Fn(&str) -> f32) -> Path {
+    // An oval with a tail at the bottom; `tail` moves it left to right.
+    let (rx, ry) = (w / 2.0, h * 0.42);
+    let cy = -h / 2.0 + ry;
+    let t = (v("tail") - 0.5) * 1.2;
+    let a0 = FRAC_PI_2 + t - 0.22;
+    let a1 = FRAC_PI_2 + t + 0.22;
+    let mut b = Path::builder();
+    let steps = 96;
+    let span = TAU - (a1 - a0);
+    for i in 0..=steps {
+        let a = a1 + span * i as f32 / steps as f32;
+        let q = ellipse_pt(0.0, cy, rx, ry, a);
+        if i == 0 {
+            b.begin(q);
+        } else {
+            b.line_to(q);
+        }
+    }
+    b.line_to(point(rx * (t * 0.9 - 0.15), h / 2.0));
+    b.close();
+    b.build()
+}
+
+fn thought(w: f32, h: f32, _v: &dyn Fn(&str) -> f32) -> Path {
+    // A cloud of bumps with two small circles trailing off.
+    let mut b = Path::builder();
+    let (rx, ry, cy) = (w / 2.0, h * 0.36, -h / 2.0 + h * 0.36);
+    let pts: Vec<_> = (0..240)
+        .map(|i| {
+            let a = TAU * i as f32 / 240.0;
+            let k = 0.86 + 0.14 * ((a * 4.0).sin().abs()).powf(0.5);
+            ellipse_pt(0.0, cy, rx * k, ry * k, a)
+        })
+        .collect();
+    b.begin(pts[0]);
+    for q in &pts[1..] {
+        b.line_to(*q);
+    }
+    b.close();
+    for (x, y, r) in [(-0.3, 0.3, 0.09), (-0.42, 0.44, 0.055)] {
+        b.add_ellipse(
+            point(w * x, h * y),
+            lyon::math::vector(w * r, h * r),
+            lyon::math::Angle::radians(0.0),
+            Winding::Positive,
+        );
+    }
+    b.build()
+}
+
+fn shout(w: f32, h: f32, v: &dyn Fn(&str) -> f32) -> Path {
+    // A jagged burst bubble: an exclamation callout.
+    let n = v("spikes").round() as usize;
+    let pts: Vec<_> = (0..n * 2)
+        .map(|i| {
+            let k = if i % 2 == 0 { 1.0 } else { 0.78 };
+            let j = 1.0 + 0.06 * ((i * 7 % 5) as f32 - 2.0) / 2.0;
+            ellipse_pt(
+                0.0,
+                0.0,
+                w / 2.0 * k * j.min(1.0),
+                h / 2.0 * k * j.min(1.0),
+                -FRAC_PI_2 + PI * i as f32 / n as f32,
+            )
+        })
+        .collect();
+    close_poly(&pts)
+}
+
+fn ribbon(w: f32, h: f32, v: &dyn Fn(&str) -> f32) -> Path {
+    // A band with lower, notched tails showing at both ends behind it.
+    let (hw, hh) = (w / 2.0, h / 2.0);
+    let tail = w * v("ends");
+    let drop = h * 0.3;
+    let fx = hw - tail * 0.7;
+    let mid = (-hh + drop + hh) / 2.0;
+    let mut b = Path::builder();
+    for pts in [
+        [
+            point(-fx, -hh),
+            point(fx, -hh),
+            point(fx, hh - drop),
+            point(-fx, hh - drop),
+            point(-fx, -hh),
+        ],
+        [
+            point(-hw, -hh + drop),
+            point(-fx + tail * 0.3, -hh + drop),
+            point(-fx + tail * 0.3, hh),
+            point(-hw, hh),
+            point(-hw + tail * 0.35, mid),
+        ],
+        [
+            point(hw, -hh + drop),
+            point(hw - tail * 0.35, mid),
+            point(hw, hh),
+            point(fx - tail * 0.3, hh),
+            point(fx - tail * 0.3, -hh + drop),
+        ],
+    ] {
+        b.begin(pts[0]);
+        for q in &pts[1..] {
+            b.line_to(*q);
+        }
+        b.close();
+    }
+    b.build()
+}
+
+fn banner(w: f32, h: f32, v: &dyn Fn(&str) -> f32) -> Path {
+    // A band with V-notched ends.
+    let (hw, hh) = (w / 2.0, h / 2.0);
+    let n = w * v("notch");
+    close_poly(&[
+        point(-hw, -hh),
+        point(hw, -hh),
+        point(hw - n, 0.0),
+        point(hw, hh),
+        point(-hw, hh),
+        point(-hw + n, 0.0),
+    ])
+}
+
+fn tag(w: f32, h: f32, v: &dyn Fn(&str) -> f32) -> Path {
+    // A price tag pointing left, with a hole.
+    let (hw, hh) = (w / 2.0, h / 2.0);
+    let p = w * v("point");
+    let mut b = Path::builder();
+    let pts = [
+        point(-hw, 0.0),
+        point(-hw + p, -hh),
+        point(hw, -hh),
+        point(hw, hh),
+        point(-hw + p, hh),
+    ];
+    b.begin(pts[0]);
+    for q in &pts[1..] {
+        b.line_to(*q);
+    }
+    b.close();
+    b.add_ellipse(
+        point(-hw + p * 0.9, 0.0),
+        lyon::math::vector(h * 0.1, h * 0.1),
+        lyon::math::Angle::radians(0.0),
+        Winding::Negative,
+    );
+    b.build()
+}
+
+fn stamp(w: f32, h: f32, v: &dyn Fn(&str) -> f32) -> Path {
+    // A postage stamp: a rectangle with round bites along every edge.
+    let (hw, hh) = (w / 2.0, h / 2.0);
+    let n = v("holes").round().max(2.0);
+    let step = w.min(h) / n;
+    let r = step * 0.3;
+    let mut b = Path::builder();
+    b.begin(point(-hw, -hh));
+    let corners = [
+        point(-hw, -hh),
+        point(hw, -hh),
+        point(hw, hh),
+        point(-hw, hh),
+    ];
+    for i in 0..4 {
+        let (a, c) = (corners[i], corners[(i + 1) % 4]);
+        let len = (c - a).length();
+        let dir = (c - a) / len;
+        let inward = lyon::math::vector(-dir.y, dir.x);
+        let count = (len / step).round().max(1.0) as usize;
+        let gap = len / count as f32;
+        for k in 0..count {
+            let mid = a + dir * (gap * (k as f32 + 0.5));
+            if k == 0 && i == 0 {
+                b.line_to(a);
+            }
+            b.line_to(mid - dir * r);
+            b.quadratic_bezier_to(mid + inward * r * 1.6, mid + dir * r);
+        }
+        b.line_to(c);
+    }
+    b.close();
+    b.build()
+}
+
+fn l_shape(w: f32, h: f32, v: &dyn Fn(&str) -> f32) -> Path {
+    let (hw, hh) = (w / 2.0, h / 2.0);
+    let (tx, ty) = (w * v("thickness"), h * v("thickness"));
+    rounded_polygon(
+        &[
+            point(-hw, -hh),
+            point(-hw + tx, -hh),
+            point(-hw + tx, hh - ty),
+            point(hw, hh - ty),
+            point(hw, hh),
+            point(-hw, hh),
+        ],
+        v("roundness"),
+    )
+}
+
+fn cross_rotated(w: f32, h: f32, v: &dyn Fn(&str) -> f32) -> Path {
+    // The cross turned 45° in a unit square, then stretched to the box: an X.
+    let s = std::f32::consts::FRAC_1_SQRT_2;
+    let t =
+        lyon::math::Transform::rotation(lyon::math::Angle::degrees(45.0)).then_scale(s * w, s * h);
+    cross(1.0, 1.0, v).transformed(&t)
+}
+
 pub static LIBRARY: &[ShapeDef] = &[
-    ShapeDef {
-        id: "polygon",
-        label: "Polygon",
-        params: &[
-            p("sides", 6.0, 3.0, 64.0),
+    shape(
+        "polygon",
+        "Polygon",
+        "basic",
+        "pentagon hexagon sides",
+        POLYGON,
+        polygon,
+    ),
+    shape(
+        "pentagon",
+        "Pentagon",
+        "basic",
+        "polygon five",
+        PENTAGON,
+        polygon,
+    ),
+    shape(
+        "hexagon",
+        "Hexagon",
+        "basic",
+        "polygon six honeycomb",
+        HEXAGON,
+        polygon,
+    ),
+    shape(
+        "octagon",
+        "Octagon",
+        "basic",
+        "polygon eight stop",
+        OCTAGON,
+        polygon,
+    ),
+    shape(
+        "triangle",
+        "Triangle",
+        "basic",
+        "",
+        &[p("apex", 0.5, 0.0, 1.0), p("roundness", 0.0, 0.0, 1.0)],
+        triangle,
+    ),
+    shape(
+        "rightTriangle",
+        "Right triangle",
+        "basic",
+        "corner",
+        &[p("apex", 0.0, 0.0, 1.0), p("roundness", 0.0, 0.0, 1.0)],
+        triangle,
+    ),
+    shape(
+        "diamond",
+        "Diamond",
+        "basic",
+        "rhombus",
+        &[p("roundness", 0.0, 0.0, 1.0)],
+        diamond,
+    ),
+    shape(
+        "trapezoid",
+        "Trapezoid",
+        "basic",
+        "",
+        &[p("top", 0.55, 0.0, 1.0), p("roundness", 0.0, 0.0, 1.0)],
+        trapezoid,
+    )
+    .aspect(1.4),
+    shape(
+        "parallelogram",
+        "Parallelogram",
+        "basic",
+        "slant",
+        &[p("slant", 0.3, 0.0, 0.95), p("roundness", 0.0, 0.0, 1.0)],
+        parallelogram,
+    )
+    .aspect(1.5),
+    shape(
+        "squircle",
+        "Squircle",
+        "basic",
+        "rounded square app icon",
+        &[p("curve", 4.0, 2.0, 12.0)],
+        squircle,
+    ),
+    shape("star", "Star", "basic", "", STAR, star),
+    shape(
+        "star6",
+        "Star 6",
+        "basic",
+        "star of david six",
+        &[
+            p("points", 6.0, 3.0, 64.0),
+            p("inner", 0.55, 0.05, 1.0),
             p("roundness", 0.0, 0.0, 1.0),
-            p("rotation", 0.0, -360.0, 360.0),
         ],
-        even_odd: false,
-        build: polygon,
-    },
-    ShapeDef {
-        id: "star",
-        label: "Star",
-        params: &[
-            p("points", 5.0, 3.0, 64.0),
-            p("inner", 0.45, 0.05, 1.0),
-            p("roundness", 0.0, 0.0, 1.0),
-        ],
-        even_odd: false,
-        build: star,
-    },
-    ShapeDef {
-        id: "triangle",
-        label: "Triangle",
-        params: &[p("apex", 0.5, 0.0, 1.0), p("roundness", 0.0, 0.0, 1.0)],
-        even_odd: false,
-        build: triangle,
-    },
-    ShapeDef {
-        id: "diamond",
-        label: "Diamond",
-        params: &[p("roundness", 0.0, 0.0, 1.0)],
-        even_odd: false,
-        build: diamond,
-    },
-    ShapeDef {
-        id: "cross",
-        label: "Cross",
-        params: &[
-            p("thickness", 0.33, 0.05, 0.95),
-            p("roundness", 0.0, 0.0, 1.0),
-        ],
-        even_odd: false,
-        build: cross,
-    },
-    ShapeDef {
-        id: "arrow",
-        label: "Arrow",
-        params: &[
-            p("head", 0.4, 0.05, 0.95),
-            p("shaft", 0.4, 0.05, 1.0),
-            p("roundness", 0.0, 0.0, 1.0),
-        ],
-        even_odd: false,
-        build: arrow,
-    },
-    ShapeDef {
-        id: "ring",
-        label: "Ring",
-        params: &[p("inner", 0.6, 0.0, 0.98)],
-        even_odd: true,
-        build: ring,
-    },
-    ShapeDef {
-        id: "arc",
-        label: "Arc",
-        params: &[
+        star,
+    ),
+    shape(
+        "sparkle",
+        "Sparkle",
+        "basic",
+        "twinkle shine star magic",
+        &[p("points", 4.0, 3.0, 16.0), p("pinch", 0.6, 0.0, 1.0)],
+        sparkle,
+    ),
+    shape(
+        "burst",
+        "Burst",
+        "basic",
+        "explosion seal badge",
+        &[p("spikes", 16.0, 6.0, 64.0), p("inner", 0.8, 0.3, 0.98)],
+        burst,
+    ),
+    shape("cross", "Cross", "basic", "plus add", CROSS, cross),
+    shape(
+        "xShape",
+        "X",
+        "basic",
+        "cross close times",
+        CROSS,
+        cross_rotated,
+    ),
+    shape(
+        "ring",
+        "Ring",
+        "basic",
+        "donut circle",
+        &[p("inner", 0.6, 0.0, 0.98)],
+        ring,
+    )
+    .even_odd(),
+    shape("arc", "Arc", "basic", "progress", ARC, arc),
+    shape(
+        "pie",
+        "Pie",
+        "basic",
+        "chart slice pacman",
+        &[
             p("start", 0.0, -360.0, 360.0),
             p("sweep", 270.0, -360.0, 360.0),
-            p("inner", 0.6, 0.0, 0.98),
+            p("inner", 0.0, 0.0, 0.98),
         ],
-        even_odd: false,
-        build: arc,
-    },
-    ShapeDef {
-        id: "heart",
-        label: "Heart",
-        params: &[],
-        even_odd: false,
-        build: heart,
-    },
-    ShapeDef {
-        id: "capsule",
-        label: "Capsule",
-        params: &[],
-        even_odd: false,
-        build: capsule,
-    },
-    ShapeDef {
-        id: "bubble",
-        label: "Speech bubble",
-        params: &[p("tail", 0.3, 0.0, 1.0), p("roundness", 0.5, 0.0, 1.0)],
-        even_odd: false,
-        build: bubble,
-    },
-    ShapeDef {
-        id: "gear",
-        label: "Gear",
-        params: &[
+        arc,
+    ),
+    shape(
+        "semicircle",
+        "Semicircle",
+        "basic",
+        "half circle dome",
+        &[p("inner", 0.0, 0.0, 0.98)],
+        half,
+    )
+    .aspect(2.0),
+    shape(
+        "halfRing",
+        "Half ring",
+        "basic",
+        "arch rainbow",
+        &[p("inner", 0.6, 0.0, 0.98)],
+        half,
+    )
+    .aspect(2.0),
+    shape("heart", "Heart", "basic", "love", &[], heart),
+    shape(
+        "crescent",
+        "Crescent",
+        "basic",
+        "moon",
+        &[p("offset", 0.3, 0.05, 0.9)],
+        crescent,
+    ),
+    shape(
+        "drop",
+        "Drop",
+        "basic",
+        "teardrop water",
+        &[p("point", 0.4, 0.0, 1.0)],
+        drop,
+    )
+    .aspect(0.75),
+    shape("capsule", "Capsule", "basic", "pill", &[], capsule).aspect(2.4),
+    shape(
+        "gear",
+        "Gear",
+        "basic",
+        "cog settings",
+        &[
             p("teeth", 10.0, 4.0, 48.0),
             p("depth", 0.18, 0.02, 0.6),
             p("hole", 0.3, 0.0, 0.9),
         ],
-        even_odd: true,
-        build: gear,
-    },
-    ShapeDef {
-        id: "crescent",
-        label: "Crescent",
-        params: &[p("offset", 0.3, 0.05, 0.9)],
-        even_odd: false,
-        build: crescent,
-    },
-    ShapeDef {
-        id: "burst",
-        label: "Burst",
-        params: &[p("spikes", 16.0, 6.0, 64.0), p("inner", 0.8, 0.3, 0.98)],
-        even_odd: false,
-        build: burst,
-    },
-    ShapeDef {
-        id: "line",
-        label: "Line",
-        params: &[],
-        even_odd: false,
-        build: line,
-    },
-    ShapeDef {
-        id: "wave",
-        label: "Wave",
-        params: &[p("cycles", 2.0, 0.25, 20.0)],
-        even_odd: false,
-        build: wave,
-    },
+        gear,
+    )
+    .even_odd(),
+    shape(
+        "flower",
+        "Flower",
+        "basic",
+        "petals multifoil",
+        &[p("petals", 6.0, 3.0, 24.0), p("inner", 0.45, 0.0, 0.95)],
+        flower,
+    ),
+    shape(
+        "frame",
+        "Frame",
+        "basic",
+        "border square outline",
+        &[p("thickness", 0.18, 0.02, 0.98)],
+        frame,
+    )
+    .even_odd(),
+    shape(
+        "lShape",
+        "L shape",
+        "basic",
+        "corner",
+        &[
+            p("thickness", 0.35, 0.05, 0.95),
+            p("roundness", 0.0, 0.0, 1.0),
+        ],
+        l_shape,
+    ),
+    shape(
+        "arrow",
+        "Arrow",
+        "arrows",
+        "right",
+        &[
+            p("head", 0.4, 0.05, 0.95),
+            p("shaft", 0.4, 0.05, 1.0),
+            p("roundness", 0.0, 0.0, 1.0),
+        ],
+        arrow,
+    )
+    .aspect(1.6),
+    shape(
+        "doubleArrow",
+        "Double arrow",
+        "arrows",
+        "both ways left right",
+        &[
+            p("head", 0.3, 0.05, 0.5),
+            p("shaft", 0.4, 0.05, 1.0),
+            p("roundness", 0.0, 0.0, 1.0),
+        ],
+        double_arrow,
+    )
+    .aspect(2.0),
+    shape(
+        "chevron",
+        "Chevron",
+        "arrows",
+        "next angle",
+        &[
+            p("thickness", 0.4, 0.05, 0.9),
+            p("roundness", 0.0, 0.0, 1.0),
+        ],
+        chevron,
+    )
+    .aspect(0.8),
+    shape("line", "Line", "arrows", "stroke rule", &[], line)
+        .open()
+        .aspect(4.0),
+    shape(
+        "wave",
+        "Wave",
+        "arrows",
+        "sine squiggle",
+        &[p("cycles", 2.0, 0.25, 20.0)],
+        wave,
+    )
+    .aspect(3.0)
+    .open(),
+    shape(
+        "zigzag",
+        "Zigzag",
+        "arrows",
+        "jagged line",
+        &[p("zigs", 4.0, 1.0, 40.0)],
+        zigzag,
+    )
+    .aspect(3.0)
+    .open(),
+    shape(
+        "spiral",
+        "Spiral",
+        "arrows",
+        "swirl twirl",
+        &[p("turns", 3.0, 0.5, 12.0)],
+        spiral,
+    )
+    .open(),
+    shape(
+        "bubble",
+        "Speech bubble",
+        "callouts",
+        "chat talk",
+        &[p("tail", 0.3, 0.0, 1.0), p("roundness", 0.5, 0.0, 1.0)],
+        bubble,
+    )
+    .aspect(1.25),
+    shape(
+        "roundBubble",
+        "Round bubble",
+        "callouts",
+        "chat talk oval",
+        &[p("tail", 0.3, 0.0, 1.0)],
+        round_bubble,
+    )
+    .aspect(1.3),
+    shape(
+        "thought",
+        "Thought bubble",
+        "callouts",
+        "think cloud",
+        &[],
+        thought,
+    )
+    .aspect(1.3),
+    shape(
+        "shout",
+        "Shout",
+        "callouts",
+        "exclaim boom burst",
+        &[p("spikes", 14.0, 6.0, 40.0)],
+        shout,
+    )
+    .aspect(1.2),
+    shape(
+        "scallop",
+        "Seal",
+        "decor",
+        "badge sticker scallop",
+        &[p("bumps", 16.0, 6.0, 48.0), p("depth", 0.12, 0.02, 0.4)],
+        scallop,
+    ),
+    shape(
+        "ribbon",
+        "Ribbon",
+        "decor",
+        "banner title",
+        &[p("ends", 0.2, 0.05, 0.4)],
+        ribbon,
+    )
+    .aspect(3.2),
+    shape(
+        "banner",
+        "Banner",
+        "decor",
+        "flag label",
+        &[p("notch", 0.08, 0.0, 0.3)],
+        banner,
+    )
+    .aspect(3.0),
+    shape(
+        "tag",
+        "Tag",
+        "decor",
+        "price label sale",
+        &[p("point", 0.25, 0.05, 0.6)],
+        tag,
+    )
+    .aspect(1.8)
+    .even_odd(),
+    shape(
+        "stamp",
+        "Stamp",
+        "decor",
+        "postage perforated",
+        &[p("holes", 8.0, 3.0, 30.0)],
+        stamp,
+    )
+    .aspect(0.8),
+];
+
+const POLYGON: &[ShapeParam] = &[
+    p("sides", 6.0, 3.0, 64.0),
+    p("roundness", 0.0, 0.0, 1.0),
+    p("rotation", 0.0, -360.0, 360.0),
+];
+const PENTAGON: &[ShapeParam] = &[
+    p("sides", 5.0, 3.0, 64.0),
+    p("roundness", 0.0, 0.0, 1.0),
+    p("rotation", 0.0, -360.0, 360.0),
+];
+const HEXAGON: &[ShapeParam] = &[
+    p("sides", 6.0, 3.0, 64.0),
+    p("roundness", 0.0, 0.0, 1.0),
+    p("rotation", 30.0, -360.0, 360.0),
+];
+const OCTAGON: &[ShapeParam] = &[
+    p("sides", 8.0, 3.0, 64.0),
+    p("roundness", 0.0, 0.0, 1.0),
+    p("rotation", 22.5, -360.0, 360.0),
+];
+const STAR: &[ShapeParam] = &[
+    p("points", 5.0, 3.0, 64.0),
+    p("inner", 0.45, 0.05, 1.0),
+    p("roundness", 0.0, 0.0, 1.0),
+];
+const CROSS: &[ShapeParam] = &[
+    p("thickness", 0.33, 0.05, 0.95),
+    p("roundness", 0.0, 0.0, 1.0),
+];
+const ARC: &[ShapeParam] = &[
+    p("start", 0.0, -360.0, 360.0),
+    p("sweep", 270.0, -360.0, 360.0),
+    p("inner", 0.6, 0.0, 0.98),
 ];
 
 pub fn get(id: &str) -> Option<&'static ShapeDef> {
@@ -562,7 +1348,7 @@ mod tests {
                 "{} out of bounds: {r:?}",
                 def.id
             );
-            let mesh = if matches!(def.id, "line" | "wave") {
+            let mesh = if def.open {
                 stroke(
                     &path,
                     StrokeStyle {

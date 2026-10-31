@@ -554,12 +554,16 @@ impl Session {
     pub fn add_library_shape(&mut self, shape: &str, label: &str, at: Ms) -> Result<Id> {
         let doc = self.document().clone();
         let s = doc.root.width.min(doc.root.height) as f32 * 0.4;
+        // Wide shapes (a ribbon) and tall ones (a drop) keep their natural proportions.
+        let def = mz_vector::shapes::get(shape);
+        let (w, h) = def.map_or((s, s), |d| d.size(s));
+        let open = def.is_some_and(|d| d.open);
         let mut params = std::collections::BTreeMap::new();
         params.insert(
             "size".to_owned(),
-            mz_model::effect::Param::Vec2(Track::fixed(Vec2::new(s, s))),
+            mz_model::effect::Param::Vec2(Track::fixed(Vec2::new(w, h))),
         );
-        let el = self.centred(
+        let mut el = self.centred(
             label,
             at,
             default_len(&doc),
@@ -568,9 +572,17 @@ impl Session {
                     shape: shape.to_owned(),
                     params,
                 },
-                fill: Fill::solid(Color::rgba(0.42, 0.36, 0.91, 1.0)),
+                // A line has no area: it shows as an outline.
+                fill: if open {
+                    Fill::None
+                } else {
+                    Fill::solid(Color::rgba(0.42, 0.36, 0.91, 1.0))
+                },
             }),
         );
+        if open {
+            el.decorations.stroke = Some(mz_model::paint::Stroke::solid(Color::WHITE, 6.0));
+        }
         self.add("Add shape", &[], el)
     }
 
@@ -2402,6 +2414,31 @@ mod tests {
         assert!(matches!(
             &e.content,
             Content::Shape(ShapeContent { geometry: Geometry::Parametric { shape, .. }, .. }) if shape == "star"
+        ));
+        // A ribbon is added wide; a zigzag is a line, so it gets an outline and no fill.
+        let ribbon = s.add_library_shape("ribbon", "Ribbon", 0).unwrap();
+        let e = s.document().root.get(ribbon).unwrap();
+        let Content::Shape(ShapeContent {
+            geometry: Geometry::Parametric { params, .. },
+            ..
+        }) = &e.content
+        else {
+            panic!("not a shape")
+        };
+        let Some(mz_model::effect::Param::Vec2(size)) = params.get("size") else {
+            panic!("no size")
+        };
+        let v = size.sample(EvalCtx::new(0.0, 0.0));
+        assert!(v.x > 2.5 * v.y, "{v:?}");
+        let zig = s.add_library_shape("zigzag", "Zigzag", 0).unwrap();
+        let e = s.document().root.get(zig).unwrap();
+        assert!(e.decorations.stroke.is_some());
+        assert!(matches!(
+            &e.content,
+            Content::Shape(ShapeContent {
+                fill: Fill::None,
+                ..
+            })
         ));
         let d = s.add_drawing(0).unwrap();
         let stroke = BrushStroke {
