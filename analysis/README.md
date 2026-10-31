@@ -4,7 +4,8 @@ Each target app has its own folder, `analysis/<app>-<version>/`, named after its
 
 | Folder | App | Package | What we take from it | Status |
 | --- | --- | --- | --- | --- |
-| `ultra-motion-6.6.6/` | Ultra Motion 6.6.6 | | Editor, timeline, shapes, export | Done (P1–P15) |
+| `ultra-motion-6.6.6/` | Ultra Motion 6.6.6 | `com.alightcreative.motion` | Editor, timeline, shapes, export | Done (P1–P15) |
+| `gold-motion-7.0.2/` | Gold Motion 7.0.2 (modded Alight Motion) | `com.goldmotion.pnkj` | Effects catalogue (1,455 visible effects, `effects.md` + `effects.csv`/`effects.json`), FILM frame interpolation, auto beat marks, AI upscale, tracking, custom effect import, preview cache (`features.md`) | Analysed |
 
 ## Inside a target folder
 
