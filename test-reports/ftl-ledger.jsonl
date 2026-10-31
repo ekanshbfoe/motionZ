@@ -66,3 +66,5 @@
 {"day": "2026-10-30", "exit": 0, "form": "VIRTUAL", "matrix": "smoke-min", "model": "MediumPhone.arm", "results_dir": "motionz/20261031-004802-smoke-min", "version": "26"}
 {"day": "2026-10-30", "exit": 0, "form": "VIRTUAL", "matrix": "smoke-min", "model": "MediumPhone.arm", "results_dir": "motionz/20261031-021918-smoke-min", "version": "26"}
 {"day": "2026-10-30", "exit": 20, "form": "VIRTUAL", "matrix": "smoke-min", "model": "MediumPhone.arm", "results_dir": "motionz/20261031-043702-smoke-min", "version": "26"}
+{"day": "2026-10-31", "exit": 10, "form": "PHYSICAL", "matrix": "lowend", "model": "a10", "results_dir": "motionz/20261031-074537-lowend", "version": "29"}
+{"day": "2026-10-31", "exit": 10, "form": "PHYSICAL", "matrix": "gpu-spread", "model": "RMX3231", "results_dir": "motionz/20261031-075554-gpu-spread", "version": "30"}
