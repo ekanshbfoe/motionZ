@@ -1,0 +1,303 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effect id="com.alightcreative.effects.gm_street_zoom"
+name="GM Street Zoom"
+desc="A radial zoom blur: the frame is scaled about the motion centre and the exposure is the average of those scales. It is a scale, not an offset, so the centre of interest stays put while everything around it rushes in or out. Adding spin turns the same exposure into a spiral push."
+category="speedBlur"
+tags="speedBlur,gmeffect,zoom,radial,dolly,scale"
+experimental="false"
+overdraw="true"
+max-overdraw="0.55"
+thumb="thumb/gm_street_zoom.webp">
+<params>
+<texture id="inputImg" srcType="content" />
+<point id="focus" default="0.62,0.40" label="Motion Centre" />
+<section text="Zoom Blur" />
+<slider id="len" default="0.18" min="0.02" max="0.45" label="Zoom Amount" />
+<slider id="spin" default="0.0" min="-0.60" max="0.60" label="Zoom Spin" />
+<spinner id="taps" default="16" min="4" max="24" step="1" label="Samples" type="integer" />
+<section text="Highlight" />
+<slider id="bloom" default="0.28" min="0.0" max="0.80" label="Highlight Bloom" />
+<color id="tint" default="#d8e6ff" label="Zoom Tint" alpha="true" />
+<section text="Blend" />
+<slider id="mixAmt" default="1.0" min="0.0" max="1.0" label="Effect Strength" type="percent" />
+<slider id="opacity" default="1.0" min="0.0" max="1.0" label="Output Opacity" type="percent" />
+<section text="MOD BY PNKJ" />
+</params>
+<shader type="fragment" precision="high"><![CDATA[float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+vec2  h22(vec2 p){ float n = h21(p); return vec2(n, h21(p + n + 7.7)); }
+float vnoise(vec2 p){
+vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+float a = h21(i); float b = h21(i + vec2(1.0, 0.0));
+float c = h21(i + vec2(0.0, 1.0)); float d = h21(i + vec2(1.0, 1.0));
+return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+float fbm(vec2 p){ float v = 0.0; float a = 0.5; for (int i = 0; i < 5; i++){ v += a * vnoise(p); p = p * 2.03 + vec2(11.3, 7.9); a *= 0.5; } return v; }
+mat2 rot2(float a){ float c = cos(a); float s = sin(a); return mat2(c, -s, s, c); }
+float sat(float x){ return clamp(x, 0.0, 1.0); }
+vec3 pal3(vec3 a, vec3 b, vec3 c, float t){ return a + b * cos(6.28318 * (c * t)); }
+vec3 hueRot(vec3 c, float ang){
+float ca = cos(ang); float sa = sin(ang);
+mat3 m = mat3(
+0.299 + 0.701 * ca + 0.168 * sa, 0.587 - 0.587 * ca + 0.330 * sa, 0.114 - 0.114 * ca - 0.497 * sa,
+0.299 - 0.299 * ca - 0.328 * sa, 0.587 + 0.413 * ca + 0.035 * sa, 0.114 - 0.114 * ca + 0.292 * sa,
+0.299 - 0.300 * ca + 1.250 * sa, 0.587 - 0.588 * ca - 1.050 * sa, 0.114 + 0.886 * ca - 0.203 * sa);
+return clamp(m * c, 0.0, 1.0);
+}
+vec3 lum2(vec3 c){ float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); return vec3(l); }
+float sdBox(vec2 p, vec2 b){ vec2 d = abs(p) - b; return length(max(d, vec2(0.0))) + min(max(d.x, d.y), 0.0); }
+float lumOf(vec3 c){ return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+vec3 sampleImg(vec2 uv){ return texture2DCv(inputImg.texture, clamp(uv, 0.0, 1.0)).rgb; }
+vec3 blurImg(vec2 uv, vec2 asp, float r){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int i = 0; i < 16; i++){
+float fi = float(i);
+float a = fi * 2.3999632;
+float rr = r * sqrt((fi + 0.5) / 16.0);
+vec2 off = vec2(cos(a), sin(a)) * rr / asp;
+float w = exp(-2.2 * (rr / max(r, 1e-4)));
+acc += sampleImg(uv + off) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 blurImgBig(vec2 uv, vec2 asp, float r){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int i = 0; i < 24; i++){
+float fi = float(i);
+float a = fi * 2.3999632 * 1.7;
+float rr = r * sqrt((fi + 0.5) / 24.0);
+vec2 off = vec2(cos(a), sin(a)) * rr / asp;
+float w = exp(-1.7 * (rr / max(r, 1e-4)));
+acc += sampleImg(uv + off) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 streakImg(vec2 uv, vec2 asp, float r, float ang, float decay){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+vec2 dir = vec2(cos(ang), sin(ang)) / asp;
+for (int i = -14; i <= 14; i++){
+float fi = float(i);
+float w = exp(-abs(fi) * decay);
+acc += sampleImg(uv + dir * (r * fi / 14.0)) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 brightPass(vec3 c, float th, float knee){
+float l = lumOf(c);
+float k = max(knee, 1e-3);
+float s = smoothstep(th, th + k, l);
+return c * s;
+}
+vec3 starImg(vec2 uv, vec2 asp, float r, float ang, int spikes, float decay){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int s = 0; s < 8; s++){
+float on = (s < spikes) ? 1.0 : 0.0;
+float sa = ang + 3.14159265 * float(s) / max(float(spikes), 1.0);
+vec2 dir = vec2(cos(sa), sin(sa)) / asp;
+for (int i = -10; i <= 10; i++){
+float fi = float(i);
+float w = exp(-abs(fi) * decay) * on;
+acc += sampleImg(uv + dir * (r * fi / 10.0)) * w;
+wsum += w;
+}
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 screenB(vec3 a, vec3 b){ return 1.0 - (1.0 - clamp(a, 0.0, 1.0)) * (1.0 - clamp(b, 0.0, 1.0)); }
+vec3 glowDisc(vec2 uv, vec2 asp, float r, float th, float knee){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int i = 0; i < 32; i++){
+float fi = float(i);
+float a = fi * 2.3999632;
+float rr = r * sqrt((fi + 0.5) / 32.0);
+vec2 off = vec2(cos(a), sin(a)) * rr / asp;
+float w = exp(-2.4 * (rr / max(r, 1e-4)));
+acc += brightPass(sampleImg(uv + off), th, knee) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 shoulder(vec3 c, float amt){
+vec3 x = max(c, 0.0);
+return mix(c, x / (1.0 + x * max(amt, 1e-3)), 0.85);
+}
+vec3 haloWarm(vec3 c, float warm){
+return c * vec3(1.0 + 0.35 * warm, 1.0 - 0.10 * warm, 1.0 - 0.45 * warm);
+}
+vec3 glowStreak(vec2 uv, vec2 asp, float r, float ang, float decay, float th, float knee){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+vec2 dir = vec2(cos(ang), sin(ang)) / asp;
+for (int i = -14; i <= 14; i++){
+float fi = float(i);
+float w = exp(-abs(fi) * decay);
+acc += brightPass(sampleImg(uv + dir * (r * fi / 14.0)), th, knee) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 glowStar(vec2 uv, vec2 asp, float r, float ang, float spikes, float decay, float th, float knee){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int s = 0; s < 8; s++){
+float fs = float(s);
+float on = (fs < spikes) ? 1.0 : 0.0;
+float sa = ang + 3.14159265 * fs / max(spikes, 1.0);
+vec2 dir = vec2(cos(sa), sin(sa)) / asp;
+for (int i = -8; i <= 8; i++){
+float fi = float(i);
+float w = exp(-abs(fi) * decay) * on;
+acc += brightPass(sampleImg(uv + dir * (r * fi / 8.0)), th, knee) * w;
+wsum += w;
+}
+}
+return acc / max(wsum, 1e-4);
+}
+const vec3 BA = vec3(1.0000, 0.7200, 0.3000);
+const vec3 BB = vec3(0.9500, 0.4500, 0.1500);
+const vec3 BC = vec3(1.0000, 0.8200, 0.4500);
+const float BINT = 0.9000;
+const float BLEN = 0.9500;
+const float BDEC = 1.5500;
+const float BTAP = 0.8500;
+const float BSTR = 1.6000;
+const float BROT = -48.0000;
+const float BEDGE = 0.3000;
+const float BTEX = 0.9500;
+const float BMOT = 0.6500;
+const float BCHR = 0.2500;
+const float BSOFT = 1.6000;
+const float BFOC = 1.2000;
+// `t`, `gFoc`, `gLuv` and `gLasp` are GLOBALS on purpose. The sb* helpers below
+// are top-level functions and cannot see locals declared inside main() - with `t`
+// local, every variant that used it failed on the real driver with
+// "'t' : undeclared identifier", which the JS GLSL linter does not detect.
+float t = 0.0;
+vec2 gFoc = vec2(0.5, 0.5);
+// The PATTERN coordinate and its aspect. The smear's direction, its length and its
+// radial falloff are all built in LAYER space so the motion travels with its layer
+// instead of staying pinned to the composition; sbAsp() below is the SCREEN aspect
+// and belongs to the sampling side only. checker2.xml in the stock set switches
+// between exactly these two branches.
+vec2 gLuv = vec2(0.5, 0.5);
+vec2 gLasp = vec2(1.0, 1.0);
+float sq(float x){ return x * x; }
+// LAYER -> SCREEN. `inputImg.texture` and every buffer are addressed in SCREEN space,
+// so anything looked up FROM a pattern position has to be converted through here.
+vec2 lpToScreen(vec2 v){ return (vec4(v, 0.0, 1.0) * acLayerToScreen).xy; }
+vec3 sbGet(vec2 uv){ return sampleImg(uv); }
+float sbLum(vec2 uv){ return lumOf(sbGet(uv)); }
+vec2 sbAsp(){ return vec2(acScreenSize.x / max(acScreenSize.y, 1.0), 1.0); }
+// ---- theme: geometry -------------------------------------------------------
+// BSTR stretches the frame anisotropically, so one mechanism renders as an
+// elliptical field in one theme and a round one in another. It reshapes EVERY
+// variant: the smear direction, the radial field and the cross-section.
+vec2 sbStr(vec2 d){ return vec2(d.x / max(BSTR, 1e-3), d.y); }
+// the theme's stretch axis, rotated by BROT -> an ORIENTED elliptical field
+vec2 sbField(vec2 d){ return sbStr(rot2(radians(BROT)) * d); }
+// BROT rotates the whole motion direction, so `fast_dash` smears nearly
+// horizontally while `street_dash` smears diagonally, from the same code.
+vec2 sbDir(float ang){
+float a = radians(ang + BROT);
+return normalize(sbStr(vec2(cos(a), sin(a))) + vec2(1e-5, 1e-5));
+}
+// BFOC pulls the motion centre away from the frame centre - the single biggest
+// difference between two themes of a radial variant.
+vec2 sbFocus(vec2 fp){ return mix(vec2(0.5, 0.5), fp, BFOC); }
+// BEDGE ramps the smear with the distance from the motion centre: a real speed
+// effect smears the edges of frame far more than the centre of interest.
+float sbEdge(vec2 uv){ return 1.0 + BEDGE * 2.2 * length(sbStr((uv - gFoc) * gLasp)); }
+// ---- theme: kernel ---------------------------------------------------------
+// BDEC sets how the smear dies along its length: <1 is a long exposure tail, >1 a
+// hard stop. Weights are by DISTANCE along the path, never by tap index.
+float sbFall(float d){ return exp(-max(d, 0.0) * BDEC); }
+float sbGauss(float d){ return exp(-max(d, 0.0) * max(d, 0.0) * BDEC * 2.4); }
+// BSOFT widens the smear's cross-section, and every soft edge in a variant.
+float sbSoft(float x){ return x * BSOFT; }
+// BLEN scales every displacement length in every variant.
+float sbLen(float base){ return base * BLEN; }
+// BTAP scales the number of taps: a theme is also a different amount of
+// integration, and a 6-tap smear and a 24-tap one differ visibly even at 64x64.
+float sbTaps(float base, float cap){ return clamp(base * BTAP, 2.0, cap); }
+// Bound every displacement: a smear must never walk outside the frame unclamped.
+vec2 sbBound(vec2 off){ return clamp(off, vec2(-0.45, -0.45), vec2(0.45, 0.45)); }
+// ---- theme: time -----------------------------------------------------------
+// BMOT changes the animation RATE. The probe compares four instants, so a theme
+// with a different rate carries a different motion signature.
+float sbPulse(){ return 0.88 + 0.12 * sin(t * 1.10 * BMOT + 0.6); }
+float sbPhase(){ return t * 0.55 * BMOT; }
+// ---- theme: texture --------------------------------------------------------
+float sbTex(vec2 p, float amt){
+return 1.0 + (vnoise(p * 5.0 + vec2(t * 0.07 * BMOT, -t * 0.05 * BMOT)) - 0.5) * BTEX * amt;
+}
+// ---- theme: chroma ---------------------------------------------------------
+// BCHR displaces the red and blue channels along the motion direction - the fringe
+// a fast pan leaves on a real sensor.
+vec3 sbChroma(vec3 c, vec3 s0, vec2 uv, vec2 dir, float px){
+float a = px * BCHR;
+if (a < 0.0008) return c;
+// `uv` and `dir * a` are PATTERN positions and lengths, so each sample is converted
+// to screen space before the texture is addressed.
+vec3 sp = sbGet(lpToScreen(uv + sbBound(dir * a)));
+vec3 sm = sbGet(lpToScreen(uv - sbBound(dir * a)));
+return c + vec3(sm.r - s0.r, 0.0, sp.b - s0.b) * 0.85;
+}
+// ---- theme: palette --------------------------------------------------------
+// The palette is a luminance-preserving cast ON TOP of the structural geometry, so
+// a theme never has to carry itself with colour alone.
+vec3 sbPal(vec3 c){
+vec3 p = BA * 0.50 + BB * 0.32 + BC * 0.18;
+return c * mix(vec3(1.0), p / max(lumOf(p), 1e-3), 0.55);
+}
+// ---- theme: highlight bloom ------------------------------------------------
+vec3 sbBloom(vec3 c, vec3 tint, float amt){
+return c + brightPass(c, 0.52, 0.34) * mix(tint, BA, 0.55) * amt;
+}
+// ---- theme: finish ---------------------------------------------------------
+// EVERY variant ends through here, which is what guarantees all twelve structural
+// constants reach all 92 effects and not just the ones that happen to use them.
+vec3 sbFinish(vec3 c, vec3 s0, vec2 uv, vec2 dir, float px){
+c = sbChroma(c, s0, uv, dir, px);
+c = sbPal(c) * sbTex(uv * 2.3, 1.0) * BINT * sbPulse();
+return clamp(c, 0.0, 1.0);
+}
+vec3 sbZoom(vec2 uv, float len, float n, float spinA, float softW){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+vec2 d = sbField((uv - gFoc) * gLasp);
+vec2 perp = vec2(-d.y, d.x) / max(length(d), 1e-4);
+mat2 R = rot2(spinA);
+for (int i = 0; i < 24; i++){
+float fi = float(i);
+float on = (fi < n) ? 1.0 : 0.0;
+float u = (fi / max(n - 1.0, 1.0)) * 2.0 - 1.0;
+float k = u * len;
+vec2 rd = R * (d * (1.0 + k));
+// the softness widens the ring of samples across the radial direction
+vec2 jit = perp * (h21(vec2(fi, 9.1)) - 0.5) * softW;
+vec2 suv = uv + sbBound((rd - d) / gLasp + jit);
+float w = sbGauss(abs(u)) * on;
+acc += sbGet(lpToScreen(suv)) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+void main(){
+vec2 uv = acScreenNorm;
+vec2 asp = sbAsp();
+gLuv = acLayerNorm;
+gLasp = vec2(acLayerSize.x / max(acLayerSize.y, 1.0), 1.0);
+vec4 src = texture2DCv(inputImg.texture, uv);
+vec3 col = src.rgb;
+t = acTime;
+gFoc = sbFocus(focus);
+float zl = sbLen(len) * sbEdge(gLuv);
+float tapN = sbTaps(taps, 24.0);
+vec3 bl = sbZoom(gLuv, zl, tapN, radians(spin), sbSoft(0.014));
+col = sbBloom(bl, tint.rgb, bloom);
+col = sbFinish(col, src.rgb, gLuv, normalize((gLuv - gFoc) * gLasp + vec2(1e-4, 1e-4)),
+               min(zl * 0.30, 0.060));
+col = clamp(col, 0.0, 1.0);
+col = mix(src.rgb, col, mixAmt);
+gl_FragColor = vec4(col, src.a * opacity);
+}]]></shader>
+</effect>

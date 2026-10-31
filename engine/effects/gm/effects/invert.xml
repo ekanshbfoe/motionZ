@@ -1,0 +1,20 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effect id="com.alightcreative.effects.invert" name="Invert" desc="Inverts the layer&#x27;s red, green, or blue channels independently." category="color" tags="color,glitch,raster" thumb="thumb/invert.jpg">
+<params>
+<texture id="inputImg" srcType="content" />
+<switch id="invertRed" default="true" label="Invert Red" />
+<switch id="invertGreen" default="true" label="Invert Green" />
+<switch id="invertBlue" default="true" label="Invert Blue" />
+</params>
+<shader type="fragment"><![CDATA[void main() {
+vec4 texColor = texture2DCv(inputImg.texture,acScreenNorm);
+lowp float r = texColor.r;
+lowp float g = texColor.g;
+lowp float b = texColor.b;
+lowp float a = texColor.a;
+if(invertRed)   r = a-r;
+if(invertGreen) g = a-g;
+if(invertBlue)  b = a-b;
+gl_FragColor = vec4(r,g,b,a);
+}]]></shader>
+</effect>

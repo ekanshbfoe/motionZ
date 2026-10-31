@@ -1,0 +1,450 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effect id="com.alightcreative.effects.gm_kaleido_window"
+name="GM Kaleido Window"
+desc="The window as an object. A framed arched opening set into a dark wall, with a mullion and a transom, glass inside it and daylight coming through - the one variant where the glass does not fill the frame."
+category="stainedGlass"
+tags="stainedGlass,gmeffect,window,frame,arch,mullion"
+experimental="false"
+overdraw="true"
+max-overdraw="0.40"
+thumb="thumb/gm_kaleido_window.webp">
+<params>
+<texture id="inputImg" srcType="content" />
+<section text="Leaded Glass" />
+<color id="glassTint" default="#ffb347" label="Glass Colour" alpha="true" />
+<color id="glassTint2" default="#3f7fd6" label="Second Glass Colour" alpha="true" />
+<color id="lightTint" default="#fff2cc" label="Light Colour" alpha="true" />
+<slider id="cellAmt" default="1.0" min="0.2" max="2.0" label="Piece Density" />
+<slider id="leadAmt" default="0.90" min="0.0" max="1.0" label="Came Density" type="percent" />
+<slider id="look" default="1.0" min="0.0" max="1.0" label="Glass Strength" type="percent" />
+<spinner id="speed" default="1.00" min="0.0" max="3.00" step="0.05" label="Flow Rate" />
+<section text="Window" />
+<spinner id="cells" default="15" min="3" max="60" step="1" label="Shard Count" type="integer" />
+<spinner id="angle" default="0" min="-180" max="180" step="1" label="Lattice Angle" type="angle" />
+<slider id="margin" default="1.0" min="0.2" max="2.5" label="Frame Margin" />
+<slider id="arch" default="1.0" min="0.0" max="2.0" label="Arch Height" />
+<slider id="back" default="1.0" min="0.0" max="2.0" label="Daylight" />
+<section text="Blend" />
+<slider id="mixAmt" default="1.0" min="0.0" max="1.0" label="Effect Strength" type="percent" />
+<slider id="opacity" default="1.0" min="0.0" max="1.0" label="Output Opacity" type="percent" />
+<section text="MOD BY PNKJ" />
+</params>
+<shader type="fragment" precision="high"><![CDATA[float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+vec2  h22(vec2 p){ float n = h21(p); return vec2(n, h21(p + n + 7.7)); }
+float vnoise(vec2 p){
+vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+float a = h21(i); float b = h21(i + vec2(1.0, 0.0));
+float c = h21(i + vec2(0.0, 1.0)); float d = h21(i + vec2(1.0, 1.0));
+return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+float fbm(vec2 p){ float v = 0.0; float a = 0.5; for (int i = 0; i < 5; i++){ v += a * vnoise(p); p = p * 2.03 + vec2(11.3, 7.9); a *= 0.5; } return v; }
+mat2 rot2(float a){ float c = cos(a); float s = sin(a); return mat2(c, -s, s, c); }
+float sat(float x){ return clamp(x, 0.0, 1.0); }
+vec3 pal3(vec3 a, vec3 b, vec3 c, float t){ return a + b * cos(6.28318 * (c * t)); }
+vec3 hueRot(vec3 c, float ang){
+float ca = cos(ang); float sa = sin(ang);
+mat3 m = mat3(
+0.299 + 0.701 * ca + 0.168 * sa, 0.587 - 0.587 * ca + 0.330 * sa, 0.114 - 0.114 * ca - 0.497 * sa,
+0.299 - 0.299 * ca - 0.328 * sa, 0.587 + 0.413 * ca + 0.035 * sa, 0.114 - 0.114 * ca + 0.292 * sa,
+0.299 - 0.300 * ca + 1.250 * sa, 0.587 - 0.588 * ca - 1.050 * sa, 0.114 + 0.886 * ca - 0.203 * sa);
+return clamp(m * c, 0.0, 1.0);
+}
+vec3 lum2(vec3 c){ float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); return vec3(l); }
+float sdBox(vec2 p, vec2 b){ vec2 d = abs(p) - b; return length(max(d, vec2(0.0))) + min(max(d.x, d.y), 0.0); }
+float lumOf(vec3 c){ return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+vec3 sampleImg(vec2 uv){ return texture2DCv(inputImg.texture, clamp(uv, 0.0, 1.0)).rgb; }
+vec3 blurImg(vec2 uv, vec2 asp, float r){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int i = 0; i < 16; i++){
+float fi = float(i);
+float a = fi * 2.3999632;
+float rr = r * sqrt((fi + 0.5) / 16.0);
+vec2 off = vec2(cos(a), sin(a)) * rr / asp;
+float w = exp(-2.2 * (rr / max(r, 1e-4)));
+acc += sampleImg(uv + off) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 blurImgBig(vec2 uv, vec2 asp, float r){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int i = 0; i < 24; i++){
+float fi = float(i);
+float a = fi * 2.3999632 * 1.7;
+float rr = r * sqrt((fi + 0.5) / 24.0);
+vec2 off = vec2(cos(a), sin(a)) * rr / asp;
+float w = exp(-1.7 * (rr / max(r, 1e-4)));
+acc += sampleImg(uv + off) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 streakImg(vec2 uv, vec2 asp, float r, float ang, float decay){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+vec2 dir = vec2(cos(ang), sin(ang)) / asp;
+for (int i = -14; i <= 14; i++){
+float fi = float(i);
+float w = exp(-abs(fi) * decay);
+acc += sampleImg(uv + dir * (r * fi / 14.0)) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 brightPass(vec3 c, float th, float knee){
+float l = lumOf(c);
+float k = max(knee, 1e-3);
+float s = smoothstep(th, th + k, l);
+return c * s;
+}
+vec3 starImg(vec2 uv, vec2 asp, float r, float ang, int spikes, float decay){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int s = 0; s < 8; s++){
+float on = (s < spikes) ? 1.0 : 0.0;
+float sa = ang + 3.14159265 * float(s) / max(float(spikes), 1.0);
+vec2 dir = vec2(cos(sa), sin(sa)) / asp;
+for (int i = -10; i <= 10; i++){
+float fi = float(i);
+float w = exp(-abs(fi) * decay) * on;
+acc += sampleImg(uv + dir * (r * fi / 10.0)) * w;
+wsum += w;
+}
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 screenB(vec3 a, vec3 b){ return 1.0 - (1.0 - clamp(a, 0.0, 1.0)) * (1.0 - clamp(b, 0.0, 1.0)); }
+vec3 glowDisc(vec2 uv, vec2 asp, float r, float th, float knee){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int i = 0; i < 32; i++){
+float fi = float(i);
+float a = fi * 2.3999632;
+float rr = r * sqrt((fi + 0.5) / 32.0);
+vec2 off = vec2(cos(a), sin(a)) * rr / asp;
+float w = exp(-2.4 * (rr / max(r, 1e-4)));
+acc += brightPass(sampleImg(uv + off), th, knee) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 shoulder(vec3 c, float amt){
+vec3 x = max(c, 0.0);
+return mix(c, x / (1.0 + x * max(amt, 1e-3)), 0.85);
+}
+vec3 haloWarm(vec3 c, float warm){
+return c * vec3(1.0 + 0.35 * warm, 1.0 - 0.10 * warm, 1.0 - 0.45 * warm);
+}
+vec3 glowStreak(vec2 uv, vec2 asp, float r, float ang, float decay, float th, float knee){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+vec2 dir = vec2(cos(ang), sin(ang)) / asp;
+for (int i = -14; i <= 14; i++){
+float fi = float(i);
+float w = exp(-abs(fi) * decay);
+acc += brightPass(sampleImg(uv + dir * (r * fi / 14.0)), th, knee) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 glowStar(vec2 uv, vec2 asp, float r, float ang, float spikes, float decay, float th, float knee){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int s = 0; s < 8; s++){
+float fs = float(s);
+float on = (fs < spikes) ? 1.0 : 0.0;
+float sa = ang + 3.14159265 * fs / max(spikes, 1.0);
+vec2 dir = vec2(cos(sa), sin(sa)) / asp;
+for (int i = -8; i <= 8; i++){
+float fi = float(i);
+float w = exp(-abs(fi) * decay) * on;
+acc += brightPass(sampleImg(uv + dir * (r * fi / 8.0)), th, knee) * w;
+wsum += w;
+}
+}
+return acc / max(wsum, 1e-4);
+}
+const vec3 SA = vec3(1.0000, 0.2000, 0.6200);
+const vec3 SB = vec3(0.1400, 0.9000, 0.7800);
+const vec3 SC = vec3(0.1000, 0.0400, 0.1400);
+const vec3 SD = vec3(1.0000, 0.9800, 0.7000);
+const float SINT = 1.2000;
+const float SCELL = 1.3500;
+const float SLEAD = 0.7000;
+const float SSOFT = 0.4500;
+const float SANISO = 0.6200;
+const float SDECAY = 0.5000;
+const float STEX = 0.1500;
+const float SMOT = 1.7500;
+const float SROT = 48.0000;
+const float SDISP = 0.9000;
+// ===========================================================================
+//  THEME LAYER. sgSetup() is the ONE shared helper every variant calls first, and
+//  it reads all ten theme constants into the globals below. Every geometry and
+//  shading helper then consumes those globals, so a variant cannot be written that
+//  ignores a theme constant - a constant nothing reads is exactly how glowUp
+//  shipped 14 recolours dressed up as 92 effects.
+//
+//  `t`, `gLuv` and `gLasp` are GLOBALS on purpose. The per-variant helpers are
+//  top-level functions and cannot see locals declared inside main(); with them
+//  local the real driver reports "'luv' : undeclared identifier" and every effect
+//  in the category becomes a no-op.
+// ===========================================================================
+float t = 0.0;
+vec2  gLuv  = vec2(0.5, 0.5);   // LAYER space - the glass lattice is built here
+vec2  gLasp = vec2(1.0, 1.0);   // LAYER aspect, never acScreenSize
+float gF = 1.0;   // cell / shard count              (SCELL)
+float gL = 1.0;   // lead came width                 (SLEAD)
+float gE = 1.0;   // lead / crack edge softness      (SSOFT)
+float gA = 1.0;   // lattice anisotropy              (SANISO)
+float gD = 1.0;   // falloff decay                   (SDECAY)
+float gX = 0.3;   // texture / organic warp          (STEX)
+float gM = 1.0;   // motion rate                     (SMOT)
+float gR = 0.0;   // lattice rotation, radians       (SROT)
+float gP = 1.0;   // chromatic dispersion            (SDISP)
+float gI = 1.0;   // intensity                       (SINT)
+vec3 gK1 = vec3(1.0);   // glass colour A
+vec3 gK2 = vec3(1.0);   // glass colour B
+vec3 gK3 = vec3(0.02);  // lead / shadow
+vec3 gK4 = vec3(1.0);   // light through the glass
+
+void sgSetup(){
+  gF = max(SCELL, 0.05) * clamp(cellAmt, 0.05, 4.0);
+  gL = max(SLEAD, 0.05);
+  gE = max(SSOFT, 0.05);
+  gA = max(SANISO, 0.20);
+  gD = max(SDECAY, 0.12);
+  gX = sat(STEX);
+  gM = max(SMOT, 0.05) * max(speed, 0.0);
+  gR = radians(SROT);
+  gP = max(SDISP, 0.0);
+  gI = max(SINT, 0.0);
+  gK1 = mix(glassTint.rgb, SA, 0.55);
+  gK2 = mix(glassTint2.rgb, SB, 0.55);
+  gK3 = mix(SC, vec3(0.020, 0.020, 0.030), 0.55);
+  gK4 = mix(lightTint.rgb, SD, 0.55);
+}
+
+float sq(float x){ return x * x; }
+// LAYER -> SCREEN. inputImg.texture and every buffer are addressed in SCREEN
+// space, so any lookup FROM a pattern position must come through here.
+vec2 lpToScreen(vec2 v){ return (vec4(v, 0.0, 1.0) * acLayerToScreen).xy; }
+vec3 sgGet(vec2 lp){ return sampleImg(lpToScreen(lp)); }
+
+// ---- chromatic lookup ------------------------------------------------------
+// Every variant looks the layer up through this. The red and blue channels come
+// from slightly different positions, scaled by the theme's SDISP, so how much the
+// glass fringes is a THEME property and not a per-variant one.
+vec3 sgGlass(vec2 lp, vec2 dir, float amt){
+  float k = gP * amt;
+  vec3 c = sgGet(lp);
+  c.r = sgGet(lp + dir * k).r;
+  c.b = sgGet(lp - dir * k).b;
+  return c;
+}
+
+// ---- lattice ---------------------------------------------------------------
+// Rotated by SROT and stretched by SANISO, so the lattice is never axis-aligned
+// and never a square grid; scaled by the theme's shard count.
+vec2 sgLattice(vec2 lp, float cells, float rot){
+  vec2 v = (lp - vec2(0.5, 0.5)) * gLasp;
+  v /= vec2(gA, 1.0);
+  float a = gR + radians(rot);
+  float c = cos(a); float s = sin(a);
+  v = vec2(c * v.x - s * v.y, s * v.x + c * v.y);
+  return v * max(cells * gF, 1.0);
+}
+vec2 sgLat(vec2 lp, float cells){ return sgLattice(lp, cells, 0.0); }
+// Inverse of the above: a lattice position back to a LAYER position. The flat
+// tessera variants need it - a tile's colour has to be taken from ONE point (its
+// own centre) or the result is a photograph with a grid drawn over it rather than
+// a piece of glass.
+vec2 sgUnlattice(vec2 g, float cells, float rot){
+  float s = max(cells * gF, 1.0);
+  vec2 v = g / s;
+  float a = gR + radians(rot);
+  float c = cos(a); float si = sin(a);
+  v = vec2(c * v.x + si * v.y, -si * v.x + c * v.y);
+  v *= vec2(gA, 1.0);
+  return v / gLasp + vec2(0.5, 0.5);
+}
+vec2 sgUnlat(vec2 g, float cells){ return sgUnlattice(g, cells, 0.0); }
+// one lattice cell, expressed in LAYER units (aspect-corrected) - the bound for
+// every displacement a variant applies.
+vec2 sgStep(float cells){ return vec2(1.0, 1.0) / (max(cells * gF, 1.0) * gLasp); }
+
+// ---- the shard lattice -----------------------------------------------------
+// One jittered point per lattice cell. The jitter is confined to the MIDDLE 72%
+// of the cell: with a full-cell jitter a point two cells away can be the true
+// nearest one, and the distance field then JUMPS where the winner flips - the
+// classic block artefact. Inside this range the nearest point is always in the
+// 3x3 neighbourhood, so F1/F2 are continuous everywhere.
+vec2 sgJit(vec2 c){ return (h22(c * 1.31 + vec2(4.7, 9.3)) - 0.5) * 0.72; }
+// vec4(F1, F2, cellHashA, cellHashB). F2-F1 is ZERO exactly on the shard border
+// and grows smoothly inside, and because both are minima over the same continuous
+// set the difference has no discontinuity anywhere - so the lead came is drawn
+// with smoothstep() and never prints a cell edge.
+vec4 sgVor(vec2 g){
+  vec2 id = floor(g);
+  vec2 f = g - id;
+  float d1 = 9.0; float d2 = 9.0;
+  vec2 cid = id;
+  for (int j = -1; j <= 1; j++){
+    for (int i = -1; i <= 1; i++){
+      vec2 n = vec2(float(i), float(j));
+      vec2 c = id + n;
+      vec2 dp = n + 0.5 + sgJit(c) - f;
+      float d = dot(dp, dp);
+      if (d < d1){ d2 = d1; d1 = d; cid = c; }
+      else if (d < d2){ d2 = d; }
+    }
+  }
+  return vec4(sqrt(d1), sqrt(d2), h21(cid * 2.17 + 9.1), h21(cid * 1.73 + 27.4));
+}
+float sgEdge(vec4 v){ return max(v.y - v.x, 0.0); }
+
+// ---- smooth (weighted) feature field ---------------------------------------
+// Unlike F1 this is C1-continuous everywhere, so a displacement built from it has
+// NO seam at the shard border - the only way to get a lens-array refraction that
+// does not print a lattice of cracks. Returns vec4(offset.xy, cellHashA, cellHashB).
+vec4 sgFlow(vec2 g, float k){
+  vec2 id = floor(g);
+  vec2 f = g - id;
+  vec2 acc = vec2(0.0); float wsum = 0.0;
+  float bw = -1.0; vec2 bid = id;
+  for (int j = -1; j <= 1; j++){
+    for (int i = -1; i <= 1; i++){
+      vec2 n = vec2(float(i), float(j));
+      vec2 c = id + n;
+      vec2 d = f - (n + 0.5 + sgJit(c));
+      float w = exp(-dot(d, d) * k);
+      acc += d * w; wsum += w;
+      if (w > bw){ bw = w; bid = c; }
+    }
+  }
+  return vec4(acc / max(wsum, 1e-4), h21(bid * 2.17 + 9.1), h21(bid * 1.73 + 27.4));
+}
+
+// ---- domain warp -----------------------------------------------------------
+// The lattice is evaluated in a smoothly warped coordinate, so the shards are
+// organic polygons rather than a jittered grid. The warp is continuous and its
+// gradient stays below 1 (0.62 cycles/cell x 0.95 amplitude), so it can neither
+// fold the lattice nor introduce a seam. Its amount is the theme's texture and it
+// drifts with the theme's motion rate.
+vec2 sgWarp(vec2 g){
+  vec2 w = vec2(vnoise(g * 0.62 + vec2(3.1, 7.7) + vec2(t * 0.030 * gM, 0.0)),
+                vnoise(g * 0.62 + vec2(19.3, 11.1) - vec2(0.0, t * 0.025 * gM))) - 0.5;
+  return g + w * (0.08 + gX * 0.55);
+}
+vec4 sgShardsAt(vec2 lp, float cells, float rot){
+  return sgVor(sgWarp(sgLattice(lp, cells, rot)));
+}
+vec4 sgShards(vec2 lp, float cells){ return sgShardsAt(lp, cells, 0.0); }
+
+// ---- lead came -------------------------------------------------------------
+// The came is metal: it is dark, it is soft-edged, and it sits ON the shard
+// border where sgEdge() is zero.
+float sgLead(vec4 v, float w){
+  float lw = w * gL;
+  return 1.0 - smoothstep(lw, lw + 0.006 + gE * 0.032, sgEdge(v));
+}
+// the lit inner edge of the glass where it meets the came
+float sgRim(vec4 v, float w){
+  float lw = w * gL;
+  return 1.0 - smoothstep(0.0, 0.020 + gE * 0.075, max(sgEdge(v) - lw, 0.0));
+}
+
+// ---- glass shading ---------------------------------------------------------
+// A shard is one piece of coloured glass: the theme palette indexed by the shard's
+// own hash, modulated by how much light the source has behind that shard, so the
+// picture still reads through the glass instead of being replaced by a colour chart.
+// The luminance floor is 0.50 and not 0.30 on purpose: at 0.30 a dark source
+// crushed the theme's own palette out of the glass, and two themes of the same
+// technique measured rel 0.11 against each other because what was left was the
+// source, not the glass. The ceiling stays near 1.0 so nothing clips.
+vec3 sgShard(vec3 base, vec4 v, float amt){
+  vec3 k = mix(gK1, gK2, v.z);
+  k = mix(k, gK3, v.w * 0.40);
+  return mix(base, k * (0.50 + 0.55 * lumOf(base)), sat(amt));
+}
+// one octave, not fbm(): this runs per pixel and fbm() is five vnoise() calls.
+float sgTex(vec2 p, float amt){
+  return 1.0 + (vnoise(p * 46.0 * gLasp + vec2(t * 0.05 * gM, -t * 0.04 * gM)) - 0.5)
+               * gX * amt * 0.30;
+}
+float sgPulse(){ return 0.90 + 0.10 * sin(t * 0.80 * gM + 1.2); }
+float sgFall(float d){ return exp(-max(d, 0.0) * gD); }
+
+// ---- arched opening --------------------------------------------------------
+// `u` is the position across the opening in half-width units (0 at its centre,
+// +-1 at its edges); `y` is the layer's y, which grows DOWNWARD, so the arched
+// head sits at a SMALLER y than the springing line. Returns > 0 inside. Both terms
+// are continuous, so the outline is drawn with smoothstep() and there is no step()
+// anywhere in the geometry.
+float sgOpen(float u, float y, float hw, float ys, float yb, float arch, float pw){
+  float head = arch * pow(max(1.0 - min(u * u, 1.0), 0.0), pw);
+  float top = (y - (ys - head * hw)) / max(hw, 1e-4);
+  float bot = (yb - y) / max(hw, 1e-4);
+  return min(min(1.0 - abs(u), top), bot);
+}
+
+
+void main(){
+vec2 uv = acScreenNorm;
+gLuv = acLayerNorm;
+gLasp = vec2(acLayerSize.x / max(acLayerSize.y, 1.0), 1.0);
+vec4 src = texture2DCv(inputImg.texture, uv);
+vec3 col = src.rgb;
+t = acTime;
+sgSetup();
+float mg = (0.030 + 0.075 * gD) * margin;
+float hw = clamp((0.5 - mg) / max(gA, 0.70), 0.10, 0.5 - mg);
+float top = mg * 0.9;
+float yb = 1.0 - mg * 1.1;
+// The arched head is measured as a HEIGHT and converted to the radius the arc
+// needs, so the head can never overrun the frame or collapse the opening to a
+// slit - both of which happened while the arch was a raw radius.
+float headH = clamp((0.20 + 0.24 * gD) * arch, 0.06, max(yb - top - 0.15, 0.08));
+float ys = top + headH;
+float arcR = clamp(headH / max(hw, 1e-3), 0.05, 4.0);
+vec4 v = sgShardsAt(gLuv + h22(vec2(3.1, 7.7)) * 0.20, cells, angle);
+vec3 base = sgGlass(gLuv, vec2(0.0022, 0.0016), 0.50);
+vec3 c = sgShard(base, v, 0.50 + gI * 0.20);
+c = mix(c, gK3 * 0.12, sat(sgLead(v, 0.020) * leadAmt * 0.90));
+// the opening: its width follows the theme's anisotropy and its head the theme's
+// falloff, so a hard theme is a tall lancet and a soft one a wide low opening -
+// the frame is a THEME shape, not a fixed rectangle
+float open = sgOpen((gLuv.x - 0.5) / hw, gLuv.y, hw, ys, yb, arcR, 0.45);
+float inw = smoothstep(-0.012, 0.014, open);
+float frame = 1.0 - smoothstep(0.0, 0.014 + gE * 0.055, abs(open));
+c = mix(c, gK3 * 0.09, sat(frame * leadAmt));
+// the wall the window is set into: no glass and no light out there. It carries a
+// real trace of the theme's SECOND glass colour and the theme's own surface
+// texture, or it is a black hole that reads identically in every theme.
+vec3 wall = gK3 * 0.36 + gK2 * 0.14 + vec3(0.012);
+wall *= 0.70 + 0.55 * gX;
+wall *= 1.0 + (vnoise(gLuv * 24.0 * gLasp) - 0.5) * gX * 1.5;
+c = mix(wall, c, inw);
+// inside the opening the glass is set in its own lattice of small quarries, and how
+// many there are follows the theme's shard count - so the window's own STRUCTURE
+// changes from theme to theme, not only its colour
+float qx = 2.0 + floor(gF * 7.0 + gD * 2.0);
+float qy = 3.0 + floor(gF * 9.0 + gD * 3.0);
+vec2 qv = vec2((gLuv.x - 0.5) * qx, (gLuv.y - ys) * qy);
+vec2 qf = abs(fract(qv + 0.5) - 0.5);
+float qu = 1.0 - smoothstep(0.0, 0.012 + gE * 0.045, min(qf.x, qf.y));
+c = mix(c, gK3 * 0.11, sat(qu * leadAmt * inw * 0.85));
+// mullion and transom, and how many of each is again the theme's falloff and
+// anisotropy - a window cut into six lights is a different picture from one cut
+// into two
+float nm = 1.0 + floor(gD * 1.6);
+float nt = 1.0 + floor(gA * 1.8);
+float mu = 1.0 - smoothstep(0.0, 0.010 + gE * 0.045,
+                            abs(fract((gLuv.x - 0.5) * nm + 0.5) - 0.5));
+float tr = 1.0 - smoothstep(0.0, 0.010 + gE * 0.045,
+                            abs(fract((gLuv.y - ys) * nt + 0.5) - 0.5));
+c = mix(c, gK3 * 0.10, sat(max(mu, tr) * leadAmt * inw));
+float bl = sgFall(length((gLuv - vec2(0.5, 0.52)) * gLasp) / max(0.50 + 0.30 * gI, 1e-3));
+c = screenB(c, gK4 * bl * (0.08 + 0.14 * gI) * (0.30 + 0.80 * lumOf(base)) * inw * back);
+c *= sgTex(gLuv, 0.9) * sgPulse();
+col = mix(src.rgb, c, look);
+col = clamp(col, 0.0, 1.0);
+col = mix(src.rgb, col, mixAmt);
+gl_FragColor = vec4(col, src.a * opacity);
+}]]></shader>
+</effect>

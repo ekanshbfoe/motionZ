@@ -1,0 +1,228 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effect id="com.alightcreative.effects.gm_sunset_tape"
+name="GM Sunset Tape"
+desc="Constant VHS tape degradation: horizontal wobble, colour bleed, dropout lines, grain and a soft scanline wash."
+category="retroWave"
+tags="retroWave,gmeffect,tape,vhs,degrade,grain"
+experimental="false"
+overdraw="true"
+max-overdraw="0.35"
+thumb="thumb/gm_sunset_tape.webp">
+<params>
+<texture id="inputImg" srcType="content" />
+<section text="Tape" />
+<spinner id="wobble" default="0.0016" min="0.0" max="0.006" step="0.0001" label="Wobble" />
+<spinner id="wobFreq" default="80.0" min="20.0" max="200.0" step="1.0" label="Wobble Frequency" />
+<slider id="chroma" default="0.0035" min="0.0" max="0.014" label="Chroma Bleed" />
+<slider id="grainAmt" default="0.12" min="0.0" max="0.4" label="Grain" />
+<slider id="dropoutAmt" default="0.45" min="0.0" max="1.0" label="Dropouts" />
+<section text="Motion" />
+<spinner id="speed" default="1.0" min="0.0" max="6.0" step="0.01" label="Tape Speed" />
+<section text="Grade" />
+<slider id="scanAmt" default="0.26" min="0.0" max="0.8" label="Scanlines" />
+<slider id="satAmt" default="1.0" min="0.0" max="2.0" label="Saturation" />
+<section text="Blend" />
+<slider id="mixAmt" default="1.0" min="0.0" max="1.0" label="Look Strength" type="percent" />
+<slider id="opacity" default="1.0" min="0.0" max="1.0" label="Output Opacity" type="percent" />
+<section text="MOD BY PNKJ" />
+</params>
+<shader type="fragment" precision="high"><![CDATA[float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+vec2  h22(vec2 p){ float n = h21(p); return vec2(n, h21(p + n + 7.7)); }
+float vnoise(vec2 p){
+vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+float a = h21(i); float b = h21(i + vec2(1.0, 0.0));
+float c = h21(i + vec2(0.0, 1.0)); float d = h21(i + vec2(1.0, 1.0));
+return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+float fbm(vec2 p){ float v = 0.0; float a = 0.5; for (int i = 0; i < 5; i++){ v += a * vnoise(p); p = p * 2.03 + vec2(11.3, 7.9); a *= 0.5; } return v; }
+mat2 rot2(float a){ float c = cos(a); float s = sin(a); return mat2(c, -s, s, c); }
+float sat(float x){ return clamp(x, 0.0, 1.0); }
+vec3 pal3(vec3 a, vec3 b, vec3 c, float t){ return a + b * cos(6.28318 * (c * t)); }
+vec3 hueRot(vec3 c, float ang){
+float ca = cos(ang); float sa = sin(ang);
+mat3 m = mat3(
+0.299 + 0.701 * ca + 0.168 * sa, 0.587 - 0.587 * ca + 0.330 * sa, 0.114 - 0.114 * ca - 0.497 * sa,
+0.299 - 0.299 * ca - 0.328 * sa, 0.587 + 0.413 * ca + 0.035 * sa, 0.114 - 0.114 * ca + 0.292 * sa,
+0.299 - 0.300 * ca + 1.250 * sa, 0.587 - 0.588 * ca - 1.050 * sa, 0.114 + 0.886 * ca - 0.203 * sa);
+return clamp(m * c, 0.0, 1.0);
+}
+vec3 lum2(vec3 c){ float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); return vec3(l); }
+float sdBox(vec2 p, vec2 b){ vec2 d = abs(p) - b; return length(max(d, vec2(0.0))) + min(max(d.x, d.y), 0.0); }
+float lumOf(vec3 c){ return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+vec3 sampleImg(vec2 uv){ return texture2DCv(inputImg.texture, clamp(uv, 0.0, 1.0)).rgb; }
+vec3 blurImg(vec2 uv, vec2 asp, float r){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int i = 0; i < 16; i++){
+float fi = float(i);
+float a = fi * 2.3999632;
+float rr = r * sqrt((fi + 0.5) / 16.0);
+vec2 off = vec2(cos(a), sin(a)) * rr / asp;
+float w = exp(-2.2 * (rr / max(r, 1e-4)));
+acc += sampleImg(uv + off) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 blurImgBig(vec2 uv, vec2 asp, float r){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int i = 0; i < 24; i++){
+float fi = float(i);
+float a = fi * 2.3999632 * 1.7;
+float rr = r * sqrt((fi + 0.5) / 24.0);
+vec2 off = vec2(cos(a), sin(a)) * rr / asp;
+float w = exp(-1.7 * (rr / max(r, 1e-4)));
+acc += sampleImg(uv + off) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 streakImg(vec2 uv, vec2 asp, float r, float ang, float decay){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+vec2 dir = vec2(cos(ang), sin(ang)) / asp;
+for (int i = -14; i <= 14; i++){
+float fi = float(i);
+float w = exp(-abs(fi) * decay);
+acc += sampleImg(uv + dir * (r * fi / 14.0)) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 brightPass(vec3 c, float th, float knee){
+float l = lumOf(c);
+float k = max(knee, 1e-3);
+float s = smoothstep(th, th + k, l);
+return c * s;
+}
+vec3 starImg(vec2 uv, vec2 asp, float r, float ang, int spikes, float decay){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int s = 0; s < 8; s++){
+float on = (s < spikes) ? 1.0 : 0.0;
+float sa = ang + 3.14159265 * float(s) / max(float(spikes), 1.0);
+vec2 dir = vec2(cos(sa), sin(sa)) / asp;
+for (int i = -10; i <= 10; i++){
+float fi = float(i);
+float w = exp(-abs(fi) * decay) * on;
+acc += sampleImg(uv + dir * (r * fi / 10.0)) * w;
+wsum += w;
+}
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 screenB(vec3 a, vec3 b){ return 1.0 - (1.0 - clamp(a, 0.0, 1.0)) * (1.0 - clamp(b, 0.0, 1.0)); }
+vec3 glowDisc(vec2 uv, vec2 asp, float r, float th, float knee){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int i = 0; i < 32; i++){
+float fi = float(i);
+float a = fi * 2.3999632;
+float rr = r * sqrt((fi + 0.5) / 32.0);
+vec2 off = vec2(cos(a), sin(a)) * rr / asp;
+float w = exp(-2.4 * (rr / max(r, 1e-4)));
+acc += brightPass(sampleImg(uv + off), th, knee) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 shoulder(vec3 c, float amt){
+vec3 x = max(c, 0.0);
+return mix(c, x / (1.0 + x * max(amt, 1e-3)), 0.85);
+}
+vec3 haloWarm(vec3 c, float warm){
+return c * vec3(1.0 + 0.35 * warm, 1.0 - 0.10 * warm, 1.0 - 0.45 * warm);
+}
+vec3 glowStreak(vec2 uv, vec2 asp, float r, float ang, float decay, float th, float knee){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+vec2 dir = vec2(cos(ang), sin(ang)) / asp;
+for (int i = -14; i <= 14; i++){
+float fi = float(i);
+float w = exp(-abs(fi) * decay);
+acc += brightPass(sampleImg(uv + dir * (r * fi / 14.0)), th, knee) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 glowStar(vec2 uv, vec2 asp, float r, float ang, float spikes, float decay, float th, float knee){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int s = 0; s < 8; s++){
+float fs = float(s);
+float on = (fs < spikes) ? 1.0 : 0.0;
+float sa = ang + 3.14159265 * fs / max(spikes, 1.0);
+vec2 dir = vec2(cos(sa), sin(sa)) / asp;
+for (int i = -8; i <= 8; i++){
+float fi = float(i);
+float w = exp(-abs(fi) * decay) * on;
+acc += brightPass(sampleImg(uv + dir * (r * fi / 8.0)), th, knee) * w;
+wsum += w;
+}
+}
+return acc / max(wsum, 1e-4);
+}
+const vec3 PA = vec3(1.0000, 0.7500, 0.3000);
+const vec3 PB = vec3(0.9500, 0.2500, 0.5500);
+const vec3 PC = vec3(0.2500, 0.0800, 0.3500);
+const float GINT = 1.1500;
+const float GSAT = 1.1200;
+const float GSOFT = 1.2000;
+const float GTONE = 1.0200;
+const float GFREQ = 0.9500;
+const float GWIDE = 1.2000;
+const float RSIZE = 1.9000;
+const float RSOFT = 1.3500;
+const float RSTRETCH = 0.4500;
+const float RDECAY = 1.4500;
+const float RCOUNT = 0.8000;
+const float RTEX = 0.7500;
+const float RMOT = 0.6500;
+const float RROT = 0.6200;
+const float RDISP = 0.6500;
+float gLine(vec2 p, float w){
+vec2 f = abs(fract(p) - 0.5);
+float m = min(f.x, f.y);
+return 1.0 - smoothstep(0.0, w, m);
+}
+vec3 sampleWrap(vec2 uv){ return texture2DCv(inputImg.texture, vec2(fract(uv.x), clamp(uv.y, 0.0, 1.0))).rgb; }
+vec3 scanlines(vec3 c, float amt){
+float s = 0.5 + 0.5 * sin(acScreenNorm.y * acScreenSize.y * 1.5708 * max(RSOFT, 0.30));
+return c * (1.0 - amt * (1.0 - s));
+}
+vec2 rSpace(vec2 p){
+vec2 q = rot2(RROT) * p;
+q.x *= RSTRETCH;
+q.y /= max(RSTRETCH, 0.30);
+q *= 1.0 + RDISP * 0.30 * min(dot(q, q), 4.0);
+return q / max(RSIZE, 0.20);
+}
+float rFall(float x){ return pow(clamp(x, 0.0, 1.0), RDECAY); }
+float rEdge(float w){ return max(w * RSOFT, 0.0008); }
+float rMot(float t){ return t * RMOT; }
+float rCnt(float n){ return max(n * RCOUNT, 1.0); }
+float rGrain(vec2 p, float t){ return (h21(p + fract(t * 0.37) * 53.1) - 0.5) * RTEX; }
+vec3 rGrade(vec3 c){ return shoulder(c, max(GSOFT, 0.35)); }
+
+void main(){
+vec2 uv = acScreenNorm;
+vec2 asp = vec2(acScreenSize.x / max(acScreenSize.y, 1.0), 1.0);
+float t = rMot(acTime) * speed;
+float wob = wobble * (0.35 + 0.65 * RSTRETCH) * 10.0;
+vec2 uvR = uv + vec2(sin(uv.y * wobFreq * (0.6 + 0.4 * RCOUNT) + t * 3.0) * wob, 0.0);
+uvR += RDISP * 0.006 * vec2(sin(uv.y * 17.0 + t), cos(uv.x * 13.0 - t));
+vec3 g = vec3(
+sampleWrap(uvR + vec2(chroma * (0.5 + 0.5 * RSTRETCH), 0.0)).r,
+sampleWrap(uvR).g,
+sampleWrap(uvR - vec2(chroma, 0.0)).b);
+float noise = h21(uv * acScreenSize * 0.5 + fract(t * 11.0) * 37.0);
+g += (noise - 0.5) * grainAmt * (0.4 + 0.6 * RTEX);
+vec2 dq = rot2(RROT) * (uv - 0.5);
+float drop = step(0.9955, h21(vec2(floor(dq.y * 240.0 * (0.6 + 0.4 * RCOUNT)), floor(t * 24.0))));
+g = mix(g, vec3(1.0), drop * dropoutAmt);
+float head = smoothstep(1.0 - 0.035 * RSIZE, 1.0, uv.y);
+g = mix(g, vec3(noise), head * 0.55);
+g = scanlines(g, scanAmt);
+g *= rFall(clamp(1.0 - length((uv - 0.5) * vec2(1.0 / max(RSTRETCH, 0.40), 1.0)) * 0.35, 0.0, 1.0));
+vec3 col = g;
+col = mix(vec3(lumOf(col)), col, satAmt * GSAT);
+col = pow(clamp(col, 0.0, 1.0), vec3(GTONE));
+col = rGrade(col);
+col = mix(texture2DCv(inputImg.texture, uv).rgb, col, mixAmt);
+gl_FragColor = vec4(col, texture2DCv(inputImg.texture, uv).a * opacity);
+}]]></shader>
+</effect>

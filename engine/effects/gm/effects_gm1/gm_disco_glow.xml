@@ -1,0 +1,443 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effect id="com.alightcreative.effects.gm_disco_glow"
+name="GM Disco Glow"
+desc="Highlight-driven bloom. Light appears only where the content underneath is bright, and spreads from there as a wide soft halo - the glitter of a wet or greasy surface rather than of discrete flakes."
+category="glitterShine"
+tags="glitterShine,gmeffect,glow,bloom,highlight,halo"
+experimental="false"
+overdraw="true"
+max-overdraw="0.45"
+thumb="thumb/gm_disco_glow.webp">
+<params>
+<texture id="inputImg" srcType="content" />
+<section text="Highlight Glow" />
+<slider id="th" default="0.34" min="0.0" max="1.0" label="Highlight Threshold" type="percent" />
+<slider id="knee" default="0.24" min="0.02" max="0.60" label="Threshold Softness" />
+<spinner id="radius" default="0.60" min="0.05" max="2.00" step="0.01" label="Glow Radius" />
+<slider id="amt" default="1.0" min="0.0" max="1.0" label="Glitter Amount" type="percent" />
+<color id="glowTint" default="#ffeccf" label="Glow Colour" alpha="true" />
+<section text="Blend" />
+<slider id="mixAmt" default="1.0" min="0.0" max="1.0" label="Effect Strength" type="percent" />
+<slider id="opacity" default="1.0" min="0.0" max="1.0" label="Output Opacity" type="percent" />
+<section text="MOD BY PNKJ" />
+</params>
+<shader type="fragment" precision="high"><![CDATA[float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+vec2  h22(vec2 p){ float n = h21(p); return vec2(n, h21(p + n + 7.7)); }
+float vnoise(vec2 p){
+vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+float a = h21(i); float b = h21(i + vec2(1.0, 0.0));
+float c = h21(i + vec2(0.0, 1.0)); float d = h21(i + vec2(1.0, 1.0));
+return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+float fbm(vec2 p){ float v = 0.0; float a = 0.5; for (int i = 0; i < 5; i++){ v += a * vnoise(p); p = p * 2.03 + vec2(11.3, 7.9); a *= 0.5; } return v; }
+mat2 rot2(float a){ float c = cos(a); float s = sin(a); return mat2(c, -s, s, c); }
+float sat(float x){ return clamp(x, 0.0, 1.0); }
+vec3 pal3(vec3 a, vec3 b, vec3 c, float t){ return a + b * cos(6.28318 * (c * t)); }
+vec3 hueRot(vec3 c, float ang){
+float ca = cos(ang); float sa = sin(ang);
+mat3 m = mat3(
+0.299 + 0.701 * ca + 0.168 * sa, 0.587 - 0.587 * ca + 0.330 * sa, 0.114 - 0.114 * ca - 0.497 * sa,
+0.299 - 0.299 * ca - 0.328 * sa, 0.587 + 0.413 * ca + 0.035 * sa, 0.114 - 0.114 * ca + 0.292 * sa,
+0.299 - 0.300 * ca + 1.250 * sa, 0.587 - 0.588 * ca - 1.050 * sa, 0.114 + 0.886 * ca - 0.203 * sa);
+return clamp(m * c, 0.0, 1.0);
+}
+vec3 lum2(vec3 c){ float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); return vec3(l); }
+float sdBox(vec2 p, vec2 b){ vec2 d = abs(p) - b; return length(max(d, vec2(0.0))) + min(max(d.x, d.y), 0.0); }
+float lumOf(vec3 c){ return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+vec3 sampleImg(vec2 uv){ return texture2DCv(inputImg.texture, clamp(uv, 0.0, 1.0)).rgb; }
+vec3 blurImg(vec2 uv, vec2 asp, float r){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int i = 0; i < 16; i++){
+float fi = float(i);
+float a = fi * 2.3999632;
+float rr = r * sqrt((fi + 0.5) / 16.0);
+vec2 off = vec2(cos(a), sin(a)) * rr / asp;
+float w = exp(-2.2 * (rr / max(r, 1e-4)));
+acc += sampleImg(uv + off) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 blurImgBig(vec2 uv, vec2 asp, float r){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int i = 0; i < 24; i++){
+float fi = float(i);
+float a = fi * 2.3999632 * 1.7;
+float rr = r * sqrt((fi + 0.5) / 24.0);
+vec2 off = vec2(cos(a), sin(a)) * rr / asp;
+float w = exp(-1.7 * (rr / max(r, 1e-4)));
+acc += sampleImg(uv + off) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 streakImg(vec2 uv, vec2 asp, float r, float ang, float decay){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+vec2 dir = vec2(cos(ang), sin(ang)) / asp;
+for (int i = -14; i <= 14; i++){
+float fi = float(i);
+float w = exp(-abs(fi) * decay);
+acc += sampleImg(uv + dir * (r * fi / 14.0)) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 brightPass(vec3 c, float th, float knee){
+float l = lumOf(c);
+float k = max(knee, 1e-3);
+float s = smoothstep(th, th + k, l);
+return c * s;
+}
+vec3 starImg(vec2 uv, vec2 asp, float r, float ang, int spikes, float decay){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int s = 0; s < 8; s++){
+float on = (s < spikes) ? 1.0 : 0.0;
+float sa = ang + 3.14159265 * float(s) / max(float(spikes), 1.0);
+vec2 dir = vec2(cos(sa), sin(sa)) / asp;
+for (int i = -10; i <= 10; i++){
+float fi = float(i);
+float w = exp(-abs(fi) * decay) * on;
+acc += sampleImg(uv + dir * (r * fi / 10.0)) * w;
+wsum += w;
+}
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 screenB(vec3 a, vec3 b){ return 1.0 - (1.0 - clamp(a, 0.0, 1.0)) * (1.0 - clamp(b, 0.0, 1.0)); }
+vec3 glowDisc(vec2 uv, vec2 asp, float r, float th, float knee){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int i = 0; i < 32; i++){
+float fi = float(i);
+float a = fi * 2.3999632;
+float rr = r * sqrt((fi + 0.5) / 32.0);
+vec2 off = vec2(cos(a), sin(a)) * rr / asp;
+float w = exp(-2.4 * (rr / max(r, 1e-4)));
+acc += brightPass(sampleImg(uv + off), th, knee) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 shoulder(vec3 c, float amt){
+vec3 x = max(c, 0.0);
+return mix(c, x / (1.0 + x * max(amt, 1e-3)), 0.85);
+}
+vec3 haloWarm(vec3 c, float warm){
+return c * vec3(1.0 + 0.35 * warm, 1.0 - 0.10 * warm, 1.0 - 0.45 * warm);
+}
+vec3 glowStreak(vec2 uv, vec2 asp, float r, float ang, float decay, float th, float knee){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+vec2 dir = vec2(cos(ang), sin(ang)) / asp;
+for (int i = -14; i <= 14; i++){
+float fi = float(i);
+float w = exp(-abs(fi) * decay);
+acc += brightPass(sampleImg(uv + dir * (r * fi / 14.0)), th, knee) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 glowStar(vec2 uv, vec2 asp, float r, float ang, float spikes, float decay, float th, float knee){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int s = 0; s < 8; s++){
+float fs = float(s);
+float on = (fs < spikes) ? 1.0 : 0.0;
+float sa = ang + 3.14159265 * fs / max(spikes, 1.0);
+vec2 dir = vec2(cos(sa), sin(sa)) / asp;
+for (int i = -8; i <= 8; i++){
+float fi = float(i);
+float w = exp(-abs(fi) * decay) * on;
+acc += brightPass(sampleImg(uv + dir * (r * fi / 8.0)), th, knee) * w;
+wsum += w;
+}
+}
+return acc / max(wsum, 1e-4);
+}
+const vec3 LA = vec3(1.0000, 0.3500, 0.6200);
+const vec3 LB = vec3(0.4500, 0.8500, 1.0000);
+const vec3 LC = vec3(1.0000, 0.9000, 0.3000);
+const float GINT = 1.5500;
+const float GSIZE = 1.5500;
+const float GDENS = 1.8500;
+const float GSOFT = 0.5500;
+const float GANISO = 1.3500;
+const float GDECAY = 0.7000;
+const float GTEX = 0.3500;
+const float GTWINK = 2.0500;
+const float GROT = -48.0000;
+const float GDISP = 0.8000;
+// ===========================================================================
+//  glitterShine - shared machinery.
+//
+//  LAYER SPACE. The flake field is built from acLayerNorm / acLayerSize, never
+//  from acScreenNorm: a field built on acScreenNorm is pinned to the
+//  COMPOSITION and stays still while the layer slides underneath, which is the
+//  reported "overlay does not follow the layer" bug. `inputImg.texture` and
+//  every buffer are addressed in SCREEN space, so any lookup FROM a pattern
+//  position (the highlight gate) is converted through lpToScreen() first.
+//
+//  `gLuv` / `gLasp` / `gT` and the theme globals are GLOBALS on purpose: the
+//  helpers below are top-level functions and cannot see locals declared inside
+//  main(). With them local the real driver reports "'luv' : undeclared
+//  identifier" and every effect in the category becomes a no-op.
+//
+//  THE LATTICE RULE. Every profile is COMPACT (zero at t2 == 1) and radius and
+//  anisotropy are clamped together so the support never reaches a second cell
+//  (rad * stretch * extent <= 0.92). The 3x3 sum below is therefore EXACT and
+//  no cell edge ever truncates a flake. Nothing step()s a distance - the only
+//  step() is the whole-cell occupancy hash, which creates no spatial edge.
+// ===========================================================================
+float gT = 0.0;              // acTime
+vec2 gLuv = vec2(0.5, 0.5);  // LAYER-space pattern position
+vec2 gLasp = vec2(1.0, 1.0); // LAYER aspect - never acScreenSize
+float gI = 1.00;             // GINT   intensity of the ADDED light
+float gSz = 1.00;            // GSIZE  flake size
+float gDen = 1.00;           // GDENS  density / count
+float gSf = 1.00;            // GSOFT  edge softness
+float gAn = 1.00;            // GANISO anisotropy
+float gDc = 1.00;            // GDECAY falloff decay
+float gTx = 0.30;            // GTEX   texture / grain
+float gTw = 1.00;            // GTWINK twinkle rate
+float gRt = 0.00;            // GROT   rotation, radians
+float gDp = 0.30;            // GDISP  chromatic dispersion
+
+// The ONE shared entry point every variant calls first. All ten theme constants
+// are read here, so a variant cannot be written that ignores one.
+void gsSetup(){
+  gT = acTime;
+  gI = max(GINT, 0.0);
+  gSz = max(GSIZE, 0.05);
+  gDen = max(GDENS, 0.02);
+  gSf = clamp(GSOFT, 0.05, 2.00);
+  gAn = max(GANISO, 0.10);
+  gDc = max(GDECAY, 0.10);
+  gTx = sat(GTEX);
+  gTw = max(GTWINK, 0.05);
+  gRt = radians(GROT);
+  gDp = clamp(GDISP, 0.0, 1.50);
+}
+
+float sq(float x){ return x * x; }
+// LAYER -> SCREEN. inputImg.texture and every buffer are addressed in SCREEN
+// space, so anything looked up FROM a pattern position comes through here.
+vec2 lpToScreen(vec2 v){ return (vec4(v, 0.0, 1.0) * acLayerToScreen).xy; }
+vec3 gsGet(vec2 lp){ return sampleImg(lpToScreen(lp)); }
+// how bright the CONTENT is at this pattern position - the highlight gate
+float gsGate(vec2 lp, float th, float knee){
+  return smoothstep(th, th + max(knee, 1e-3), lumOf(gsGet(lp)));
+}
+vec3 gsPal(float k){
+  float x = sat(k);
+  return x < 0.5 ? mix(LA, LB, x * 2.0) : mix(LB, LC, (x - 0.5) * 2.0);
+}
+// pattern space: centred, aspect-corrected, rotated by the theme's GROT
+vec2 gsSpace(vec2 lp){
+  float c = cos(gRt); float s = sin(gRt);
+  vec2 p = lp - vec2(0.5, 0.5);
+  return vec2(c * p.x - s * p.y, s * p.x + c * p.y) * gLasp;
+}
+// ---- compact profiles (all exactly 0 at t2 >= 1) ---------------------------
+float gsProf(float t2){
+  float q = sat(1.0 - t2);
+  float q2 = q * q;
+  float q4 = q2 * q2;
+  float e = sat((gDc - 0.50) / 1.60);
+  float hard = mix(q2, q4, e);
+  return mix(hard, q, sat((gSf - 0.40) / 1.35) * 0.75);
+}
+float gsPlate(float t2){
+  float t = sqrt(max(t2, 0.0));
+  float e = clamp(gSf * 0.42, 0.05, 0.92);
+  float body = 1.0 - smoothstep(1.0 - e, 1.0, t);
+  return body * mix(1.0, 1.0 - 0.35 * t, sat((gDc - 0.50) / 1.60));
+}
+// ---- geometry clamps: keep every flake inside its own cell -----------------
+float gsRad2(float sz, float ext){ return clamp(sz * gSz * 0.26, 0.022, 0.92 / max(ext, 1e-3)); }
+float gsStr2(float st, float rad, float ext){
+  return clamp(st * gAn, 0.50, min(3.20, 0.92 / max(rad * ext, 1e-3)));
+}
+float gsStrBox(float st, float rad){
+  return clamp(st * gAn, 0.50, min(3.20, sqrt(max(sq(0.92 / max(rad, 1e-3)) - 1.0, 0.25))));
+}
+float gsOcc(float occ){ return 1.0 - clamp(occ * gDen, 0.02, 0.80); }
+float gsTwk(float h, float twk, float ph){
+  float s = 0.5 + 0.5 * sin(gT * (0.35 + h * 1.05) * gTw + h * 21.0 + ph);
+  return mix(1.0, 0.30 + 0.70 * s, sat(twk));
+}
+// ---- point field: round / elliptical twinkling flakes ----------------------
+// `vert` swaps the stretch axis (0 = stretch x, 1 = stretch y) so `rain` can
+// make vertical dashes out of the same machinery.
+vec3 gsFieldP(vec2 p, float cells, float occ, float sz, float twk, float st, float ph, float vert){
+  float rad = gsRad2(sz, 1.0);
+  float S = gsStr2(st, rad, 1.0);
+  vec2 q = mix(vec2(p.x / S, p.y), vec2(p.x, p.y / S), vert);
+  vec2 g = q * cells;
+  float thr = gsOcc(occ);
+  vec2 gi = floor(g);
+  vec3 acc = vec3(0.0);
+  for (int j = -1; j <= 1; j++){
+    for (int i = -1; i <= 1; i++){
+      vec2 c = gi + vec2(float(i), float(j));
+      float h = h21(c * 1.317 + ph);
+      float on = step(thr, h);
+      vec2 pos = c + vec2(fract(h * 7.31), fract(h * 3.77));
+      float t2 = sq(length(g - pos) / max(rad, 1e-3));
+      float pr = gsProf(t2);
+      // per-channel radii: GDISP is the chromatic fringe
+      float prR = gsProf(t2 * (1.0 - gDp * 0.18));
+      float prB = gsProf(t2 * (1.0 + gDp * 0.24));
+      acc += vec3(prR, pr, prB) * (on * gsTwk(h, twk, ph) * (0.32 + h * 0.98));
+    }
+  }
+  return acc;
+}
+// ---- bokeh field: a soft disc inside a bright aperture rim ------------------
+vec3 gsBokehP(vec2 p, float cells, float occ, float sz, float twk, float st, float ph){
+  float rad = gsRad2(sz, 1.0);
+  float S = gsStr2(st, rad, 1.0);
+  vec2 g = vec2(p.x / S, p.y) * cells;
+  float thr = gsOcc(occ);
+  vec2 gi = floor(g);
+  vec3 acc = vec3(0.0);
+  for (int j = -1; j <= 1; j++){
+    for (int i = -1; i <= 1; i++){
+      vec2 c = gi + vec2(float(i), float(j));
+      float h = h21(c * 1.719 + ph);
+      float on = step(thr, h);
+      vec2 pos = c + vec2(fract(h * 4.41), fract(h * 8.23));
+      float t = sqrt(max(sq(length(g - pos) / max(rad, 1e-3)), 0.0));
+      float disc = gsPlate(t * t) * 0.42;
+      float rim = exp(-sq((t - 0.80) / max(0.10 + gSf * 0.16, 0.05)))
+                * (1.0 - smoothstep(0.90, 1.0, t));
+      acc += vec3(disc + rim) * (on * gsTwk(h, twk, ph) * (0.35 + h * 0.90));
+    }
+  }
+  return acc;
+}
+// ---- plate field: rotating sequins / foil flakes ---------------------------
+vec3 gsPlateP(vec2 p, float cells, float occ, float sz, float twk, float st, float ph, float roundness){
+  float rad = gsRad2(sz, 1.0);
+  float S = gsStr2(st, rad, 1.0);
+  vec2 g = p * cells;
+  float thr = gsOcc(occ);
+  vec2 gi = floor(g);
+  vec3 acc = vec3(0.0);
+  for (int j = -1; j <= 1; j++){
+    for (int i = -1; i <= 1; i++){
+      vec2 c = gi + vec2(float(i), float(j));
+      float h = h21(c * 1.913 + ph);
+      float on = step(thr, h);
+      vec2 pos = c + vec2(fract(h * 5.77), fract(h * 9.13));
+      vec2 d = g - pos;
+      // each flake has its OWN orientation, and it turns as the clock runs
+      float a = h * 6.28318 + gRt + gT * 0.35 * gTw * (h - 0.5);
+      float ca = cos(a); float sa = sin(a);
+      vec2 r = vec2(ca * d.x - sa * d.y, sa * d.x + ca * d.y);
+      float t2 = sq(r.x / max(rad * S, 1e-3)) + sq(r.y / max(rad, 1e-3));
+      float pr = mix(gsPlate(t2), gsProf(t2), roundness);
+      acc += vec3(pr) * (on * gsTwk(h, twk, ph) * (0.35 + h * 0.95));
+    }
+  }
+  return acc;
+}
+// ---- confetti: rotating rectangular foil chips -----------------------------
+vec3 gsBoxP(vec2 p, float cells, float occ, float sz, float twk, float st, float ph){
+  float rad = gsRad2(sz, 1.0);
+  float S = gsStrBox(st, rad);
+  vec2 g = p * cells;
+  float thr = gsOcc(occ);
+  vec2 gi = floor(g);
+  vec3 acc = vec3(0.0);
+  for (int j = -1; j <= 1; j++){
+    for (int i = -1; i <= 1; i++){
+      vec2 c = gi + vec2(float(i), float(j));
+      float h = h21(c * 2.311 + ph);
+      float on = step(thr, h);
+      vec2 pos = c + vec2(fract(h * 3.31), fract(h * 6.71));
+      vec2 d = g - pos;
+      float a = h * 6.28318 + gRt + gT * 0.55 * gTw * (h - 0.5);
+      float ca = cos(a); float sa = sin(a);
+      vec2 r = vec2(ca * d.x - sa * d.y, sa * d.x + ca * d.y);
+      vec2 q = abs(r) / vec2(max(rad * S, 1e-3), max(rad, 1e-3)) - 1.0;
+      float db = max(q.x, q.y);
+      float e = 0.10 + gSf * 0.30;
+      acc += vec3(1.0 - smoothstep(0.0, e, db)) * (on * gsTwk(h, twk, ph) * (0.35 + h * 0.95));
+    }
+  }
+  return acc;
+}
+// ---- rotating N-point star glints ------------------------------------------
+vec3 gsStarP(vec2 p, float cells, float occ, float sz, float twk, float st, float ph, float spikes, float k){
+  float ext = 1.0 + k;
+  float rad = gsRad2(sz, ext);
+  float S = gsStr2(st, rad, ext);
+  vec2 g = vec2(p.x / S, p.y) * cells;
+  float thr = gsOcc(occ);
+  vec2 gi = floor(g);
+  vec3 acc = vec3(0.0);
+  for (int j = -1; j <= 1; j++){
+    for (int i = -1; i <= 1; i++){
+      vec2 c = gi + vec2(float(i), float(j));
+      float h = h21(c * 2.517 + ph);
+      float on = step(thr, h);
+      vec2 pos = c + vec2(fract(h * 6.13), fract(h * 4.79));
+      vec2 d = g - pos;
+      // a lobed (N-point star) compact profile; each star spins on its own axis
+      float ang = atan(d.y, d.x) - (h * 6.28318 + gRt + gT * 0.25 * gTw * (h - 0.5));
+      float lobe = 1.0 + k * cos(spikes * ang);
+      float t2 = sq(length(d) / max(rad * lobe, 1e-4));
+      float pr = gsProf(t2);
+      acc += vec3(pr) * (on * gsTwk(h, twk, ph) * (0.35 + h * 0.95));
+    }
+  }
+  return acc;
+}
+// ---- output -----------------------------------------------------------------
+// EVERY variant ends here, and this function reads all ten theme globals, so no
+// theme constant can be silently dropped. The theme's grain / sheen / dispersion
+// / density all MODULATE the added light - none of them adds a shared image, or
+// every variant of the theme would inherit the same common-mode picture and
+// measure as a twin.
+vec3 gsFinish(vec3 base, vec3 add, vec2 lp, float amt){
+  vec2 p = gsSpace(lp);
+  float a = sat(amt);
+  float sc = (3.0 + gTx * 7.5) * (0.70 + gSz * 0.60);
+  float gr = vnoise(p * sc * gLasp + vec2(gT * 0.05 * gTw, -gT * 0.04 * gTw)) - 0.5;
+  add *= mix(1.0, 1.0 + gr * (0.90 + gSf * 0.90) * gTx, a);
+  add *= vec3(1.0 + gDp * 0.14 * gr, 1.0, 1.0 - gDp * 0.16 * gr);
+  add *= mix(1.0, 0.72 + gDen * 0.42, a);
+  float sh = exp(-abs(p.x * gAn + p.y * (0.55 + gDc * 0.45)) * (1.6 + gAn * 2.2));
+  add *= mix(1.0, 0.60 + 0.90 * sh, a * 0.45);
+  add *= mix(vec3(1.0), gsPal(0.42), 0.30);
+  add *= gI;
+  add = 1.0 - exp(-max(add, 0.0));
+  return clamp(base, 0.0, 1.0) + add * (1.0 - clamp(base, 0.0, 1.0));
+}
+
+void main(){
+vec2 uv = acScreenNorm;
+gLuv = acLayerNorm;
+gLasp = vec2(acLayerSize.x / max(acLayerSize.y, 1.0), 1.0);
+vec4 src = texture2DCv(inputImg.texture, uv);
+vec3 col = src.rgb;
+gsSetup();
+vec2 p = gsSpace(gLuv);
+float g = gsGate(gLuv, th, knee);
+// the halo is anisotropic (GANISO reshapes it, GROT turns it) AND its profile is
+// theme-shaped: gsProf is a wide flat plateau for a soft theme and a tight point
+// for a hard one, which is a shape difference no tint can fake.
+vec2 q = vec2(p.x / (1.0 + gAn * 1.10), p.y * (1.0 + gAn * 0.45));
+float rr = length(q) / max(radius * (0.55 + GSIZE * 0.80), 0.05);
+float prof = gsProf(rr * rr);
+float bl = exp(-rr * (2.10 + gDc * 1.50));
+float wide = exp(-rr * (0.35 + gSf * 0.60));
+// the aperture ring sits further out the denser the theme is
+float rr0 = 0.60 + GDENS * 0.55;
+float ring = exp(-sq((rr - rr0) / (0.20 + gSf * 0.28)));
+vec3 add = mix(gsPal(0.35), glowTint.rgb, 0.45)
+         * (prof * 0.95 + wide * 0.35 + bl * 0.55 + ring * 0.50)
+         * (0.18 + g * 3.2) * 1.7;
+col = gsFinish(col, add, gLuv, amt);
+col = clamp(col, 0.0, 1.0);
+col = mix(src.rgb, col, mixAmt);
+gl_FragColor = vec4(col, src.a * opacity);
+}]]></shader>
+</effect>

@@ -1,0 +1,299 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effect id="com.alightcreative.effects.gm_soap_colors"
+name="GM Soap Colors"
+desc="A spectral transfer: the picture's own luminance is re-rendered as pure spectrum, quantised into a handful of spectral bands. No geometry is added - the frame simply becomes a spectrum."
+category="prismLight"
+tags="prismLight,gmeffect,colors,transfer,false colour,bands"
+experimental="false"
+overdraw="true"
+max-overdraw="0.35"
+thumb="thumb/gm_soap_colors.webp">
+<params>
+<texture id="inputImg" srcType="content" />
+<point id="light" default="0.76,0.28" label="Light Source" />
+<slider id="gate" default="0.10" min="0.0" max="1.0" label="Light Threshold" type="percent" />
+<slider id="knee" default="0.35" min="0.05" max="1.00" label="Threshold Softness" />
+<slider id="power" default="1.00" min="0.0" max="3.0" label="Dispersion Power" />
+<section text="Transfer" />
+<spinner id="steps" default="4.0" min="1.0" max="8.0" step="0.5" label="Spectral Bands" />
+<spinner id="sweep" default="0.60" min="0.0" max="2.00" step="0.05" label="Sweep Amount" />
+<section text="Blend" />
+<slider id="mixAmt" default="1.0" min="0.0" max="1.0" label="Effect Strength" type="percent" />
+<slider id="opacity" default="1.0" min="0.0" max="1.0" label="Output Opacity" type="percent" />
+<section text="MOD BY PNKJ" />
+</params>
+<shader type="fragment" precision="high"><![CDATA[float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+vec2  h22(vec2 p){ float n = h21(p); return vec2(n, h21(p + n + 7.7)); }
+float vnoise(vec2 p){
+vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+float a = h21(i); float b = h21(i + vec2(1.0, 0.0));
+float c = h21(i + vec2(0.0, 1.0)); float d = h21(i + vec2(1.0, 1.0));
+return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+float fbm(vec2 p){ float v = 0.0; float a = 0.5; for (int i = 0; i < 5; i++){ v += a * vnoise(p); p = p * 2.03 + vec2(11.3, 7.9); a *= 0.5; } return v; }
+mat2 rot2(float a){ float c = cos(a); float s = sin(a); return mat2(c, -s, s, c); }
+float sat(float x){ return clamp(x, 0.0, 1.0); }
+vec3 pal3(vec3 a, vec3 b, vec3 c, float t){ return a + b * cos(6.28318 * (c * t)); }
+vec3 hueRot(vec3 c, float ang){
+float ca = cos(ang); float sa = sin(ang);
+mat3 m = mat3(
+0.299 + 0.701 * ca + 0.168 * sa, 0.587 - 0.587 * ca + 0.330 * sa, 0.114 - 0.114 * ca - 0.497 * sa,
+0.299 - 0.299 * ca - 0.328 * sa, 0.587 + 0.413 * ca + 0.035 * sa, 0.114 - 0.114 * ca + 0.292 * sa,
+0.299 - 0.300 * ca + 1.250 * sa, 0.587 - 0.588 * ca - 1.050 * sa, 0.114 + 0.886 * ca - 0.203 * sa);
+return clamp(m * c, 0.0, 1.0);
+}
+vec3 lum2(vec3 c){ float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); return vec3(l); }
+float sdBox(vec2 p, vec2 b){ vec2 d = abs(p) - b; return length(max(d, vec2(0.0))) + min(max(d.x, d.y), 0.0); }
+float lumOf(vec3 c){ return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+vec3 sampleImg(vec2 uv){ return texture2DCv(inputImg.texture, clamp(uv, 0.0, 1.0)).rgb; }
+vec3 blurImg(vec2 uv, vec2 asp, float r){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int i = 0; i < 16; i++){
+float fi = float(i);
+float a = fi * 2.3999632;
+float rr = r * sqrt((fi + 0.5) / 16.0);
+vec2 off = vec2(cos(a), sin(a)) * rr / asp;
+float w = exp(-2.2 * (rr / max(r, 1e-4)));
+acc += sampleImg(uv + off) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 blurImgBig(vec2 uv, vec2 asp, float r){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int i = 0; i < 24; i++){
+float fi = float(i);
+float a = fi * 2.3999632 * 1.7;
+float rr = r * sqrt((fi + 0.5) / 24.0);
+vec2 off = vec2(cos(a), sin(a)) * rr / asp;
+float w = exp(-1.7 * (rr / max(r, 1e-4)));
+acc += sampleImg(uv + off) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 streakImg(vec2 uv, vec2 asp, float r, float ang, float decay){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+vec2 dir = vec2(cos(ang), sin(ang)) / asp;
+for (int i = -14; i <= 14; i++){
+float fi = float(i);
+float w = exp(-abs(fi) * decay);
+acc += sampleImg(uv + dir * (r * fi / 14.0)) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 brightPass(vec3 c, float th, float knee){
+float l = lumOf(c);
+float k = max(knee, 1e-3);
+float s = smoothstep(th, th + k, l);
+return c * s;
+}
+vec3 starImg(vec2 uv, vec2 asp, float r, float ang, int spikes, float decay){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int s = 0; s < 8; s++){
+float on = (s < spikes) ? 1.0 : 0.0;
+float sa = ang + 3.14159265 * float(s) / max(float(spikes), 1.0);
+vec2 dir = vec2(cos(sa), sin(sa)) / asp;
+for (int i = -10; i <= 10; i++){
+float fi = float(i);
+float w = exp(-abs(fi) * decay) * on;
+acc += sampleImg(uv + dir * (r * fi / 10.0)) * w;
+wsum += w;
+}
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 screenB(vec3 a, vec3 b){ return 1.0 - (1.0 - clamp(a, 0.0, 1.0)) * (1.0 - clamp(b, 0.0, 1.0)); }
+vec3 glowDisc(vec2 uv, vec2 asp, float r, float th, float knee){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int i = 0; i < 32; i++){
+float fi = float(i);
+float a = fi * 2.3999632;
+float rr = r * sqrt((fi + 0.5) / 32.0);
+vec2 off = vec2(cos(a), sin(a)) * rr / asp;
+float w = exp(-2.4 * (rr / max(r, 1e-4)));
+acc += brightPass(sampleImg(uv + off), th, knee) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 shoulder(vec3 c, float amt){
+vec3 x = max(c, 0.0);
+return mix(c, x / (1.0 + x * max(amt, 1e-3)), 0.85);
+}
+vec3 haloWarm(vec3 c, float warm){
+return c * vec3(1.0 + 0.35 * warm, 1.0 - 0.10 * warm, 1.0 - 0.45 * warm);
+}
+vec3 glowStreak(vec2 uv, vec2 asp, float r, float ang, float decay, float th, float knee){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+vec2 dir = vec2(cos(ang), sin(ang)) / asp;
+for (int i = -14; i <= 14; i++){
+float fi = float(i);
+float w = exp(-abs(fi) * decay);
+acc += brightPass(sampleImg(uv + dir * (r * fi / 14.0)), th, knee) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 glowStar(vec2 uv, vec2 asp, float r, float ang, float spikes, float decay, float th, float knee){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int s = 0; s < 8; s++){
+float fs = float(s);
+float on = (fs < spikes) ? 1.0 : 0.0;
+float sa = ang + 3.14159265 * fs / max(spikes, 1.0);
+vec2 dir = vec2(cos(sa), sin(sa)) / asp;
+for (int i = -8; i <= 8; i++){
+float fi = float(i);
+float w = exp(-abs(fi) * decay) * on;
+acc += brightPass(sampleImg(uv + dir * (r * fi / 8.0)), th, knee) * w;
+wsum += w;
+}
+}
+return acc / max(wsum, 1e-4);
+}
+const vec3 PA = vec3(0.9200, 0.9800, 1.0000);
+const vec3 PB = vec3(0.8500, 0.7000, 1.0000);
+const vec3 PC = vec3(0.0300, 0.0500, 0.0700);
+const float PINT = 0.8500;
+const float PSPREAD = 1.9000;
+const float PDISP = 0.6500;
+const float PSOFT = 1.8500;
+const float PCOUNT = 0.5000;
+const float PSTRETCH = 1.9500;
+const float PDECAY = 0.4800;
+const float PTEX = 0.6500;
+const float PMOT = 0.3200;
+const float PROT = 42.0000;
+const float PBANDS = 6.8000;
+const float PSHARP = 0.0800;
+const float PWIN = 0.5500;
+const float PHUE = 0.6000;
+const float PSAT = 0.9000;
+// `t` is a GLOBAL on purpose: pTex() is a top-level function and cannot see a local
+// declared inside main(). With `t` local, every variant that emits grain failed on the
+// real driver with "'t' : undeclared identifier", which the JS GLSL linter misses.
+float t = 0.0;
+// gSrc is declared BEFORE pRel(): GLSL needs a global declared before the function
+// that reads it, and pRel / every geometry helper is built on it.
+vec2 gSrc = vec2(0.5, 0.5);
+// The PATTERN coordinate and its aspect, also declared BEFORE the helpers that read
+// them. The glass geometry - the bows, the creases, the facets, the folds - is built
+// in LAYER space so it travels with its layer instead of staying pinned to the
+// composition; pAsp() below is the SCREEN aspect and belongs to the sampling side
+// only. checker2.xml in the stock set switches between exactly these two branches.
+vec2 gLuv = vec2(0.5, 0.5);
+vec2 gLasp = vec2(1.0, 1.0);
+// LAYER -> SCREEN. `inputImg.texture` and every buffer are addressed in SCREEN space,
+// so anything looked up FROM a pattern position has to be converted through here.
+vec2 lpToScreen(vec2 v){ return (vec4(v, 0.0, 1.0) * acLayerToScreen).xy; }
+vec2 pAsp(){ return vec2(acScreenSize.x / max(acScreenSize.y, 1.0), 1.0); }
+vec3 pGet(vec2 uv){ return sampleImg(uv); }
+float pLum(vec2 uv){ return lumOf(pGet(uv)); }
+float pSq(float x){ return x * x; }
+// add light without clipping the frame white: screen, not sum.
+vec3 pAdd(vec3 base, vec3 f){
+return 1.0 - (1.0 - clamp(base, 0.0, 1.0)) * (1.0 - clamp(f, 0.0, 1.0));
+}
+// How much light the picture provides at uv. This MODULATES, it never switches off -
+// a dispersion that only existed on highlights measured a delta of 0 on dark frames.
+float pGate(vec2 uv, float th, float knee){
+return sat((pLum(uv) - th) / max(knee, 1e-3));
+}
+// ---- theme geometry ---------------------------------------------------------
+// PSTRETCH widens every element along x. One constant, but it reshapes ALL of them:
+// a crystal band and a soap fringe are different SHAPES, not different tints.
+vec2 pAniso(vec2 d){ return d / vec2(PSTRETCH, 1.0); }
+vec2 pRot(vec2 p){
+float a = radians(PROT);
+float c = cos(a); float s = sin(a);
+return vec2(c * p.x - s * p.y, s * p.x + c * p.y);
+}
+// the theme's dispersion axis (and its perpendicular), in screen space
+vec2 pAxis(){ float a = radians(PROT); return vec2(cos(a), sin(a)); }
+vec2 pCross(){ float a = radians(PROT); return vec2(-sin(a), cos(a)); }
+// the theme's local frame about an arbitrary centre
+vec2 pFrame(vec2 uv, vec2 c, vec2 asp){ return pRot(pAniso((uv - c) * asp)); }
+// ... and about the resolved source
+vec2 pRel(vec2 uv, vec2 asp){ return pFrame(uv, gSrc, asp); }
+// ---- theme falloff / edges --------------------------------------------------
+// PDECAY > 1 stops the light quickly, < 1 leaves the long atmospheric tail.
+float pFall(float d){ return exp(-max(d, 0.0) * PDECAY); }
+float pEdge(float x, float w){ float q = x / max(w * PSOFT, 1e-4); return exp(-q * q); }
+float pRing(float r, float rad, float wid){
+float q = (r - rad) / max(wid * PSOFT, 1e-4);
+return exp(-q * q);
+}
+// ---- theme counts / sizes ---------------------------------------------------
+float pCnt(float base, float cap){ return clamp(base * PCOUNT, 1.0, cap); }
+float pSpread(float base){ return base * PSPREAD; }
+float pDisp(float base){ return base * PDISP; }
+// ---- theme texture + motion -------------------------------------------------
+// ONE octave, not fbm(): this runs per pixel and five octaves is 20 sin() calls.
+float pTex(vec2 p, float amt){
+float n = vnoise(p * (2.0 + PTEX * 6.0) + vec2(t * 0.07 * PMOT, -t * 0.05 * PMOT));
+return 1.0 + (n - 0.5) * (0.25 + PTEX * 0.75) * amt;
+}
+float pPulse(){ return 0.84 + 0.16 * sin(t * 0.85 * PMOT + 0.6); }
+// ---- the spectral map -------------------------------------------------------
+// A real visible spectrum: red -> yellow -> green -> cyan -> blue -> magenta.
+vec3 pRainbow(float u){
+return vec3(0.52) + vec3(0.48) * cos(6.28318 * (u - vec3(0.0, 0.33, 0.67)));
+}
+// The theme's SPECTRAL TREATMENT. PWIN + PHUE are the spectral window (a narrow
+// window is a physical band-pass filter, not a tint); PBANDS repeats the spectrum
+// into a comb of fringes; PSHARP hardens each fringe's edge; PSAT is how far the
+// colour is allowed to leave white.
+vec3 pSpec(float u){
+float b = fract((PHUE + u * PWIN) * PBANDS);
+vec3 rb = mix(vec3(1.0), pRainbow(b), PSAT);
+float w = mix(0.55, 0.04, PSHARP);
+float env = smoothstep(0.0, w, b) * smoothstep(0.0, w, 1.0 - b);
+return rb * mix(1.0, env, PSHARP * 0.85);
+}
+// ---- the single exit every mechanism goes through ---------------------------
+// PINT, PTEX and PMOT are applied HERE and nowhere else, so no variant can forget
+// them: intensity, grain and motion rate reach all 92 effects.
+// The first parameter is `lum`, NOT `light` - `light` is a <point> uniform and a
+// function parameter of the same name would shadow it.
+vec3 pEmit(vec3 lum, vec2 p, float pw, float power){
+return lum * pTex(p, 0.5 + PTEX) * (pw * power * PINT * pPulse());
+}
+vec3 pTransfer(float l, float steps, float soft, float dec, float sweep){
+float u = sat(l * dec * 0.85 + sweep);
+float n = max(steps, 1.0);
+// PSOFT is the quantiser: a soft theme keeps a continuous spectrum, a hard one
+// breaks the frame into flat spectral bands. The divisor is floored at 1.0 so a
+// single-band setting cannot divide by zero.
+float q = floor(u * n) / max(n - 1.0, 1.0);
+u = mix(u, q, soft);
+return pSpec(u);
+}
+void main(){
+vec2 uv = acScreenNorm;
+vec2 asp = pAsp();
+gLuv = acLayerNorm;
+gLasp = vec2(acLayerSize.x / max(acLayerSize.y, 1.0), 1.0);
+vec4 src = texture2DCv(inputImg.texture, uv);
+vec3 col = src.rgb;
+t = acTime;
+gSrc = light;
+vec2 p = pRel(gLuv, gLasp);
+float pw = pGate(lpToScreen(gSrc), gate, knee);
+vec2 ax = pAniso(pAxis());
+float l = lumOf(src.rgb);
+// the sweep runs ALONG the theme's axis, so the spectrum crosses the frame at the
+// theme's own angle rather than always left-to-right
+float sw = dot((gLuv - 0.5) * gLasp, ax) * 0.45 * pSpread(sweep) * pDisp(1.0);
+vec3 sc = pTransfer(l, pCnt(steps, 8.0), 0.30 * PSOFT,
+                    0.7 + 0.5 * PDECAY, sw + t * 0.02 * PMOT);
+// the spectrum REPLACES the colour but the picture's luminance is kept, so the frame
+// stays readable: this is a spectral transfer, not a coloured overlay
+vec3 tinted = sc * (0.34 + l * 1.30) + PC * 0.10;
+col = mix(col, tinted, sat(power * 0.85));
+col = pAdd(col, pEmit(pSpec(sat(0.5 + sw)) * 0.10 * pFall(l * 1.4), p, pw, power));
+col = clamp(col, 0.0, 1.0);
+col = mix(src.rgb, col, mixAmt);
+gl_FragColor = vec4(col, src.a * opacity);
+}]]></shader>
+</effect>

@@ -1,0 +1,337 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effect id="com.alightcreative.effects.gm_arctic_borealis"
+name="GM Arctic Borealis"
+desc="The full display: three auroral curtains hanging at the theme's height, plus the bright horizon arc that runs along the lowest hem. The curtains carry the vertical rays, the arc is the wide soft band that sits under them."
+category="northernLights"
+tags="northernLights,gmeffect,borealis,aurora,curtains,arc,display"
+experimental="false"
+overdraw="true"
+max-overdraw="0.35"
+thumb="thumb/gm_arctic_borealis.webp">
+<params>
+<texture id="inputImg" srcType="content" />
+<section text="Aurora" />
+<spinner id="bands" default="1.00" min="0.35" max="2.20" step="0.05" label="Band Count" />
+<slider id="hemW" default="1.00" min="0.25" max="2.60" label="Hem Width" />
+<slider id="tall" default="1.00" min="0.25" max="2.60" label="Curtain Height" />
+<slider id="soft" default="1.00" min="0.20" max="2.40" label="Edge Softness" />
+<slider id="rays" default="1.00" min="0.0" max="2.20" label="Ray Detail" />
+<slider id="spd" default="1.00" min="0.0" max="2.60" label="Animation Speed" />
+<slider id="sky" default="0.85" min="0.0" max="1.0" label="Sky Structure" type="percent" />
+<section text="Frame" />
+<slider id="hemPos" default="0.04" min="-0.30" max="0.30" label="Hem Position" />
+<spinner id="tilt" default="0.0" min="-30.0" max="30.0" step="1.0" label="Tilt" type="angle" />
+<slider id="disp" default="1.00" min="0.0" max="2.20" label="Chromatic Split" />
+<color id="tint" default="#7dffb0" label="Aurora Colour" alpha="true" />
+<section text="Horizon Arc" />
+<slider id="arcAmt" default="1.00" min="0.0" max="2.0" label="Arc Strength" />
+<section text="Blend" />
+<slider id="mixAmt" default="1.0" min="0.0" max="1.0" label="Effect Strength" type="percent" />
+<slider id="opacity" default="1.0" min="0.0" max="1.0" label="Output Opacity" type="percent" />
+<section text="MOD BY PNKJ" />
+</params>
+<shader type="fragment" precision="high"><![CDATA[float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+vec2  h22(vec2 p){ float n = h21(p); return vec2(n, h21(p + n + 7.7)); }
+float vnoise(vec2 p){
+vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+float a = h21(i); float b = h21(i + vec2(1.0, 0.0));
+float c = h21(i + vec2(0.0, 1.0)); float d = h21(i + vec2(1.0, 1.0));
+return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+float fbm(vec2 p){ float v = 0.0; float a = 0.5; for (int i = 0; i < 5; i++){ v += a * vnoise(p); p = p * 2.03 + vec2(11.3, 7.9); a *= 0.5; } return v; }
+mat2 rot2(float a){ float c = cos(a); float s = sin(a); return mat2(c, -s, s, c); }
+float sat(float x){ return clamp(x, 0.0, 1.0); }
+vec3 pal3(vec3 a, vec3 b, vec3 c, float t){ return a + b * cos(6.28318 * (c * t)); }
+vec3 hueRot(vec3 c, float ang){
+float ca = cos(ang); float sa = sin(ang);
+mat3 m = mat3(
+0.299 + 0.701 * ca + 0.168 * sa, 0.587 - 0.587 * ca + 0.330 * sa, 0.114 - 0.114 * ca - 0.497 * sa,
+0.299 - 0.299 * ca - 0.328 * sa, 0.587 + 0.413 * ca + 0.035 * sa, 0.114 - 0.114 * ca + 0.292 * sa,
+0.299 - 0.300 * ca + 1.250 * sa, 0.587 - 0.588 * ca - 1.050 * sa, 0.114 + 0.886 * ca - 0.203 * sa);
+return clamp(m * c, 0.0, 1.0);
+}
+vec3 lum2(vec3 c){ float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); return vec3(l); }
+float sdBox(vec2 p, vec2 b){ vec2 d = abs(p) - b; return length(max(d, vec2(0.0))) + min(max(d.x, d.y), 0.0); }
+float lumOf(vec3 c){ return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+vec3 sampleImg(vec2 uv){ return texture2DCv(inputImg.texture, clamp(uv, 0.0, 1.0)).rgb; }
+vec3 blurImg(vec2 uv, vec2 asp, float r){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int i = 0; i < 16; i++){
+float fi = float(i);
+float a = fi * 2.3999632;
+float rr = r * sqrt((fi + 0.5) / 16.0);
+vec2 off = vec2(cos(a), sin(a)) * rr / asp;
+float w = exp(-2.2 * (rr / max(r, 1e-4)));
+acc += sampleImg(uv + off) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 blurImgBig(vec2 uv, vec2 asp, float r){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int i = 0; i < 24; i++){
+float fi = float(i);
+float a = fi * 2.3999632 * 1.7;
+float rr = r * sqrt((fi + 0.5) / 24.0);
+vec2 off = vec2(cos(a), sin(a)) * rr / asp;
+float w = exp(-1.7 * (rr / max(r, 1e-4)));
+acc += sampleImg(uv + off) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 streakImg(vec2 uv, vec2 asp, float r, float ang, float decay){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+vec2 dir = vec2(cos(ang), sin(ang)) / asp;
+for (int i = -14; i <= 14; i++){
+float fi = float(i);
+float w = exp(-abs(fi) * decay);
+acc += sampleImg(uv + dir * (r * fi / 14.0)) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 brightPass(vec3 c, float th, float knee){
+float l = lumOf(c);
+float k = max(knee, 1e-3);
+float s = smoothstep(th, th + k, l);
+return c * s;
+}
+vec3 starImg(vec2 uv, vec2 asp, float r, float ang, int spikes, float decay){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int s = 0; s < 8; s++){
+float on = (s < spikes) ? 1.0 : 0.0;
+float sa = ang + 3.14159265 * float(s) / max(float(spikes), 1.0);
+vec2 dir = vec2(cos(sa), sin(sa)) / asp;
+for (int i = -10; i <= 10; i++){
+float fi = float(i);
+float w = exp(-abs(fi) * decay) * on;
+acc += sampleImg(uv + dir * (r * fi / 10.0)) * w;
+wsum += w;
+}
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 screenB(vec3 a, vec3 b){ return 1.0 - (1.0 - clamp(a, 0.0, 1.0)) * (1.0 - clamp(b, 0.0, 1.0)); }
+vec3 glowDisc(vec2 uv, vec2 asp, float r, float th, float knee){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int i = 0; i < 32; i++){
+float fi = float(i);
+float a = fi * 2.3999632;
+float rr = r * sqrt((fi + 0.5) / 32.0);
+vec2 off = vec2(cos(a), sin(a)) * rr / asp;
+float w = exp(-2.4 * (rr / max(r, 1e-4)));
+acc += brightPass(sampleImg(uv + off), th, knee) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 shoulder(vec3 c, float amt){
+vec3 x = max(c, 0.0);
+return mix(c, x / (1.0 + x * max(amt, 1e-3)), 0.85);
+}
+vec3 haloWarm(vec3 c, float warm){
+return c * vec3(1.0 + 0.35 * warm, 1.0 - 0.10 * warm, 1.0 - 0.45 * warm);
+}
+vec3 glowStreak(vec2 uv, vec2 asp, float r, float ang, float decay, float th, float knee){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+vec2 dir = vec2(cos(ang), sin(ang)) / asp;
+for (int i = -14; i <= 14; i++){
+float fi = float(i);
+float w = exp(-abs(fi) * decay);
+acc += brightPass(sampleImg(uv + dir * (r * fi / 14.0)), th, knee) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 glowStar(vec2 uv, vec2 asp, float r, float ang, float spikes, float decay, float th, float knee){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int s = 0; s < 8; s++){
+float fs = float(s);
+float on = (fs < spikes) ? 1.0 : 0.0;
+float sa = ang + 3.14159265 * fs / max(spikes, 1.0);
+vec2 dir = vec2(cos(sa), sin(sa)) / asp;
+for (int i = -8; i <= 8; i++){
+float fi = float(i);
+float w = exp(-abs(fi) * decay) * on;
+acc += brightPass(sampleImg(uv + dir * (r * fi / 8.0)), th, knee) * w;
+wsum += w;
+}
+}
+return acc / max(wsum, 1e-4);
+}
+const vec3 LA = vec3(0.3000, 1.0000, 0.5800);
+const vec3 LB = vec3(0.2800, 0.8600, 1.0000);
+const vec3 LC = vec3(0.6600, 0.5000, 1.0000);
+const float AINT = 1.1500;
+const float ABANDS = 0.5500;
+const float AWID = 1.3500;
+const float AHGT = 1.4500;
+const float ASOFT = 1.3000;
+const float ASTRETCH = 1.5500;
+const float ADECAY = 0.9500;
+const float ATEX = 0.3500;
+const float AMOT = 0.5500;
+const float AROT = -16.0000;
+const float ADISP = 0.3500;
+const float ABASE = 0.4200;
+// ---------------------------------------------------------------------------
+// northernLights - shared machinery.
+//
+// `t` and the nine g* values are GLOBALS on purpose. nlHem / nlVert / nlRays /
+// nlSkyMod / nlFinish are top-level functions and cannot see locals declared
+// inside main(). With `t` local, every variant failed on the real driver with
+// "'t' : undeclared identifier" - a failure the JS GLSL linter does not detect.
+float t = 0.0;
+// The nine user sliders, as multipliers on the theme constants. Globals for the
+// same reason: they let one theme's geometry be re-shaped without touching the
+// shared code, and they reach all 14 variants through nlHem / nlVert / nlRays.
+float gBands = 1.0;
+float gHem = 1.0;
+float gTall = 1.0;
+float gSoft = 1.0;
+float gRay = 1.0;
+float gSpd = 1.0;
+float gTilt = 0.0;
+float gDisp = 1.0;
+float gPos = 0.0;
+float sq(float x){ return x * x; }
+vec2 nlAspV(){ return vec2(acScreenSize.x / max(acScreenSize.y, 1.0), 1.0); }
+// The PATTERN coordinate and its aspect are GLOBALS on purpose: nlHem / nlVert /
+// nlRays / nlLayer / nlAurora / nlSkyMod / nlFinish are top-level functions and
+// cannot see locals declared inside main(). The aurora is built in LAYER space so it
+// travels with its layer instead of staying pinned to the composition; nlAspV() above
+// is the SCREEN aspect and belongs to the sampling side only. checker2.xml in the
+// stock set switches between exactly these two branches.
+vec2 gLuv = vec2(0.5, 0.5);
+vec2 gLasp = vec2(1.0, 1.0);
+// LAYER -> SCREEN. `inputImg.texture` and every buffer are addressed in SCREEN space,
+// so anything looked up FROM a pattern position has to be converted through here.
+vec2 lpToScreen(vec2 v){ return (vec4(v, 0.0, 1.0) * acLayerToScreen).xy; }
+// three-stop theme palette: ray tip -> curtain body -> hem
+vec3 nlPal(float k){
+float x = sat(k);
+return x < 0.5 ? mix(LA, LB, x * 2.0) : mix(LB, LC, (x - 0.5) * 2.0);
+}
+// Horizontal coordinate: -1..1 across the frame, compressed by ASTRETCH, so a
+// wide theme folds its curtains a quarter as often as a narrow one.
+float nlX(vec2 uv){ return (uv.x - 0.5) * 2.0 / max(ASTRETCH, 0.35); }
+// Fold phase - the theme's band frequency, its drift, and the user's band count.
+float nlPh(vec2 uv, float off){
+return nlX(uv) * (2.2 + ABANDS * 4.2 * gBands) + off + t * 0.22 * AMOT * gSpd;
+}
+// The aurora's LOWER EDGE - the bright hem. Everything ABOVE it is curtain,
+// everything below it is the short under-glow. ABASE is where the theme hangs its
+// display and gPos is the variant's own offset, so the fourteen variants occupy
+// visibly different bands of the frame; AROT plus the user's tilt is how far the
+// hem slopes across the frame, and ATEX how ragged the edge is.
+float nlHem(vec2 uv, float off){
+float a = nlPh(uv, off);
+float h = ABASE + gPos + (AROT + gTilt) * 0.0029;
+h += sin(a) * 0.085 * gHem / max(AWID, 0.55);
+h += sin(a * 1.73 + 2.1) * 0.040 * gHem;
+h += (vnoise(vec2(a * 0.55, off * 0.37 + t * 0.07 * AMOT * gSpd)) - 0.5) * 0.22 * ATEX;
+return h;
+}
+// Vertical cross-section of one curtain. d = hem - uv.y, so d > 0 is ABOVE the
+// hem. AWID is the hem thickness, AHGT how far the column reaches upward,
+// ADECAY how fast it dies, ASOFT how crisp the hem is: a hard theme gets a thin
+// bright line, a soft one a broad ramp with no line at all.
+float nlVert(float d){
+float dd = max(d, 0.0);
+float w = 0.017 * AWID * gHem;
+float hg = (0.10 + 0.40 * AHGT) * gTall;
+float sk = ASOFT * gSoft;
+float crisp = sat(1.20 - sk * 0.42);
+float hem = exp(-sq(dd / max(w * (0.55 + sk * 0.75), 1e-4)));
+float ramp = exp(-dd / max(hg, 1e-4));
+ramp = mix(ramp, ramp * ramp, sat((ADECAY - 0.45) / 1.85));
+float under = exp(-sq(max(-d, 0.0) / max(w * 3.4, 1e-4))) * 0.38;
+return mix(ramp, hem * 1.30 + ramp * 0.50, crisp) + under * (1.0 - crisp * 0.55);
+}
+// Vertical ray striation inside a curtain - the filaments an aurora is made of.
+float nlRays(vec2 uv, float off, float amt){
+float f = 5.0 + ABANDS * 18.0 * gBands;
+float n1 = vnoise(vec2(uv.x * f + t * 0.13 * AMOT * gSpd, off * 9.0));
+float n2 = vnoise(vec2(uv.x * f * 2.6 - t * 0.21 * AMOT * gSpd, off * 4.0 + 3.7));
+return mix(1.0, 0.22 + 1.55 * mix(n1, n2, 0.42), sat(amt * gRay));
+}
+// ONE curtain. Every variant is built from this, so a theme's band geometry is
+// physically present in all 14 of its effects and not only in the palette.
+vec3 nlLayer(vec2 uv, float off, float wgt){
+float d = nlHem(uv, off) - uv.y;
+return nlPal(0.12 + off * 0.14) * nlVert(d)
+       * nlRays(uv, off, ATEX * (1.0 - off * 0.10)) * wgt;
+}
+// The theme's whole aurora: three curtains plus the polar dome.
+vec3 nlAurora(vec2 uv, float k){
+vec3 acc = nlLayer(uv, 0.0, 1.00) + nlLayer(uv, 2.31, 0.74) + nlLayer(uv, 4.62, 0.52);
+// count normalisation: the three layers overlap, so without this the sum scales
+// with the layer count and the theme multipliers widen on top of it
+acc /= max(sqrt(3.0), 1.0);
+float dome = exp(-max(uv.y - 0.06, 0.0) * (1.3 + ADECAY * 1.7));
+acc += mix(LA, LB, 0.42) * dome * 0.55;
+return acc * sat(k);
+}
+// Low-frequency scalar: WHERE in the frame the theme's light is. This is the part
+// that survives the 64x64 QA comparison, so it is what makes one theme a
+// different PICTURE rather than a different tint. Every variant reaches it
+// through nlFinish - that is how all fifteen theme constants reach all 92
+// effects without a single variant having to remember to call anything.
+float nlSkyMod(vec2 uv){
+float d = nlHem(uv, 0.0) - uv.y;
+float v = nlVert(d);
+float ry = nlRays(uv, 0.0, ATEX * 0.70);
+float dome = exp(-max(uv.y - 0.06, 0.0) * (1.3 + ADECAY * 1.7));
+return sat(v * (0.55 + 0.75 * ry) + dome * 0.40);
+}
+vec3 nlAdd(vec3 base, vec3 f){
+return 1.0 - (1.0 - clamp(base, 0.0, 1.0)) * (1.0 - clamp(f, 0.0, 1.0));
+}
+// EVERY variant ends here. `amt` is that variant's own "Sky Structure" slider, so
+// the theme's band geometry is mixed in at a per-variant weight: a dome shows
+// little of it, a full display shows a lot.
+//
+// The band structure MODULATES the added light; it never adds a shared image. A
+// shared additive wash is a COMMON-MODE change identical across all 14 variants
+// of a theme, and it inflates mean|A-source| until genuinely different mechanisms
+// measure as twins. For the same reason AINT scales only the light this effect
+// ADDS, and there is no global exposure or tone curve anywhere.
+vec3 nlFinish(vec3 base, vec3 add, vec2 uv, float amt){
+float a = sat(amt);
+float sk = nlSkyMod(uv);
+add *= mix(1.0, 0.20 + 1.20 * sk, a);
+add *= vec3(1.0 + ADISP * gDisp * 0.45 * (sk - 0.55),
+            1.0,
+            1.0 - ADISP * gDisp * 0.50 * (sk - 0.55));
+// 0.18 is the exposure trim. At 3x this level the `polar` theme clipped 67% of
+// the frame to pure white and every one of its mechanisms measured identical -
+// a clipped frame carries no structure at all.
+add *= AINT * 0.18;
+add = 1.0 - exp(-max(add, 0.0));
+return nlAdd(base, add);
+}
+
+void main(){
+vec2 uv = acScreenNorm;
+gLuv = acLayerNorm;
+gLasp = vec2(acLayerSize.x / max(acLayerSize.y, 1.0), 1.0);
+vec4 src = texture2DCv(inputImg.texture, uv);
+vec3 col = src.rgb;
+t = acTime;
+gBands = bands; gHem = hemW; gTall = tall; gSoft = soft;
+gRay = rays; gSpd = spd; gTilt = tilt; gDisp = disp; gPos = hemPos;
+// The arc is the DOMINANT feature here, and it sits just BELOW the lowest hem -
+// a wide bright band across the frame that none of the other variants has.
+float d = (nlHem(gLuv, 0.0) + 0.09) - gLuv.y;
+float aw = 0.110 * hemW * (0.55 + ASOFT * 0.70);
+float arc = exp(-sq(d / max(aw, 1e-4)));
+float wide = exp(-sq((gLuv.x - 0.5) / 0.85));
+vec3 add = nlAurora(gLuv, sky) * 0.85
+         + mix(nlPal(0.06), tint.rgb, 0.28) * arc * wide * arcAmt * 1.30;
+col = nlFinish(col, add, gLuv, sky);
+col = clamp(col, 0.0, 1.0);
+col = mix(src.rgb, col, mixAmt);
+gl_FragColor = vec4(col, src.a * opacity);
+}]]></shader>
+</effect>

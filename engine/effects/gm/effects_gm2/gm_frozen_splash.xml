@@ -1,0 +1,260 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effect id="com.alightcreative.effects.gm_frozen_splash"
+name="GM Frozen Splash"
+desc="A crown splash seen from above: an expanding rim broken into angular spikes, with individual droplets thrown clear of the rim. The droplets are hashed per index so no two ever fly in the same line."
+category="waterRipples"
+tags="waterRipples,gmeffect,splash,crown,droplets,impact"
+experimental="false"
+overdraw="true"
+max-overdraw="0.35"
+thumb="thumb/gm_frozen_splash.webp">
+<params>
+<texture id="inputImg" srcType="content" />
+<section text="Crown" />
+<point id="centre" default="0.5,0.5" label="Impact Point" />
+<spinner id="spikes" default="9" min="3" max="16" step="1" label="Crown Spikes" type="integer" />
+<spinner id="speed" default="1.00" min="0.1" max="3.0" step="0.05" label="Burst Speed" />
+<spinner id="amp" default="1.25" min="0.0" max="4.0" step="0.05" label="Rim Height" />
+<section text="Spray" />
+<spinner id="drops" default="14" min="0" max="24" step="1" label="Droplet Count" type="integer" />
+<slider id="foam" default="0.80" min="0.0" max="1.0" label="Crown Foam" type="percent" />
+<slider id="spec" default="1.00" min="0.0" max="2.0" label="Glint" />
+<section text="Blend" />
+<slider id="mixAmt" default="1.0" min="0.0" max="1.0" label="Effect Strength" type="percent" />
+<slider id="opacity" default="1.0" min="0.0" max="1.0" label="Output Opacity" type="percent" />
+<section text="MOD BY PNKJ" />
+</params>
+<shader type="fragment" precision="high"><![CDATA[float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+vec2  h22(vec2 p){ float n = h21(p); return vec2(n, h21(p + n + 7.7)); }
+float vnoise(vec2 p){
+vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+float a = h21(i); float b = h21(i + vec2(1.0, 0.0));
+float c = h21(i + vec2(0.0, 1.0)); float d = h21(i + vec2(1.0, 1.0));
+return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+float fbm(vec2 p){ float v = 0.0; float a = 0.5; for (int i = 0; i < 5; i++){ v += a * vnoise(p); p = p * 2.03 + vec2(11.3, 7.9); a *= 0.5; } return v; }
+mat2 rot2(float a){ float c = cos(a); float s = sin(a); return mat2(c, -s, s, c); }
+float sat(float x){ return clamp(x, 0.0, 1.0); }
+vec3 pal3(vec3 a, vec3 b, vec3 c, float t){ return a + b * cos(6.28318 * (c * t)); }
+vec3 hueRot(vec3 c, float ang){
+float ca = cos(ang); float sa = sin(ang);
+mat3 m = mat3(
+0.299 + 0.701 * ca + 0.168 * sa, 0.587 - 0.587 * ca + 0.330 * sa, 0.114 - 0.114 * ca - 0.497 * sa,
+0.299 - 0.299 * ca - 0.328 * sa, 0.587 + 0.413 * ca + 0.035 * sa, 0.114 - 0.114 * ca + 0.292 * sa,
+0.299 - 0.300 * ca + 1.250 * sa, 0.587 - 0.588 * ca - 1.050 * sa, 0.114 + 0.886 * ca - 0.203 * sa);
+return clamp(m * c, 0.0, 1.0);
+}
+vec3 lum2(vec3 c){ float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); return vec3(l); }
+float sdBox(vec2 p, vec2 b){ vec2 d = abs(p) - b; return length(max(d, vec2(0.0))) + min(max(d.x, d.y), 0.0); }
+float lumOf(vec3 c){ return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+vec3 sampleImg(vec2 uv){ return texture2DCv(inputImg.texture, clamp(uv, 0.0, 1.0)).rgb; }
+vec3 blurImg(vec2 uv, vec2 asp, float r){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int i = 0; i < 16; i++){
+float fi = float(i);
+float a = fi * 2.3999632;
+float rr = r * sqrt((fi + 0.5) / 16.0);
+vec2 off = vec2(cos(a), sin(a)) * rr / asp;
+float w = exp(-2.2 * (rr / max(r, 1e-4)));
+acc += sampleImg(uv + off) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 blurImgBig(vec2 uv, vec2 asp, float r){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int i = 0; i < 24; i++){
+float fi = float(i);
+float a = fi * 2.3999632 * 1.7;
+float rr = r * sqrt((fi + 0.5) / 24.0);
+vec2 off = vec2(cos(a), sin(a)) * rr / asp;
+float w = exp(-1.7 * (rr / max(r, 1e-4)));
+acc += sampleImg(uv + off) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 streakImg(vec2 uv, vec2 asp, float r, float ang, float decay){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+vec2 dir = vec2(cos(ang), sin(ang)) / asp;
+for (int i = -14; i <= 14; i++){
+float fi = float(i);
+float w = exp(-abs(fi) * decay);
+acc += sampleImg(uv + dir * (r * fi / 14.0)) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 brightPass(vec3 c, float th, float knee){
+float l = lumOf(c);
+float k = max(knee, 1e-3);
+float s = smoothstep(th, th + k, l);
+return c * s;
+}
+vec3 starImg(vec2 uv, vec2 asp, float r, float ang, int spikes, float decay){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int s = 0; s < 8; s++){
+float on = (s < spikes) ? 1.0 : 0.0;
+float sa = ang + 3.14159265 * float(s) / max(float(spikes), 1.0);
+vec2 dir = vec2(cos(sa), sin(sa)) / asp;
+for (int i = -10; i <= 10; i++){
+float fi = float(i);
+float w = exp(-abs(fi) * decay) * on;
+acc += sampleImg(uv + dir * (r * fi / 10.0)) * w;
+wsum += w;
+}
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 screenB(vec3 a, vec3 b){ return 1.0 - (1.0 - clamp(a, 0.0, 1.0)) * (1.0 - clamp(b, 0.0, 1.0)); }
+vec3 glowDisc(vec2 uv, vec2 asp, float r, float th, float knee){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int i = 0; i < 32; i++){
+float fi = float(i);
+float a = fi * 2.3999632;
+float rr = r * sqrt((fi + 0.5) / 32.0);
+vec2 off = vec2(cos(a), sin(a)) * rr / asp;
+float w = exp(-2.4 * (rr / max(r, 1e-4)));
+acc += brightPass(sampleImg(uv + off), th, knee) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 shoulder(vec3 c, float amt){
+vec3 x = max(c, 0.0);
+return mix(c, x / (1.0 + x * max(amt, 1e-3)), 0.85);
+}
+vec3 haloWarm(vec3 c, float warm){
+return c * vec3(1.0 + 0.35 * warm, 1.0 - 0.10 * warm, 1.0 - 0.45 * warm);
+}
+vec3 glowStreak(vec2 uv, vec2 asp, float r, float ang, float decay, float th, float knee){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+vec2 dir = vec2(cos(ang), sin(ang)) / asp;
+for (int i = -14; i <= 14; i++){
+float fi = float(i);
+float w = exp(-abs(fi) * decay);
+acc += brightPass(sampleImg(uv + dir * (r * fi / 14.0)), th, knee) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 glowStar(vec2 uv, vec2 asp, float r, float ang, float spikes, float decay, float th, float knee){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int s = 0; s < 8; s++){
+float fs = float(s);
+float on = (fs < spikes) ? 1.0 : 0.0;
+float sa = ang + 3.14159265 * fs / max(spikes, 1.0);
+vec2 dir = vec2(cos(sa), sin(sa)) / asp;
+for (int i = -8; i <= 8; i++){
+float fi = float(i);
+float w = exp(-abs(fi) * decay) * on;
+acc += brightPass(sampleImg(uv + dir * (r * fi / 8.0)), th, knee) * w;
+wsum += w;
+}
+}
+return acc / max(wsum, 1e-4);
+}
+const vec3 WA = vec3(0.8000, 0.9200, 0.9900);
+const vec3 WB = vec3(0.3200, 0.5500, 0.7200);
+const vec3 WF = vec3(0.9300, 0.9800, 1.0000);
+const float WAMP = 0.7800;
+const float WSPD = 0.8000;
+const float WFRQ = 1.3000;
+const float WSPEC = 1.1000;
+const float WSHINE = 110.0000;
+const float WFOAM = 0.4000;
+const float WCLR = 0.8200;
+// `t` must be GLOBAL, not a local of main(): the per-variant height field
+// wrField() is a top-level function and has to see it. Declaring `float t` inside
+// main() made every effect fail to compile with "'t' : undeclared identifier" -
+// a scope error the JS-based GLSL linter did not catch, only the real driver did.
+float t = 0.0;
+// The PATTERN coordinate and its aspect are GLOBALS for the same reason `t` is: the
+// per-variant height field wrField() is a top-level function and has to see them. The
+// ripple lattice is built in LAYER space so it travels with its layer instead of
+// staying pinned to the composition. checker2.xml in the stock set switches between
+// exactly these two branches.
+vec2 gLuv = vec2(0.5, 0.5);
+vec2 gLasp = vec2(1.0, 1.0);
+// LAYER -> SCREEN. `inputImg.texture` and every buffer are addressed in SCREEN space,
+// so anything looked up FROM a pattern position has to be converted through here.
+vec2 lpToScreen(vec2 v){ return (vec4(v, 0.0, 1.0) * acLayerToScreen).xy; }
+vec3 wrGet(vec2 uv){ return sampleImg(uv); }
+vec2 wrBound(vec2 d, float lim){
+float l = length(d);
+return d * (lim / (l + lim));
+}
+vec3 wrDepth(vec3 c, float depth, float clarity){
+float k = clamp(clarity * WCLR, 0.0, 1.0);
+return c * mix(vec3(1.0), mix(WA, WB, clamp(depth, 0.0, 1.0)), k);
+}
+vec3 wrSpec(vec3 n, float shine, float amt, vec3 sc){
+vec3 L = normalize(vec3(-0.42, -0.55, 0.72));
+float s = pow(max(dot(n, L), 0.0), max(shine, 1.0));
+return sc * s * amt;
+}
+vec3 wrFoam(vec3 c, float m, float amt){
+float k = clamp(m, 0.0, 1.0) * clamp(amt * WFOAM, 0.0, 1.0);
+return mix(c, WF, k);
+}
+float wrDrops(vec2 p, float tt, float n){
+float acc = 0.0;
+float nn = float(n);
+for (int i = 0; i < 24; i++){
+float fi = float(i);
+float on = (fi < nn) ? 1.0 : 0.0;
+float a = h21(vec2(fi, 3.7)) * 6.28318;
+float sp = 0.35 + h21(vec2(fi, 9.1)) * 0.95;
+float ph = fract(tt * sp * 0.55 + h21(vec2(fi, 1.3)));
+vec2 dp = vec2(cos(a), sin(a)) * (0.10 + ph * 1.15);
+float sz = 0.016 * (1.0 - ph * 0.55) * (0.6 + h21(vec2(fi, 5.5)));
+acc += smoothstep(sz, 0.0, length(p - dp)) * (1.0 - ph * 0.7) * on;
+}
+return acc;
+}
+float wrField(vec2 uv){
+vec2 p = (uv - centre) * gLasp;
+float r = length(p);
+float a = atan(p.y, p.x);
+float ph = fract(t * 0.28 * speed * WSPD);
+float front = 0.12 + ph * 1.05;
+float spk = floor(float(spikes));
+float crown = cos(a * spk) * 0.5 + 0.5;
+crown = pow(crown, 2.2);
+// NB: pow() with a NEGATIVE base is undefined in GLSL - (r - front) changes sign,
+// so square it by hand instead of calling pow(x, 2.0).
+float xx = (r - front) / (0.055 + front * 0.05);
+float rim = exp(-xx * xx) * crown;
+return rim * (1.0 - ph * 0.45) * 0.6;
+}
+vec2 wrGrad(vec2 uv, float eps){
+float h = wrField(uv);
+float hx = wrField(uv + vec2(eps, 0.0));
+float hy = wrField(uv + vec2(0.0, eps));
+return vec2(hx - h, hy - h) / eps;
+}
+void main(){
+vec2 uv = acScreenNorm;
+gLuv = acLayerNorm;
+gLasp = vec2(acLayerSize.x / max(acLayerSize.y, 1.0), 1.0);
+vec4 src = texture2DCv(inputImg.texture, uv);
+vec3 col = src.rgb;
+t = acTime;
+vec2 p = (gLuv - centre) * gLasp;
+float r = length(p);
+vec2 g = wrGrad(gLuv, 0.0030);
+vec2 d = wrBound(g * (0.026 * amp * WAMP), 0.045);
+vec3 w = wrGet(lpToScreen(gLuv + d));
+float tt = t * speed * WSPD;
+float rim = wrField(gLuv);
+float dr = wrDrops(p, tt, float(drops));
+col = wrDepth(w, sat(0.28 + rim * 0.5), 0.85);
+col = wrFoam(col, sat(rim * 2.4 + dr * 1.8), foam);
+col += WF * dr * 0.55;
+vec3 n = normalize(vec3(-g * 0.05, 1.0));
+col += wrSpec(n, WSHINE, WSPEC * spec, WF);
+col = clamp(col, 0.0, 1.0);
+col = mix(src.rgb, col, mixAmt);
+gl_FragColor = vec4(col, src.a * opacity);
+}]]></shader>
+</effect>

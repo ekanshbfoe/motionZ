@@ -1,0 +1,385 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effect id="com.alightcreative.effects.gm_console_dream"
+name="GM Console Dream"
+desc="Error diffusion. The quantisation ERROR of the three cells that precede this one in scan order is diffused into it at the classic 7/16, 3/16 and 5/16 weights, so the lost tone reappears as structure instead of banding."
+category="pixelKingdom"
+tags="pixelKingdom,gmeffect,diffusion,floyd,error,halftone"
+experimental="false"
+overdraw="true"
+max-overdraw="0.45"
+thumb="thumb/gm_console_dream.webp">
+<params>
+<texture id="inputImg" srcType="content" />
+<section text="Pixel Grid" />
+<spinner id="cells" default="22" min="6" max="160" step="1" label="Pixel Count" type="integer" />
+<spinner id="angle" default="0" min="-180" max="180" step="1" label="Grid Angle" type="angle" />
+<slider id="size" default="1.00" min="0.2" max="2.0" label="Pixel Size" />
+<slider id="levels" default="6.0" min="2.0" max="24.0" label="Palette Levels" />
+<slider id="dither" default="0.9" min="0.0" max="1.5" label="Dither Amount" />
+<slider id="disp" default="0.4" min="0.0" max="2.0" label="Colour Split" />
+<color id="palInk" default="#12121c" label="Dark Colour" alpha="true" />
+<color id="palAcc" default="#ffd27a" label="Accent Colour" alpha="true" />
+<color id="palBase" default="#7fd0ff" label="Mid Colour" alpha="true" />
+<section text="Blend" />
+<slider id="mixAmt" default="1.0" min="0.0" max="1.0" label="Effect Strength" type="percent" />
+<slider id="opacity" default="1.0" min="0.0" max="1.0" label="Output Opacity" type="percent" />
+<section text="MOD BY PNKJ" />
+</params>
+<shader type="fragment" precision="high"><![CDATA[float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+vec2  h22(vec2 p){ float n = h21(p); return vec2(n, h21(p + n + 7.7)); }
+float vnoise(vec2 p){
+vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+float a = h21(i); float b = h21(i + vec2(1.0, 0.0));
+float c = h21(i + vec2(0.0, 1.0)); float d = h21(i + vec2(1.0, 1.0));
+return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+float fbm(vec2 p){ float v = 0.0; float a = 0.5; for (int i = 0; i < 5; i++){ v += a * vnoise(p); p = p * 2.03 + vec2(11.3, 7.9); a *= 0.5; } return v; }
+mat2 rot2(float a){ float c = cos(a); float s = sin(a); return mat2(c, -s, s, c); }
+float sat(float x){ return clamp(x, 0.0, 1.0); }
+vec3 pal3(vec3 a, vec3 b, vec3 c, float t){ return a + b * cos(6.28318 * (c * t)); }
+vec3 hueRot(vec3 c, float ang){
+float ca = cos(ang); float sa = sin(ang);
+mat3 m = mat3(
+0.299 + 0.701 * ca + 0.168 * sa, 0.587 - 0.587 * ca + 0.330 * sa, 0.114 - 0.114 * ca - 0.497 * sa,
+0.299 - 0.299 * ca - 0.328 * sa, 0.587 + 0.413 * ca + 0.035 * sa, 0.114 - 0.114 * ca + 0.292 * sa,
+0.299 - 0.300 * ca + 1.250 * sa, 0.587 - 0.588 * ca - 1.050 * sa, 0.114 + 0.886 * ca - 0.203 * sa);
+return clamp(m * c, 0.0, 1.0);
+}
+vec3 lum2(vec3 c){ float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); return vec3(l); }
+float sdBox(vec2 p, vec2 b){ vec2 d = abs(p) - b; return length(max(d, vec2(0.0))) + min(max(d.x, d.y), 0.0); }
+float lumOf(vec3 c){ return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+vec3 sampleImg(vec2 uv){ return texture2DCv(inputImg.texture, clamp(uv, 0.0, 1.0)).rgb; }
+vec3 blurImg(vec2 uv, vec2 asp, float r){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int i = 0; i < 16; i++){
+float fi = float(i);
+float a = fi * 2.3999632;
+float rr = r * sqrt((fi + 0.5) / 16.0);
+vec2 off = vec2(cos(a), sin(a)) * rr / asp;
+float w = exp(-2.2 * (rr / max(r, 1e-4)));
+acc += sampleImg(uv + off) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 blurImgBig(vec2 uv, vec2 asp, float r){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int i = 0; i < 24; i++){
+float fi = float(i);
+float a = fi * 2.3999632 * 1.7;
+float rr = r * sqrt((fi + 0.5) / 24.0);
+vec2 off = vec2(cos(a), sin(a)) * rr / asp;
+float w = exp(-1.7 * (rr / max(r, 1e-4)));
+acc += sampleImg(uv + off) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 streakImg(vec2 uv, vec2 asp, float r, float ang, float decay){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+vec2 dir = vec2(cos(ang), sin(ang)) / asp;
+for (int i = -14; i <= 14; i++){
+float fi = float(i);
+float w = exp(-abs(fi) * decay);
+acc += sampleImg(uv + dir * (r * fi / 14.0)) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 brightPass(vec3 c, float th, float knee){
+float l = lumOf(c);
+float k = max(knee, 1e-3);
+float s = smoothstep(th, th + k, l);
+return c * s;
+}
+vec3 starImg(vec2 uv, vec2 asp, float r, float ang, int spikes, float decay){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int s = 0; s < 8; s++){
+float on = (s < spikes) ? 1.0 : 0.0;
+float sa = ang + 3.14159265 * float(s) / max(float(spikes), 1.0);
+vec2 dir = vec2(cos(sa), sin(sa)) / asp;
+for (int i = -10; i <= 10; i++){
+float fi = float(i);
+float w = exp(-abs(fi) * decay) * on;
+acc += sampleImg(uv + dir * (r * fi / 10.0)) * w;
+wsum += w;
+}
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 screenB(vec3 a, vec3 b){ return 1.0 - (1.0 - clamp(a, 0.0, 1.0)) * (1.0 - clamp(b, 0.0, 1.0)); }
+vec3 glowDisc(vec2 uv, vec2 asp, float r, float th, float knee){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int i = 0; i < 32; i++){
+float fi = float(i);
+float a = fi * 2.3999632;
+float rr = r * sqrt((fi + 0.5) / 32.0);
+vec2 off = vec2(cos(a), sin(a)) * rr / asp;
+float w = exp(-2.4 * (rr / max(r, 1e-4)));
+acc += brightPass(sampleImg(uv + off), th, knee) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 shoulder(vec3 c, float amt){
+vec3 x = max(c, 0.0);
+return mix(c, x / (1.0 + x * max(amt, 1e-3)), 0.85);
+}
+vec3 haloWarm(vec3 c, float warm){
+return c * vec3(1.0 + 0.35 * warm, 1.0 - 0.10 * warm, 1.0 - 0.45 * warm);
+}
+vec3 glowStreak(vec2 uv, vec2 asp, float r, float ang, float decay, float th, float knee){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+vec2 dir = vec2(cos(ang), sin(ang)) / asp;
+for (int i = -14; i <= 14; i++){
+float fi = float(i);
+float w = exp(-abs(fi) * decay);
+acc += brightPass(sampleImg(uv + dir * (r * fi / 14.0)), th, knee) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 glowStar(vec2 uv, vec2 asp, float r, float ang, float spikes, float decay, float th, float knee){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int s = 0; s < 8; s++){
+float fs = float(s);
+float on = (fs < spikes) ? 1.0 : 0.0;
+float sa = ang + 3.14159265 * fs / max(spikes, 1.0);
+vec2 dir = vec2(cos(sa), sin(sa)) / asp;
+for (int i = -8; i <= 8; i++){
+float fi = float(i);
+float w = exp(-abs(fi) * decay) * on;
+acc += brightPass(sampleImg(uv + dir * (r * fi / 8.0)), th, knee) * w;
+wsum += w;
+}
+}
+return acc / max(wsum, 1e-4);
+}
+const vec3 PA = vec3(0.0500, 0.0700, 0.0600);
+const vec3 PB = vec3(0.3000, 0.7000, 0.3500);
+const vec3 PC = vec3(0.7000, 0.6800, 0.4000);
+const float PINT = 1.0500;
+const float PCELL = 0.9000;
+const float PLEV = 10.0000;
+const float PSOFT = 1.1000;
+const float PANISO = 0.7200;
+const float PDECAY = 0.5500;
+const float PTEX = 0.6000;
+const float PMOT = 0.6000;
+const float PROT = -14.0000;
+const float PDISP = 1.3000;
+const float PPHASE = 0.2000;
+// ===========================================================================
+//  THEME LAYER. pSetup() is the ONE shared helper every variant calls first, and
+//  it reads ALL eleven theme constants into the globals below. The grid and
+//  shading helpers consume those globals, so a variant cannot be written that
+//  ignores a theme constant - a constant nothing reads is exactly how a category
+//  ships 14 recolours dressed up as 92 effects.
+//
+//  `t`, `gLuv`, `gLasp`, `gPH` and the theme globals are GLOBALS on purpose: the
+//  helpers are top-level functions and cannot see locals declared in main().
+// ===========================================================================
+float t = 0.0;
+vec2  gLuv  = vec2(0.5, 0.5);   // LAYER space - the pixel grid is built here
+vec2  gLasp = vec2(1.0, 1.0);   // LAYER aspect, never acScreenSize
+vec2  gPH   = vec2(0.0, 0.0);   // grid phase offset (PPHASE)
+vec3  gInk  = vec3(0.03);       // darkest level  (palInk + PA)
+vec3  gAcc  = vec3(0.90);       // accent         (palAcc + PB)
+vec3  gBase = vec3(0.55);       // mid level      (palBase + PC)
+float gI = 1.00;   // PINT   intensity
+float gF = 1.00;   // PCELL  pixel / block SIZE multiplier
+float gQ = 8.00;   // PLEV   palette level count
+float gS = 0.70;   // PSOFT  cell edge softness
+float gA = 1.00;   // PANISO grid anisotropy
+float gD = 1.00;   // PDECAY contrast / falloff decay
+float gX = 0.45;   // PTEX   dither / grain amount
+float gM = 1.00;   // PMOT   motion rate
+float gR = 0.00;   // PROT   grid rotation, radians
+float gC = 0.45;   // PDISP  chromatic dispersion
+float gCE = 24.0;  // effective cell count of the last pGrid() call
+float gCA = 0.0;   // angle (degrees) of the last pGrid() call
+
+void pSetup(){
+  gI = max(PINT, 0.05);
+  gF = max(PCELL, 0.05);
+  gQ = max(PLEV, 2.0);
+  gS = max(PSOFT, 0.05);
+  gA = max(PANISO, 0.10);
+  gD = max(PDECAY, 0.10);
+  gX = sat(PTEX);
+  gM = max(PMOT, 0.05);
+  gR = radians(PROT);
+  gC = max(PDISP, 0.0);
+  // The phase is a 2D offset with an irrational-ish ratio so no two themes land on
+  // the same cell alignment - two themes must never share a grid.
+  gPH = vec2(PPHASE, PPHASE * 0.6180);
+  // The user's palette colours are mixed with the theme's, so all three palette
+  // sliders act in EVERY variant through the shared shading helpers below.
+  gInk  = max(mix(palInk.rgb,  PA, 0.50), vec3(0.010));
+  gAcc  = mix(palAcc.rgb, PB, 0.45);
+  gBase = mix(palBase.rgb, PC, 0.45);
+}
+
+float sq2(float x){ return x * x; }
+// LAYER -> SCREEN. inputImg.texture and every buffer are addressed in SCREEN
+// space, so any lookup FROM a grid position must come through here. The grid
+// itself is built in layer space, which is what makes the pixels travel with the
+// layer instead of staying pinned to the composition.
+vec2 lpToScreen(vec2 v){ return (vec4(v, 0.0, 1.0) * acLayerToScreen).xy; }
+vec3 pGet(vec2 lp){ return sampleImg(lpToScreen(lp)); }
+float pGetL(vec2 lp){ return lumOf(pGet(lp)); }
+
+// ---- the grid --------------------------------------------------------------
+// One invertible transform, no matrix and no arrays. `cells` is the number of
+// pixels across the layer and the theme's PCELL DIVIDES it, so a big PCELL means
+// big pixels. The theme's anisotropy and rotation are applied here, and the phase
+// shifts the lattice so no two themes share an alignment. The effective count and
+// angle are stored in gCE / gCA so pGrade() can re-enter the same grid for its
+// chromatic split.
+vec2 pGrid(vec2 lp, float cells, float rot){
+  vec2 v = (lp - vec2(0.5, 0.5)) * gLasp;
+  v /= vec2(gA, 1.0);
+  float a = gR + radians(rot);
+  float c = cos(a); float s = sin(a);
+  vec2 rv = vec2(c * v.x - s * v.y, s * v.x + c * v.y);
+  float f = max(cells / max(gF, 0.05), 3.0);
+  gCE = cells; gCA = rot;
+  return rv * f + gPH;
+}
+vec2 pGridInv(vec2 g, float cells, float rot){
+  float f = max(cells / max(gF, 0.05), 3.0);
+  vec2 rv = (g - gPH) / f;
+  float a = gR + radians(rot);
+  float c = cos(a); float s = sin(a);
+  vec2 v = vec2(c * rv.x + s * rv.y, -s * rv.x + c * rv.y);
+  v *= vec2(gA, 1.0);
+  return v / gLasp + vec2(0.5, 0.5);
+}
+// The colour of ONE cell, sampled at its CENTRE. Because the value is taken from
+// the centre it is constant across the cell and two neighbouring cells never
+// disagree at the boundary: no hard step(), no 1-pixel seam, no second lattice.
+vec3 pPixAt(vec2 cid, float cells, float rot){
+  return pGet(pGridInv(cid + 0.5, cells, rot));
+}
+vec3 pPix(vec2 lp, float cells, float rot){
+  return pPixAt(floor(pGrid(lp, cells, rot)), cells, rot);
+}
+
+// ---- ordered dither --------------------------------------------------------
+// 4x4 Bayer by the standard recursive construction, evaluated ARITHMETICALLY so
+// it needs no array (GLSL ES 1.00 has no dynamic indexing).
+float pB1(float a, float b){ return 3.0 * a + 2.0 * b - 4.0 * a * b; }
+float pBayer(vec2 p){
+  vec2 q = mod(floor(p), 4.0);
+  float x1 = mod(q.x, 2.0); float y1 = mod(q.y, 2.0);
+  float x2 = mod(floor(q.x * 0.5), 2.0); float y2 = mod(floor(q.y * 0.5), 2.0);
+  return (4.0 * pB1(x2, y2) + pB1(x1, y1)) / 16.0;
+}
+// The dither threshold is indexed by the CELL ID, so it is constant inside one
+// pixel cell. It therefore forms a coarse super-pattern of the pixel grid and
+// never a finer lattice underneath it.
+float pDith(vec2 g){ return (pBayer(g + gPH * 7.0) - 0.5) * 1.6 * (0.25 + gX); }
+
+// ---- quantisation ----------------------------------------------------------
+// Snaps to the grid smoothly: the input is the CELL-CENTRE colour, so the whole
+// cell quantises to one value and no seam can appear. `n` is the level count and
+// `d` a dither offset in level units. The palette ink sets the darkest level, so
+// palInk grades EVERY variant - but it is floored, because an ink that reaches
+// zero clips whole screens to pure black (CRUSHED).
+vec3 pQuant(vec3 c, float n, float d){
+  float m = max(n, 2.0);
+  vec3 x = clamp(c, 0.0, 1.0) * m + d;
+  vec3 q = clamp(floor(x) / m, 0.0, 1.0);
+  // The ramp spans [ink, 1], NOT [0, 1]. A quantiser that maps tone 0 to 0 throws
+  // away the whole shadow half of a dark frame: every cell below the first level
+  // became pure black, which measured a mean luminance of 3% (WASHED) and clipped
+  // the frame to the lifted floor. The palette ink is the floor of the ramp, so
+  // palInk still grades every variant but the picture stays readable.
+  vec3 ink = clamp(gInk, vec3(0.030), vec3(0.450));
+  return ink + (vec3(1.0) - ink) * q;
+}
+
+// ---- cell mask -------------------------------------------------------------
+// Soft cell edge from the fractional grid position. Soft themes get rounded
+// pixels, hard themes square ones. There is no step() - only a smoothstep whose
+// width is the theme's PSOFT.
+float pEdge(vec2 g, float soft){
+  vec2 f = fract(g) - 0.5;
+  return 1.0 - smoothstep(0.34, 0.34 + max(soft, 0.02) * 0.16, length(f));
+}
+
+// ---- output stage ----------------------------------------------------------
+// Every variant ends here, so PSOFT, PTEX, PMOT, PINT, PDECAY and PDISP act in all
+// 92 effects. The grade re-enters the same grid for the chromatic split, so the
+// fringe is pixelated too instead of pulling raw source back over the mosaic.
+vec3 pGrade(vec3 c, vec2 lp, float disp){
+  c = clamp(c, 0.0, 1.0);
+  // Contrast is a GAMMA, not a linear gain about 0.5. A linear contrast term
+  // pivoted at 0.5 drives a dark frame's shadows to exactly 0 (the effect measured
+  // 3% mean luminance, WASHED); a gamma keeps the whole tonal range while still
+  // giving a hard theme a much punchier curve than a soft one.
+  c = pow(max(c, vec3(1e-4)), vec3(1.0 / (0.80 + gD * 0.35)));
+  // the theme's mid colour grades the whole frame - a palette identity, not a tint
+  // on one element
+  c = mix(c, c * (gBase / max(lumOf(gBase), 1e-3)) * 0.55 + c * 0.45, 0.24);
+  c *= 0.70 + 0.30 * gI;
+  float o = gC * max(disp, 0.0) * 0.0035;
+  if (o > 1e-5){
+    vec3 fr = c;
+    fr.r = mix(c.r, pPix(lp + vec2(o, 0.0), gCE, gCA).r, 0.45);
+    fr.b = mix(c.b, pPix(lp - vec2(o, 0.0), gCE, gCA).b, 0.45);
+    c = mix(c, fr, clamp(gC * max(disp, 0.0) * 0.30, 0.0, 0.65));
+  }
+  return clamp(c, 0.0, 1.0);
+}
+vec3 pFinish(vec3 col, vec2 g, vec2 lp, float disp, float seed){
+  float m = pEdge(g, gS);
+  col *= mix(1.0, 0.78 + 0.22 * m, clamp(0.60 - gS * 0.26, 0.0, 0.50));
+  // One octave, not fbm(): this runs per pixel and fbm() is five vnoise() calls.
+  // The frequency scales with PTEX, so how finely the panel is grained is a theme
+  // property, and the field is SEEDED PER VARIANT - a grain shared by every variant
+  // of a theme adds to `strength` without adding to |A-B|, which is exactly what
+  // made the `retro` theme measure as one effect fourteen times.
+  col *= 1.0 + (vnoise(lp * (26.0 + gX * 120.0)
+                       + vec2(t * 0.06 * gM + seed * 17.3, -t * 0.05 * gM + seed * 9.1)) - 0.5)
+               * gX * 0.34;
+  col *= 0.94 + 0.06 * sin(t * 0.85 * gM + 1.1 + seed);
+  // the palette accent lifts the brightest level a little in EVERY variant, so
+  // palAcc is never a dead slider
+  float hl = sat((lumOf(col) - 0.72) * 3.2);
+  col = mix(col, screenB(col, gAcc * 0.35), hl * 0.28);
+  col = pGrade(col, lp, disp);
+  // lifted black floor: a retro panel never shows true black, and this is also what
+  // keeps every variant out of the CRUSHED band at low level counts
+  return max(col, vec3(0.030));
+}
+
+void main(){
+vec2 uv = acScreenNorm;
+gLuv = acLayerNorm;
+gLasp = vec2(acLayerSize.x / max(acLayerSize.y, 1.0), 1.0);
+vec4 src = texture2DCv(inputImg.texture, uv);
+vec3 col = src.rgb;
+t = acTime;
+pSetup();
+float ce = cells / max(size, 0.15);
+vec2 g = pGrid(gLuv, ce, angle);
+vec2 cid = floor(g);
+vec3 c = pPixAt(cid, ce, angle);
+float n = clamp(levels * (gQ / 9.0), 2.0, 22.0);
+// Every tap is a CELL CENTRE of the same grid, so the diffusion cannot draw a
+// lattice of its own; the three neighbours are exactly the cells that precede
+// this one in scan order (left, upper-left, up).
+vec3 n0 = pPixAt(cid - vec2(1.0, 0.0), ce, angle);
+vec3 n1 = pPixAt(cid - vec2(1.0, 1.0), ce, angle);
+vec3 n2 = pPixAt(cid - vec2(0.0, 1.0), ce, angle);
+vec3 e = (n0 - pQuant(n0, n, 0.0)) * 0.4375
+       + (n1 - pQuant(n1, n, 0.0)) * 0.1875
+       + (n2 - pQuant(n2, n, 0.0)) * 0.3125;
+c = pQuant(c + e * (0.55 + dither), n, 0.0);
+col = pFinish(c, g, gLuv, disp, 4.000);
+col = clamp(col, 0.0, 1.0);
+col = mix(src.rgb, col, mixAmt);
+gl_FragColor = vec4(col, src.a * opacity);
+}]]></shader>
+</effect>

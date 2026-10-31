@@ -1,0 +1,270 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effect id="com.alightcreative.effects.gm_inner_embrace"
+name="GM Inner Embrace"
+desc="Light wrap. The glow is gated by the luminance edge of the subject, so light hugs the silhouette the way a softbox wraps around a face."
+category="glowUp"
+tags="glowUp,gmeffect,embrace,lightwrap,edge,rim"
+experimental="false"
+overdraw="true"
+max-overdraw="0.55"
+thumb="thumb/gm_inner_embrace.webp">
+<params>
+<texture id="inputImg" srcType="content" />
+<texture id="bloomSrc" srcType="buffer" downsample="2" />
+<texture id="blurH" srcType="buffer" downsample="2" />
+<texture id="blurV" srcType="buffer" downsample="2" />
+<section text="Wrap" />
+<slider id="wrap" default="0.5" min="0.0" max="1.0" label="Wrap Softness" />
+<spinner id="radius" default="55.0" min="4.0" max="160.0" step="1.0" label="Wrap Reach" />
+<slider id="strength" default="1.0" min="0.0" max="2.5" label="Power" />
+<section text="Threshold" />
+<slider id="threshold" default="0.35" min="0.0" max="1.0" label="Highlight Cut" />
+<slider id="edgeGain" default="3.2" min="0.5" max="8.0" label="Edge Sensitivity" />
+<color id="rimTint" default="#cfe4ff" label="Rim Tint" alpha="true" />
+<section text="Grade" />
+<slider id="satAmt" default="1.0" min="0.0" max="2.0" label="Saturation" />
+<section text="Blend" />
+<slider id="mixAmt" default="1.0" min="0.0" max="1.0" label="Look Strength" type="percent" />
+<slider id="opacity" default="1.0" min="0.0" max="1.0" label="Output Opacity" type="percent" />
+<section text="Motion" />
+<slider id="flow" default="1.00" min="0.0" max="3.0" label="Flow Speed" />
+<slider id="breathe" default="0.25" min="0.0" max="1.0" label="Glow Breathing" />
+<slider id="drift" default="0.30" min="0.0" max="1.0" label="Glow Drift" />
+<slider id="grain" default="0.15" min="0.0" max="1.0" label="Halation Grain" />
+<section text="MOD BY PNKJ" />
+</params>
+<passes>
+<pass target="bloomSrc" />
+<pass target="blurH" />
+<pass target="blurV" />
+<pass />
+</passes>
+<shader type="fragment" precision="high"><![CDATA[float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+vec2  h22(vec2 p){ float n = h21(p); return vec2(n, h21(p + n + 7.7)); }
+float vnoise(vec2 p){
+vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+float a = h21(i); float b = h21(i + vec2(1.0, 0.0));
+float c = h21(i + vec2(0.0, 1.0)); float d = h21(i + vec2(1.0, 1.0));
+return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+float fbm(vec2 p){ float v = 0.0; float a = 0.5; for (int i = 0; i < 5; i++){ v += a * vnoise(p); p = p * 2.03 + vec2(11.3, 7.9); a *= 0.5; } return v; }
+mat2 rot2(float a){ float c = cos(a); float s = sin(a); return mat2(c, -s, s, c); }
+float sat(float x){ return clamp(x, 0.0, 1.0); }
+vec3 pal3(vec3 a, vec3 b, vec3 c, float t){ return a + b * cos(6.28318 * (c * t)); }
+vec3 hueRot(vec3 c, float ang){
+float ca = cos(ang); float sa = sin(ang);
+mat3 m = mat3(
+0.299 + 0.701 * ca + 0.168 * sa, 0.587 - 0.587 * ca + 0.330 * sa, 0.114 - 0.114 * ca - 0.497 * sa,
+0.299 - 0.299 * ca - 0.328 * sa, 0.587 + 0.413 * ca + 0.035 * sa, 0.114 - 0.114 * ca + 0.292 * sa,
+0.299 - 0.300 * ca + 1.250 * sa, 0.587 - 0.588 * ca - 1.050 * sa, 0.114 + 0.886 * ca - 0.203 * sa);
+return clamp(m * c, 0.0, 1.0);
+}
+vec3 lum2(vec3 c){ float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); return vec3(l); }
+float sdBox(vec2 p, vec2 b){ vec2 d = abs(p) - b; return length(max(d, vec2(0.0))) + min(max(d.x, d.y), 0.0); }
+float lumOf(vec3 c){ return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+vec3 sampleImg(vec2 uv){ return texture2DCv(inputImg.texture, clamp(uv, 0.0, 1.0)).rgb; }
+vec3 blurImg(vec2 uv, vec2 asp, float r){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int i = 0; i < 16; i++){
+float fi = float(i);
+float a = fi * 2.3999632;
+float rr = r * sqrt((fi + 0.5) / 16.0);
+vec2 off = vec2(cos(a), sin(a)) * rr / asp;
+float w = exp(-2.2 * (rr / max(r, 1e-4)));
+acc += sampleImg(uv + off) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 blurImgBig(vec2 uv, vec2 asp, float r){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int i = 0; i < 24; i++){
+float fi = float(i);
+float a = fi * 2.3999632 * 1.7;
+float rr = r * sqrt((fi + 0.5) / 24.0);
+vec2 off = vec2(cos(a), sin(a)) * rr / asp;
+float w = exp(-1.7 * (rr / max(r, 1e-4)));
+acc += sampleImg(uv + off) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 streakImg(vec2 uv, vec2 asp, float r, float ang, float decay){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+vec2 dir = vec2(cos(ang), sin(ang)) / asp;
+for (int i = -14; i <= 14; i++){
+float fi = float(i);
+float w = exp(-abs(fi) * decay);
+acc += sampleImg(uv + dir * (r * fi / 14.0)) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 brightPass(vec3 c, float th, float knee){
+float l = lumOf(c);
+float k = max(knee, 1e-3);
+float s = smoothstep(th, th + k, l);
+return c * s;
+}
+vec3 starImg(vec2 uv, vec2 asp, float r, float ang, int spikes, float decay){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int s = 0; s < 8; s++){
+float on = (s < spikes) ? 1.0 : 0.0;
+float sa = ang + 3.14159265 * float(s) / max(float(spikes), 1.0);
+vec2 dir = vec2(cos(sa), sin(sa)) / asp;
+for (int i = -10; i <= 10; i++){
+float fi = float(i);
+float w = exp(-abs(fi) * decay) * on;
+acc += sampleImg(uv + dir * (r * fi / 10.0)) * w;
+wsum += w;
+}
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 screenB(vec3 a, vec3 b){ return 1.0 - (1.0 - clamp(a, 0.0, 1.0)) * (1.0 - clamp(b, 0.0, 1.0)); }
+vec3 glowDisc(vec2 uv, vec2 asp, float r, float th, float knee){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int i = 0; i < 32; i++){
+float fi = float(i);
+float a = fi * 2.3999632;
+float rr = r * sqrt((fi + 0.5) / 32.0);
+vec2 off = vec2(cos(a), sin(a)) * rr / asp;
+float w = exp(-2.4 * (rr / max(r, 1e-4)));
+acc += brightPass(sampleImg(uv + off), th, knee) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 shoulder(vec3 c, float amt){
+vec3 x = max(c, 0.0);
+return mix(c, x / (1.0 + x * max(amt, 1e-3)), 0.85);
+}
+vec3 haloWarm(vec3 c, float warm){
+return c * vec3(1.0 + 0.35 * warm, 1.0 - 0.10 * warm, 1.0 - 0.45 * warm);
+}
+vec3 glowStreak(vec2 uv, vec2 asp, float r, float ang, float decay, float th, float knee){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+vec2 dir = vec2(cos(ang), sin(ang)) / asp;
+for (int i = -14; i <= 14; i++){
+float fi = float(i);
+float w = exp(-abs(fi) * decay);
+acc += brightPass(sampleImg(uv + dir * (r * fi / 14.0)), th, knee) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 glowStar(vec2 uv, vec2 asp, float r, float ang, float spikes, float decay, float th, float knee){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int s = 0; s < 8; s++){
+float fs = float(s);
+float on = (fs < spikes) ? 1.0 : 0.0;
+float sa = ang + 3.14159265 * fs / max(spikes, 1.0);
+vec2 dir = vec2(cos(sa), sin(sa)) / asp;
+for (int i = -8; i <= 8; i++){
+float fi = float(i);
+float w = exp(-abs(fi) * decay) * on;
+acc += brightPass(sampleImg(uv + dir * (r * fi / 8.0)), th, knee) * w;
+wsum += w;
+}
+}
+return acc / max(wsum, 1e-4);
+}
+const vec3 PA = vec3(0.8200, 0.9000, 0.9500);
+const vec3 PB = vec3(0.4800, 0.6200, 0.8000);
+const vec3 PC = vec3(0.0600, 0.0800, 0.1200);
+const float GINT = 0.8800;
+const float GSAT = 0.7000;
+const float GSOFT = 0.7000;
+const float GTONE = 1.2200;
+const float GFREQ = 0.6200;
+const float GWIDE = 0.8500;
+vec4 gmBlurH(vec2 st, float n){
+vec4 acc = vec4(0.0); float wsum = 0.0;
+// Gaussian weights are scale-invariant here: the 49 taps always span +-n
+// texels, so tap i sits at distance (i*n/24) and its normalised weight is
+// exp(-i^2 * 2.14596602^2 / (2*24^2)) = exp(-i^2 * 0.0040).  Using the tap
+// INDEX with 1/(2*sigma^2) instead produced a flat BOX kernel (weight
+// ~0.95 at the rim) which squared off every highlight.
+vec2 texel = vec2(1.0 / max(bloomSrc.size.x, 1.0), 0.0);
+for (int i = -24; i <= 24; i++){
+float fi = float(i);
+float w = exp(-fi * fi * 0.0040);
+vec2 sp = st + texel * (fi * n / 24.0);
+float msk = step(0.0, sp.x) * step(sp.x, 1.0) * step(0.0, sp.y) * step(sp.y, 1.0);
+acc += texture2DCv(bloomSrc.texture, clamp(sp, vec2(0.0), vec2(1.0))) * w * msk;
+wsum += w * msk;
+}
+return acc / max(wsum, 1e-5);
+}
+vec4 gmBlurV(vec2 st, float n){
+vec4 acc = vec4(0.0); float wsum = 0.0;
+// Gaussian weights are scale-invariant here: the 49 taps always span +-n
+// texels, so tap i sits at distance (i*n/24) and its normalised weight is
+// exp(-i^2 * 2.14596602^2 / (2*24^2)) = exp(-i^2 * 0.0040).  Using the tap
+// INDEX with 1/(2*sigma^2) instead produced a flat BOX kernel (weight
+// ~0.95 at the rim) which squared off every highlight.
+vec2 texel = vec2(0.0, 1.0 / max(blurH.size.y, 1.0));
+for (int i = -24; i <= 24; i++){
+float fi = float(i);
+float w = exp(-fi * fi * 0.0040);
+vec2 sp = st + texel * (fi * n / 24.0);
+float msk = step(0.0, sp.x) * step(sp.x, 1.0) * step(0.0, sp.y) * step(sp.y, 1.0);
+acc += texture2DCv(blurH.texture, clamp(sp, vec2(0.0), vec2(1.0))) * w * msk;
+wsum += w * msk;
+}
+return acc / max(wsum, 1e-5);
+}
+// ---- user motion ------------------------------------------------------------
+// `f` is the Flow Speed control. At f = 0 the phase term freezes, so the whole
+// category becomes a still image - that is the honest meaning of "speed 0".
+vec2 gmMuv(vec2 uv, float f, float d){
+float ph = acTime * f;
+return uv + vec2(sin(ph * 0.31 + 1.7), cos(ph * 0.27)) * (d * 0.020);
+}
+float gmBreath(float f, float b){ return 1.0 + b * 0.20 * sin(acTime * 0.85 * f + 0.6); }
+float gmGrain(vec2 p, float f, float g){
+return 1.0 + (vnoise(p * 24.0 + vec2(acTime * 1.7 * f, -acTime * 1.3 * f)) - 0.5) * g * 0.90;
+}
+void main(){
+vec2 uv = acScreenNorm;
+vec2 asp = vec2(acScreenSize.x / max(acScreenSize.y, 1.0), 1.0);
+vec4 src = texture2DCv(inputImg.texture, uv);
+vec3 col = src.rgb;
+if (acPass == 0) {
+float l = lumOf(src.rgb);
+float m = smoothstep(threshold, threshold + 0.30 * GFREQ, l);
+vec3 c = src.rgb * m;
+gl_FragColor = vec4(c, m);
+} else if (acPass == 1) {
+float R = clamp(radius * 0.0025 * length(bloomSrc.size) * GWIDE, 1.0, 48.0);
+gl_FragColor = gmBlurH(uv, R);
+} else if (acPass == 2) {
+float R = clamp(radius * 0.0025 * length(bloomSrc.size) * GWIDE, 1.0, 48.0);
+gl_FragColor = gmBlurV(uv, R);
+} else {
+vec3 g = texture2DCv(blurV.texture, gmMuv(uv, flow, drift)).rgb;
+g *= gmBreath(flow, breathe) * gmGrain(uv, flow, grain);
+float g0 = lumOf(src.rgb);
+// `R` is a radius in BUFFER TEXELS (typically 60-200), so `R * 0.0025` is a UV
+// offset of 0.15..0.5 - i.e. the edge probe sampled 15-50% of the frame away and
+// duplicated every high-contrast feature into ghost copies (the "image duplicate
+// on all sides" report).  An edge probe needs a ~2 PIXEL epsilon.
+vec2 e = vec2(2.0, 2.0) / max(acScreenSize, vec2(1.0));
+float gx = abs(g0 - lumOf(sampleImg(uv + vec2(e.x, 0.0)))) + abs(g0 - lumOf(sampleImg(uv - vec2(e.x, 0.0))));
+float gy = abs(g0 - lumOf(sampleImg(uv + vec2(0.0, e.y)))) + abs(g0 - lumOf(sampleImg(uv - vec2(0.0, e.y))));
+float edge = clamp((gx + gy) * edgeGain, 0.0, 1.0);
+float rim = pow(edge, mix(1.8, 0.55, wrap));
+vec3 ec = mix(PC, PA, clamp(g0 * 1.4, 0.0, 1.0));
+ec = mix(ec, rimTint.rgb, 0.45);
+// The bloom and rim are now real (proper gaussian + a 2-pixel edge probe), so
+// the additive can afford to be gentler - otherwise the glow collapses into a
+// bright block right where the source is.
+col = screenB(col, (g * 1.00 + ec * rim * 0.55) * strength * GINT * 1.30);
+col = shoulder(col, 0.24 * GSOFT);
+col = mix(vec3(lumOf(col)), col, satAmt * GSAT);
+col = pow(clamp(col, 0.0, 1.0), vec3(GTONE));
+col = mix(src.rgb, col, mixAmt);
+gl_FragColor = vec4(col, src.a * opacity);
+}
+}]]></shader>
+</effect>

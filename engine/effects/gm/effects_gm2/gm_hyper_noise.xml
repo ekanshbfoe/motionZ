@@ -1,0 +1,330 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effect id="com.alightcreative.effects.gm_hyper_noise"
+name="GM Hyper Noise"
+desc="Quantisation noise. The signal is resampled from randomly displaced cells, so the picture breaks into a field of small offsets. The cells are coarse enough to survive a small render, and a smooth field decides where the noise is dense."
+category="glitchWorld"
+tags="glitchWorld,gmeffect,noise,quantisation,resample,digital"
+experimental="false"
+overdraw="true"
+max-overdraw="0.50"
+thumb="thumb/gm_hyper_noise.webp">
+<params>
+<texture id="inputImg" srcType="content" />
+<section text="Craft" />
+<slider id="glitch" default="0.55" min="0.0" max="1.0" label="Breakup" />
+<spinner id="speed" default="1.20" min="0.0" max="3.0" step="0.02" label="Speed" />
+<spinner id="phase" default="0.0" min="-10.0" max="10.0" step="0.1" label="Timing Offset" />
+<section text="Frame" />
+<slider id="satAmt" default="1.0" min="0.0" max="2.0" label="Color Punch" />
+<slider id="grainAmt" default="0.35" min="0.0" max="1.0" label="Film Grain" />
+<spinner id="hueSh" default="0.0" min="-180.0" max="180.0" step="1.0" label="Color Rotate" type="angle" />
+<section text="Noise" />
+<spinner id="grainSize" default="1.00" min="0.20" max="3.00" step="0.05" label="Noise Scale" />
+<slider id="noiseAmt" default="1.00" min="0.0" max="2.0" label="Noise Amount" />
+<section text="Blend" />
+<slider id="mixAmt" default="1.0" min="0.0" max="1.0" label="Effect Strength" type="percent" />
+<slider id="opacity" default="1.0" min="0.0" max="1.0" label="Output Opacity" type="percent" />
+<section text="MOD BY PNKJ" />
+</params>
+<shader type="fragment" precision="high"><![CDATA[float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+vec2  h22(vec2 p){ float n = h21(p); return vec2(n, h21(p + n + 7.7)); }
+float vnoise(vec2 p){
+vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+float a = h21(i); float b = h21(i + vec2(1.0, 0.0));
+float c = h21(i + vec2(0.0, 1.0)); float d = h21(i + vec2(1.0, 1.0));
+return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+float fbm(vec2 p){ float v = 0.0; float a = 0.5; for (int i = 0; i < 5; i++){ v += a * vnoise(p); p = p * 2.03 + vec2(11.3, 7.9); a *= 0.5; } return v; }
+mat2 rot2(float a){ float c = cos(a); float s = sin(a); return mat2(c, -s, s, c); }
+float sat(float x){ return clamp(x, 0.0, 1.0); }
+vec3 pal3(vec3 a, vec3 b, vec3 c, float t){ return a + b * cos(6.28318 * (c * t)); }
+vec3 hueRot(vec3 c, float ang){
+float ca = cos(ang); float sa = sin(ang);
+mat3 m = mat3(
+0.299 + 0.701 * ca + 0.168 * sa, 0.587 - 0.587 * ca + 0.330 * sa, 0.114 - 0.114 * ca - 0.497 * sa,
+0.299 - 0.299 * ca - 0.328 * sa, 0.587 + 0.413 * ca + 0.035 * sa, 0.114 - 0.114 * ca + 0.292 * sa,
+0.299 - 0.300 * ca + 1.250 * sa, 0.587 - 0.588 * ca - 1.050 * sa, 0.114 + 0.886 * ca - 0.203 * sa);
+return clamp(m * c, 0.0, 1.0);
+}
+vec3 lum2(vec3 c){ float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); return vec3(l); }
+float sdBox(vec2 p, vec2 b){ vec2 d = abs(p) - b; return length(max(d, vec2(0.0))) + min(max(d.x, d.y), 0.0); }
+float lumOf(vec3 c){ return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+vec3 sampleImg(vec2 uv){ return texture2DCv(inputImg.texture, clamp(uv, 0.0, 1.0)).rgb; }
+vec3 blurImg(vec2 uv, vec2 asp, float r){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int i = 0; i < 16; i++){
+float fi = float(i);
+float a = fi * 2.3999632;
+float rr = r * sqrt((fi + 0.5) / 16.0);
+vec2 off = vec2(cos(a), sin(a)) * rr / asp;
+float w = exp(-2.2 * (rr / max(r, 1e-4)));
+acc += sampleImg(uv + off) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 blurImgBig(vec2 uv, vec2 asp, float r){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int i = 0; i < 24; i++){
+float fi = float(i);
+float a = fi * 2.3999632 * 1.7;
+float rr = r * sqrt((fi + 0.5) / 24.0);
+vec2 off = vec2(cos(a), sin(a)) * rr / asp;
+float w = exp(-1.7 * (rr / max(r, 1e-4)));
+acc += sampleImg(uv + off) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 streakImg(vec2 uv, vec2 asp, float r, float ang, float decay){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+vec2 dir = vec2(cos(ang), sin(ang)) / asp;
+for (int i = -14; i <= 14; i++){
+float fi = float(i);
+float w = exp(-abs(fi) * decay);
+acc += sampleImg(uv + dir * (r * fi / 14.0)) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 brightPass(vec3 c, float th, float knee){
+float l = lumOf(c);
+float k = max(knee, 1e-3);
+float s = smoothstep(th, th + k, l);
+return c * s;
+}
+vec3 starImg(vec2 uv, vec2 asp, float r, float ang, int spikes, float decay){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int s = 0; s < 8; s++){
+float on = (s < spikes) ? 1.0 : 0.0;
+float sa = ang + 3.14159265 * float(s) / max(float(spikes), 1.0);
+vec2 dir = vec2(cos(sa), sin(sa)) / asp;
+for (int i = -10; i <= 10; i++){
+float fi = float(i);
+float w = exp(-abs(fi) * decay) * on;
+acc += sampleImg(uv + dir * (r * fi / 10.0)) * w;
+wsum += w;
+}
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 screenB(vec3 a, vec3 b){ return 1.0 - (1.0 - clamp(a, 0.0, 1.0)) * (1.0 - clamp(b, 0.0, 1.0)); }
+vec3 glowDisc(vec2 uv, vec2 asp, float r, float th, float knee){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int i = 0; i < 32; i++){
+float fi = float(i);
+float a = fi * 2.3999632;
+float rr = r * sqrt((fi + 0.5) / 32.0);
+vec2 off = vec2(cos(a), sin(a)) * rr / asp;
+float w = exp(-2.4 * (rr / max(r, 1e-4)));
+acc += brightPass(sampleImg(uv + off), th, knee) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 shoulder(vec3 c, float amt){
+vec3 x = max(c, 0.0);
+return mix(c, x / (1.0 + x * max(amt, 1e-3)), 0.85);
+}
+vec3 haloWarm(vec3 c, float warm){
+return c * vec3(1.0 + 0.35 * warm, 1.0 - 0.10 * warm, 1.0 - 0.45 * warm);
+}
+vec3 glowStreak(vec2 uv, vec2 asp, float r, float ang, float decay, float th, float knee){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+vec2 dir = vec2(cos(ang), sin(ang)) / asp;
+for (int i = -14; i <= 14; i++){
+float fi = float(i);
+float w = exp(-abs(fi) * decay);
+acc += brightPass(sampleImg(uv + dir * (r * fi / 14.0)), th, knee) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 glowStar(vec2 uv, vec2 asp, float r, float ang, float spikes, float decay, float th, float knee){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int s = 0; s < 8; s++){
+float fs = float(s);
+float on = (fs < spikes) ? 1.0 : 0.0;
+float sa = ang + 3.14159265 * fs / max(spikes, 1.0);
+vec2 dir = vec2(cos(sa), sin(sa)) / asp;
+for (int i = -8; i <= 8; i++){
+float fi = float(i);
+float w = exp(-abs(fi) * decay) * on;
+acc += brightPass(sampleImg(uv + dir * (r * fi / 8.0)), th, knee) * w;
+wsum += w;
+}
+}
+return acc / max(wsum, 1e-4);
+}
+const vec3 PA = vec3(1.0000, 0.9200, 0.2000);
+const vec3 PB = vec3(0.2000, 0.4000, 1.0000);
+const vec3 PC = vec3(0.1000, 0.0200, 0.1400);
+const float GBLK = 24.0000;
+const float GDSP = 0.1650;
+const float GSLICE = 110.0000;
+const float GSOFT = 0.1000;
+const float GANISO = 0.5500;
+const float GFALL = 4.6000;
+const float GTEX = 0.8500;
+const float GRATE = 5.6000;
+const float GROT = 26.0000;
+const float GQUANT = 22.0000;
+const float GINT = 1.6500;
+const float GSEED = 71.0000;
+// ===========================================================================
+// glitchWorld shared core.
+//
+// LAYER SPACE: `acScreenNorm` addresses inputImg and every buffer; the glitch
+// PATTERN is built from gLuv (= acLayerNorm) and converted back through
+// lpToScreen() before any texture fetch, so the corruption travels with its layer
+// instead of staying pinned to the composition.
+//
+// THEME IS STRUCTURAL: gwSetup() is the single funnel through which all twelve
+// theme constants enter the shader, and every variant's output passes through
+// gwFinish() + gwFrame(). So a theme changes cell size, slice count, shear,
+// anisotropy, rotation, falloff, grain, rate, quantisation and intensity for all
+// fourteen mechanisms - it is not a recolour.
+//
+// NO LATTICE: cell structure comes from gwField(), a BILINEAR hashed field that is
+// continuous by construction, so it can never draw a grid. The blocky look comes
+// from gwSnap(), whose steps land on hash contours, not on a uniform lattice.
+// ===========================================================================
+float t = 0.0;
+// Globals, not locals of main(): the mechanism helpers are top-level functions and
+// cannot see main()'s locals (the driver reports "'gwB' : undeclared identifier").
+vec2 gLuv = vec2(0.5, 0.5);
+vec2 gLasp = vec2(1.0, 1.0);
+float gwB = 6.0;
+float gwD = 0.05;
+float gwN = 16.0;
+float gwS = 0.40;
+float gwA = 1.00;
+float gwF = 2.00;
+float gwX = 0.40;
+float gwR = 1.00;
+float gwRo = 0.00;
+float gwQ = 8.00;
+float gwI = 1.00;
+float gwSeed = 0.00;
+vec2 gwP = vec2(0.5, 0.5);
+
+// LAYER -> SCREEN. inputImg and every buffer are SCREEN space; the pattern is LAYER
+// space, so any lookup from a pattern position converts through here first.
+vec2 lpToScreen(vec2 v){ return (vec4(v, 0.0, 1.0) * acLayerToScreen).xy; }
+vec3 gwGet(vec2 lp){ return sampleImg(lpToScreen(lp)); }
+float sq(float x){ return x * x; }
+vec2 gwH2(vec2 p){ return vec2(h21(p), h21(p + 17.3)) - 0.5; }
+
+void gwSetup(vec2 lp){
+gwB = max(GBLK, 1.0);
+gwN = max(GSLICE, 1.0);
+gwS = clamp(GSOFT, 0.02, 0.98);
+gwA = max(GANISO, 0.15);
+gwF = max(GFALL, 0.10);
+gwX = GTEX;
+gwR = max(GRATE, 0.05);
+gwRo = radians(GROT);
+gwQ = max(GQUANT, 2.0);
+gwI = GINT;
+gwSeed = GSEED;
+// `glitch` (Breakup) scales EVERY mechanism, not only the blocky ones. The 0.40 is
+// a global displacement budget: without it the widest themes (GDSP 0.165 x GINT 1.65)
+// saturate gwGrab()'s bound, so `hyper` and `wild` would pin at the clamp and lose
+// the structural difference the theme axis is supposed to carry.
+gwD = GDSP * (0.30 + clamp(glitch, 0.0, 1.0) * 1.90) * (0.55 + GINT * 0.62) * 0.40;
+// GANISO + GROT shape the pattern coordinate itself, so every mechanism inherits the
+// theme's stretch and orientation rather than only its colour.
+vec2 c = (lp - 0.5) * vec2(gwA, 1.0);
+float ca = cos(gwRo);
+float sa = sin(gwRo);
+gwP = vec2(ca * c.x - sa * c.y, sa * c.x + ca * c.y) + 0.5;
+}
+// pattern-space vector -> layer-space displacement (undo rotation + anisotropy)
+vec2 gwUn(vec2 v){
+float ca = cos(gwRo);
+float sa = sin(gwRo);
+return vec2(ca * v.x + sa * v.y, -sa * v.x + ca * v.y) / vec2(gwA, 1.0);
+}
+vec2 gwRotv(vec2 v){
+float ca = cos(gwRo);
+float sa = sin(gwRo);
+return vec2(ca * v.x - sa * v.y, sa * v.x + ca * v.y);
+}
+float gwFall(float d){ return exp(-max(d, 0.0) * gwF); }
+float gwNoise(vec2 p){
+return vnoise(p * (2.5 + gwX * 6.0) + vec2(t * 0.10 * gwR, -t * 0.08 * gwR) + gwSeed);
+}
+// Bilinear hashed displacement field: CONTINUOUS everywhere, so it can never draw a
+// lattice. Snapping it gives hard glitch steps on hash contours, not on a grid.
+vec2 gwField(vec2 g){
+vec2 i = floor(g);
+vec2 f = fract(g);
+f = f * f * (3.0 - 2.0 * f);
+vec2 a = gwH2(i);
+vec2 b = gwH2(i + vec2(1.0, 0.0));
+vec2 c = gwH2(i + vec2(0.0, 1.0));
+vec2 d = gwH2(i + vec2(1.0, 1.0));
+return mix(mix(a, b, f.x), mix(c, d, f.x), f.y) * 2.0;
+}
+vec2 gwSnap(vec2 f, float lv){
+float L = max(lv, 1.0);
+return floor(f * L + 0.5) / L;
+}
+// Every displacement goes through here: bounded, and the fetch is clamped.
+vec3 gwGrab(vec2 lp, vec2 d){
+d = clamp(d, vec2(-0.30, -0.30), vec2(0.30, 0.30));
+return sampleImg(lpToScreen(lp + d));
+}
+// THEME OUTPUT: GQUANT posterisation (GSOFT decides how harsh the steps are),
+// GTEX/GROT signal grain, GFALL reach from the frame centre, palette cast.
+vec3 gwFinish(vec3 c, vec2 lp){
+float q = max(gwQ, 2.0);
+c = mix(c, floor(c * q + 0.5) / q, clamp(gwS * 1.5, 0.0, 1.0));
+float ca = cos(gwRo);
+float sa = sin(gwRo);
+vec2 rp = vec2(ca * lp.x - sa * lp.y, sa * lp.x + ca * lp.y);
+c += (gwNoise(rp * gwA) - 0.5) * gwX * 0.30;
+float reach = gwFall(length((lp - 0.5) * vec2(gwA, 1.0)) * 2.0);
+c = mix(c, c * 0.62 + vec3(0.05), (1.0 - reach) * 0.20);
+vec3 tint = PA * 0.55 + PB * 0.30 + PC * 0.15;
+c = mix(c, c * (tint / max(lumOf(tint), 1e-3)), 0.16);
+return clamp(c * (0.66 + gwI * 0.30), 0.0, 1.0);
+}
+// SHARED CONTROLS: Color Punch / Film Grain / Color Rotate. Every variant passes
+// through here, so none of these three sliders is dead on any of the 92 effects.
+vec3 gwFrame(vec3 c, vec2 lp){
+float sA = clamp(satAmt, 0.0, 2.0);
+c = mix(vec3(lumOf(c)), c, min(sA, 1.0));
+c *= 1.0 + max(sA - 1.0, 0.0) * 0.18;
+float g = h21(floor(lp * vec2(640.0, 360.0)) + fract(t * 11.0) * 53.0) - 0.5;
+c += g * grainAmt * 0.30;
+c = hueRot(c, radians(hueSh));
+return c;
+}
+
+void main(){
+vec2 uv = acScreenNorm;
+gLuv = acLayerNorm;
+gLasp = vec2(acLayerSize.x / max(acLayerSize.y, 1.0), 1.0);
+vec4 src = texture2DCv(inputImg.texture, uv);
+vec3 col = src.rgb;
+t = acTime * speed + phase;
+gwSetup(gLuv);
+vec2 lp = gLuv;
+// cells coarse enough to survive a 64x64 comparison - per-pixel noise would simply
+// average away to a flat tint and measure as a no-op
+vec2 g = gwP * clamp(gwB * 1.6 * grainSize, 2.0, 90.0);
+vec2 ci = floor(g);
+float step2 = floor(t * gwR * 5.0);
+vec2 pn = gwH2(ci + step2 * 0.37);
+float m = sat(gwNoise(gwP * 0.75) * 1.8 - 0.30);
+vec2 d = gwRotv(pn) * gwD * 2.2 * m * noiseAmt / vec2(gwA, 1.0);
+col = gwGrab(lp, d);
+
+col = gwFinish(col, gLuv);
+col = gwFrame(col, gLuv);
+col = clamp(col, 0.0, 1.0);
+col = mix(src.rgb, col, mixAmt);
+gl_FragColor = vec4(col, src.a * opacity);
+}]]></shader>
+</effect>

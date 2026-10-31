@@ -1,0 +1,355 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effect id="com.alightcreative.effects.gm_inferno_blaze"
+name="GM Inferno Blaze"
+desc="A full-frame wall of fire. A domain-warped turbulence field is advected upward and lit by a blackbody temperature ramp, so the flame has sooty red fringes, an orange body and a white-hot core. Multi-pass bloom makes the hot gas actually glow. This is the reference flame for the category."
+category="fireSmoke"
+tags="fireSmoke,gmeffect,blaze,flame,field,bloom,emissive"
+experimental="false"
+overdraw="true"
+max-overdraw="0.55"
+thumb="thumb/gm_inferno_blaze.webp">
+<params>
+<texture id="inputImg" srcType="content" />
+<texture id="fsSrc" srcType="buffer" downsample="2" />
+<texture id="fsH" srcType="buffer" downsample="2" />
+<texture id="fsV" srcType="buffer" downsample="2" />
+<section text="Flame" />
+<slider id="flameScale" default="2.40" min="0.50" max="8.0" label="Flame Scale" />
+<slider id="turb" default="1.05" min="0.0" max="2.5" label="Turbulence" />
+<spinner id="riseSpeed" default="0.85" min="0.0" max="4.0" step="0.01" label="Rise Speed" />
+<slider id="heat" default="1.00" min="0.0" max="2.5" label="Heat" />
+<section text="Atmosphere" />
+<slider id="haze" default="0.35" min="0.0" max="1.5" label="Smoke Haze" />
+<section text="Glow" />
+<slider id="bloom" default="1.10" min="0.0" max="3.0" label="Bloom" />
+<spinner id="glowRadius" default="90.0" min="2.0" max="300.0" step="1.0" label="Glow Spread" />
+<section text="Mix" />
+<slider id="mixAmt" default="1.0" min="0.0" max="1.0" label="Fire Amount" type="percent" />
+<slider id="opacity" default="1.0" min="0.0" max="1.0" label="Output Opacity" type="percent" />
+<section text="MOD BY PNKJ" />
+</params>
+<passes>
+<pass target="fsSrc" />
+<pass target="fsH" />
+<pass target="fsV" />
+<pass />
+</passes>
+<shader type="fragment" precision="high"><![CDATA[float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+vec2  h22(vec2 p){ float n = h21(p); return vec2(n, h21(p + n + 7.7)); }
+float vnoise(vec2 p){
+vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+float a = h21(i); float b = h21(i + vec2(1.0, 0.0));
+float c = h21(i + vec2(0.0, 1.0)); float d = h21(i + vec2(1.0, 1.0));
+return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+float fbm(vec2 p){ float v = 0.0; float a = 0.5; for (int i = 0; i < 5; i++){ v += a * vnoise(p); p = p * 2.03 + vec2(11.3, 7.9); a *= 0.5; } return v; }
+mat2 rot2(float a){ float c = cos(a); float s = sin(a); return mat2(c, -s, s, c); }
+float sat(float x){ return clamp(x, 0.0, 1.0); }
+vec3 pal3(vec3 a, vec3 b, vec3 c, float t){ return a + b * cos(6.28318 * (c * t)); }
+vec3 hueRot(vec3 c, float ang){
+float ca = cos(ang); float sa = sin(ang);
+mat3 m = mat3(
+0.299 + 0.701 * ca + 0.168 * sa, 0.587 - 0.587 * ca + 0.330 * sa, 0.114 - 0.114 * ca - 0.497 * sa,
+0.299 - 0.299 * ca - 0.328 * sa, 0.587 + 0.413 * ca + 0.035 * sa, 0.114 - 0.114 * ca + 0.292 * sa,
+0.299 - 0.300 * ca + 1.250 * sa, 0.587 - 0.588 * ca - 1.050 * sa, 0.114 + 0.886 * ca - 0.203 * sa);
+return clamp(m * c, 0.0, 1.0);
+}
+vec3 lum2(vec3 c){ float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); return vec3(l); }
+float sdBox(vec2 p, vec2 b){ vec2 d = abs(p) - b; return length(max(d, vec2(0.0))) + min(max(d.x, d.y), 0.0); }
+float lumOf(vec3 c){ return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+vec3 sampleImg(vec2 uv){ return texture2DCv(inputImg.texture, clamp(uv, 0.0, 1.0)).rgb; }
+vec3 blurImg(vec2 uv, vec2 asp, float r){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int i = 0; i < 16; i++){
+float fi = float(i);
+float a = fi * 2.3999632;
+float rr = r * sqrt((fi + 0.5) / 16.0);
+vec2 off = vec2(cos(a), sin(a)) * rr / asp;
+float w = exp(-2.2 * (rr / max(r, 1e-4)));
+acc += sampleImg(uv + off) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 blurImgBig(vec2 uv, vec2 asp, float r){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int i = 0; i < 24; i++){
+float fi = float(i);
+float a = fi * 2.3999632 * 1.7;
+float rr = r * sqrt((fi + 0.5) / 24.0);
+vec2 off = vec2(cos(a), sin(a)) * rr / asp;
+float w = exp(-1.7 * (rr / max(r, 1e-4)));
+acc += sampleImg(uv + off) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 streakImg(vec2 uv, vec2 asp, float r, float ang, float decay){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+vec2 dir = vec2(cos(ang), sin(ang)) / asp;
+for (int i = -14; i <= 14; i++){
+float fi = float(i);
+float w = exp(-abs(fi) * decay);
+acc += sampleImg(uv + dir * (r * fi / 14.0)) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 brightPass(vec3 c, float th, float knee){
+float l = lumOf(c);
+float k = max(knee, 1e-3);
+float s = smoothstep(th, th + k, l);
+return c * s;
+}
+vec3 starImg(vec2 uv, vec2 asp, float r, float ang, int spikes, float decay){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int s = 0; s < 8; s++){
+float on = (s < spikes) ? 1.0 : 0.0;
+float sa = ang + 3.14159265 * float(s) / max(float(spikes), 1.0);
+vec2 dir = vec2(cos(sa), sin(sa)) / asp;
+for (int i = -10; i <= 10; i++){
+float fi = float(i);
+float w = exp(-abs(fi) * decay) * on;
+acc += sampleImg(uv + dir * (r * fi / 10.0)) * w;
+wsum += w;
+}
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 screenB(vec3 a, vec3 b){ return 1.0 - (1.0 - clamp(a, 0.0, 1.0)) * (1.0 - clamp(b, 0.0, 1.0)); }
+vec3 glowDisc(vec2 uv, vec2 asp, float r, float th, float knee){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int i = 0; i < 32; i++){
+float fi = float(i);
+float a = fi * 2.3999632;
+float rr = r * sqrt((fi + 0.5) / 32.0);
+vec2 off = vec2(cos(a), sin(a)) * rr / asp;
+float w = exp(-2.4 * (rr / max(r, 1e-4)));
+acc += brightPass(sampleImg(uv + off), th, knee) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 shoulder(vec3 c, float amt){
+vec3 x = max(c, 0.0);
+return mix(c, x / (1.0 + x * max(amt, 1e-3)), 0.85);
+}
+vec3 haloWarm(vec3 c, float warm){
+return c * vec3(1.0 + 0.35 * warm, 1.0 - 0.10 * warm, 1.0 - 0.45 * warm);
+}
+vec3 glowStreak(vec2 uv, vec2 asp, float r, float ang, float decay, float th, float knee){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+vec2 dir = vec2(cos(ang), sin(ang)) / asp;
+for (int i = -14; i <= 14; i++){
+float fi = float(i);
+float w = exp(-abs(fi) * decay);
+acc += brightPass(sampleImg(uv + dir * (r * fi / 14.0)), th, knee) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 glowStar(vec2 uv, vec2 asp, float r, float ang, float spikes, float decay, float th, float knee){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int s = 0; s < 8; s++){
+float fs = float(s);
+float on = (fs < spikes) ? 1.0 : 0.0;
+float sa = ang + 3.14159265 * fs / max(spikes, 1.0);
+vec2 dir = vec2(cos(sa), sin(sa)) / asp;
+for (int i = -8; i <= 8; i++){
+float fi = float(i);
+float w = exp(-abs(fi) * decay) * on;
+acc += brightPass(sampleImg(uv + dir * (r * fi / 8.0)), th, knee) * w;
+wsum += w;
+}
+}
+return acc / max(wsum, 1e-4);
+}
+const vec3 C0 = vec3(0.1200, 0.0100, 0.0000);
+const vec3 C1 = vec3(0.6200, 0.0300, 0.0000);
+const vec3 C2 = vec3(1.0000, 0.1600, 0.0000);
+const vec3 C3 = vec3(1.0000, 0.4500, 0.0200);
+const vec3 C4 = vec3(1.0000, 0.8200, 0.3000);
+const float GTURB = 1.4500;
+const float GSPEED = 1.4500;
+const float GEMIT = 1.4500;
+const float GSMOKE = 0.3500;
+const float GSOOT = 0.3500;
+const float GSPARK = 1.3500;
+const float GHEAT = 1.0500;
+const float GSCALE = 1.1200;
+const float GBLOOM = 1.4000;
+vec4 fsBlurH(vec2 st, float n){
+vec4 acc = vec4(0.0); float wsum = 0.0;
+// Gaussian weights are scale-invariant here: the 49 taps always span +-n
+// texels, so tap i sits at distance (i*n/24) and its normalised weight is
+// exp(-i^2 * 2.14596602^2 / (2*24^2)) = exp(-i^2 * 0.0040).  Using the tap
+// INDEX with 1/(2*sigma^2) instead produced a flat BOX kernel (weight
+// ~0.95 at the rim) which squared off every highlight.
+vec2 texel = vec2(1.0 / max(fsSrc.size.x, 1.0), 0.0);
+for (int i = -24; i <= 24; i++){
+float fi = float(i);
+float w = exp(-fi * fi * 0.0040);
+vec2 sp = st + texel * (fi * n / 24.0);
+float msk = step(0.0, sp.x) * step(sp.x, 1.0) * step(0.0, sp.y) * step(sp.y, 1.0);
+acc += texture2DCv(fsSrc.texture, clamp(sp, vec2(0.0), vec2(1.0))) * w * msk;
+wsum += w * msk;
+}
+return acc / max(wsum, 1e-5);
+}
+vec4 fsBlurV(vec2 st, float n){
+vec4 acc = vec4(0.0); float wsum = 0.0;
+// Gaussian weights are scale-invariant here: the 49 taps always span +-n
+// texels, so tap i sits at distance (i*n/24) and its normalised weight is
+// exp(-i^2 * 2.14596602^2 / (2*24^2)) = exp(-i^2 * 0.0040).  Using the tap
+// INDEX with 1/(2*sigma^2) instead produced a flat BOX kernel (weight
+// ~0.95 at the rim) which squared off every highlight.
+vec2 texel = vec2(0.0, 1.0 / max(fsH.size.y, 1.0));
+for (int i = -24; i <= 24; i++){
+float fi = float(i);
+float w = exp(-fi * fi * 0.0040);
+vec2 sp = st + texel * (fi * n / 24.0);
+float msk = step(0.0, sp.x) * step(sp.x, 1.0) * step(0.0, sp.y) * step(sp.y, 1.0);
+acc += texture2DCv(fsH.texture, clamp(sp, vec2(0.0), vec2(1.0))) * w * msk;
+wsum += w * msk;
+}
+return acc / max(wsum, 1e-5);
+}
+float fsN(vec2 p){
+vec2 i = floor(p); vec2 f = fract(p);
+f = f * f * (3.0 - 2.0 * f);
+float a = h21(i); float b = h21(i + vec2(1.0, 0.0));
+float c = h21(i + vec2(0.0, 1.0)); float d = h21(i + vec2(1.0, 1.0));
+return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+float fsFbm(vec2 p){
+float v = 0.0; float a = 0.5;
+for (int i = 0; i < 4; i++){ v += a * fsN(p); p = p * 2.07 + vec2(6.3, 4.1); a *= 0.5; }
+return v;
+}
+float fsFbm5(vec2 p){
+float v = 0.0; float a = 0.5;
+for (int i = 0; i < 5; i++){ v += a * fsN(p); p = p * 2.03 + vec2(11.3, 7.9); a *= 0.5; }
+return v;
+}
+vec3 fsRamp(float x){
+x = clamp(x, 0.0, 1.0);
+vec3 c = mix(C0, C1, smoothstep(0.00, 0.26, x));
+c = mix(c, C2, smoothstep(0.20, 0.50, x));
+c = mix(c, C3, smoothstep(0.46, 0.76, x));
+c = mix(c, C4, smoothstep(0.72, 1.00, x));
+return c;
+}
+vec3 fsTone(vec3 c, float amt){
+vec3 x = max(c, 0.0);
+return mix(c, x / (1.0 + x * max(amt, 1e-3)), 0.80);
+}
+float fsFbm3(vec2 p){
+float v = 0.0; float a = 0.5;
+for (int i = 0; i < 3; i++){ v += a * fsN(p); p = p * 2.07 + vec2(6.3, 4.1); a *= 0.5; }
+return v;
+}
+float fsTurb(vec2 p, float t, float turb){
+vec2 w = vec2(fsFbm(p + vec2(0.0, t * 0.85)),
+              fsFbm(p + vec2(5.2, 1.3) + vec2(0.0, t * 0.62)));
+vec2 q = p + (w - 0.5) * turb;
+return fsFbm(q + vec2(0.0, t * 1.45));
+}
+float fsTurb3(vec2 p, float t, float turb){
+vec2 w = vec2(fsFbm3(p + vec2(0.0, t * 0.85)),
+              fsFbm3(p + vec2(5.2, 1.3) + vec2(0.0, t * 0.62)));
+vec2 q = p + (w - 0.5) * turb;
+return fsFbm3(q + vec2(0.0, t * 1.45));
+}
+float fsSmokeD(vec2 p, float t, float scale, float turb){
+vec2 q = p * scale;
+q.x += sin(q.y * 1.35 + t * 0.55) * 0.30 * turb;
+q.y += sin(q.x * 0.90 - t * 0.40) * 0.18 * turb;
+float a = fsFbm5(q + vec2(0.0, t * 0.50));
+float b = fsFbm5(q * 2.13 + vec2(3.7, 1.1) + vec2(0.0, t * 0.78));
+return smoothstep(0.26, 0.86, a * 0.72 + b * 0.46);
+}
+vec3 fsSmokeCol(vec2 p, float t, vec3 dark, vec3 light){
+float m = fsFbm5(p * 1.70 + vec2(0.0, t * 0.42));
+return mix(dark, light, clamp(m * 1.15, 0.0, 1.0));
+}
+vec3 fsSoot(vec3 c, float amt){
+float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+return mix(c, vec3(l) * 0.30 + vec3(0.015, 0.012, 0.010), clamp(amt, 0.0, 1.0));
+}
+vec2 fsShimmer(vec2 uv, float t, float amt, float scale){
+float e = 1.6 / max(acScreenSize.y, 1.0);
+vec2 q = uv * scale + vec2(0.0, t * 1.90);
+float h0 = fsFbm5(q);
+float hx = fsFbm5(q + vec2(e * scale, 0.0));
+float hy = fsFbm5(q + vec2(0.0, e * scale));
+vec2 g = vec2(hx - h0, hy - h0) / max(e * scale, 1e-5);
+float gm = length(g);
+vec2 gd = g / max(gm, 1e-5);
+return gd * (gm / (1.0 + gm)) * amt;
+}
+float fsEmber(vec2 p, vec2 c, float tight){
+return exp(-length(p - c) * tight);
+}
+vec3 fsSparkField(vec2 p, vec2 asp, float t, float count, float rise, float drift, float tight){
+vec3 acc = vec3(0.0);
+for (int i = 0; i < 40; i++){
+float fi = float(i);
+if (fi >= count) break;
+float r1 = h21(vec2(fi, 1.7));
+float r2 = h21(vec2(fi, 9.3));
+float r3 = h21(vec2(fi, 4.1));
+float life = fract(r1 + t * (0.10 + 0.24 * r2) * rise);
+float sx = r2 + (fsN(vec2(fi * 3.13, floor(life * 6.0) + fi)) - 0.5) * drift * 0.45;
+float sy = 1.04 - life * 1.18;
+vec2 c = (vec2(sx, sy) - vec2(0.5)) * asp;
+float flick = 0.50 + 0.50 * sin(t * (5.0 + 11.0 * r3) + fi * 2.1);
+float fade = smoothstep(0.0, 0.10, life) * (1.0 - smoothstep(0.58, 1.0, life));
+acc += fsRamp(0.50 + 0.50 * r3) * fsEmber(p, c, tight) * flick * fade;
+}
+return acc;
+}
+float fsTongue(float ux, float uy, float rx, float height, float width, float t, float turb, float scale){
+float h = clamp((1.0 - uy) / max(height, 1e-3), 0.0, 1.0);
+float w = width * (1.0 - 0.60 * h) + 0.006;
+float px = (ux - rx) / w;
+px -= (fsN(vec2(t * 0.60 + rx * 7.0, 3.1)) - 0.5) * 0.90 * h * h;
+float q = fsTurb(vec2(px * 2.60, uy * scale), t, turb);
+float body = 1.0 - smoothstep(0.30, 1.0, abs(px));
+float shape = body * (1.0 - h * 0.50);
+return clamp(q * 1.55 - 0.42, 0.0, 1.0) * shape;
+}
+void main(){
+vec2 uv = acScreenNorm;
+vec2 asp = vec2(acScreenSize.x / max(acScreenSize.y, 1.0), 1.0);
+vec4 src = texture2DCv(inputImg.texture, uv);
+vec3 col = src.rgb;
+if (acPass == 0) {
+float ft = acTime * riseSpeed * GSPEED;
+float f = fsTurb((uv - vec2(0.5)) * asp * flameScale * GSCALE, ft, turb * GTURB);
+f *= smoothstep(0.04, 0.98, uv.y);
+float temp = clamp(f * 1.45 - 0.20, 0.0, 1.0);
+vec3 E = fsRamp(temp) * smoothstep(0.18, 0.80, f) * heat * GEMIT;
+gl_FragColor = vec4(E, 1.0);
+} else if (acPass == 1) {
+float R = clamp(glowRadius * 0.0024 * length(fsSrc.size), 1.0, 220.0);
+gl_FragColor = fsBlurH(uv, R);
+} else if (acPass == 2) {
+float R = clamp(glowRadius * 0.0024 * length(fsSrc.size), 1.0, 220.0);
+gl_FragColor = fsBlurV(uv, R);
+} else {
+float ft = acTime * riseSpeed * GSPEED;
+float f = fsTurb((uv - vec2(0.5)) * asp * flameScale * GSCALE, ft, turb * GTURB);
+f *= smoothstep(0.04, 0.98, uv.y);
+float temp = clamp(f * 1.45 - 0.20, 0.0, 1.0);
+vec3 E = fsRamp(temp) * smoothstep(0.18, 0.80, f) * heat * GEMIT;
+vec3 glow = texture2DCv(fsV.texture, uv).rgb;
+float sd = fsSmokeD((uv - vec2(0.5)) * asp, ft * 0.5, 1.5 * GSCALE, 0.55) * haze * GSMOKE;
+vec3 sc = fsSmokeCol(uv, ft * 0.4, vec3(0.020, 0.020, 0.024), vec3(0.32, 0.30, 0.30));
+col = mix(col, sc, sd * 0.50);
+col += fsTone(E + glow * bloom * GBLOOM, 0.45);
+col = clamp(col, 0.0, 1.0);
+col = mix(src.rgb, col, mixAmt);
+gl_FragColor = vec4(col, src.a * opacity);
+}
+}]]></shader>
+</effect>

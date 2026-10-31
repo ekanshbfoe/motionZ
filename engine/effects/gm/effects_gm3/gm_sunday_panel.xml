@@ -1,0 +1,314 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effect id="com.alightcreative.effects.gm_sunday_panel"
+name="GM Sunday Panel"
+desc="Panel gutters. The screen is laid only inside the panels; the black rule between them is drawn from a distance field, so the gutter never cuts a dot cell in half and leaves a hard rectangular edge."
+category="comicDots"
+tags="comicDots,gmeffect,panel,gutter,border,grid"
+experimental="false"
+overdraw="true"
+max-overdraw="0.45"
+thumb="thumb/gm_sunday_panel.webp">
+<params>
+<texture id="inputImg" srcType="content" />
+<section text="Dot Screen" />
+<spinner id="cells" default="28" min="6" max="90" step="1" label="Screen Count" type="integer" />
+<spinner id="angle" default="0" min="-180" max="180" step="1" label="Screen Angle" type="angle" />
+<slider id="size" default="1.00" min="0.2" max="2.0" label="Dot Size" />
+<slider id="inkAmt" default="1.0" min="0.0" max="1.0" label="Ink Density" type="percent" />
+<color id="inkTint" default="#14161c" label="Ink Colour" alpha="true" />
+<color id="paperTint" default="#f0ece0" label="Paper Colour" alpha="true" />
+<section text="Panels" />
+<spinner id="cols" default="2" min="1" max="5" step="1" label="Panel Columns" type="integer" />
+<spinner id="rows" default="3" min="1" max="6" step="1" label="Panel Rows" type="integer" />
+<slider id="gutter" default="1.0" min="0.2" max="2.0" label="Gutter Width" />
+<section text="Blend" />
+<slider id="mixAmt" default="1.0" min="0.0" max="1.0" label="Effect Strength" type="percent" />
+<slider id="opacity" default="1.0" min="0.0" max="1.0" label="Output Opacity" type="percent" />
+<section text="MOD BY PNKJ" />
+</params>
+<shader type="fragment" precision="high"><![CDATA[float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+vec2  h22(vec2 p){ float n = h21(p); return vec2(n, h21(p + n + 7.7)); }
+float vnoise(vec2 p){
+vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+float a = h21(i); float b = h21(i + vec2(1.0, 0.0));
+float c = h21(i + vec2(0.0, 1.0)); float d = h21(i + vec2(1.0, 1.0));
+return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+float fbm(vec2 p){ float v = 0.0; float a = 0.5; for (int i = 0; i < 5; i++){ v += a * vnoise(p); p = p * 2.03 + vec2(11.3, 7.9); a *= 0.5; } return v; }
+mat2 rot2(float a){ float c = cos(a); float s = sin(a); return mat2(c, -s, s, c); }
+float sat(float x){ return clamp(x, 0.0, 1.0); }
+vec3 pal3(vec3 a, vec3 b, vec3 c, float t){ return a + b * cos(6.28318 * (c * t)); }
+vec3 hueRot(vec3 c, float ang){
+float ca = cos(ang); float sa = sin(ang);
+mat3 m = mat3(
+0.299 + 0.701 * ca + 0.168 * sa, 0.587 - 0.587 * ca + 0.330 * sa, 0.114 - 0.114 * ca - 0.497 * sa,
+0.299 - 0.299 * ca - 0.328 * sa, 0.587 + 0.413 * ca + 0.035 * sa, 0.114 - 0.114 * ca + 0.292 * sa,
+0.299 - 0.300 * ca + 1.250 * sa, 0.587 - 0.588 * ca - 1.050 * sa, 0.114 + 0.886 * ca - 0.203 * sa);
+return clamp(m * c, 0.0, 1.0);
+}
+vec3 lum2(vec3 c){ float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); return vec3(l); }
+float sdBox(vec2 p, vec2 b){ vec2 d = abs(p) - b; return length(max(d, vec2(0.0))) + min(max(d.x, d.y), 0.0); }
+float lumOf(vec3 c){ return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+vec3 sampleImg(vec2 uv){ return texture2DCv(inputImg.texture, clamp(uv, 0.0, 1.0)).rgb; }
+vec3 blurImg(vec2 uv, vec2 asp, float r){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int i = 0; i < 16; i++){
+float fi = float(i);
+float a = fi * 2.3999632;
+float rr = r * sqrt((fi + 0.5) / 16.0);
+vec2 off = vec2(cos(a), sin(a)) * rr / asp;
+float w = exp(-2.2 * (rr / max(r, 1e-4)));
+acc += sampleImg(uv + off) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 blurImgBig(vec2 uv, vec2 asp, float r){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int i = 0; i < 24; i++){
+float fi = float(i);
+float a = fi * 2.3999632 * 1.7;
+float rr = r * sqrt((fi + 0.5) / 24.0);
+vec2 off = vec2(cos(a), sin(a)) * rr / asp;
+float w = exp(-1.7 * (rr / max(r, 1e-4)));
+acc += sampleImg(uv + off) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 streakImg(vec2 uv, vec2 asp, float r, float ang, float decay){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+vec2 dir = vec2(cos(ang), sin(ang)) / asp;
+for (int i = -14; i <= 14; i++){
+float fi = float(i);
+float w = exp(-abs(fi) * decay);
+acc += sampleImg(uv + dir * (r * fi / 14.0)) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 brightPass(vec3 c, float th, float knee){
+float l = lumOf(c);
+float k = max(knee, 1e-3);
+float s = smoothstep(th, th + k, l);
+return c * s;
+}
+vec3 starImg(vec2 uv, vec2 asp, float r, float ang, int spikes, float decay){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int s = 0; s < 8; s++){
+float on = (s < spikes) ? 1.0 : 0.0;
+float sa = ang + 3.14159265 * float(s) / max(float(spikes), 1.0);
+vec2 dir = vec2(cos(sa), sin(sa)) / asp;
+for (int i = -10; i <= 10; i++){
+float fi = float(i);
+float w = exp(-abs(fi) * decay) * on;
+acc += sampleImg(uv + dir * (r * fi / 10.0)) * w;
+wsum += w;
+}
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 screenB(vec3 a, vec3 b){ return 1.0 - (1.0 - clamp(a, 0.0, 1.0)) * (1.0 - clamp(b, 0.0, 1.0)); }
+vec3 glowDisc(vec2 uv, vec2 asp, float r, float th, float knee){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int i = 0; i < 32; i++){
+float fi = float(i);
+float a = fi * 2.3999632;
+float rr = r * sqrt((fi + 0.5) / 32.0);
+vec2 off = vec2(cos(a), sin(a)) * rr / asp;
+float w = exp(-2.4 * (rr / max(r, 1e-4)));
+acc += brightPass(sampleImg(uv + off), th, knee) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 shoulder(vec3 c, float amt){
+vec3 x = max(c, 0.0);
+return mix(c, x / (1.0 + x * max(amt, 1e-3)), 0.85);
+}
+vec3 haloWarm(vec3 c, float warm){
+return c * vec3(1.0 + 0.35 * warm, 1.0 - 0.10 * warm, 1.0 - 0.45 * warm);
+}
+vec3 glowStreak(vec2 uv, vec2 asp, float r, float ang, float decay, float th, float knee){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+vec2 dir = vec2(cos(ang), sin(ang)) / asp;
+for (int i = -14; i <= 14; i++){
+float fi = float(i);
+float w = exp(-abs(fi) * decay);
+acc += brightPass(sampleImg(uv + dir * (r * fi / 14.0)), th, knee) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 glowStar(vec2 uv, vec2 asp, float r, float ang, float spikes, float decay, float th, float knee){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int s = 0; s < 8; s++){
+float fs = float(s);
+float on = (fs < spikes) ? 1.0 : 0.0;
+float sa = ang + 3.14159265 * fs / max(spikes, 1.0);
+vec2 dir = vec2(cos(sa), sin(sa)) / asp;
+for (int i = -8; i <= 8; i++){
+float fi = float(i);
+float w = exp(-abs(fi) * decay) * on;
+acc += brightPass(sampleImg(uv + dir * (r * fi / 8.0)), th, knee) * w;
+wsum += w;
+}
+}
+return acc / max(wsum, 1e-4);
+}
+const vec3 DA = vec3(0.0800, 0.0900, 0.1400);
+const vec3 DB = vec3(0.8000, 0.1800, 0.2000);
+const vec3 DC = vec3(0.8800, 0.8400, 0.6600);
+const float DINT = 0.8800;
+const float DSIZE = 0.8000;
+const float DFREQ = 0.6200;
+const float DSOFT = 1.7000;
+const float DANISO = 1.5500;
+const float DDECAY = 1.9500;
+const float DTEX = 0.6000;
+const float DMOT = 0.3000;
+const float DROT = 26.0000;
+const float DDISP = 1.3000;
+// ===========================================================================
+//  THEME LAYER. dSetup() is the ONE shared helper every variant calls first, and
+//  it reads all ten theme constants into the globals below. The geometry and
+//  shading helpers consume those globals, so a variant cannot be written that
+//  ignores a theme constant - a constant nothing reads is exactly how glowUp
+//  shipped 14 recolours dressed up as 92 effects.
+//
+//  `t`, `gLuv` and `gLasp` are GLOBALS on purpose. The per-variant helpers are
+//  top-level functions and cannot see locals declared inside main(); with them
+//  local, the real driver reported "'luv' : undeclared identifier" and every
+//  effect in the category became a no-op.
+// ===========================================================================
+float t = 0.0;
+vec2  gLuv  = vec2(0.5, 0.5);   // LAYER space - the PATTERN is built here
+vec2  gLasp = vec2(1.0, 1.0);   // LAYER aspect, never acScreenSize
+vec3  gPap  = vec3(0.94, 0.93, 0.88);
+float gE = 0.03;   // dot edge half-width, cell units      (DSOFT)
+float gJ = 0.03;   // dot-centre jitter, cell units        (DDISP)
+float gM = 1.00;   // motion rate                          (DMOT)
+float gA = 1.00;   // screen anisotropy                    (DANISO)
+float gR = 0.00;   // screen rotation, radians             (DROT)
+float gS = 1.00;   // dot size multiplier                  (DSIZE)
+float gD = 1.00;   // falloff decay / tone contrast        (DDECAY)
+float gX = 0.30;   // paper texture amount                 (DTEX)
+float gI = 1.00;   // intensity                            (DINT)
+float gF = 1.00;   // screen frequency                     (DFREQ)
+
+void dSetup(){
+  gE = max(DSOFT, 0.05) * 0.032;
+  gJ = clamp(DDISP, 0.0, 1.35) * 0.115;
+  gM = max(DMOT, 0.05);
+  gA = max(DANISO, 0.20);
+  gR = radians(DROT);
+  gS = max(DSIZE, 0.10);
+  gD = max(DDECAY, 0.12);
+  gX = sat(DTEX);
+  gI = max(DINT, 0.0);
+  gF = max(DFREQ, 0.05);
+  // 0.90 keeps the substrate off the clipping point: the grain below is
+  // multiplicative, so a paper at 0.94 measured 1.13 on its bright swing and
+  // clipped a visible band of the sheet to pure white (BLOWOUT).
+  gPap = mix(paperTint.rgb, DC, 0.45) * 0.90;
+}
+
+float sq(float x){ return x * x; }
+// LAYER -> SCREEN. inputImg.texture and every buffer are addressed in SCREEN
+// space, so any lookup FROM a pattern position must come through here. The
+// pattern itself is built in layer space, which is what makes the dots travel
+// with the layer instead of staying pinned to the composition.
+vec2 lpToScreen(vec2 v){ return (vec4(v, 0.0, 1.0) * acLayerToScreen).xy; }
+vec3 dGet(vec2 lp){ return sampleImg(lpToScreen(lp)); }
+float dGetL(vec2 lp){ return lumOf(dGet(lp)); }
+float dTone(){ return dGetL(gLuv); }
+// one octave, not fbm(): this runs per pixel and fbm() is five vnoise() calls.
+float dTex(vec2 p, float amt){
+  return 1.0 + (vnoise(p * 130.0 * gLasp + vec2(t * 0.05 * gM, -t * 0.04 * gM)) - 0.5)
+               * gX * amt * 0.35;
+}
+float dPulse(){ return 0.90 + 0.10 * sin(t * 0.85 * gM + 1.3); }
+vec3 dPaper(vec3 c, float amt){ return mix(c, c * 0.30 + gPap * 0.70, sat(amt)); }
+// ---- screen geometry -------------------------------------------------------
+// Rotated by DROT and stretched by DANISO, so the lattice is never axis-aligned
+// and never a square grid. Together with the soft falloff below that is what
+// keeps a dot screen from reading as a rectangular lattice.
+vec2 dScreenAt(vec2 lp, float cells, float rot){
+  vec2 v = (lp - vec2(0.5, 0.5)) * gLasp;
+  v /= vec2(gA, 1.0);
+  float a = gR + radians(rot);
+  float c = cos(a); float s = sin(a);
+  v = vec2(c * v.x - s * v.y, s * v.x + c * v.y);
+  return v * max(cells * gF, 1.0);
+}
+vec2 dScreen(vec2 lp, float cells){ return dScreenAt(lp, cells, 0.0); }
+// ---- tone -> ink coverage --------------------------------------------------
+// DDECAY is the theme's falloff decay. It sets both how hard the screen's
+// contrast is and how quickly a light area gives up its ink, so two themes of
+// one variant do not share a tonal curve.
+float dCov(float l){
+  float g = gD;
+  float x = sat((l - 0.36) * (0.85 + g * 1.05) + 0.5);
+  return pow(max(1.0 - x, 0.0), g);
+}
+// ---- coverage -> dot radius ------------------------------------------------
+// `want` is what the tone asks for; `room` is what the dot's own cell can hold.
+// Soft-saturating against `room` instead of clamping with min() means a theme
+// with a soft edge or heavy jitter gets smaller, lighter dots - it never
+// truncates a dot at the cell boundary (the lattice artefact) and never flattens
+// the tone response the way a hard clamp would.
+float dRad(float cov, float base){
+  float room = max(0.5 - gE - gJ * 0.80, 0.06);
+  float want = max(base * gS * sqrt(sat(cov)), 0.0);
+  return room * want / (room + want);
+}
+// ---- ONE dot of the screen -------------------------------------------------
+// The falloff ALWAYS reaches zero inside the dot's own cell: the radius is
+// limited to the room the jittered centre actually has, so neighbouring cells
+// never disagree about the mask value at the boundary. There is no step().
+float dDot(vec2 g, float rad){
+  vec2 id = floor(g);
+  vec2 f  = g - id - 0.5;
+  vec2 j  = (h22(id * 1.37 + vec2(3.1, 8.7)) - 0.5) * gJ;
+  f -= j;
+  float e = max(gE, 0.004);
+  float room = 0.5 - max(abs(j.x), abs(j.y));
+  float r = clamp(rad, 0.0, max(room - e, 0.010));
+  float m = 1.0 - smoothstep(max(r - e, 0.0), r + e, length(f));
+  return m * smoothstep(0.0, e, r);
+}
+// ---- ink -------------------------------------------------------------------
+// The ink keeps some of the substrate's luminance, so the picture still reads
+// inside the dots instead of collapsing into a flat black grid. The floor is
+// deliberate: an ink that reaches 0.00 clips whole screens to pure black.
+vec3 dInk(vec3 base, float m, vec3 inkCol){
+  vec3 k = max(inkCol * (0.50 + 0.60 * lumOf(base)), vec3(0.042));
+  return mix(base, k, sat(m * gI));
+}
+
+void main(){
+vec2 uv = acScreenNorm;
+gLuv = acLayerNorm;
+gLasp = vec2(acLayerSize.x / max(acLayerSize.y, 1.0), 1.0);
+vec4 src = texture2DCv(inputImg.texture, uv);
+vec3 col = src.rgb;
+t = acTime;
+dSetup();
+float cc = max(cols, 1.0);
+float rr = max(rows, 1.0);
+vec2 pp = abs(fract(gLuv * vec2(cc, rr)) - 0.5);
+float dd = min(0.5 - pp.x, 0.5 - pp.y);
+float gw = gutter * (0.055 + gE * 0.22);
+float gut = 1.0 - smoothstep(gw * 0.50, gw, dd);
+float m = dDot(dScreenAt(gLuv, cells, angle), dRad(dCov(dTone()), 0.46 * size));
+vec3 base = dPaper(src.rgb, 0.48 + gX * 0.30);
+col = dInk(base, m * inkAmt, mix(inkTint.rgb, DA, 0.55));
+col = mix(col, vec3(0.035, 0.035, 0.042), sat(gut));
+float bd = min(min(gLuv.x, 1.0 - gLuv.x), min(gLuv.y, 1.0 - gLuv.y));
+col = mix(col, vec3(0.95, 0.94, 0.91), 1.0 - smoothstep(0.008, 0.022, bd));
+col *= dTex(gLuv, 0.9) * dPulse();
+col = clamp(col, 0.0, 1.0);
+col = mix(src.rgb, col, mixAmt);
+gl_FragColor = vec4(col, src.a * opacity);
+}]]></shader>
+</effect>

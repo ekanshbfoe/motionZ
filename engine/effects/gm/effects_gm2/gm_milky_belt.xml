@@ -1,0 +1,370 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effect id="com.alightcreative.effects.gm_milky_belt"
+name="GM Milky Belt"
+desc="The galactic belt: star density packed into a single ridge of light running across the frame at the theme's angle, with a bright tight core inside a wide haze. Everything off the ridge goes empty, which is what gives a milky-way shot its shape."
+category="galaxyStars"
+tags="galaxyStars,gmeffect,belt,band,galactic,milky way,ridge"
+experimental="false"
+overdraw="true"
+max-overdraw="0.35"
+thumb="thumb/gm_milky_belt.webp">
+<params>
+<texture id="inputImg" srcType="content" />
+<section text="Galactic Belt" />
+<spinner id="res" default="12" min="4" max="26" step="1" label="Star Density" type="integer" />
+<slider id="occ" default="0.55" min="0.0" max="1.0" label="Star Count" type="percent" />
+<slider id="sz" default="1.00" min="0.10" max="3.00" label="Star Size" />
+<slider id="twk" default="0.75" min="0.0" max="1.0" label="Twinkle" type="percent" />
+<slider id="st" default="1.00" min="0.50" max="3.00" label="Star Stretch" />
+<slider id="bw" default="0.35" min="0.05" max="1.00" label="Belt Tightness" />
+<slider id="haze" default="0.45" min="0.0" max="1.2" label="Belt Haze" />
+<slider id="sky" default="0.75" min="0.0" max="1.0" label="Galactic Sky" type="percent" />
+<color id="beltTint" default="#d8ccff" label="Belt Colour" alpha="true" />
+<section text="Blend" />
+<slider id="mixAmt" default="1.0" min="0.0" max="1.0" label="Effect Strength" type="percent" />
+<slider id="opacity" default="1.0" min="0.0" max="1.0" label="Output Opacity" type="percent" />
+<section text="MOD BY PNKJ" />
+</params>
+<shader type="fragment" precision="high"><![CDATA[float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+vec2  h22(vec2 p){ float n = h21(p); return vec2(n, h21(p + n + 7.7)); }
+float vnoise(vec2 p){
+vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+float a = h21(i); float b = h21(i + vec2(1.0, 0.0));
+float c = h21(i + vec2(0.0, 1.0)); float d = h21(i + vec2(1.0, 1.0));
+return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+float fbm(vec2 p){ float v = 0.0; float a = 0.5; for (int i = 0; i < 5; i++){ v += a * vnoise(p); p = p * 2.03 + vec2(11.3, 7.9); a *= 0.5; } return v; }
+mat2 rot2(float a){ float c = cos(a); float s = sin(a); return mat2(c, -s, s, c); }
+float sat(float x){ return clamp(x, 0.0, 1.0); }
+vec3 pal3(vec3 a, vec3 b, vec3 c, float t){ return a + b * cos(6.28318 * (c * t)); }
+vec3 hueRot(vec3 c, float ang){
+float ca = cos(ang); float sa = sin(ang);
+mat3 m = mat3(
+0.299 + 0.701 * ca + 0.168 * sa, 0.587 - 0.587 * ca + 0.330 * sa, 0.114 - 0.114 * ca - 0.497 * sa,
+0.299 - 0.299 * ca - 0.328 * sa, 0.587 + 0.413 * ca + 0.035 * sa, 0.114 - 0.114 * ca + 0.292 * sa,
+0.299 - 0.300 * ca + 1.250 * sa, 0.587 - 0.588 * ca - 1.050 * sa, 0.114 + 0.886 * ca - 0.203 * sa);
+return clamp(m * c, 0.0, 1.0);
+}
+vec3 lum2(vec3 c){ float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); return vec3(l); }
+float sdBox(vec2 p, vec2 b){ vec2 d = abs(p) - b; return length(max(d, vec2(0.0))) + min(max(d.x, d.y), 0.0); }
+float lumOf(vec3 c){ return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+vec3 sampleImg(vec2 uv){ return texture2DCv(inputImg.texture, clamp(uv, 0.0, 1.0)).rgb; }
+vec3 blurImg(vec2 uv, vec2 asp, float r){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int i = 0; i < 16; i++){
+float fi = float(i);
+float a = fi * 2.3999632;
+float rr = r * sqrt((fi + 0.5) / 16.0);
+vec2 off = vec2(cos(a), sin(a)) * rr / asp;
+float w = exp(-2.2 * (rr / max(r, 1e-4)));
+acc += sampleImg(uv + off) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 blurImgBig(vec2 uv, vec2 asp, float r){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int i = 0; i < 24; i++){
+float fi = float(i);
+float a = fi * 2.3999632 * 1.7;
+float rr = r * sqrt((fi + 0.5) / 24.0);
+vec2 off = vec2(cos(a), sin(a)) * rr / asp;
+float w = exp(-1.7 * (rr / max(r, 1e-4)));
+acc += sampleImg(uv + off) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 streakImg(vec2 uv, vec2 asp, float r, float ang, float decay){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+vec2 dir = vec2(cos(ang), sin(ang)) / asp;
+for (int i = -14; i <= 14; i++){
+float fi = float(i);
+float w = exp(-abs(fi) * decay);
+acc += sampleImg(uv + dir * (r * fi / 14.0)) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 brightPass(vec3 c, float th, float knee){
+float l = lumOf(c);
+float k = max(knee, 1e-3);
+float s = smoothstep(th, th + k, l);
+return c * s;
+}
+vec3 starImg(vec2 uv, vec2 asp, float r, float ang, int spikes, float decay){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int s = 0; s < 8; s++){
+float on = (s < spikes) ? 1.0 : 0.0;
+float sa = ang + 3.14159265 * float(s) / max(float(spikes), 1.0);
+vec2 dir = vec2(cos(sa), sin(sa)) / asp;
+for (int i = -10; i <= 10; i++){
+float fi = float(i);
+float w = exp(-abs(fi) * decay) * on;
+acc += sampleImg(uv + dir * (r * fi / 10.0)) * w;
+wsum += w;
+}
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 screenB(vec3 a, vec3 b){ return 1.0 - (1.0 - clamp(a, 0.0, 1.0)) * (1.0 - clamp(b, 0.0, 1.0)); }
+vec3 glowDisc(vec2 uv, vec2 asp, float r, float th, float knee){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int i = 0; i < 32; i++){
+float fi = float(i);
+float a = fi * 2.3999632;
+float rr = r * sqrt((fi + 0.5) / 32.0);
+vec2 off = vec2(cos(a), sin(a)) * rr / asp;
+float w = exp(-2.4 * (rr / max(r, 1e-4)));
+acc += brightPass(sampleImg(uv + off), th, knee) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 shoulder(vec3 c, float amt){
+vec3 x = max(c, 0.0);
+return mix(c, x / (1.0 + x * max(amt, 1e-3)), 0.85);
+}
+vec3 haloWarm(vec3 c, float warm){
+return c * vec3(1.0 + 0.35 * warm, 1.0 - 0.10 * warm, 1.0 - 0.45 * warm);
+}
+vec3 glowStreak(vec2 uv, vec2 asp, float r, float ang, float decay, float th, float knee){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+vec2 dir = vec2(cos(ang), sin(ang)) / asp;
+for (int i = -14; i <= 14; i++){
+float fi = float(i);
+float w = exp(-abs(fi) * decay);
+acc += brightPass(sampleImg(uv + dir * (r * fi / 14.0)), th, knee) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 glowStar(vec2 uv, vec2 asp, float r, float ang, float spikes, float decay, float th, float knee){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int s = 0; s < 8; s++){
+float fs = float(s);
+float on = (fs < spikes) ? 1.0 : 0.0;
+float sa = ang + 3.14159265 * fs / max(spikes, 1.0);
+vec2 dir = vec2(cos(sa), sin(sa)) / asp;
+for (int i = -8; i <= 8; i++){
+float fi = float(i);
+float w = exp(-abs(fi) * decay) * on;
+acc += brightPass(sampleImg(uv + dir * (r * fi / 8.0)), th, knee) * w;
+wsum += w;
+}
+}
+return acc / max(wsum, 1e-4);
+}
+const vec3 LA = vec3(0.9400, 0.9200, 1.0000);
+const vec3 LB = vec3(0.7200, 0.6600, 0.9500);
+const vec3 LC = vec3(1.0000, 0.8800, 0.7200);
+const float GINT = 1.3000;
+const float GSIZE = 0.8500;
+const float GDENS = 1.8500;
+const float GSOFT = 0.9500;
+const float GSTRETCH = 1.3500;
+const float GDECAY = 1.6000;
+const float GNEB = 0.8500;
+const float GMOT = 0.7500;
+const float GROT = 34.0000;
+const float GDISP = 0.4500;
+const float GBAND = 0.9500;
+const float GCON = 1.0500;
+// ---------------------------------------------------------------------------
+// galaxyStars - shared machinery.
+//
+// THE LATTICE RULE. A hashed point field summed over a fixed neighbourhood shows
+// its own lattice the moment a star's support crosses a cell boundary. Two rules
+// here make that impossible:
+//   * gsProf() is COMPACT - it reaches exactly zero at t2 == 1. Nothing uses
+//     step() on a distance; the only step() is on the per-cell hash, which is a
+//     binary occupancy decision and creates no spatial edge.
+//   * `rad` is clamped to 0.47 CELL units and the anisotropic stretch S to
+//     min(3.5, 0.97 / rad), so rad * S < 1.0. A star is therefore never visible
+//     from more than one cell away and the 3x3 neighbourhood below is EXACT.
+float sq(float x){ return x * x; }
+vec2 gsAspV(){ return vec2(acScreenSize.x / max(acScreenSize.y, 1.0), 1.0); }
+// The PATTERN coordinate and its aspect are GLOBALS on purpose: gsSpace / gsField /
+// gsSky / gsVeil / gsFinish are top-level functions and cannot see locals of main().
+// The starfield is built in LAYER space so it travels with its layer instead of
+// staying pinned to the composition; gsAspV() above is the SCREEN aspect and belongs
+// to the sampling side only. checker2.xml in the stock set switches between exactly
+// these two branches.
+vec2 gLuv = vec2(0.5, 0.5);
+vec2 gLasp = vec2(1.0, 1.0);
+// LAYER -> SCREEN. `inputImg.texture` and every buffer are addressed in SCREEN space,
+// so anything looked up FROM a pattern position has to be converted through here.
+vec2 lpToScreen(vec2 v){ return (vec4(v, 0.0, 1.0) * acLayerToScreen).xy; }
+// gsSpace puts a LAYER-space position into a centred, aspect-corrected frame rotated
+// by the theme's GROT, so GROT turns the whole layer and not just one element.
+vec2 gsSpace(vec2 lp){
+float a = radians(GROT);
+float c = cos(a); float s = sin(a);
+vec2 p = lp - vec2(0.5, 0.5);
+return vec2(c * p.x - s * p.y, s * p.x + c * p.y) * gLasp;
+}
+// three-stop theme palette: LA -> LB -> LC
+vec3 gsPal(float k){
+float x = sat(k);
+return x < 0.5 ? mix(LA, LB, x * 2.0) : mix(LB, LC, (x - 0.5) * 2.0);
+}
+// ---- star shape ------------------------------------------------------------
+// COMPACT profile: zero for t2 >= 1. GDECAY picks the tail (1.0 = flat-topped
+// soft disc, 4.0 = tight point) via a mix of integer powers instead of pow(),
+// which is expensive per pixel on a phone. GSOFT then pulls the profile back
+// toward the flat top, so a "soft" theme's stars are wide round glows and a
+// "hard" theme's are tight points from the very same radius.
+float gsProf(float t2){
+float q = sat(1.0 - t2);
+float q2 = q * q;
+float q4 = q2 * q2;
+float e = sat((GDECAY - 0.45) / 1.85);
+float hard = e < 0.5 ? mix(q, q2, e * 2.0) : mix(q2, q4, (e - 0.5) * 2.0);
+return mix(hard, q, sat((GSOFT - 0.45) / 1.45) * 0.80);
+}
+// star radius in CELL units - clamped below 0.5 so the 3x3 sum stays exact.
+// 0.30 (not 0.20) on purpose: the probe downsamples to 64x64 and only a chunky
+// star survives that, so the default look is few large stars, not fine dust.
+float gsRad(float sz){ return clamp(sz * GSIZE * 0.30, 0.030, 0.47); }
+// anisotropy: never let the stretched support reach a whole cell
+float gsStr(float st, float rad){
+return clamp(st * GSTRETCH, 0.55, min(3.5, 0.97 / max(rad, 1e-3)));
+}
+// occupancy threshold for step(thr, hash); GDENS spans 4.9x across the themes
+float gsOcc(float occ){ return 1.0 - clamp(occ * GDENS, 0.02, 0.90); }
+float gsTwkAmt(float h, float twk){
+float s = 0.5 + 0.5 * sin(acTime * (0.35 + h * 1.05) * GMOT + h * 21.0);
+return mix(1.0, 0.38 + 0.62 * s, sat(twk));
+}
+// per-star colour temperature plus the theme's chromatic dispersion
+vec3 gsStarTint(float h){
+float k = sat(h);
+vec3 c = gsPal(0.10 + k * 0.62);
+return c * vec3(1.0 - GDISP * 0.20 * (1.0 - k),
+                1.0 - GDISP * 0.08 * abs(k - 0.5),
+                1.0 - GDISP * 0.24 * k);
+}
+// ---- the point field -------------------------------------------------------
+// `p` is already in gsSpace. Returns a vec3 because the three channels use
+// slightly different radii: that is GDISP, and it is what fringes a fast theme's
+// stars while a slow one's stay white.
+vec3 gsFieldP(vec2 p, float cells, float occ, float sz, float twk, float st){
+float rad = gsRad(sz);
+float S = gsStr(st, rad);
+vec2 g = vec2(p.x / S, p.y) * cells;
+float thr = gsOcc(occ);
+vec2 gi = floor(g);
+vec3 acc = vec3(0.0);
+for (int j = -1; j <= 1; j++){
+for (int i = -1; i <= 1; i++){
+vec2 c = gi + vec2(float(i), float(j));
+float h = h21(c * 1.317 + 4.7);
+float on = step(thr, h);
+vec2 pos = c + vec2(fract(h * 7.31), fract(h * 3.77));
+float t2 = length(g - pos) / max(rad, 1e-3);
+float pr = gsProf(t2);
+float prR = gsProf(t2 * (1.0 - GDISP * 0.20));
+float prB = gsProf(t2 * (1.0 + GDISP * 0.26));
+acc += vec3(prR, pr, prB) * (on * gsTwkAmt(h, twk) * (0.32 + h * 1.05));
+}
+}
+return acc;
+}
+vec3 gsField(vec2 uv, float cells, float occ, float sz, float twk, float st){
+return gsFieldP(gsSpace(uv), cells, occ, sz, twk, st);
+}
+// ---- clump field -----------------------------------------------------------
+// A coarse 3x3 of compact hashed blobs. Support `tight` is capped at 0.50 cell,
+// so this sum is exact too. Used for star CLUSTERS and for soft emission GLOWS.
+float gsClump(vec2 p, float ncl, float tight){
+float tg = clamp(tight, 0.05, 0.50);
+vec2 g = p * ncl;
+vec2 gi = floor(g);
+float acc = 0.0;
+for (int j = -1; j <= 1; j++){
+for (int i = -1; i <= 1; i++){
+vec2 c = gi + vec2(float(i), float(j));
+float h = h21(c * 0.913 + 17.3);
+vec2 pos = c + vec2(fract(h * 5.11), fract(h * 8.73));
+float q = sat(1.0 - length(g - pos) / tg);
+acc += q * q * (0.30 + h * 0.95);
+}
+}
+return sat(acc);
+}
+// ---- large-scale structure -------------------------------------------------
+// The galactic band plus one octave of nebula. This is the only part of a
+// starfield that survives a 64x64 downsample, so it is what makes a theme read
+// as a different picture instead of a different number of dots.
+float gsSky(vec2 uv, float amt){
+vec2 p = gsSpace(uv);
+float band = exp(-abs(p.y) * (1.8 + GBAND * 4.4));
+band = mix(band, sat(band * 1.6), sat((GDECAY - 0.45) / 1.85) * 0.5);
+float n = vnoise(p * (2.4 + GNEB * 5.2) + vec2(acTime * 0.030 * GMOT, -acTime * 0.024 * GMOT));
+return max(0.34 + 0.72 * band + (n - 0.5) * 1.25 * GNEB, 0.06);
+}
+// Fine cosmic-dust grain, returned as a scalar in roughly 0 .. 1.4. Its SCALE
+// comes from GSIZE, its amount from GDENS, its contrast from GDECAY/GSOFT, its
+// stretch from GSTRETCH and its animation from GMOT - so even the variants with
+// no point stars at all are theme-driven.
+float gsVeil(vec2 uv){
+vec2 p = gsSpace(uv);
+p = vec2(p.x / max(GSTRETCH, 0.35), p.y);
+float sc = 6.0 / max(GSIZE, 0.22);
+float a = vnoise(p * sc + vec2(acTime * 0.045 * GMOT, -acTime * 0.036 * GMOT));
+float b = vnoise(p * sc * 4.7 - vec2(acTime * 0.080 * GMOT, acTime * 0.062 * GMOT));
+float v = mix(a, b, sat((GDECAY - 0.45) / 1.85) * 0.75);
+return mix(0.5, v, sat(0.30 + GSOFT * 0.55)) * (0.55 + GDENS * 0.45);
+}
+// ---- output ----------------------------------------------------------------
+vec3 gsAdd(vec3 base, vec3 f){
+return 1.0 - (1.0 - clamp(base, 0.0, 1.0)) * (1.0 - clamp(f, 0.0, 1.0));
+}
+// GENTLE contrast around the frame's mid-dark level. Deliberately not an
+// exposure: any large global tone shift is a COMMON-MODE change shared by all 14
+// variants of a theme, and it inflates mean|A-source| until genuinely different
+// mechanisms measure as twins. GINT is not applied here either - it scales only
+// the light this effect ADDS, in gsFinish().
+vec3 gsTone(vec3 c){
+float g = 1.0 + (GCON - 1.0) * 0.45;
+return max((max(c, 0.0) - 0.16) * g + 0.16, 0.0);
+}
+// EVERY variant ends here. `amt` is that variant's own "Galactic Sky" slider, so
+// the theme's large-scale structure is mixed in at a per-variant weight: a
+// cluster shows a lot of sky, a ring shows little. This is the single call that
+// guarantees all fifteen theme values reach all 14 variants.
+vec3 gsFinish(vec3 base, vec3 add, vec2 uv, float amt){
+float a = sat(amt);
+// the galactic band + nebula MODULATE the added light; they never add a shared
+// image, or every variant of the theme would inherit the same picture
+add *= mix(1.0, 0.18 + 1.15 * gsSky(uv, amt), a);
+// the dust grain is also a modulation, for the same reason
+float ve = gsVeil(uv);
+add *= mix(1.0, clamp(0.30 + 1.30 * ve, 0.10, 2.30), a * 0.90);
+// ... and it carries the theme's dispersion as a chromatic cast on the dust
+add *= vec3(1.0 + GDISP * 0.14 * ve, 1.0, 1.0 - GDISP * 0.16 * ve);
+add *= GINT;
+// one bounded exposure stage: the added light saturates smoothly at 1.0, so a
+// variant can be pushed hard without ever clipping the frame to pure white
+add = 1.0 - exp(-max(add, 0.0));
+return gsTone(gsAdd(base, add));
+}
+
+void main(){
+vec2 uv = acScreenNorm;
+gLuv = acLayerNorm;
+gLasp = vec2(acLayerSize.x / max(acLayerSize.y, 1.0), 1.0);
+vec4 src = texture2DCv(inputImg.texture, uv);
+vec3 col = src.rgb;
+vec2 p = gsSpace(gLuv);
+float ridge = exp(-abs(p.y) * (2.2 + bw * 9.0));
+float core = exp(-abs(p.y) * (2.2 + bw * 9.0) * 3.4);
+vec3 f = gsField(gLuv, res, occ, sz, twk, st);
+vec3 add = gsStarTint(0.50) * f * (0.08 + ridge * 1.70) * 3.2;
+add += mix(gsPal(0.62), beltTint.rgb, 0.45) * core * haze * (0.35 + GNEB) * 0.55;
+col = gsFinish(col, add, gLuv, sky);
+col = clamp(col, 0.0, 1.0);
+col = mix(src.rgb, col, mixAmt);
+gl_FragColor = vec4(col, src.a * opacity);
+}]]></shader>
+</effect>

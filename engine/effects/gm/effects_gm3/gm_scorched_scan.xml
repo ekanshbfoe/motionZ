@@ -1,0 +1,284 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effect id="com.alightcreative.effects.gm_scorched_scan"
+name="GM Scorched Scan"
+desc="A thermal scanner sweeps down the frame: above the leading edge the image reads cold, below it the full temperature map is revealed, and a bright beam rides the boundary. Surveillance and inspection flavour."
+category="heatVision"
+tags="heatVision,gmeffect,scan,sweep,reveal,surveillance"
+experimental="false"
+overdraw="true"
+max-overdraw="0.35"
+thumb="thumb/gm_scorched_scan.webp">
+<params>
+<texture id="inputImg" srcType="content" />
+<section text="Scan" />
+<spinner id="scanSpeed" default="0.45" min="0.0" max="3.0" step="0.01" label="Sweep Rate" />
+<slider id="scanWidth" default="0.10" min="0.01" max="0.40" label="Sweep Width" />
+<slider id="beamAmt" default="0.55" min="0.0" max="2.0" label="Beam Glow" />
+<section text="Thermal" />
+<slider id="gain" default="1.00" min="0.40" max="2.50" label="Signal Gain" />
+<slider id="tintAmt" default="1.00" min="0.0" max="1.0" label="Thermal Mix" type="percent" />
+<section text="Blend" />
+<slider id="mixAmt" default="1.0" min="0.0" max="1.0" label="Effect Strength" type="percent" />
+<slider id="opacity" default="1.0" min="0.0" max="1.0" label="Output Opacity" type="percent" />
+<section text="MOD BY PNKJ" />
+</params>
+<shader type="fragment" precision="high"><![CDATA[float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+vec2  h22(vec2 p){ float n = h21(p); return vec2(n, h21(p + n + 7.7)); }
+float vnoise(vec2 p){
+vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+float a = h21(i); float b = h21(i + vec2(1.0, 0.0));
+float c = h21(i + vec2(0.0, 1.0)); float d = h21(i + vec2(1.0, 1.0));
+return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+float fbm(vec2 p){ float v = 0.0; float a = 0.5; for (int i = 0; i < 5; i++){ v += a * vnoise(p); p = p * 2.03 + vec2(11.3, 7.9); a *= 0.5; } return v; }
+mat2 rot2(float a){ float c = cos(a); float s = sin(a); return mat2(c, -s, s, c); }
+float sat(float x){ return clamp(x, 0.0, 1.0); }
+vec3 pal3(vec3 a, vec3 b, vec3 c, float t){ return a + b * cos(6.28318 * (c * t)); }
+vec3 hueRot(vec3 c, float ang){
+float ca = cos(ang); float sa = sin(ang);
+mat3 m = mat3(
+0.299 + 0.701 * ca + 0.168 * sa, 0.587 - 0.587 * ca + 0.330 * sa, 0.114 - 0.114 * ca - 0.497 * sa,
+0.299 - 0.299 * ca - 0.328 * sa, 0.587 + 0.413 * ca + 0.035 * sa, 0.114 - 0.114 * ca + 0.292 * sa,
+0.299 - 0.300 * ca + 1.250 * sa, 0.587 - 0.588 * ca - 1.050 * sa, 0.114 + 0.886 * ca - 0.203 * sa);
+return clamp(m * c, 0.0, 1.0);
+}
+vec3 lum2(vec3 c){ float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); return vec3(l); }
+float sdBox(vec2 p, vec2 b){ vec2 d = abs(p) - b; return length(max(d, vec2(0.0))) + min(max(d.x, d.y), 0.0); }
+float lumOf(vec3 c){ return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+vec3 sampleImg(vec2 uv){ return texture2DCv(inputImg.texture, clamp(uv, 0.0, 1.0)).rgb; }
+vec3 blurImg(vec2 uv, vec2 asp, float r){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int i = 0; i < 16; i++){
+float fi = float(i);
+float a = fi * 2.3999632;
+float rr = r * sqrt((fi + 0.5) / 16.0);
+vec2 off = vec2(cos(a), sin(a)) * rr / asp;
+float w = exp(-2.2 * (rr / max(r, 1e-4)));
+acc += sampleImg(uv + off) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 blurImgBig(vec2 uv, vec2 asp, float r){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int i = 0; i < 24; i++){
+float fi = float(i);
+float a = fi * 2.3999632 * 1.7;
+float rr = r * sqrt((fi + 0.5) / 24.0);
+vec2 off = vec2(cos(a), sin(a)) * rr / asp;
+float w = exp(-1.7 * (rr / max(r, 1e-4)));
+acc += sampleImg(uv + off) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 streakImg(vec2 uv, vec2 asp, float r, float ang, float decay){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+vec2 dir = vec2(cos(ang), sin(ang)) / asp;
+for (int i = -14; i <= 14; i++){
+float fi = float(i);
+float w = exp(-abs(fi) * decay);
+acc += sampleImg(uv + dir * (r * fi / 14.0)) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 brightPass(vec3 c, float th, float knee){
+float l = lumOf(c);
+float k = max(knee, 1e-3);
+float s = smoothstep(th, th + k, l);
+return c * s;
+}
+vec3 starImg(vec2 uv, vec2 asp, float r, float ang, int spikes, float decay){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int s = 0; s < 8; s++){
+float on = (s < spikes) ? 1.0 : 0.0;
+float sa = ang + 3.14159265 * float(s) / max(float(spikes), 1.0);
+vec2 dir = vec2(cos(sa), sin(sa)) / asp;
+for (int i = -10; i <= 10; i++){
+float fi = float(i);
+float w = exp(-abs(fi) * decay) * on;
+acc += sampleImg(uv + dir * (r * fi / 10.0)) * w;
+wsum += w;
+}
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 screenB(vec3 a, vec3 b){ return 1.0 - (1.0 - clamp(a, 0.0, 1.0)) * (1.0 - clamp(b, 0.0, 1.0)); }
+vec3 glowDisc(vec2 uv, vec2 asp, float r, float th, float knee){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int i = 0; i < 32; i++){
+float fi = float(i);
+float a = fi * 2.3999632;
+float rr = r * sqrt((fi + 0.5) / 32.0);
+vec2 off = vec2(cos(a), sin(a)) * rr / asp;
+float w = exp(-2.4 * (rr / max(r, 1e-4)));
+acc += brightPass(sampleImg(uv + off), th, knee) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 shoulder(vec3 c, float amt){
+vec3 x = max(c, 0.0);
+return mix(c, x / (1.0 + x * max(amt, 1e-3)), 0.85);
+}
+vec3 haloWarm(vec3 c, float warm){
+return c * vec3(1.0 + 0.35 * warm, 1.0 - 0.10 * warm, 1.0 - 0.45 * warm);
+}
+vec3 glowStreak(vec2 uv, vec2 asp, float r, float ang, float decay, float th, float knee){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+vec2 dir = vec2(cos(ang), sin(ang)) / asp;
+for (int i = -14; i <= 14; i++){
+float fi = float(i);
+float w = exp(-abs(fi) * decay);
+acc += brightPass(sampleImg(uv + dir * (r * fi / 14.0)), th, knee) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 glowStar(vec2 uv, vec2 asp, float r, float ang, float spikes, float decay, float th, float knee){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int s = 0; s < 8; s++){
+float fs = float(s);
+float on = (fs < spikes) ? 1.0 : 0.0;
+float sa = ang + 3.14159265 * fs / max(spikes, 1.0);
+vec2 dir = vec2(cos(sa), sin(sa)) / asp;
+for (int i = -8; i <= 8; i++){
+float fi = float(i);
+float w = exp(-abs(fi) * decay) * on;
+acc += brightPass(sampleImg(uv + dir * (r * fi / 8.0)), th, knee) * w;
+wsum += w;
+}
+}
+return acc / max(wsum, 1e-4);
+}
+const vec3 C0 = vec3(0.0300, 0.0300, 0.0200);
+const vec3 C1 = vec3(0.2000, 0.1800, 0.1000);
+const vec3 C2 = vec3(0.4600, 0.3800, 0.2000);
+const vec3 C3 = vec3(0.7000, 0.5800, 0.3400);
+const vec3 C4 = vec3(0.8800, 0.8400, 0.7400);
+const vec3 GTC = vec3(1.0400, 0.9800, 0.8600);
+const float GCAST = 0.4800;
+const float GGAIN = 0.6800;
+const float GSIZE = 0.5500;
+const float GSOFT = 0.5000;
+const float GSTRETCH = 1.2500;
+const float GDECAY = 2.1000;
+const float GCOUNT = 1.0500;
+const float GTEX = 2.1500;
+const float GMOT = 0.3500;
+const float GROT = -52.0000;
+const float GCORE = 0.9200;
+const float GEDGE = 1.4500;
+const float GNOISE = 0.9500;
+const float GBLOOM = 0.4500;
+const float GDETAIL = 1.3500;
+vec3 hvRamp(float t, vec3 a, vec3 b, vec3 c, vec3 d, vec3 e){
+t = clamp(t, 0.0, 1.0);
+vec3 o = mix(a, b, smoothstep(0.00, 0.25, t));
+o = mix(o, c, smoothstep(0.25, 0.50, t));
+o = mix(o, d, smoothstep(0.50, 0.75, t));
+o = mix(o, e, smoothstep(0.75, 1.00, t));
+return o;
+}
+vec3 hvTheme(float t){ return hvRamp(t, C0, C1, C2, C3, C4); }
+vec3 hvCast(vec3 c){ return c * mix(vec3(1.0), GTC, GCAST); }
+vec3 hvSat(vec3 c, float s){ return mix(vec3(lumOf(c)), c, s); }
+
+// GSIZE  - one place where a theme changes how BIG the mechanism is.
+float hvS(float s){ return s * GSIZE; }
+
+// GSTRETCH + GROT - the anisotropy tensor.  Rotate into the theme frame, stretch,
+// rotate back.  Every sample pattern built from hvA() is a different geometry per theme.
+vec2 hvA(vec2 v){
+vec2 r = rot2(GROT) * v;
+r *= vec2(1.0 / max(GSTRETCH, 0.25), GSTRETCH);
+return rot2(-GROT) * r;
+}
+
+// GDECAY - a bounded falloff.  Base is always in [0,1] so pow() is never negative.
+float hvD(float x, float k){
+return pow(clamp(1.0 - x, 0.0, 1.0), max(GDECAY * k, 0.05));
+}
+
+// GSTRETCH/GROT/GDECAY/GSIZE - the detector's own shading: a stretched, rotated
+// thermal gradient across the sensor.  Physical (lens shading) and highly theme-dependent.
+float hvShade(vec2 uv, float amt){
+vec2 p = hvA(uv - 0.5);
+float d = clamp(length(p) * 2.4 / max(GSIZE, 0.30), 0.0, 1.0);
+return mix(1.0, pow(1.0 - d, GDECAY), clamp(amt, 0.0, 1.0));
+}
+
+// GTEX + GMOT + GSTRETCH + GROT - sensor grain, in the theme's own lattice.
+float hvG(vec2 uv, float t){
+return h21(hvA(uv) * 512.0 * GTEX + vec2(t * 37.0 * GMOT, t * 19.0 * GMOT)) - 0.5;
+}
+
+// GDETAIL + GSIZE - local contrast (unsharp on the luminance signal).
+float hvDet(vec2 uv, vec2 asp, float l, float amt, float r){
+float lb = lumOf(blurImg(uv, asp, hvS(r)));
+return clamp(lb + (l - lb) * (1.0 + amt * GDETAIL), 0.0, 1.0);
+}
+
+// GCORE - the white-hot core clip.
+vec3 hvCore(vec3 c, float l, float amt){
+float th = mix(0.94, GCORE, 0.75);
+return mix(c, vec3(1.0, 0.985, 0.950), smoothstep(th, 1.0, l) * amt);
+}
+
+float hvSobel(vec2 uv, vec2 asp, float r){
+vec2 e = vec2(max(r, 0.05)) / max(asp, vec2(1e-3));
+float tl = lumOf(sampleImg(uv + vec2(-e.x, -e.y)));
+float tc = lumOf(sampleImg(uv + vec2( 0.0, -e.y)));
+float tr = lumOf(sampleImg(uv + vec2( e.x, -e.y)));
+float ml = lumOf(sampleImg(uv + vec2(-e.x,  0.0)));
+float mr = lumOf(sampleImg(uv + vec2( e.x,  0.0)));
+float bl = lumOf(sampleImg(uv + vec2(-e.x,  e.y)));
+float bc = lumOf(sampleImg(uv + vec2( 0.0,  e.y)));
+float br = lumOf(sampleImg(uv + vec2( e.x,  e.y)));
+float gx = (tr + 2.0 * mr + br) - (tl + 2.0 * ml + bl);
+float gy = (bl + 2.0 * bc + br) - (tl + 2.0 * tc + tr);
+return clamp(length(vec2(gx, gy)) * 0.6, 0.0, 1.0);
+}
+
+// GEDGE + GSIZE - the silhouette a thermal camera actually sees.
+vec3 hvEdge(vec2 uv, vec2 asp, float amt, float r){
+return vec3(hvSobel(uv, asp, hvS(r))) * amt * GEDGE;
+}
+
+// GNOISE + GTEX + GMOT + GCORE + GBLOOM + GEDGE + GDECAY/GSTRETCH/GROT (via the above)
+// - the common "sensor finish".  Small enough that each variant's own mechanism still
+// dominates, but every constant reaches the picture in all 14 variants.
+vec3 hvFinish(vec2 uv, vec2 asp, vec3 th, float l){
+th *= hvShade(uv, 0.45);
+th += vec3(hvG(uv, acTime)) * GNOISE * 0.050;
+th += vec3(smoothstep(GCORE * 0.90, 1.0, l)) * 0.13 * clamp(GBLOOM, 0.35, 1.30);
+th = hvCore(th, l, 0.20);
+th += hvEdge(uv, asp, 0.13, 1.5);
+return th;
+}
+void main(){
+vec2 uv = acScreenNorm;
+vec2 asp = vec2(acScreenSize.x / max(acScreenSize.y, 1.0), 1.0);
+vec4 src = texture2DCv(inputImg.texture, uv);
+vec3 col = src.rgb;
+float l = clamp(lumOf(col) * gain * GGAIN, 0.0, 1.0);
+l = hvDet(uv, asp, l, 0.75, 16.0);
+vec3 th = hvCast(hvTheme(l));
+float ln = max(1.0, floor(GCOUNT * 3.0));
+th *= 0.90 + 0.10 * (0.5 + 0.5 * sin(uv.y * ln * 40.0 * GTEX));
+vec3 coldT = hvCast(hvTheme(l * 0.30));
+float sy = fract(acTime * scanSpeed * GMOT);
+float sw = max(scanWidth * GSIZE, 0.01);
+float reveal = smoothstep(sy - sw, sy, uv.y);
+vec3 outc = mix(coldT, th, reveal);
+float d = uv.y - sy;
+float beam = exp(-d * d / max(sw * sw * GSOFT, 1e-4));
+outc += vec3(1.0, 0.92, 0.80) * beam * beamAmt * GBLOOM;
+col = mix(src.rgb, outc, tintAmt);
+col = hvFinish(uv, asp, col, l);
+col = clamp(col, 0.0, 1.0);
+col = mix(src.rgb, col, mixAmt);
+gl_FragColor = vec4(col, src.a * opacity);
+}]]></shader>
+</effect>

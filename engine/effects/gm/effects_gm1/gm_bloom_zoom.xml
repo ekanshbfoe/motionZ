@@ -1,0 +1,306 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effect id="com.alightcreative.effects.gm_bloom_zoom"
+name="GM Bloom Zoom"
+desc="An infinite tunnel. The radius is replaced by its logarithm and quantised into rings, so the layer repeats inward forever, each ring a copy of the last one scale down - and the angle is folded at the same time, so every ring of the tunnel is itself a mirrored rosette."
+category="kaleidoscope"
+tags="kaleidoscope,gmeffect,zoom,tunnel,droste,logpolar"
+experimental="false"
+overdraw="true"
+max-overdraw="0.45"
+thumb="thumb/gm_bloom_zoom.webp">
+<params>
+<texture id="inputImg" srcType="content" />
+<point id="center" default="0.5,0.5" label="Mirror Centre" />
+<spinner id="segments" default="8" min="2" max="26" step="1" label="Mirror Segments" type="integer" />
+<spinner id="angle" default="0.0" min="-180.0" max="180.0" step="1.0" label="Mirror Angle" type="angle" />
+<spinner id="zoom" default="1.00" min="0.30" max="3.00" step="0.05" label="Pattern Zoom" />
+<section text="Tunnel" />
+<spinner id="rings" default="3.0" min="1.0" max="8.0" step="0.25" label="Ring Density" />
+<spinner id="drift" default="0.22" min="0.0" max="1.00" step="0.01" label="Zoom Drift" />
+<slider id="tunnelAmt" default="0.90" min="0.0" max="2.0" label="Tunnel Light" />
+<section text="Blend" />
+<slider id="mixAmt" default="1.0" min="0.0" max="1.0" label="Effect Strength" type="percent" />
+<slider id="opacity" default="1.0" min="0.0" max="1.0" label="Output Opacity" type="percent" />
+<section text="MOD BY PNKJ" />
+</params>
+<shader type="fragment" precision="high"><![CDATA[float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+vec2  h22(vec2 p){ float n = h21(p); return vec2(n, h21(p + n + 7.7)); }
+float vnoise(vec2 p){
+vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+float a = h21(i); float b = h21(i + vec2(1.0, 0.0));
+float c = h21(i + vec2(0.0, 1.0)); float d = h21(i + vec2(1.0, 1.0));
+return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+float fbm(vec2 p){ float v = 0.0; float a = 0.5; for (int i = 0; i < 5; i++){ v += a * vnoise(p); p = p * 2.03 + vec2(11.3, 7.9); a *= 0.5; } return v; }
+mat2 rot2(float a){ float c = cos(a); float s = sin(a); return mat2(c, -s, s, c); }
+float sat(float x){ return clamp(x, 0.0, 1.0); }
+vec3 pal3(vec3 a, vec3 b, vec3 c, float t){ return a + b * cos(6.28318 * (c * t)); }
+vec3 hueRot(vec3 c, float ang){
+float ca = cos(ang); float sa = sin(ang);
+mat3 m = mat3(
+0.299 + 0.701 * ca + 0.168 * sa, 0.587 - 0.587 * ca + 0.330 * sa, 0.114 - 0.114 * ca - 0.497 * sa,
+0.299 - 0.299 * ca - 0.328 * sa, 0.587 + 0.413 * ca + 0.035 * sa, 0.114 - 0.114 * ca + 0.292 * sa,
+0.299 - 0.300 * ca + 1.250 * sa, 0.587 - 0.588 * ca - 1.050 * sa, 0.114 + 0.886 * ca - 0.203 * sa);
+return clamp(m * c, 0.0, 1.0);
+}
+vec3 lum2(vec3 c){ float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); return vec3(l); }
+float sdBox(vec2 p, vec2 b){ vec2 d = abs(p) - b; return length(max(d, vec2(0.0))) + min(max(d.x, d.y), 0.0); }
+float lumOf(vec3 c){ return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+vec3 sampleImg(vec2 uv){ return texture2DCv(inputImg.texture, clamp(uv, 0.0, 1.0)).rgb; }
+vec3 blurImg(vec2 uv, vec2 asp, float r){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int i = 0; i < 16; i++){
+float fi = float(i);
+float a = fi * 2.3999632;
+float rr = r * sqrt((fi + 0.5) / 16.0);
+vec2 off = vec2(cos(a), sin(a)) * rr / asp;
+float w = exp(-2.2 * (rr / max(r, 1e-4)));
+acc += sampleImg(uv + off) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 blurImgBig(vec2 uv, vec2 asp, float r){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int i = 0; i < 24; i++){
+float fi = float(i);
+float a = fi * 2.3999632 * 1.7;
+float rr = r * sqrt((fi + 0.5) / 24.0);
+vec2 off = vec2(cos(a), sin(a)) * rr / asp;
+float w = exp(-1.7 * (rr / max(r, 1e-4)));
+acc += sampleImg(uv + off) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 streakImg(vec2 uv, vec2 asp, float r, float ang, float decay){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+vec2 dir = vec2(cos(ang), sin(ang)) / asp;
+for (int i = -14; i <= 14; i++){
+float fi = float(i);
+float w = exp(-abs(fi) * decay);
+acc += sampleImg(uv + dir * (r * fi / 14.0)) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 brightPass(vec3 c, float th, float knee){
+float l = lumOf(c);
+float k = max(knee, 1e-3);
+float s = smoothstep(th, th + k, l);
+return c * s;
+}
+vec3 starImg(vec2 uv, vec2 asp, float r, float ang, int spikes, float decay){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int s = 0; s < 8; s++){
+float on = (s < spikes) ? 1.0 : 0.0;
+float sa = ang + 3.14159265 * float(s) / max(float(spikes), 1.0);
+vec2 dir = vec2(cos(sa), sin(sa)) / asp;
+for (int i = -10; i <= 10; i++){
+float fi = float(i);
+float w = exp(-abs(fi) * decay) * on;
+acc += sampleImg(uv + dir * (r * fi / 10.0)) * w;
+wsum += w;
+}
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 screenB(vec3 a, vec3 b){ return 1.0 - (1.0 - clamp(a, 0.0, 1.0)) * (1.0 - clamp(b, 0.0, 1.0)); }
+vec3 glowDisc(vec2 uv, vec2 asp, float r, float th, float knee){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int i = 0; i < 32; i++){
+float fi = float(i);
+float a = fi * 2.3999632;
+float rr = r * sqrt((fi + 0.5) / 32.0);
+vec2 off = vec2(cos(a), sin(a)) * rr / asp;
+float w = exp(-2.4 * (rr / max(r, 1e-4)));
+acc += brightPass(sampleImg(uv + off), th, knee) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 shoulder(vec3 c, float amt){
+vec3 x = max(c, 0.0);
+return mix(c, x / (1.0 + x * max(amt, 1e-3)), 0.85);
+}
+vec3 haloWarm(vec3 c, float warm){
+return c * vec3(1.0 + 0.35 * warm, 1.0 - 0.10 * warm, 1.0 - 0.45 * warm);
+}
+vec3 glowStreak(vec2 uv, vec2 asp, float r, float ang, float decay, float th, float knee){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+vec2 dir = vec2(cos(ang), sin(ang)) / asp;
+for (int i = -14; i <= 14; i++){
+float fi = float(i);
+float w = exp(-abs(fi) * decay);
+acc += brightPass(sampleImg(uv + dir * (r * fi / 14.0)), th, knee) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 glowStar(vec2 uv, vec2 asp, float r, float ang, float spikes, float decay, float th, float knee){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int s = 0; s < 8; s++){
+float fs = float(s);
+float on = (fs < spikes) ? 1.0 : 0.0;
+float sa = ang + 3.14159265 * fs / max(spikes, 1.0);
+vec2 dir = vec2(cos(sa), sin(sa)) / asp;
+for (int i = -8; i <= 8; i++){
+float fi = float(i);
+float w = exp(-abs(fi) * decay) * on;
+acc += brightPass(sampleImg(uv + dir * (r * fi / 8.0)), th, knee) * w;
+wsum += w;
+}
+}
+return acc / max(wsum, 1e-4);
+}
+const vec3 LA = vec3(1.0000, 0.6200, 0.8600);
+const vec3 LB = vec3(0.6800, 0.5200, 1.0000);
+const vec3 LC = vec3(1.0000, 0.8600, 0.7200);
+const float KINT = 1.0500;
+const float KSPREAD = 1.3500;
+const float KSOFT = 1.6000;
+const float KSTRETCH = 1.0000;
+const float KDECAY = 0.8500;
+const float KCOUNT = 0.8500;
+const float KTEX = 0.1800;
+const float KMOT = 0.6000;
+const float KROT = 8.0000;
+const float KDISP = 0.3500;
+// `t`, `gLuv` and `gLasp` are GLOBALS on purpose. The k* helpers below are
+// top-level functions and cannot see locals declared inside main() - with `t`
+// local every variant failed on the real driver with "'t' : undeclared
+// identifier", which the JS GLSL linter does not detect (it has no scope
+// resolution), so check_glsl.js stayed green while the effect did not compile.
+float t = 0.0;
+vec2 gLuv = vec2(0.5, 0.5);
+vec2 gLasp = vec2(1.0, 1.0);
+// LAYER -> SCREEN. `inputImg.texture` and every buffer are addressed in SCREEN
+// space, but the mirror geometry is built in LAYER space so the pattern travels
+// with its layer. Every lookup from a pattern position goes through here.
+vec2 lpToScreen(vec2 v){ return (vec4(v, 0.0, 1.0) * acLayerToScreen).xy; }
+vec3 kGet(vec2 lp){ return sampleImg(lpToScreen(lp)); }
+float sq(float x){ return x * x; }
+// ---- theme scalars, in one place so a constant can never go unread --------
+float kSoft(){ return clamp(KSOFT, 0.30, 2.00); }
+float kSize(float base){ return base * KSPREAD; }
+float kDisp(float base){ return base * KDISP; }
+// wedge count: the theme's KCOUNT multiplies whatever the variant asks for
+float kN(float base){ return clamp(base * KCOUNT, 2.0, 26.0); }
+// base rotation (KROT) plus the theme's motion rate (KMOT) - every variant that
+// turns passes its own rate, so two themes also differ in HOW they turn.
+float kRot(float rate){ return radians(KROT) + t * rate * KMOT; }
+float kFall(float d){ return exp(-max(d, 0.0) * KDECAY); }
+float kPulse(){ return 0.84 + 0.16 * sin(t * 0.85 * KMOT + 0.7); }
+float kGrain(vec2 p){
+return (vnoise(p * 6.0 + vec2(t * 0.05 * KMOT, -t * 0.04 * KMOT)) - 0.5) * KTEX;
+}
+vec3 kTint(float h){ return mix(mix(LA, LB, h), LC, h * h); }
+vec3 kAdd(vec3 base, vec3 f){
+return 1.0 - (1.0 - clamp(base, 0.0, 1.0)) * (1.0 - clamp(f, 0.0, 1.0));
+}
+// ---- the layer-space mirror frame -----------------------------------------
+// `center` is a user point in LAYER space, so the whole pattern - including its
+// radial envelope in kFinish - moves with the layer.
+vec2 kSpace(vec2 lp){ return (lp - center) * vec2(gLasp.x * KSTRETCH, 1.0); }
+vec2 kUnspace(vec2 p){ return p / vec2(gLasp.x * KSTRETCH, 1.0) + center; }
+// THE polar mirror: fold the plane into one wedge of 2*pi/n and reflect it.
+// Every radiating variant calls this, and it carries KCOUNT (how many wedges),
+// KROT (where the wedge boundary sits) and KMOT (how fast it turns) - so a
+// theme changes the GEOMETRY of the mirror, not just its colour.
+vec2 kFold(vec2 p, float n, float a){
+float seg = 6.28318 / max(n, 2.0);
+float ang = atan(p.y, p.x) + a;
+ang = mod(ang, seg);
+ang = abs(ang - seg * 0.5);
+return vec2(cos(ang), sin(ang)) * length(p);
+}
+vec2 kFoldZ(vec2 lp, float n, float a, float z){
+return kFold(kSpace(lp) / max(z, 0.05), n, a);
+}
+vec3 kMirrorZ(vec2 lp, float n, float a, float z){
+return kGet(kUnspace(kFoldZ(lp, n, a, z)));
+}
+// light on the wedge boundaries - the crease lines of a real mirror tube.
+// The falloff is a smooth exp that reaches ~0 well inside one wedge, so it can
+// never print a lattice of hard cell edges.
+float kCrease(vec2 lp, float n, float a){
+vec2 p = kSpace(lp);
+float seg = 6.28318 / max(n, 2.0);
+float ang = mod(atan(p.y, p.x) + a, seg);
+float d = min(ang, seg - ang);
+return exp(-sq(d / max(0.012 * kSoft(), 1e-4)));
+}
+// ---- theme grade ----------------------------------------------------------
+// Pull the mirrored content toward the theme palette. The AMOUNT is driven by
+// KDISP, so a `mirror` frame keeps the layer's own colour while a `prism` frame
+// is almost a duotone - the palette is a structural constant here, not a tint
+// laid on top of an unchanged picture.
+vec3 kGrade(vec3 c, float h){
+float l = sat(lumOf(c));
+vec3 duo = kTint(h) * (0.22 + 1.50 * l);
+return mix(c, duo, clamp(0.22 + 0.30 * KDISP, 0.0, 0.72));
+}
+// ---- THE THEME STAMP ------------------------------------------------------
+// EVERY variant ends here. It is the single place the theme's STRUCTURE is
+// applied, and it consumes all ten constants, so no theme can collapse into "a
+// tint" and no constant can go unread:
+//   KSPREAD + KDECAY + KSOFT  the radial envelope of the pattern
+//   KINT                      exposure of both the content and the added light
+//   KCOUNT + KROT             a theme-level rosette laid over the frame
+//   KMOT                      breathing rate (and the grain's drift)
+//   KTEX                      grain, multiplied over the whole frame
+//   KDISP                     a global chromatic bias
+//   KSTRETCH                  the anisotropy of the pattern frame
+// The stamp is MULTIPLICATIVE, so it scales each variant's own structure instead
+// of pasting one shared picture over all fourteen.
+vec3 kFinish(vec3 col, vec3 add, vec2 lp){
+vec2 p = kSpace(lp);
+float r = length(p);
+float fall = kFall(r / max(0.62 * KSPREAD, 1e-3));
+float edge = sat((fall - (1.0 - 0.85 * kSoft())) / max(0.20 * kSoft(), 1e-3));
+float m = 0.45 + 0.55 * edge;
+float na = kN(6.0);
+float aa = kRot(0.0);
+float rose = 0.5 + 0.5 * cos(na * (atan(p.y, p.x) + aa));
+float grain = 1.0 + kGrain(lp) * 0.70;
+vec3 chroma = vec3(1.0 + KDISP * 0.13, 1.0, 1.0 - KDISP * 0.11);
+float breathe = 0.82 + 0.18 * kPulse();
+col = col * (0.62 + 0.42 * KINT * m) * (0.92 + 0.14 * rose);
+col = kAdd(col, add * m * KINT * breathe * chroma);
+col = col * grain;
+return col;
+}
+vec3 kTunnel(vec2 lp, float n, float a, float z, float rings, float off){
+vec2 p = kSpace(lp) / max(z, 0.05);
+float r = max(length(p), 1e-4);
+float seg = 6.28318 / max(n, 2.0);
+float am = mod(atan(p.y, p.x) + a, seg);
+am = abs(am - seg * 0.5);
+// LOG-POLAR: quantise log(r) into rings, keep only the fraction inside a ring and
+// re-exponentiate. The sampled radius therefore stays inside one annulus while the
+// ring index walks inward - that repetition IS the infinite zoom.
+float lr = log(r) * rings + off;
+float band = floor(lr);
+float local = exp((lr - band - 1.0) / max(rings, 1e-3));
+float fade = sat(1.0 + band * 0.22);
+vec2 q = vec2(cos(am), sin(am)) * local;
+return kGet(kUnspace(q)) * (0.30 + 0.70 * fade);
+}
+void main(){
+vec2 uv = acScreenNorm;
+gLuv = acLayerNorm;
+gLasp = vec2(acLayerSize.x / max(acLayerSize.y, 1.0), 1.0);
+vec4 src = texture2DCv(inputImg.texture, uv);
+vec3 col = src.rgb;
+t = acTime;
+float n = kN(segments);
+float a = radians(angle) + kRot(0.18);
+// the ring index walks with time: that is the zoom motion
+vec3 t2 = kTunnel(gLuv, n, a, zoom, rings, t * drift * KMOT);
+col = kGrade(t2, 0.45);
+col = kFinish(col, kTint(0.25) * t2 * 0.35 * tunnelAmt, gLuv);
+col = clamp(col, 0.0, 1.0);
+col = mix(src.rgb, col, mixAmt);
+gl_FragColor = vec4(col, src.a * opacity);
+}]]></shader>
+</effect>

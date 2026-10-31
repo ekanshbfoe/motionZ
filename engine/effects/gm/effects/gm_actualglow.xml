@@ -1,0 +1,316 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<effect thumb="thumb/glowmulti.png"
+id="com.goldmotion.effects.pnkj.actualglow"
+name="GM Actual Glow"
+desc="After Effects style Deep Glow: 4-scale separable Gaussian pyramid in linear light, halation, chromatic spread and dithered rolloff. Additive over any background."
+category="glowUp"
+tags="gm,glow,bloom,deep,halation,ae,multipass,pyramid"
+overdraw="true"
+max-overdraw="2.0"
+experimental="false">
+<params>
+<texture id="inputImg" srcType="content" />
+<texture id="l1" srcType="buffer" downsample="2" />
+<texture id="h1" srcType="buffer" downsample="2" />
+<texture id="l2" srcType="buffer" downsample="4" />
+<texture id="h2" srcType="buffer" downsample="4" />
+<texture id="l3" srcType="buffer" downsample="8" />
+<texture id="h3" srcType="buffer" downsample="8" />
+<texture id="l4" srcType="buffer" downsample="16" />
+<section text="Glow" />
+<spinner id="glowIntensity" default="1.0" min="0.0" max="8.0" step="0.01" label="Intensity" />
+<spinner id="glowRadius" default="12.0" min="0.5" max="80.0" step="0.5" label="Radius" />
+<spinner id="glowSpread" default="1.6" min="1.0" max="2.5" step="0.05" label="Falloff Spread" />
+<spinner id="glowReach" default="1.0" min="0.0" max="4.0" step="0.01" label="Wide Reach" />
+<spinner id="edgeFalloff" default="0.18" min="0.0" max="0.5" step="0.005" label="Edge Falloff" />
+<section text="Highlight Extraction" />
+<selector id="sourceMode" default="2" style="dropdown" label="Glow Source">
+<choice label="Luminance" value="0" />
+<choice label="Alpha" value="1" />
+<choice label="Luminance + Alpha" value="2" />
+</selector>
+<spinner id="threshold" default="0.2" min="0.0" max="1.0" step="0.005" label="Threshold" />
+<spinner id="softKnee" default="0.25" min="0.001" max="0.75" step="0.005" label="Threshold Softness" />
+<section text="Levels" />
+<spinner id="level1Gain" default="1.0" min="0.0" max="3.0" step="0.01" label="Level 1 - Core" />
+<spinner id="level2Gain" default="1.0" min="0.0" max="3.0" step="0.01" label="Level 2 - Mid" />
+<spinner id="level3Gain" default="1.0" min="0.0" max="3.0" step="0.01" label="Level 3 - Wide" />
+<spinner id="level4Gain" default="1.0" min="0.0" max="3.0" step="0.01" label="Level 4 - Deep" />
+<section text="Tint" />
+<color id="glowTint" default="#FFFFFFFF" label="Glow Tint" alpha="false" />
+<spinner id="tintMix" default="0.0" min="0.0" max="1.0" step="0.01" type="percent" label="Tint Mix" />
+<spinner id="glowSaturation" default="1.0" min="0.0" max="3.0" step="0.05" label="Glow Saturation" />
+<section text="Halation" />
+<spinner id="halationAmount" default="0.2" min="0.0" max="3.0" step="0.01" label="Halation" />
+<color id="halationTint" default="#FFFF5A2E" label="Halation Tint" alpha="false" />
+<section text="Chromatic Spread" />
+<spinner id="chromaSpread" default="0.06" min="0.0" max="1.0" step="0.005" label="Spread" />
+<section text="Composite" />
+<selector id="blendMode" default="0" style="dropdown" label="Blend Mode">
+<choice label="Add" value="0" />
+<choice label="Screen" value="1" />
+<choice label="Lighten" value="2" />
+<choice label="Soft Light" value="3" />
+</selector>
+<slider id="mixAmount" default="1.0" min="0.0" max="1.0" step="0.01" type="percent" label="Mix" />
+<spinner id="softClip" default="2.5" min="0.1" max="12.0" step="0.05" label="Highlight Rolloff" />
+<switch id="spillOutside" default="true" label="Glow Outside Layer" />
+<switch id="glowOnly" default="false" label="Glow Only" />
+<spinner id="ditherAmount" default="0.6" min="0.0" max="2.0" step="0.05" label="Dither" />
+<section text="Quality" />
+<selector id="quality" default="2" style="dropdown" label="Blur Quality">
+<choice label="Low" value="0" />
+<choice label="Medium" value="1" />
+<choice label="High" value="2" />
+</selector>
+<section text="MOD BY PNKJ" />
+</params>
+<passes>
+<pass target="l1" />
+<pass target="h1" />
+<pass target="l2" />
+<pass target="h2" />
+<pass target="l3" />
+<pass target="h3" />
+<pass target="l4" />
+<pass />
+</passes>
+<shader type="fragment" precision="high"><![CDATA[// GM Actual Glow - pass layout
+// 0: l1  = soft-knee highlight extraction, encoded to perceptual space
+// 1: h1  = blur H @ 2x     2: l2 = blur V @ 2x -> 4x
+// 3: h2  = blur H @ 4x     4: l3 = blur V @ 4x -> 8x
+// 5: h3  = blur H @ 8x     6: l4 = blur V @ 8x -> 16x
+// 7:      composite (reads l1..l4)
+//
+// Two Alight Motion pitfalls this effect deliberately avoids:
+//  1. The content is PREMULTIPLIED (see Deep Glow+'s newLayer(a,b)=a*(1.-b.a)+b).
+//     Never raise the output alpha above src.a, and never un-premultiply without
+//     gating on a real alpha -- the overdraw margin contains rows where rgb > a,
+//     and dividing there saturates to pure white, showing as a 1-2px seam along
+//     the region edge.
+//  2. The render region is only the layer bounds grown by max-overdraw, so a wide
+//     glow would be hard-clipped at that boundary. The glow is faded out over the
+//     region margin so the clip becomes a smooth falloff instead of an edge.
+const vec3 GM_LUMA = vec3(0.2126, 0.7152, 0.0722);
+
+vec3 srgbToLinear(vec3 v) {
+    vec3 lo = max(v, 0.0) / 12.92;
+    vec3 hi = pow((max(v, 0.0) + 0.055) / 1.055, vec3(2.4));
+    return mix(lo, hi, step(vec3(0.04045), v));
+}
+
+vec3 linearToSrgb(vec3 v) {
+    v = max(v, 0.0);
+    vec3 lo = v * 12.92;
+    vec3 hi = 1.055 * pow(v, vec3(1.0 / 2.4)) - 0.055;
+    return mix(lo, hi, step(vec3(0.0031308), v));
+}
+
+vec4 gmSample(sampler2D tex, vec2 uv) {
+    return texture2DCv(tex, clamp(uv, 0.0, 1.0));
+}
+
+float gmTaps() {
+    if (quality == 0) return 12.0;
+    if (quality == 1) return 20.0;
+    return 32.0;
+}
+
+vec4 gmBlur(sampler2D tex, vec2 uv, vec2 axisTexel, float radius) {
+    vec4 center = gmSample(tex, uv);
+    float support = max(radius, 0.0);
+    if (support < 0.5) return center;
+    float stridePx = max(support / gmTaps(), 1.0);
+    float sigma = max(support / 3.0, 0.35);
+    float inv2sig2 = 1.0 / (2.0 * sigma * sigma);
+    vec4 sum = center;
+    float weightSum = 1.0;
+    for (float i = 1.0; i <= 32.0; i += 1.0) {
+        float offsetPx = i * stridePx;
+        if (offsetPx > support) break;
+        float w = exp(-offsetPx * offsetPx * inv2sig2);
+        sum += (gmSample(tex, uv + axisTexel * offsetPx) +
+                gmSample(tex, uv - axisTexel * offsetPx)) * w;
+        weightSum += 2.0 * w;
+    }
+    return sum / max(weightSum, 0.00001);
+}
+
+float gmSignal(vec4 s, vec3 lin) {
+    float lum = dot(lin, GM_LUMA);
+    if (sourceMode == 0) return lum;
+    if (sourceMode == 1) return s.a;
+    return max(lum, s.a);
+}
+
+float gmKnee(float signal) {
+    float lo = threshold - softKnee;
+    float hi = threshold + softKnee;
+    return smoothstep(lo, max(hi, lo + 0.0001), signal);
+}
+
+vec3 gmSoftLight(vec3 b, vec3 s) {
+    vec3 d = mix(sqrt(max(b, 0.0)), ((16.0 * b - 12.0) * b + 4.0) * b, step(vec3(0.25), b));
+    return mix(b - (1.0 - 2.0 * s) * b * (1.0 - b),
+               b + (2.0 * s - 1.0) * (d - b), step(vec3(0.5), s));
+}
+
+float gmHash(vec2 p) {
+    return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
+}
+
+void main() {
+    vec2 uv = acScreenNorm;
+    vec2 inputSize = max(inputImg.size, vec2(1.0));
+
+    if (acPass == 0) {
+        vec2 texel = 1.0 / inputSize;
+        float bestMask = 0.0;
+        vec3 bestLin = vec3(0.0);
+        for (float y = -2.0; y <= 2.0; y += 1.0) {
+            for (float x = -2.0; x <= 2.0; x += 1.0) {
+                vec4 s = gmSample(inputImg.texture, uv + vec2(x, y) * texel);
+                // gate on a real alpha: the overdraw margin can hold rgb > a
+                float ag = step(0.0039, s.a);
+                vec3 straight = clamp(s.rgb * ag / max(s.a, 0.0039), 0.0, 1.0);
+                vec3 lin = srgbToLinear(straight);
+                float mask = gmKnee(gmSignal(s, lin));
+                float weight = mask * mask;
+                if (weight > bestMask) {
+                    bestMask = weight;
+                    bestLin = lin * mask;
+                }
+            }
+        }
+        gl_FragColor = vec4(linearToSrgb(bestLin), bestMask);
+        return;
+    }
+
+    if (acPass == 1) {
+        vec2 sz = max(l1.size, vec2(1.0));
+        gl_FragColor = gmBlur(l1.texture, uv, vec2(1.0 / sz.x, 0.0),
+                              glowRadius * (sz.x / inputSize.x));
+        return;
+    }
+    if (acPass == 2) {
+        vec2 sz = max(h1.size, vec2(1.0));
+        gl_FragColor = gmBlur(h1.texture, uv, vec2(0.0, 1.0 / sz.y),
+                              glowRadius * (sz.y / inputSize.y));
+        return;
+    }
+    if (acPass == 3) {
+        vec2 sz = max(l2.size, vec2(1.0));
+        gl_FragColor = gmBlur(l2.texture, uv, vec2(1.0 / sz.x, 0.0),
+                              glowRadius * glowSpread * (sz.x / inputSize.x));
+        return;
+    }
+    if (acPass == 4) {
+        vec2 sz = max(h2.size, vec2(1.0));
+        gl_FragColor = gmBlur(h2.texture, uv, vec2(0.0, 1.0 / sz.y),
+                              glowRadius * glowSpread * (sz.y / inputSize.y));
+        return;
+    }
+    if (acPass == 5) {
+        vec2 sz = max(l3.size, vec2(1.0));
+        gl_FragColor = gmBlur(l3.texture, uv, vec2(1.0 / sz.x, 0.0),
+                              glowRadius * glowSpread * glowSpread * (sz.x / inputSize.x));
+        return;
+    }
+    if (acPass == 6) {
+        vec2 sz = max(h3.size, vec2(1.0));
+        gl_FragColor = gmBlur(h3.texture, uv, vec2(0.0, 1.0 / sz.y),
+                              glowRadius * glowSpread * glowSpread * (sz.y / inputSize.y));
+        return;
+    }
+
+    vec2 dir = uv - vec2(0.5);
+    vec4 c1 = gmSample(l1.texture, uv);
+    vec4 c2 = gmSample(l2.texture, uv);
+    vec4 c3 = gmSample(l3.texture, uv);
+    vec4 c4 = gmSample(l4.texture, uv);
+
+    vec3 w3 = c3.rgb;
+    vec3 w4 = c4.rgb;
+    if (chromaSpread > 0.0005) {
+        vec2 o3 = dir * chromaSpread * 0.02;
+        vec2 o4 = dir * chromaSpread * 0.05;
+        w3 = vec3(gmSample(l3.texture, uv + o3).r, c3.g, gmSample(l3.texture, uv - o3).b);
+        w4 = vec3(gmSample(l4.texture, uv + o4).r, c4.g, gmSample(l4.texture, uv - o4).b);
+    }
+
+    float k1 = 0.52 * level1Gain;
+    float k2 = 0.30 * level2Gain;
+    float k3 = 0.13 * level3Gain;
+    float k4 = 0.05 * level4Gain;
+    float reach = max(glowReach, 0.0);
+    float gain = max(glowIntensity, 0.0);
+
+    vec3 coreLin = srgbToLinear(c1.rgb) * k1 + srgbToLinear(c2.rgb) * k2;
+    vec3 wideLin = srgbToLinear(w3) * k3 + srgbToLinear(w4) * k4;
+    vec3 glowLin = (coreLin + wideLin * reach) * gain;
+
+    float wideLuma = dot(wideLin, GM_LUMA);
+    glowLin += srgbToLinear(halationTint.rgb) * (wideLuma * max(halationAmount, 0.0) * gain);
+
+    float glowLuma = dot(glowLin, GM_LUMA);
+    glowLin = mix(glowLin, srgbToLinear(glowTint.rgb) * glowLuma, clamp(tintMix, 0.0, 1.0));
+    float grey = dot(glowLin, GM_LUMA);
+    glowLin = mix(vec3(grey), glowLin, max(glowSaturation, 0.0));
+
+    float coverage = clamp(c1.a * k1 + c2.a * k2 + (c3.a * k3 + c4.a * k4) * reach, 0.0, 1.0);
+
+    // uv is the effect-region space. max-overdraw grows the region to (1+M)x the
+    // layer bounds, so the margin occupies the outer M/(2*(1+M)) of uv. Fading the
+    // glow across that margin removes the hard clip at the region boundary.
+    vec2 dEdge = min(uv, 1.0 - uv);
+    float edgeFade = 1.0;
+    if (edgeFalloff > 0.0005) {
+        edgeFade = smoothstep(0.0, edgeFalloff, min(dEdge.x, dEdge.y));
+    }
+    glowLin *= edgeFade;
+    coverage *= edgeFade;
+
+    glowLin = 1.0 - exp(-max(glowLin, 0.0) * max(softClip, 0.0001));
+    coverage = clamp(1.0 - exp(-coverage * gain * 2.5), 0.0, 1.0);
+
+    vec3 glowSrgb = linearToSrgb(clamp(glowLin, 0.0, 1.0));
+
+    if (glowOnly) {
+        gl_FragColor = vec4(glowSrgb * coverage, coverage);
+        return;
+    }
+
+    // source, premultiplied (the framework convention)
+    vec4 src = gmSample(inputImg.texture, uv);
+    float a = clamp(src.a, 0.0, 1.0);
+    float aGate = step(0.0039, a);
+    vec3 srcPremul = clamp(src.rgb, 0.0, 1.0) * aGate;
+    vec3 srcLin = srgbToLinear(clamp(srcPremul / max(a, 0.0039), 0.0, 1.0));
+
+    vec3 gLin = clamp(glowLin, 0.0, 1.0);
+    vec3 blendedLin;
+    if (blendMode == 1) {
+        blendedLin = 1.0 - (1.0 - srcLin) * (1.0 - gLin);
+    } else if (blendMode == 2) {
+        blendedLin = max(srcLin, gLin);
+    } else if (blendMode == 3) {
+        blendedLin = gmSoftLight(srcLin, gLin);
+    } else {
+        blendedLin = srcLin + gLin;
+    }
+    vec3 blendedSrgb = linearToSrgb(clamp(blendedLin, 0.0, 1.0));
+
+    // Premultiplied-over: rgb_out + bg*(1-a_out). Keeping a_out = src.a makes the
+    // glow pure added light, so it reads correctly on a black, white or photo
+    // background instead of replacing it with a dark plate.
+    float spill = 0.0;
+    if (spillOutside) spill = 1.0;
+    vec3 outPremul = blendedSrgb * a + glowSrgb * (1.0 - a) * spill;
+
+    float mixAmt = clamp(mixAmount, 0.0, 1.0);
+    vec3 resultRgb = mix(srcPremul, outPremul, mixAmt);
+
+    float dither = (gmHash(gl_FragCoord.xy) - 0.5) * (max(ditherAmount, 0.0) / 255.0);
+    gl_FragColor = vec4(clamp(resultRgb + dither, 0.0, 1.0), a);
+}]]></shader>
+</effect>

@@ -1,0 +1,265 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effect id="com.alightcreative.effects.gm_slime_stream"
+name="GM Slime Stream"
+desc="A fast laminar stream running through the layer. Fine flow filaments stretch the picture along the direction of travel while light rides the ridges as specular streaks."
+category="liquidFlow"
+tags="liquidFlow,gmeffect,stream,laminar,fast,filament"
+experimental="false"
+overdraw="true"
+max-overdraw="0.35"
+thumb="thumb/gm_slime_stream.webp">
+<params>
+<texture id="inputImg" srcType="content" />
+<section text="Stream" />
+<slider id="refAmt" default="0.55" min="0.0" max="2.5" label="Refraction" />
+<slider id="streamScale" default="1.80" min="0.30" max="5.0" label="Filament Scale" />
+<spinner id="streamSpeed" default="1.60" min="0.0" max="6.0" step="0.01" label="Stream Rate" />
+<spinner id="streamAngle" default="0.35" min="-1.6" max="1.6" step="0.01" label="Stream Angle" type="angle" />
+<section text="Surface" />
+<slider id="caustics" default="0.60" min="0.0" max="2.0" label="Caustics" />
+<slider id="spec" default="0.55" min="0.0" max="2.0" label="Wet Gloss" />
+<spinner id="shine" default="60.0" min="2.0" max="140.0" step="1.0" label="Gloss Tightness" />
+<section text="Blend" />
+<slider id="mixAmt" default="1.0" min="0.0" max="1.0" label="Liquid Amount" type="percent" />
+<slider id="opacity" default="1.0" min="0.0" max="1.0" label="Output Opacity" type="percent" />
+<section text="MOD BY PNKJ" />
+</params>
+<shader type="fragment" precision="high"><![CDATA[float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+vec2  h22(vec2 p){ float n = h21(p); return vec2(n, h21(p + n + 7.7)); }
+float vnoise(vec2 p){
+vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+float a = h21(i); float b = h21(i + vec2(1.0, 0.0));
+float c = h21(i + vec2(0.0, 1.0)); float d = h21(i + vec2(1.0, 1.0));
+return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+float fbm(vec2 p){ float v = 0.0; float a = 0.5; for (int i = 0; i < 5; i++){ v += a * vnoise(p); p = p * 2.03 + vec2(11.3, 7.9); a *= 0.5; } return v; }
+mat2 rot2(float a){ float c = cos(a); float s = sin(a); return mat2(c, -s, s, c); }
+float sat(float x){ return clamp(x, 0.0, 1.0); }
+vec3 pal3(vec3 a, vec3 b, vec3 c, float t){ return a + b * cos(6.28318 * (c * t)); }
+vec3 hueRot(vec3 c, float ang){
+float ca = cos(ang); float sa = sin(ang);
+mat3 m = mat3(
+0.299 + 0.701 * ca + 0.168 * sa, 0.587 - 0.587 * ca + 0.330 * sa, 0.114 - 0.114 * ca - 0.497 * sa,
+0.299 - 0.299 * ca - 0.328 * sa, 0.587 + 0.413 * ca + 0.035 * sa, 0.114 - 0.114 * ca + 0.292 * sa,
+0.299 - 0.300 * ca + 1.250 * sa, 0.587 - 0.588 * ca - 1.050 * sa, 0.114 + 0.886 * ca - 0.203 * sa);
+return clamp(m * c, 0.0, 1.0);
+}
+vec3 lum2(vec3 c){ float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); return vec3(l); }
+float sdBox(vec2 p, vec2 b){ vec2 d = abs(p) - b; return length(max(d, vec2(0.0))) + min(max(d.x, d.y), 0.0); }
+float lumOf(vec3 c){ return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+vec3 sampleImg(vec2 uv){ return texture2DCv(inputImg.texture, clamp(uv, 0.0, 1.0)).rgb; }
+vec3 blurImg(vec2 uv, vec2 asp, float r){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int i = 0; i < 16; i++){
+float fi = float(i);
+float a = fi * 2.3999632;
+float rr = r * sqrt((fi + 0.5) / 16.0);
+vec2 off = vec2(cos(a), sin(a)) * rr / asp;
+float w = exp(-2.2 * (rr / max(r, 1e-4)));
+acc += sampleImg(uv + off) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 blurImgBig(vec2 uv, vec2 asp, float r){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int i = 0; i < 24; i++){
+float fi = float(i);
+float a = fi * 2.3999632 * 1.7;
+float rr = r * sqrt((fi + 0.5) / 24.0);
+vec2 off = vec2(cos(a), sin(a)) * rr / asp;
+float w = exp(-1.7 * (rr / max(r, 1e-4)));
+acc += sampleImg(uv + off) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 streakImg(vec2 uv, vec2 asp, float r, float ang, float decay){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+vec2 dir = vec2(cos(ang), sin(ang)) / asp;
+for (int i = -14; i <= 14; i++){
+float fi = float(i);
+float w = exp(-abs(fi) * decay);
+acc += sampleImg(uv + dir * (r * fi / 14.0)) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 brightPass(vec3 c, float th, float knee){
+float l = lumOf(c);
+float k = max(knee, 1e-3);
+float s = smoothstep(th, th + k, l);
+return c * s;
+}
+vec3 starImg(vec2 uv, vec2 asp, float r, float ang, int spikes, float decay){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int s = 0; s < 8; s++){
+float on = (s < spikes) ? 1.0 : 0.0;
+float sa = ang + 3.14159265 * float(s) / max(float(spikes), 1.0);
+vec2 dir = vec2(cos(sa), sin(sa)) / asp;
+for (int i = -10; i <= 10; i++){
+float fi = float(i);
+float w = exp(-abs(fi) * decay) * on;
+acc += sampleImg(uv + dir * (r * fi / 10.0)) * w;
+wsum += w;
+}
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 screenB(vec3 a, vec3 b){ return 1.0 - (1.0 - clamp(a, 0.0, 1.0)) * (1.0 - clamp(b, 0.0, 1.0)); }
+vec3 glowDisc(vec2 uv, vec2 asp, float r, float th, float knee){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int i = 0; i < 32; i++){
+float fi = float(i);
+float a = fi * 2.3999632;
+float rr = r * sqrt((fi + 0.5) / 32.0);
+vec2 off = vec2(cos(a), sin(a)) * rr / asp;
+float w = exp(-2.4 * (rr / max(r, 1e-4)));
+acc += brightPass(sampleImg(uv + off), th, knee) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 shoulder(vec3 c, float amt){
+vec3 x = max(c, 0.0);
+return mix(c, x / (1.0 + x * max(amt, 1e-3)), 0.85);
+}
+vec3 haloWarm(vec3 c, float warm){
+return c * vec3(1.0 + 0.35 * warm, 1.0 - 0.10 * warm, 1.0 - 0.45 * warm);
+}
+vec3 glowStreak(vec2 uv, vec2 asp, float r, float ang, float decay, float th, float knee){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+vec2 dir = vec2(cos(ang), sin(ang)) / asp;
+for (int i = -14; i <= 14; i++){
+float fi = float(i);
+float w = exp(-abs(fi) * decay);
+acc += brightPass(sampleImg(uv + dir * (r * fi / 14.0)), th, knee) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 glowStar(vec2 uv, vec2 asp, float r, float ang, float spikes, float decay, float th, float knee){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int s = 0; s < 8; s++){
+float fs = float(s);
+float on = (fs < spikes) ? 1.0 : 0.0;
+float sa = ang + 3.14159265 * fs / max(spikes, 1.0);
+vec2 dir = vec2(cos(sa), sin(sa)) / asp;
+for (int i = -8; i <= 8; i++){
+float fi = float(i);
+float w = exp(-abs(fi) * decay) * on;
+acc += brightPass(sampleImg(uv + dir * (r * fi / 8.0)), th, knee) * w;
+wsum += w;
+}
+}
+return acc / max(wsum, 1e-4);
+}
+const vec3 GTINT = vec3(0.8600, 1.0800, 0.7800);
+const float GREF = 1.1000;
+const float GSPEED = 0.4000;
+const float GSCALE = 0.7500;
+const float GCAUS = 0.8000;
+const float GSPEC = 1.1000;
+const float GTENS = 0.9500;
+const float GVIS = 0.8500;
+const float GSHINE = 44.0000;
+float liNoise3(vec2 p){
+float v = 0.0; float a = 0.5;
+for (int i = 0; i < 3; i++){ v += a * vnoise(p); p = p * 2.07 + vec2(9.1, 5.3); a *= 0.5; }
+return v;
+}
+float liHeight(vec2 p, float t, float scale, float speed, float turb){
+vec2 q = p * scale;
+float h = liNoise3(q + vec2(0.0, -t * speed));
+h += 0.45 * liNoise3(q * 1.87 + vec2(t * speed * 0.55, 3.7));
+return mix(h, h * h * 1.5, turb);
+}
+vec3 liH3(vec2 uv, vec2 asp, float t, float scale, float speed, float turb){
+vec2 eu = vec2(1.8) / max(acScreenSize, vec2(1.0));
+float h  = liHeight(uv * asp, t, scale, speed, turb);
+float hx = liHeight((uv + vec2(eu.x, 0.0)) * asp, t, scale, speed, turb);
+float hy = liHeight((uv + vec2(0.0, eu.y)) * asp, t, scale, speed, turb);
+return vec3(h, (hx - h) / eu.x, (hy - h) / eu.y);
+}
+float liWaveH(vec2 p, float t, float freq, float speed, float amp){
+float h = 0.0;
+h += sin(p.x * freq + t * speed) * 0.50;
+h += sin(p.y * freq * 1.37 - t * speed * 0.83) * 0.34;
+h += sin((p.x + p.y) * freq * 0.71 + t * speed * 1.21) * 0.22;
+h += liNoise3(p * freq * 0.5 + vec2(0.0, t * speed * 0.30)) * 0.45;
+return h * amp;
+}
+vec3 liW3(vec2 uv, vec2 asp, float t, float freq, float speed, float amp){
+vec2 eu = vec2(1.8) / max(acScreenSize, vec2(1.0));
+float h  = liWaveH(uv * asp, t, freq, speed, amp);
+float hx = liWaveH((uv + vec2(eu.x, 0.0)) * asp, t, freq, speed, amp);
+float hy = liWaveH((uv + vec2(0.0, eu.y)) * asp, t, freq, speed, amp);
+return vec3(h, (hx - h) / eu.x, (hy - h) / eu.y);
+}
+float liBall(vec2 p, vec2 c, float r){
+vec2 d = p - c;
+return (r * r) / (dot(d, d) + r * r * 0.25);
+}
+float liMeta(vec2 p, float t, float s){
+float f = 0.0;
+f += liBall(p, vec2(sin(t * 0.63 + 0.0), cos(t * 0.47 + 1.0)) * 0.30 * s, 0.090 * s);
+f += liBall(p, vec2(cos(t * 0.51 + 2.2), sin(t * 0.39 + 0.4)) * 0.32 * s, 0.082 * s);
+f += liBall(p, vec2(sin(t * 0.37 + 4.1), cos(t * 0.58 + 2.7)) * 0.28 * s, 0.090 * s);
+f += liBall(p, vec2(cos(t * 0.44 + 5.3), sin(t * 0.66 + 3.9)) * 0.34 * s, 0.074 * s);
+return f;
+}
+vec3 liM3(vec2 uv, vec2 asp, float t, float s){
+vec2 eu = vec2(1.8) / max(acScreenSize, vec2(1.0));
+float m  = liMeta(uv * asp, t, s);
+float mx = liMeta((uv + vec2(eu.x, 0.0)) * asp, t, s);
+float my = liMeta((uv + vec2(0.0, eu.y)) * asp, t, s);
+return vec3(m, (mx - m) / eu.x, (my - m) / eu.y);
+}
+vec2 liDisp(float gx, float gy, float amt){
+vec2 g = vec2(gx, gy);
+float gm = length(g);
+vec2 gd = g / max(gm, 1e-5);
+float mag = gm / (1.0 + gm);
+return gd * mag * amt;
+}
+vec2 liNorm(float gx, float gy){
+vec2 g = vec2(gx, gy);
+float gm = length(g);
+return g / max(gm, 1e-5);
+}
+float liCausticH(float h, float bands){
+float v = h * bands;
+return pow(clamp(1.0 - abs(sin(v * 6.28318)), 0.0, 1.0), 18.0);
+}
+float liSpecFrom(float gx, float gy, float shine){
+vec2 gd = liNorm(gx, gy);
+float gm = length(vec2(gx, gy));
+float tilt = gm / (1.0 + gm * 3.0) * 1.1;
+vec3 n = normalize(vec3(-gd.x * tilt, -gd.y * tilt, 1.0));
+vec3 ldir = normalize(vec3(0.42, 0.66, 0.62));
+return pow(max(dot(n, ldir), 0.0), max(shine, 1.0));
+}
+void main(){
+vec2 uv = acScreenNorm;
+vec2 asp = vec2(acScreenSize.x / max(acScreenSize.y, 1.0), 1.0);
+vec4 src = texture2DCv(inputImg.texture, uv);
+vec3 col = src.rgb;
+vec2 dir = vec2(cos(streamAngle), sin(streamAngle));
+vec2 q = uv * streamScale * GSCALE;
+float t = acTime * streamSpeed * GSPEED;
+float n1 = liNoise3(q + dir * t);
+float n2 = liNoise3(q * 2.4 - dir * t * 1.3);
+float gx = (n1 - 0.5) * 1.8;
+float gy = (n2 - 0.5) * 1.0;
+vec2 w = uv + vec2(gx, gy) * refAmt * GREF * 0.045;
+col = sampleImg(w);
+float caustics = liCausticH(n1, 7.0);
+float spec = liSpecFrom(gx, gy, shine * (0.55 + GSHINE * 0.007));
+col += vec3(1.0, 0.98, 0.92) * caustics * GCAUS * 0.085;
+col += vec3(1.0) * spec * GSPEC * 0.55;
+col *= mix(vec3(1.0), GTINT, 0.35);
+col = clamp(col, 0.0, 1.0);
+col = mix(src.rgb, col, mixAmt);
+gl_FragColor = vec4(col, src.a * opacity);
+}]]></shader>
+</effect>

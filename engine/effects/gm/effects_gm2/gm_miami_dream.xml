@@ -1,0 +1,226 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effect id="com.alightcreative.effects.gm_miami_dream"
+name="GM Miami Dream"
+desc="A soft pastel retro haze: heavy diffusion, chroma softness and a gentle bloom that melts the frame."
+category="retroWave"
+tags="retroWave,gmeffect,dream,pastel,haze,soft"
+experimental="false"
+overdraw="true"
+max-overdraw="0.35"
+thumb="thumb/gm_miami_dream.webp">
+<params>
+<texture id="inputImg" srcType="content" />
+<section text="Haze" />
+<spinner id="radius" default="46.0" min="6.0" max="160.0" step="0.5" label="Diffusion" />
+<slider id="hazeAmt" default="0.45" min="0.0" max="1.0" label="Haze Amount" />
+<slider id="bloomAmt" default="0.9" min="0.0" max="2.0" label="Bloom" />
+<slider id="chromaSoft" default="0.6" min="0.0" max="1.0" label="Chroma Softness" />
+<slider id="strength" default="0.9" min="0.0" max="2.0" label="Power" />
+<section text="Grade" />
+<slider id="lift" default="0.10" min="0.0" max="0.30" label="Pastel Lift" />
+<slider id="satAmt" default="1.0" min="0.0" max="2.0" label="Saturation" />
+<section text="Blend" />
+<slider id="mixAmt" default="1.0" min="0.0" max="1.0" label="Look Strength" type="percent" />
+<slider id="opacity" default="1.0" min="0.0" max="1.0" label="Output Opacity" type="percent" />
+<section text="MOD BY PNKJ" />
+</params>
+<shader type="fragment" precision="high"><![CDATA[float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+vec2  h22(vec2 p){ float n = h21(p); return vec2(n, h21(p + n + 7.7)); }
+float vnoise(vec2 p){
+vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+float a = h21(i); float b = h21(i + vec2(1.0, 0.0));
+float c = h21(i + vec2(0.0, 1.0)); float d = h21(i + vec2(1.0, 1.0));
+return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+float fbm(vec2 p){ float v = 0.0; float a = 0.5; for (int i = 0; i < 5; i++){ v += a * vnoise(p); p = p * 2.03 + vec2(11.3, 7.9); a *= 0.5; } return v; }
+mat2 rot2(float a){ float c = cos(a); float s = sin(a); return mat2(c, -s, s, c); }
+float sat(float x){ return clamp(x, 0.0, 1.0); }
+vec3 pal3(vec3 a, vec3 b, vec3 c, float t){ return a + b * cos(6.28318 * (c * t)); }
+vec3 hueRot(vec3 c, float ang){
+float ca = cos(ang); float sa = sin(ang);
+mat3 m = mat3(
+0.299 + 0.701 * ca + 0.168 * sa, 0.587 - 0.587 * ca + 0.330 * sa, 0.114 - 0.114 * ca - 0.497 * sa,
+0.299 - 0.299 * ca - 0.328 * sa, 0.587 + 0.413 * ca + 0.035 * sa, 0.114 - 0.114 * ca + 0.292 * sa,
+0.299 - 0.300 * ca + 1.250 * sa, 0.587 - 0.588 * ca - 1.050 * sa, 0.114 + 0.886 * ca - 0.203 * sa);
+return clamp(m * c, 0.0, 1.0);
+}
+vec3 lum2(vec3 c){ float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); return vec3(l); }
+float sdBox(vec2 p, vec2 b){ vec2 d = abs(p) - b; return length(max(d, vec2(0.0))) + min(max(d.x, d.y), 0.0); }
+float lumOf(vec3 c){ return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+vec3 sampleImg(vec2 uv){ return texture2DCv(inputImg.texture, clamp(uv, 0.0, 1.0)).rgb; }
+vec3 blurImg(vec2 uv, vec2 asp, float r){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int i = 0; i < 16; i++){
+float fi = float(i);
+float a = fi * 2.3999632;
+float rr = r * sqrt((fi + 0.5) / 16.0);
+vec2 off = vec2(cos(a), sin(a)) * rr / asp;
+float w = exp(-2.2 * (rr / max(r, 1e-4)));
+acc += sampleImg(uv + off) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 blurImgBig(vec2 uv, vec2 asp, float r){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int i = 0; i < 24; i++){
+float fi = float(i);
+float a = fi * 2.3999632 * 1.7;
+float rr = r * sqrt((fi + 0.5) / 24.0);
+vec2 off = vec2(cos(a), sin(a)) * rr / asp;
+float w = exp(-1.7 * (rr / max(r, 1e-4)));
+acc += sampleImg(uv + off) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 streakImg(vec2 uv, vec2 asp, float r, float ang, float decay){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+vec2 dir = vec2(cos(ang), sin(ang)) / asp;
+for (int i = -14; i <= 14; i++){
+float fi = float(i);
+float w = exp(-abs(fi) * decay);
+acc += sampleImg(uv + dir * (r * fi / 14.0)) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 brightPass(vec3 c, float th, float knee){
+float l = lumOf(c);
+float k = max(knee, 1e-3);
+float s = smoothstep(th, th + k, l);
+return c * s;
+}
+vec3 starImg(vec2 uv, vec2 asp, float r, float ang, int spikes, float decay){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int s = 0; s < 8; s++){
+float on = (s < spikes) ? 1.0 : 0.0;
+float sa = ang + 3.14159265 * float(s) / max(float(spikes), 1.0);
+vec2 dir = vec2(cos(sa), sin(sa)) / asp;
+for (int i = -10; i <= 10; i++){
+float fi = float(i);
+float w = exp(-abs(fi) * decay) * on;
+acc += sampleImg(uv + dir * (r * fi / 10.0)) * w;
+wsum += w;
+}
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 screenB(vec3 a, vec3 b){ return 1.0 - (1.0 - clamp(a, 0.0, 1.0)) * (1.0 - clamp(b, 0.0, 1.0)); }
+vec3 glowDisc(vec2 uv, vec2 asp, float r, float th, float knee){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int i = 0; i < 32; i++){
+float fi = float(i);
+float a = fi * 2.3999632;
+float rr = r * sqrt((fi + 0.5) / 32.0);
+vec2 off = vec2(cos(a), sin(a)) * rr / asp;
+float w = exp(-2.4 * (rr / max(r, 1e-4)));
+acc += brightPass(sampleImg(uv + off), th, knee) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 shoulder(vec3 c, float amt){
+vec3 x = max(c, 0.0);
+return mix(c, x / (1.0 + x * max(amt, 1e-3)), 0.85);
+}
+vec3 haloWarm(vec3 c, float warm){
+return c * vec3(1.0 + 0.35 * warm, 1.0 - 0.10 * warm, 1.0 - 0.45 * warm);
+}
+vec3 glowStreak(vec2 uv, vec2 asp, float r, float ang, float decay, float th, float knee){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+vec2 dir = vec2(cos(ang), sin(ang)) / asp;
+for (int i = -14; i <= 14; i++){
+float fi = float(i);
+float w = exp(-abs(fi) * decay);
+acc += brightPass(sampleImg(uv + dir * (r * fi / 14.0)), th, knee) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 glowStar(vec2 uv, vec2 asp, float r, float ang, float spikes, float decay, float th, float knee){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int s = 0; s < 8; s++){
+float fs = float(s);
+float on = (fs < spikes) ? 1.0 : 0.0;
+float sa = ang + 3.14159265 * fs / max(spikes, 1.0);
+vec2 dir = vec2(cos(sa), sin(sa)) / asp;
+for (int i = -8; i <= 8; i++){
+float fi = float(i);
+float w = exp(-abs(fi) * decay) * on;
+acc += brightPass(sampleImg(uv + dir * (r * fi / 8.0)), th, knee) * w;
+wsum += w;
+}
+}
+return acc / max(wsum, 1e-4);
+}
+const vec3 PA = vec3(1.0000, 0.3500, 0.7500);
+const vec3 PB = vec3(0.2000, 0.9000, 0.9000);
+const vec3 PC = vec3(0.1500, 0.0500, 0.3000);
+const float GINT = 1.0500;
+const float GSAT = 1.1400;
+const float GSOFT = 1.0000;
+const float GTONE = 1.0000;
+const float GFREQ = 1.0500;
+const float GWIDE = 1.0500;
+const float RSIZE = 1.1500;
+const float RSOFT = 0.9000;
+const float RSTRETCH = 1.1000;
+const float RDECAY = 1.0000;
+const float RCOUNT = 1.1000;
+const float RTEX = 0.7000;
+const float RMOT = 1.0000;
+const float RROT = 0.1500;
+const float RDISP = 0.9000;
+float gLine(vec2 p, float w){
+vec2 f = abs(fract(p) - 0.5);
+float m = min(f.x, f.y);
+return 1.0 - smoothstep(0.0, w, m);
+}
+vec3 sampleWrap(vec2 uv){ return texture2DCv(inputImg.texture, vec2(fract(uv.x), clamp(uv.y, 0.0, 1.0))).rgb; }
+vec3 scanlines(vec3 c, float amt){
+float s = 0.5 + 0.5 * sin(acScreenNorm.y * acScreenSize.y * 1.5708 * max(RSOFT, 0.30));
+return c * (1.0 - amt * (1.0 - s));
+}
+vec2 rSpace(vec2 p){
+vec2 q = rot2(RROT) * p;
+q.x *= RSTRETCH;
+q.y /= max(RSTRETCH, 0.30);
+q *= 1.0 + RDISP * 0.30 * min(dot(q, q), 4.0);
+return q / max(RSIZE, 0.20);
+}
+float rFall(float x){ return pow(clamp(x, 0.0, 1.0), RDECAY); }
+float rEdge(float w){ return max(w * RSOFT, 0.0008); }
+float rMot(float t){ return t * RMOT; }
+float rCnt(float n){ return max(n * RCOUNT, 1.0); }
+float rGrain(vec2 p, float t){ return (h21(p + fract(t * 0.37) * 53.1) - 0.5) * RTEX; }
+vec3 rGrade(vec3 c){ return shoulder(c, max(GSOFT, 0.35)); }
+
+void main(){
+vec2 uv = acScreenNorm;
+vec2 asp = vec2(acScreenSize.x / max(acScreenSize.y, 1.0), 1.0);
+vec4 src = texture2DCv(inputImg.texture, uv);
+vec3 col = src.rgb;
+float t = rMot(acTime) * 0.6;
+vec3 bl = blurImgBig(uv, asp, radius * 0.030 * RSIZE * (0.55 + 0.45 * RSOFT));
+vec3 anis = streakImg(uv, asp, radius * 0.012 * RSIZE * RSTRETCH, RROT, 0.25 / max(RSTRETCH, 0.40));
+bl = mix(bl, anis, 0.45);
+float lum = lumOf(bl);
+vec3 dc = mix(PA, PB, clamp(lum * 1.3, 0.0, 1.0));
+dc = mix(dc, PC, 0.15);
+float nb = rCnt(3.0);
+float bands = 0.5 + 0.5 * sin(uv.y * nb * 6.28318 / max(RSTRETCH, 0.40) + t * 0.3);
+dc = mix(dc, dc * 0.80 + PA * 0.20, bands * 0.30);
+col = mix(col, dc, hazeAmt * 0.45);
+col += dc * rFall(pow(clamp(lum, 0.0, 1.0), 0.8)) * bloomAmt * strength * GINT * 1.15;
+col.r = mix(col.r, sampleImg(uv + vec2(0.002 * RDISP, 0.0)).r, chromaSoft * 0.5);
+col.b = mix(col.b, sampleImg(uv - vec2(0.002 * RDISP, 0.0)).b, chromaSoft * 0.5);
+col = mix(col, col * 0.82 + dc * lift * 2.0, 0.5);
+col += rGrain(uv * acScreenSize, t) * 0.30;
+col = mix(vec3(lumOf(col)), col, satAmt * GSAT);
+col = pow(clamp(col, 0.0, 1.0), vec3(GTONE));
+col = rGrade(col);
+col = mix(src.rgb, col, mixAmt);
+gl_FragColor = vec4(col, src.a * opacity);
+}]]></shader>
+</effect>

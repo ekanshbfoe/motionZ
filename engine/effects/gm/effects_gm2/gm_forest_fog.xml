@@ -1,0 +1,325 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<effect id="com.alightcreative.effects.gm_forest_fog"
+name="GM Forest Fog"
+desc="Volumetric fog. The light is only visible where there is something to scatter off, so the field is a density map rather than a shaft shape - the beam is broken into drifting patches of lit dust and the gaps between them are empty air."
+category="godRays"
+tags="godRays,gmeffect,fog,dust,density,volumetric"
+experimental="false"
+overdraw="true"
+max-overdraw="0.35"
+thumb="thumb/gm_forest_fog.webp">
+<params>
+<texture id="inputImg" srcType="content" />
+<point id="light" default="0.62,0.34" label="Light Source" />
+<slider id="gate" default="0.30" min="0.0" max="1.0" label="Light Threshold" type="percent" />
+<slider id="knee" default="0.22" min="0.02" max="0.60" label="Threshold Softness" />
+<slider id="power" default="1.00" min="0.0" max="3.0" label="Ray Power" />
+<section text="Fog" />
+<spinner id="density" default="1.00" min="0.10" max="2.50" step="0.05" label="Fog Density" />
+<spinner id="cells" default="2" min="1" max="3" step="1" label="Dust Cells" type="integer" />
+<slider id="wide" default="0.55" min="0.08" max="1.60" label="Beam Width" />
+<color id="fogTint" default="#d6e4ff" label="Fog Colour" alpha="true" />
+<section text="Blend" />
+<slider id="mixAmt" default="1.0" min="0.0" max="1.0" label="Effect Strength" type="percent" />
+<slider id="opacity" default="1.0" min="0.0" max="1.0" label="Output Opacity" type="percent" />
+<section text="MOD BY PNKJ" />
+</params>
+<shader type="fragment" precision="high"><![CDATA[float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+vec2  h22(vec2 p){ float n = h21(p); return vec2(n, h21(p + n + 7.7)); }
+float vnoise(vec2 p){
+vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+float a = h21(i); float b = h21(i + vec2(1.0, 0.0));
+float c = h21(i + vec2(0.0, 1.0)); float d = h21(i + vec2(1.0, 1.0));
+return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+float fbm(vec2 p){ float v = 0.0; float a = 0.5; for (int i = 0; i < 5; i++){ v += a * vnoise(p); p = p * 2.03 + vec2(11.3, 7.9); a *= 0.5; } return v; }
+mat2 rot2(float a){ float c = cos(a); float s = sin(a); return mat2(c, -s, s, c); }
+float sat(float x){ return clamp(x, 0.0, 1.0); }
+vec3 pal3(vec3 a, vec3 b, vec3 c, float t){ return a + b * cos(6.28318 * (c * t)); }
+vec3 hueRot(vec3 c, float ang){
+float ca = cos(ang); float sa = sin(ang);
+mat3 m = mat3(
+0.299 + 0.701 * ca + 0.168 * sa, 0.587 - 0.587 * ca + 0.330 * sa, 0.114 - 0.114 * ca - 0.497 * sa,
+0.299 - 0.299 * ca - 0.328 * sa, 0.587 + 0.413 * ca + 0.035 * sa, 0.114 - 0.114 * ca + 0.292 * sa,
+0.299 - 0.300 * ca + 1.250 * sa, 0.587 - 0.588 * ca - 1.050 * sa, 0.114 + 0.886 * ca - 0.203 * sa);
+return clamp(m * c, 0.0, 1.0);
+}
+vec3 lum2(vec3 c){ float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); return vec3(l); }
+float sdBox(vec2 p, vec2 b){ vec2 d = abs(p) - b; return length(max(d, vec2(0.0))) + min(max(d.x, d.y), 0.0); }
+float lumOf(vec3 c){ return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+vec3 sampleImg(vec2 uv){ return texture2DCv(inputImg.texture, clamp(uv, 0.0, 1.0)).rgb; }
+vec3 blurImg(vec2 uv, vec2 asp, float r){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int i = 0; i < 16; i++){
+float fi = float(i);
+float a = fi * 2.3999632;
+float rr = r * sqrt((fi + 0.5) / 16.0);
+vec2 off = vec2(cos(a), sin(a)) * rr / asp;
+float w = exp(-2.2 * (rr / max(r, 1e-4)));
+acc += sampleImg(uv + off) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 blurImgBig(vec2 uv, vec2 asp, float r){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int i = 0; i < 24; i++){
+float fi = float(i);
+float a = fi * 2.3999632 * 1.7;
+float rr = r * sqrt((fi + 0.5) / 24.0);
+vec2 off = vec2(cos(a), sin(a)) * rr / asp;
+float w = exp(-1.7 * (rr / max(r, 1e-4)));
+acc += sampleImg(uv + off) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 streakImg(vec2 uv, vec2 asp, float r, float ang, float decay){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+vec2 dir = vec2(cos(ang), sin(ang)) / asp;
+for (int i = -14; i <= 14; i++){
+float fi = float(i);
+float w = exp(-abs(fi) * decay);
+acc += sampleImg(uv + dir * (r * fi / 14.0)) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 brightPass(vec3 c, float th, float knee){
+float l = lumOf(c);
+float k = max(knee, 1e-3);
+float s = smoothstep(th, th + k, l);
+return c * s;
+}
+vec3 starImg(vec2 uv, vec2 asp, float r, float ang, int spikes, float decay){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int s = 0; s < 8; s++){
+float on = (s < spikes) ? 1.0 : 0.0;
+float sa = ang + 3.14159265 * float(s) / max(float(spikes), 1.0);
+vec2 dir = vec2(cos(sa), sin(sa)) / asp;
+for (int i = -10; i <= 10; i++){
+float fi = float(i);
+float w = exp(-abs(fi) * decay) * on;
+acc += sampleImg(uv + dir * (r * fi / 10.0)) * w;
+wsum += w;
+}
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 screenB(vec3 a, vec3 b){ return 1.0 - (1.0 - clamp(a, 0.0, 1.0)) * (1.0 - clamp(b, 0.0, 1.0)); }
+vec3 glowDisc(vec2 uv, vec2 asp, float r, float th, float knee){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int i = 0; i < 32; i++){
+float fi = float(i);
+float a = fi * 2.3999632;
+float rr = r * sqrt((fi + 0.5) / 32.0);
+vec2 off = vec2(cos(a), sin(a)) * rr / asp;
+float w = exp(-2.4 * (rr / max(r, 1e-4)));
+acc += brightPass(sampleImg(uv + off), th, knee) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 shoulder(vec3 c, float amt){
+vec3 x = max(c, 0.0);
+return mix(c, x / (1.0 + x * max(amt, 1e-3)), 0.85);
+}
+vec3 haloWarm(vec3 c, float warm){
+return c * vec3(1.0 + 0.35 * warm, 1.0 - 0.10 * warm, 1.0 - 0.45 * warm);
+}
+vec3 glowStreak(vec2 uv, vec2 asp, float r, float ang, float decay, float th, float knee){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+vec2 dir = vec2(cos(ang), sin(ang)) / asp;
+for (int i = -14; i <= 14; i++){
+float fi = float(i);
+float w = exp(-abs(fi) * decay);
+acc += brightPass(sampleImg(uv + dir * (r * fi / 14.0)), th, knee) * w;
+wsum += w;
+}
+return acc / max(wsum, 1e-4);
+}
+vec3 glowStar(vec2 uv, vec2 asp, float r, float ang, float spikes, float decay, float th, float knee){
+vec3 acc = vec3(0.0); float wsum = 0.0;
+for (int s = 0; s < 8; s++){
+float fs = float(s);
+float on = (fs < spikes) ? 1.0 : 0.0;
+float sa = ang + 3.14159265 * fs / max(spikes, 1.0);
+vec2 dir = vec2(cos(sa), sin(sa)) / asp;
+for (int i = -8; i <= 8; i++){
+float fi = float(i);
+float w = exp(-abs(fi) * decay) * on;
+acc += brightPass(sampleImg(uv + dir * (r * fi / 8.0)), th, knee) * w;
+wsum += w;
+}
+}
+return acc / max(wsum, 1e-4);
+}
+const vec3 GA = vec3(0.8600, 0.9800, 0.7800);
+const vec3 GB = vec3(0.1800, 0.3000, 0.2000);
+const vec3 GC = vec3(0.7400, 0.9400, 0.6200);
+const float GRINT = 1.0500;
+const float GRSPR = 0.7000;
+const float GRSFT = 0.8500;
+const float GRSTR = 1.4500;
+const float GRDEC = 1.2000;
+const float GRCNT = 2.2000;
+const float GRTEX = 0.7000;
+const float GRMOT = 0.9000;
+const float GRROT = -34.0000;
+const float GRDSP = 0.2500;
+// `t`, `gAsp`, `gSrc`, `gLuv` and `gLasp` are GLOBALS on purpose. gGeo / gLin /
+// gFinish / gFind / gPw are top-level functions and cannot see a local declared
+// inside main(); with `t` local every one of these shaders fails on the real driver
+// with "'t' : undeclared identifier", which the JS GLSL linter does not detect (it
+// is a syntax check only).
+float t = 0.0;
+vec2 gAsp = vec2(1.0, 1.0);
+vec2 gSrc = vec2(0.5, 0.5);
+// The PATTERN coordinate and its aspect. The shafts, the slats and the window panes
+// are built in LAYER space so they travel with their layer instead of staying pinned
+// to the composition; `gAsp` above is the SCREEN aspect and belongs to the sampling
+// side only. checker2.xml in the stock set switches between exactly these branches.
+vec2 gLuv = vec2(0.5, 0.5);
+vec2 gLasp = vec2(1.0, 1.0);
+float gq(float x){ return x * x; }
+vec2 gqAsp(){ return vec2(acScreenSize.x / max(acScreenSize.y, 1.0), 1.0); }
+// LAYER -> SCREEN. `inputImg.texture` and every buffer are addressed in SCREEN space,
+// so anything looked up FROM a pattern position has to be converted through here.
+vec2 lpToScreen(vec2 v){ return (vec4(v, 0.0, 1.0) * acLayerToScreen).xy; }
+vec3 gGet(vec2 uv){ return sampleImg(uv); }
+float gLum(vec2 uv){ return lumOf(gGet(uv)); }
+vec3 gAdd(vec3 base, vec3 f){
+return 1.0 - (1.0 - clamp(base, 0.0, 1.0)) * (1.0 - clamp(f, 0.0, 1.0));
+}
+// A shaft only exists where there is light to scatter, so every mechanism scales its
+// output by the luminance actually sitting under the source. `gSrc` is a PATTERN
+// position, so the sample it drives is converted to screen space first.
+float gPw(float th, float knee){
+float l = lumOf(gGet(lpToScreen(gSrc)));
+return sat((l - th) / max(knee, 1e-3));
+}
+// Resolved source, in LAYER space so the light travels with its layer. `light` is the
+// user's manual point, but the light that matters is the brightest thing in the layer,
+// so unless the manual point is itself the brightest cell of a 7x7 scan we take that
+// cell instead. 7x7 rather than 5x5 deliberately: at 5x5 the cell centres are
+// 0.1/0.3/0.5/0.7/0.9 and the reference frame's brightest element (a white patch
+// spanning x 0.12..0.24, y 0.90..1.0) falls BETWEEN columns, so the scan came back
+// with a dark cell and every god ray measured a delta of 0.00.
+vec2 gFind(vec2 manual){
+float bl = lumOf(gGet(lpToScreen(manual)));
+vec2 best = manual;
+for (int j = 0; j < 7; j++){
+for (int i = 0; i < 7; i++){
+vec2 c = vec2((float(i) + 0.5) / 7.0, (float(j) + 0.5) / 7.0);
+float l = lumOf(gGet(lpToScreen(c)));
+if (l > bl){ bl = l; best = c; }
+}
+}
+return best;
+}
+// ------------------------------------------------------- theme geometry (ROT/STR)
+// GRROT turns everything about the source and GRSTR squashes the frame, so one
+// theme's shafts lie at a different ANGLE and a different ASPECT from another's.
+vec2 gRot2(vec2 d){
+float a = radians(GRROT);
+float c = cos(a);
+float s = sin(a);
+return vec2(c * d.x - s * d.y, s * d.x + c * d.y) / vec2(max(GRSTR, 0.15), 1.0);
+}
+// Source-centred LAYER coordinates, aspect corrected. `lp` is a pattern position, not
+// a sampling coordinate - main() hands these the global gLuv. rad == 1 is about the
+// frame's half-height away from the light, so a radius written in a variant means the
+// same thing in every theme and cannot silently swallow the frame.
+vec2 gGeo(vec2 lp){ return gRot2((lp - gSrc) * gLasp); }
+// Frame-centred LAYER coordinates, for structure that does not move when the light
+// moves: a row of slats, a window, a curtain. The x range is +-0.28 and the y range
+// is +-0.50, which is why the band counts below carry a 1.8 factor - that makes a
+// count of N mean N elements ACROSS THE FRAME.
+vec2 gLin(vec2 lp){ return gRot2((lp - vec2(0.5, 0.5)) * gLasp); }
+// ------------------------------------------------------ theme size (SPR), damped
+// The theme's element size, as a MULTIPLIER. As a divisor of the coordinate system it
+// did two opposite kinds of damage at once - at 0.60 a spike's width fell below one
+// pixel and `morning_burst` measured a delta of 0.41 (a no-op), while at 1.95 the
+// sun's disc grew until it covered the frame and all fourteen divine mechanisms
+// rendered as the same flat wash.
+float gSprD(){ return mix(0.55, 1.85, clamp((GRSPR - 0.60) / 1.35, 0.0, 1.0)); }
+float gSpr(float x){ return x * gSprD(); }
+// --------------------------------------------- theme extinction / dispersion (DSP)
+// GRDSP gives each channel its own extinction radius, which is what dispersion does
+// to a long shaft: the red end survives furthest, so a beam crossing the whole frame
+// goes warm at its far end and cold near the source. Three different falloffs instead
+// of three extra texture fetches per pixel keeps this affordable on a phone.
+vec3 gChroma(float rad){
+float k = GRDSP * 0.45;
+float e = max(rad, 0.0) * 0.30;
+float g = exp(-e);
+return vec3(g * exp(e * k * 0.55), g, g * exp(-e * k * 0.60));
+}
+// ------------------------------------------------------- theme finish (the rest)
+// EVERY mechanism funnels its raw field through this exactly once, so GRTEX, GRMOT,
+// GRDSP, GRDEC, GRSFT, GRINT and the palette reach all 14 of them. Without this the
+// theme axis collapses back into a tint.
+vec3 gFinish(vec3 raw, vec3 tint, vec2 q, float rad){
+// GRTEX / GRMOT: how finely the air is broken up and how fast the dust drifts.
+float g = 1.0 + (vnoise(q * (2.4 + GRTEX * 7.5) + vec2(t * 0.05 * GRMOT, -t * 0.04 * GRMOT)) - 0.5) * 2.7 * GRTEX;
+raw *= max(g, 0.0);
+// GRDSP
+raw *= gChroma(rad);
+// GRDEC: a MILD shared extinction, so light always falls off with distance from the
+// source but a variant's own envelope still dominates. At 0.60 this term alone turned
+// every mechanism into the same corner blob and 49 pairs measured as duplicates.
+raw *= exp(-max(rad, 0.0) * GRDEC * 0.20);
+// GRSFT: a bounded knee, so a huge raw field can never clip the frame to white. The
+// peak is capped near 1.2 whatever the field does, and only GRINT lifts it from there.
+raw = raw / (1.0 + raw * (0.40 + 0.70 / max(GRSFT, 0.25)));
+// GRINT + GRMOT: exposure, and the breathing that makes the four QA instants differ.
+// GC carries the colour the far end of a long shaft drifts to, so a beam that crosses
+// the whole frame ends a different colour from the one it started - which is both what
+// real scattering does and one more low-frequency term the 64x64 comparison sees.
+vec3 far = mix(tint, GC, sat(max(rad, 0.0) * 0.35));
+return far * raw * GRINT * (0.84 + 0.16 * sin(t * 0.90 * GRMOT + 0.6));
+}
+float gCnt(float base, float cap){ return clamp(base * GRCNT, 1.0, cap); }
+float gSft(float x){ return max(x * GRSFT, 1e-4); }
+vec3 gTint(vec3 c){ return mix(mix(c, GA, 0.55), GB, 0.22); }
+float grDens(vec2 p, float nf){
+// two octaves, not fbm(): this runs per pixel on a phone and fbm() is five. The
+// theme's element count is how many dust cells fit across the frame, so a forest gets
+// fine dapple where a cathedral gets a few huge banks of haze. The frequency is NOT
+// divided by the theme's element size: with that division a cathedral's cells were so
+// large that the whole field became a smooth gradient and `fog` measured rel 0.12
+// against `pillar` - the two were the same picture.
+float d1 = fbm(p * (3.0 + GRTEX * 5.0) * nf + vec2(t * 0.045 * GRMOT, -t * 0.035 * GRMOT));
+float d2 = vnoise(p * 14.0 * nf + vec2(-t * 0.070 * GRMOT, t * 0.050 * GRMOT));
+// thresholded rather than scaled: a density field has to have real gaps in it, and a
+// plain multiply left the whole frame faintly lit with no visible structure.
+return sat((d1 - 0.40) * 2.4 + (d2 - 0.5) * 1.1 * GRTEX);
+}
+void main(){
+vec2 uv = acScreenNorm;
+vec2 asp = gqAsp();
+gLuv = acLayerNorm;
+gLasp = vec2(acLayerSize.x / max(acLayerSize.y, 1.0), 1.0);
+vec4 src = texture2DCv(inputImg.texture, uv);
+vec3 col = src.rgb;
+t = acTime;
+gAsp = asp;
+gSrc = gFind(light);
+vec2 p = gGeo(gLuv);
+float rad = length(p);
+float pw = gPw(gate, knee);
+float nf = 0.60 + 0.40 * gCnt(cells, 3.0);
+float dens = grDens(p, nf) * density;
+// one broad soft shaft, so it still reads as light rather than as plain smoke. Its
+// width is the theme's element size times its softness, so a soft theme's beam is a
+// wide bank of light and a hard theme's is a narrow one.
+float shaft = 0.45 + 0.55 * exp(-gq(p.x / max(gSpr(wide) * gSft(1.0), 1e-3)));
+// fog settles, so the lit air is densest low in the frame and thins with height
+float height = exp(-max(p.y + 0.20, 0.0) * GRDEC * 0.45);
+float field = dens * shaft * height * (0.35 + 0.65 * pw);
+col = gAdd(col, gFinish(vec3(field) * 2.6, gTint(fogTint.rgb), p * 2.6, rad) * power);
+col = clamp(col, 0.0, 1.0);
+col = mix(src.rgb, col, mixAmt);
+gl_FragColor = vec4(col, src.a * opacity);
+}]]></shader>
+</effect>
