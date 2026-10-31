@@ -2321,4 +2321,37 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get layerMoved => 'लेयर खिसकाई गई';
+
+  @override
+  String get shapeGroupRecent => 'हाल के';
+
+  @override
+  String get shapeGroupBasic => 'बुनियादी';
+
+  @override
+  String get shapeGroupArrows => 'रेखाएँ और तीर';
+
+  @override
+  String get shapeGroupCallouts => 'बोली के बुलबुले';
+
+  @override
+  String get shapeGroupSymbols => 'प्रतीक';
+
+  @override
+  String get shapeGroupNature => 'प्रकृति';
+
+  @override
+  String get shapeGroupObjects => 'चीज़ें';
+
+  @override
+  String get shapeGroupPeople => 'लोग और हाथ';
+
+  @override
+  String get shapeGroupDecor => 'बैज और सजावट';
+
+  @override
+  String get shapeSearchHint => 'आकार खोजें: दिल, तीर, बैज…';
+
+  @override
+  String get shapeNoResults => 'कोई आकार नहीं मिला। दूसरा शब्द आज़माएँ।';
 }

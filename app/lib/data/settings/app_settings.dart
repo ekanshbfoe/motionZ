@@ -91,6 +91,7 @@ class AppSettings extends ChangeNotifier {
   String _projectsSort = 'recent';
   bool _onboardingSeen = false;
   bool _timelineTipsSeen = false;
+  List<String> _recentShapes = const [];
   List<ExportPreset> _exportPresets = const [];
   Map<String, Object?>? _lastExport;
   List<int> _savedColors = const [];
@@ -132,6 +133,9 @@ class AppSettings extends ChangeNotifier {
 
   /// The timeline's "how it moves" card was dismissed.
   bool get timelineTipsSeen => _timelineTipsSeen;
+
+  /// Shapes added lately, newest first (the shape picker's Recent group).
+  List<String> get recentShapes => _recentShapes;
   List<ExportPreset> get exportPresets => _exportPresets;
 
   /// The options of the last export, offered as "Last used".
@@ -176,6 +180,10 @@ class AppSettings extends ChangeNotifier {
         _projectsSort = read('projectsSort', 'recent');
         _onboardingSeen = read('onboardingSeen', false);
         _timelineTipsSeen = read('timelineTipsSeen', false);
+        _recentShapes = [
+          for (final x in read<List<Object?>>('recentShapes', const []))
+            if (x is String) x,
+        ];
         _exportPresets = [
           for (final p in read<List<Object?>>('exportPresets', const []))
             ?ExportPreset.fromJson(p),
@@ -216,6 +224,7 @@ class AppSettings extends ChangeNotifier {
     'projectsSort': _projectsSort,
     'onboardingSeen': _onboardingSeen,
     'timelineTipsSeen': _timelineTipsSeen,
+    'recentShapes': _recentShapes,
     'exportPresets': [for (final p in _exportPresets) p.toJson()],
     'lastExport': _lastExport,
     'savedColors': _savedColors,
@@ -275,6 +284,17 @@ class AppSettings extends ChangeNotifier {
   Future<void> setOnboardingSeen(bool v) => _change(() => _onboardingSeen = v);
   Future<void> setTimelineTipsSeen(bool v) =>
       _change(() => _timelineTipsSeen = v);
+
+  /// Shape `id` was just added: it moves to the front of Recent, which keeps 10.
+  Future<void> usedShape(String id) => _change(
+    () => _recentShapes = [
+      id,
+      ...[
+        for (final x in _recentShapes)
+          if (x != id) x,
+      ].take(9),
+    ],
+  );
   Future<void> addExportPreset(ExportPreset p) => _change(
     () => _exportPresets = [
       for (final x in _exportPresets)

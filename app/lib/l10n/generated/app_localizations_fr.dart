@@ -2333,4 +2333,37 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get layerMoved => 'Calque déplacé';
+
+  @override
+  String get shapeGroupRecent => 'Récentes';
+
+  @override
+  String get shapeGroupBasic => 'De base';
+
+  @override
+  String get shapeGroupArrows => 'Lignes et flèches';
+
+  @override
+  String get shapeGroupCallouts => 'Bulles';
+
+  @override
+  String get shapeGroupSymbols => 'Symboles';
+
+  @override
+  String get shapeGroupNature => 'Nature';
+
+  @override
+  String get shapeGroupObjects => 'Objets';
+
+  @override
+  String get shapeGroupPeople => 'Personnes et mains';
+
+  @override
+  String get shapeGroupDecor => 'Badges et déco';
+
+  @override
+  String get shapeSearchHint => 'Chercher : cœur, flèche, badge…';
+
+  @override
+  String get shapeNoResults => 'Aucune forme trouvée. Essayez un autre mot.';
 }

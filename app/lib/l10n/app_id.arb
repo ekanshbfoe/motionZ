@@ -712,5 +712,16 @@
   "tipRowBody": "Tahan bagian kosong baris, ikonnya, atau pegangan ≡, lalu geser seluruh lapisan ke atas atau bawah.",
   "tipSplit": "Ketuk gunting",
   "tipSplitBody": "Bagi klip terpilih di playhead. Kedua bagian tetap di baris itu.",
-  "layerMoved": "Lapisan dipindah"
+  "layerMoved": "Lapisan dipindah",
+  "shapeGroupRecent": "Terbaru",
+  "shapeGroupBasic": "Dasar",
+  "shapeGroupArrows": "Garis & panah",
+  "shapeGroupCallouts": "Balon teks",
+  "shapeGroupSymbols": "Simbol",
+  "shapeGroupNature": "Alam",
+  "shapeGroupObjects": "Benda",
+  "shapeGroupPeople": "Orang & tangan",
+  "shapeGroupDecor": "Lencana & hiasan",
+  "shapeSearchHint": "Cari bentuk: hati, panah, lencana…",
+  "shapeNoResults": "Tidak ada bentuk yang cocok. Coba kata lain."
 }

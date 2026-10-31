@@ -1221,5 +1221,16 @@
   "tipRowBody": "Hold an empty part of a row, its icon or the ≡ grip, then slide the whole layer up or down.",
   "tipSplit": "Tap the scissors",
   "tipSplitBody": "Split the picked clip at the playhead. Both halves stay on the row.",
-  "layerMoved": "Layer moved"
+  "layerMoved": "Layer moved",
+  "shapeGroupRecent": "Recent",
+  "shapeGroupBasic": "Basic",
+  "shapeGroupArrows": "Lines & arrows",
+  "shapeGroupCallouts": "Callouts",
+  "shapeGroupSymbols": "Symbols",
+  "shapeGroupNature": "Nature",
+  "shapeGroupObjects": "Objects",
+  "shapeGroupPeople": "People & hands",
+  "shapeGroupDecor": "Badges & decor",
+  "shapeSearchHint": "Search shapes: heart, arrow, badge…",
+  "shapeNoResults": "No shapes match. Try another word."
 }

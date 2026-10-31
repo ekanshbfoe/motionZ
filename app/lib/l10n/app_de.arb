@@ -712,5 +712,16 @@
   "tipRowBody": "Halte einen leeren Teil einer Zeile, ihr Symbol oder den ≡-Griff und schiebe die ganze Ebene nach oben oder unten.",
   "tipSplit": "Schere antippen",
   "tipSplitBody": "Teilt den gewählten Clip am Abspielkopf. Beide Hälften bleiben in der Zeile.",
-  "layerMoved": "Ebene verschoben"
+  "layerMoved": "Ebene verschoben",
+  "shapeGroupRecent": "Zuletzt",
+  "shapeGroupBasic": "Grundformen",
+  "shapeGroupArrows": "Linien & Pfeile",
+  "shapeGroupCallouts": "Sprechblasen",
+  "shapeGroupSymbols": "Symbole",
+  "shapeGroupNature": "Natur",
+  "shapeGroupObjects": "Objekte",
+  "shapeGroupPeople": "Menschen & Hände",
+  "shapeGroupDecor": "Abzeichen & Deko",
+  "shapeSearchHint": "Formen suchen: Herz, Pfeil, Abzeichen…",
+  "shapeNoResults": "Keine Form gefunden. Versuche ein anderes Wort."
 }

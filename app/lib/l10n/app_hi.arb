@@ -712,5 +712,16 @@
   "tipRowBody": "पंक्ति का खाली हिस्सा, उसका आइकन या ≡ ग्रिप दबाकर रखें, फिर पूरी लेयर ऊपर या नीचे खिसकाएँ।",
   "tipSplit": "कैंची पर टैप करें",
   "tipSplitBody": "चुनी क्लिप को प्लेहेड पर बाँटें। दोनों हिस्से उसी पंक्ति में रहते हैं।",
-  "layerMoved": "लेयर खिसकाई गई"
+  "layerMoved": "लेयर खिसकाई गई",
+  "shapeGroupRecent": "हाल के",
+  "shapeGroupBasic": "बुनियादी",
+  "shapeGroupArrows": "रेखाएँ और तीर",
+  "shapeGroupCallouts": "बोली के बुलबुले",
+  "shapeGroupSymbols": "प्रतीक",
+  "shapeGroupNature": "प्रकृति",
+  "shapeGroupObjects": "चीज़ें",
+  "shapeGroupPeople": "लोग और हाथ",
+  "shapeGroupDecor": "बैज और सजावट",
+  "shapeSearchHint": "आकार खोजें: दिल, तीर, बैज…",
+  "shapeNoResults": "कोई आकार नहीं मिला। दूसरा शब्द आज़माएँ।"
 }

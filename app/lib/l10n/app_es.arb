@@ -712,5 +712,16 @@
   "tipRowBody": "Mantén pulsada una parte vacía de una fila, su icono o el agarre ≡ y desliza toda la capa arriba o abajo.",
   "tipSplit": "Toca las tijeras",
   "tipSplitBody": "Divide el clip elegido en el cabezal. Las dos mitades quedan en la fila.",
-  "layerMoved": "Capa movida"
+  "layerMoved": "Capa movida",
+  "shapeGroupRecent": "Recientes",
+  "shapeGroupBasic": "Básicas",
+  "shapeGroupArrows": "Líneas y flechas",
+  "shapeGroupCallouts": "Bocadillos",
+  "shapeGroupSymbols": "Símbolos",
+  "shapeGroupNature": "Naturaleza",
+  "shapeGroupObjects": "Objetos",
+  "shapeGroupPeople": "Personas y manos",
+  "shapeGroupDecor": "Insignias y adornos",
+  "shapeSearchHint": "Busca formas: corazón, flecha, insignia…",
+  "shapeNoResults": "Ninguna forma coincide. Prueba otra palabra."
 }

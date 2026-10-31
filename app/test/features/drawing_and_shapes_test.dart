@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:motionz/app/settings_scope.dart';
+import 'package:motionz/data/settings/app_settings.dart';
 import 'package:motionz/design/theme.dart';
 import 'package:motionz/features/editor/drawing/drawing_overlay.dart';
 import 'package:motionz/features/editor/editor_page.dart';
@@ -7,7 +9,10 @@ import 'package:motionz/features/editor/editor_page.dart';
 import '../support/editor_helpers.dart';
 import '../support/fake_backend.dart';
 
-Future<FakeBackend> _editor(WidgetTester tester) async {
+Future<FakeBackend> _editor(
+  WidgetTester tester, {
+  AppSettings? settings,
+}) async {
   tester.view.physicalSize = const Size(1080, 2400);
   tester.view.devicePixelRatio = 2.5;
   addTearDown(tester.view.reset);
@@ -20,16 +25,17 @@ Future<FakeBackend> _editor(WidgetTester tester) async {
     durationMs: 10000,
     backgroundRgba: 0,
   );
-  await tester.pumpWidget(
-    MaterialApp(
-      theme: motionZTheme(),
-      home: EditorPage(
-        backend: backend,
-        projectId: id,
-        playback: FakePlayback(),
-        showPreview: false,
-      ),
+  final app = MaterialApp(
+    theme: motionZTheme(),
+    home: EditorPage(
+      backend: backend,
+      projectId: id,
+      playback: FakePlayback(),
+      showPreview: false,
     ),
+  );
+  await tester.pumpWidget(
+    settings == null ? app : SettingsScope(settings: settings, child: app),
   );
   await tester.pumpAndSettle();
   return backend;
@@ -122,5 +128,40 @@ void main() {
     expect(backend.calls, contains('addShape ellipse 0'));
     expect(backend.patches.last['fill'], {'type': 'none'});
     expect(backend.patches.last['stroke'], isA<Map>());
+  });
+
+  testWidgets('shape groups, search and Recent', (tester) async {
+    final settings = AppSettings();
+    final backend = await _editor(tester, settings: settings);
+    await addFromDock(tester, 'add-shapes');
+    // Basic first: the rocket is under Objects.
+    expect(find.byKey(const Key('shape-rocket')), findsNothing);
+    await tester.ensureVisible(find.byKey(const Key('shapeGroup-objects')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('shapeGroup-objects')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('shape-rocket')), findsOneWidget);
+    expect(find.byKey(const Key('shape-star')), findsNothing);
+
+    // Search looks through every group, by name or search word.
+    await tester.enterText(find.byKey(const Key('shapeSearch')), 'love');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('shape-heart')), findsOneWidget);
+    expect(find.byKey(const Key('shape-rocket')), findsNothing);
+    await tester.enterText(find.byKey(const Key('shapeSearch')), 'zzz');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('shapeNoResults')), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('shapeSearch')), 'space');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('shape-rocket')));
+    await tester.pumpAndSettle();
+    expect(backend.calls, contains('addLibraryShape rocket'));
+    expect(settings.recentShapes, ['rocket']);
+
+    // Next time Recent opens first, with the rocket in it.
+    await addFromDock(tester, 'add-shapes');
+    expect(find.byKey(const Key('shapeGroup-recent')), findsOneWidget);
+    expect(find.byKey(const Key('shape-rocket')), findsOneWidget);
+    expect(find.byKey(const Key('add-rectangle')), findsNothing);
   });
 }

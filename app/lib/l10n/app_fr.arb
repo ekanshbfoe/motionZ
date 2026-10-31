@@ -712,5 +712,16 @@
   "tipRowBody": "Maintenez une partie vide d’une ligne, son icône ou la poignée ≡, puis glissez tout le calque vers le haut ou le bas.",
   "tipSplit": "Touchez les ciseaux",
   "tipSplitBody": "Scinde le clip choisi à la tête de lecture. Les deux moitiés restent sur la ligne.",
-  "layerMoved": "Calque déplacé"
+  "layerMoved": "Calque déplacé",
+  "shapeGroupRecent": "Récentes",
+  "shapeGroupBasic": "De base",
+  "shapeGroupArrows": "Lignes et flèches",
+  "shapeGroupCallouts": "Bulles",
+  "shapeGroupSymbols": "Symboles",
+  "shapeGroupNature": "Nature",
+  "shapeGroupObjects": "Objets",
+  "shapeGroupPeople": "Personnes et mains",
+  "shapeGroupDecor": "Badges et déco",
+  "shapeSearchHint": "Chercher : cœur, flèche, badge…",
+  "shapeNoResults": "Aucune forme trouvée. Essayez un autre mot."
 }

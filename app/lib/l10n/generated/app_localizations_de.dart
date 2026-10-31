@@ -2328,4 +2328,38 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get layerMoved => 'Ebene verschoben';
+
+  @override
+  String get shapeGroupRecent => 'Zuletzt';
+
+  @override
+  String get shapeGroupBasic => 'Grundformen';
+
+  @override
+  String get shapeGroupArrows => 'Linien & Pfeile';
+
+  @override
+  String get shapeGroupCallouts => 'Sprechblasen';
+
+  @override
+  String get shapeGroupSymbols => 'Symbole';
+
+  @override
+  String get shapeGroupNature => 'Natur';
+
+  @override
+  String get shapeGroupObjects => 'Objekte';
+
+  @override
+  String get shapeGroupPeople => 'Menschen & Hände';
+
+  @override
+  String get shapeGroupDecor => 'Abzeichen & Deko';
+
+  @override
+  String get shapeSearchHint => 'Formen suchen: Herz, Pfeil, Abzeichen…';
+
+  @override
+  String get shapeNoResults =>
+      'Keine Form gefunden. Versuche ein anderes Wort.';
 }

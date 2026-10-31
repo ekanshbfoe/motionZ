@@ -2322,4 +2322,37 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get layerMoved => 'Camada movida';
+
+  @override
+  String get shapeGroupRecent => 'Recentes';
+
+  @override
+  String get shapeGroupBasic => 'Básicas';
+
+  @override
+  String get shapeGroupArrows => 'Linhas e setas';
+
+  @override
+  String get shapeGroupCallouts => 'Balões';
+
+  @override
+  String get shapeGroupSymbols => 'Símbolos';
+
+  @override
+  String get shapeGroupNature => 'Natureza';
+
+  @override
+  String get shapeGroupObjects => 'Objetos';
+
+  @override
+  String get shapeGroupPeople => 'Pessoas e mãos';
+
+  @override
+  String get shapeGroupDecor => 'Selos e enfeites';
+
+  @override
+  String get shapeSearchHint => 'Buscar formas: coração, seta, selo…';
+
+  @override
+  String get shapeNoResults => 'Nenhuma forma encontrada. Tente outra palavra.';
 }

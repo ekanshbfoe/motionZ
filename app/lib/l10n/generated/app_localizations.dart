@@ -4385,6 +4385,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Layer moved'**
   String get layerMoved;
+
+  /// No description provided for @shapeGroupRecent.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent'**
+  String get shapeGroupRecent;
+
+  /// No description provided for @shapeGroupBasic.
+  ///
+  /// In en, this message translates to:
+  /// **'Basic'**
+  String get shapeGroupBasic;
+
+  /// No description provided for @shapeGroupArrows.
+  ///
+  /// In en, this message translates to:
+  /// **'Lines & arrows'**
+  String get shapeGroupArrows;
+
+  /// No description provided for @shapeGroupCallouts.
+  ///
+  /// In en, this message translates to:
+  /// **'Callouts'**
+  String get shapeGroupCallouts;
+
+  /// No description provided for @shapeGroupSymbols.
+  ///
+  /// In en, this message translates to:
+  /// **'Symbols'**
+  String get shapeGroupSymbols;
+
+  /// No description provided for @shapeGroupNature.
+  ///
+  /// In en, this message translates to:
+  /// **'Nature'**
+  String get shapeGroupNature;
+
+  /// No description provided for @shapeGroupObjects.
+  ///
+  /// In en, this message translates to:
+  /// **'Objects'**
+  String get shapeGroupObjects;
+
+  /// No description provided for @shapeGroupPeople.
+  ///
+  /// In en, this message translates to:
+  /// **'People & hands'**
+  String get shapeGroupPeople;
+
+  /// No description provided for @shapeGroupDecor.
+  ///
+  /// In en, this message translates to:
+  /// **'Badges & decor'**
+  String get shapeGroupDecor;
+
+  /// No description provided for @shapeSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search shapes: heart, arrow, badge…'**
+  String get shapeSearchHint;
+
+  /// No description provided for @shapeNoResults.
+  ///
+  /// In en, this message translates to:
+  /// **'No shapes match. Try another word.'**
+  String get shapeNoResults;
 }
 
 class _AppLocalizationsDelegate

@@ -712,5 +712,16 @@
   "tipRowBody": "Segure uma parte vazia da linha, o ícone ou a alça ≡ e deslize a camada inteira para cima ou para baixo.",
   "tipSplit": "Toque na tesoura",
   "tipSplitBody": "Divide o clipe escolhido no cursor. As duas metades ficam na linha.",
-  "layerMoved": "Camada movida"
+  "layerMoved": "Camada movida",
+  "shapeGroupRecent": "Recentes",
+  "shapeGroupBasic": "Básicas",
+  "shapeGroupArrows": "Linhas e setas",
+  "shapeGroupCallouts": "Balões",
+  "shapeGroupSymbols": "Símbolos",
+  "shapeGroupNature": "Natureza",
+  "shapeGroupObjects": "Objetos",
+  "shapeGroupPeople": "Pessoas e mãos",
+  "shapeGroupDecor": "Selos e enfeites",
+  "shapeSearchHint": "Buscar formas: coração, seta, selo…",
+  "shapeNoResults": "Nenhuma forma encontrada. Tente outra palavra."
 }

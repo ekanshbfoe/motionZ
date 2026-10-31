@@ -2323,4 +2323,37 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get layerMoved => 'Lapisan dipindah';
+
+  @override
+  String get shapeGroupRecent => 'Terbaru';
+
+  @override
+  String get shapeGroupBasic => 'Dasar';
+
+  @override
+  String get shapeGroupArrows => 'Garis & panah';
+
+  @override
+  String get shapeGroupCallouts => 'Balon teks';
+
+  @override
+  String get shapeGroupSymbols => 'Simbol';
+
+  @override
+  String get shapeGroupNature => 'Alam';
+
+  @override
+  String get shapeGroupObjects => 'Benda';
+
+  @override
+  String get shapeGroupPeople => 'Orang & tangan';
+
+  @override
+  String get shapeGroupDecor => 'Lencana & hiasan';
+
+  @override
+  String get shapeSearchHint => 'Cari bentuk: hati, panah, lencana…';
+
+  @override
+  String get shapeNoResults => 'Tidak ada bentuk yang cocok. Coba kata lain.';
 }
