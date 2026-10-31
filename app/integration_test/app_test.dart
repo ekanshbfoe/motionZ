@@ -1584,6 +1584,111 @@ void main() {
     }
   });
 
+  testWidgets(
+    'an effect from each category applies, takes a preset, keys and exports',
+    (tester) async {
+      final report = <String, Object?>{};
+      Future<void> settle([int ms = 800]) async {
+        for (var i = 0; i < ms ~/ 100; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+      }
+
+      try {
+        await app.start();
+        await settle();
+        await skipIntro(tester);
+        await tester.tap(find.byKey(const Key('newProject')));
+        await settle();
+        await tester.tap(find.byKey(const Key('createProject')));
+        await settle(2000);
+        preview.previewPause();
+        final view = await projects.editAddShape(kind: 'rectangle', atMs: 0);
+        final layer = view.elements.last.id;
+        List<Map> stack() => (jsonDecode(
+          effects.projectElementEffects(elementId: layer, atMs: 0),
+        ) as List).cast<Map>();
+
+        // The first light, non-text effect of every category.
+        final lib = (jsonDecode(effects.effectsLibrary()) as List).cast<Map>();
+        final picks = <String, String>{};
+        for (final e in lib) {
+          if (e['text'] == true || e['cost'] == 'heavy') continue;
+          picks.putIfAbsent(e['category'] as String, () => e['id'] as String);
+        }
+        final results = <String, Object?>{};
+        final kept = <String>[];
+        for (final MapEntry(key: category, value: id) in picks.entries) {
+          final r = <String, Object?>{'effect': id};
+          results[category] = r;
+          await effects.editAddEffect(elementId: layer, effectId: id);
+          final fx = stack().last;
+          final fxId = fx['id'] as String;
+          final presets = (fx['presets'] as List? ?? const []).cast<Map>();
+          if (presets.isNotEmpty) {
+            await effects.editApplyEffectPreset(
+              elementId: layer,
+              effectInstance: fxId,
+              preset: presets.first['id'] as String,
+            );
+            r['preset'] = presets.first['id'];
+          }
+          final float = (fx['params'] as List).cast<Map>().where(
+            (p) => p['kind'] == 'float' && p['min'] != null && p['max'] != null,
+          );
+          if (float.isNotEmpty) {
+            final p = float.first;
+            for (final (at, v) in [(0, p['min']), (900, p['max'])]) {
+              await effects.editSetEffectParam(
+                elementId: layer,
+                effectInstance: fxId,
+                name: p['name'] as String,
+                valueJson: jsonEncode({'type': 'float', 'v': v}),
+                atMs: at,
+                animate: true,
+                gesture: false,
+              );
+            }
+            r['keyed'] = p['name'];
+          }
+          for (final t in [0, 450, 900]) {
+            preview.previewSeek(ms: t.toDouble());
+            await settle(300);
+          }
+          final s = preview.previewStats();
+          r['error'] = s.lastError;
+          // Three stay on for the export; the others come off again.
+          if (kept.length < 3) {
+            kept.add(fxId);
+          } else {
+            await effects.editRemoveEffect(
+              elementId: layer,
+              effectInstance: fxId,
+            );
+          }
+        }
+        report['categories'] = results;
+        final dir = await getTemporaryDirectory();
+        final out = '${dir.path}/effects.mp4';
+        final e = await projects.projectExportMp4(outPath: out);
+        report['export'] = {'frames': e.frames, 'ms': e.elapsedMs};
+        expect(e.frames, greaterThan(0));
+        File(out).deleteSync();
+        final failed = {
+          for (final MapEntry(:key, :value) in results.entries)
+            if ((value! as Map)['error'] != null) key: (value as Map)['error'],
+        };
+        expect(failed, isEmpty);
+        expect(picks.length, greaterThanOrEqualTo(8));
+      } catch (err) {
+        report['error'] = err.toString();
+        rethrow;
+      } finally {
+        await Report.write(binding, 'effect_flows', report);
+      }
+    },
+  );
+
   testWidgets('every effect compiles and renders on this GPU', (tester) async {
     await app.start(home: const PreviewDemoPage());
     await tester.pump(const Duration(milliseconds: 300));
