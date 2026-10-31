@@ -131,16 +131,29 @@ impl ShapeDef {
 
 impl ShapeDef {
     /// Builds the path; missing parameters use defaults, all values are clamped to their ranges.
+    /// Parameter `name` from `values`, or its default, clamped to its range.
+    pub fn value(&self, values: &BTreeMap<String, f32>, name: &str) -> f32 {
+        let def = self.params.iter().find(|q| q.name == name);
+        let raw = values
+            .get(name)
+            .copied()
+            .or(def.map(|d| d.default))
+            .unwrap_or(0.0);
+        def.map_or(raw, |d| raw.clamp(d.min, d.max))
+    }
+
+    /// The dots that reshape this shape on the canvas (see [crate::handles]).
+    pub fn handles(
+        &self,
+        w: f32,
+        h: f32,
+        values: &BTreeMap<String, f32>,
+    ) -> Vec<crate::handles::Handle> {
+        crate::handles::handles(self.id, w, h, &|name| self.value(values, name))
+    }
+
     pub fn path(&self, w: f32, h: f32, values: &BTreeMap<String, f32>) -> Path {
-        let get = |name: &str| -> f32 {
-            let def = self.params.iter().find(|q| q.name == name);
-            let raw = values
-                .get(name)
-                .copied()
-                .or(def.map(|d| d.default))
-                .unwrap_or(0.0);
-            def.map_or(raw, |d| raw.clamp(d.min, d.max))
-        };
+        let get = |name: &str| self.value(values, name);
         match self.build {
             Build::Fn(f) => f(w.max(0.0), h.max(0.0), &get),
             Build::Icon(cmds) => icon_path(cmds, w.max(0.0), h.max(0.0)),

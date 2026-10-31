@@ -181,6 +181,31 @@ Float32List? projectElementOutline({
   atMs: atMs,
 );
 
+/// The reshaping dots of shape layer `element_id` at `at_ms`; empty for layers without any.
+List<ShapeHandleInfo> projectShapeHandles({
+  required String elementId,
+  required double atMs,
+}) => RustLib.instance.api.crateApiProjectProjectShapeHandles(
+  elementId: elementId,
+  atMs: atMs,
+);
+
+/// The value of `param` with its dot dragged to scene point (`x`, `y`) at `at_ms`, before
+/// clamping to the parameter's range; `None` when the layer has no such dot.
+double? projectShapeHandleValue({
+  required String elementId,
+  required String param,
+  required double x,
+  required double y,
+  required double atMs,
+}) => RustLib.instance.api.crateApiProjectProjectShapeHandleValue(
+  elementId: elementId,
+  param: param,
+  x: x,
+  y: y,
+  atMs: atMs,
+);
+
 /// Inserts a copy of an element project at `at_ms` as one nested layer (ADR-0020).
 Future<ProjectView> editInsertElement({
   required String elementId,
@@ -841,6 +866,34 @@ class ProjectView {
           undoLabel == other.undoLabel &&
           redoLabel == other.redoLabel &&
           dirty == other.dirty;
+}
+
+/// A dot that reshapes the selected shape on the canvas (Shapes v2).
+class ShapeHandleInfo {
+  /// The shape parameter it drives (`inner`, `head`, `sweep`…).
+  final String param;
+
+  /// Where it is, in scene pixels.
+  final double x;
+  final double y;
+
+  const ShapeHandleInfo({
+    required this.param,
+    required this.x,
+    required this.y,
+  });
+
+  @override
+  int get hashCode => param.hashCode ^ x.hashCode ^ y.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ShapeHandleInfo &&
+          runtimeType == other.runtimeType &&
+          param == other.param &&
+          x == other.x &&
+          y == other.y;
 }
 
 class StarterInfo {

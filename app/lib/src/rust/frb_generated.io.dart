@@ -134,6 +134,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<ProjectInfo> dco_decode_list_project_info(dynamic raw);
 
   @protected
+  List<ShapeHandleInfo> dco_decode_list_shape_handle_info(dynamic raw);
+
+  @protected
   List<ShapeInfo> dco_decode_list_shape_info(dynamic raw);
 
   @protected
@@ -174,6 +177,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PtsSummary dco_decode_pts_summary(dynamic raw);
+
+  @protected
+  ShapeHandleInfo dco_decode_shape_handle_info(dynamic raw);
 
   @protected
   ShapeInfo dco_decode_shape_info(dynamic raw);
@@ -313,6 +319,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<ProjectInfo> sse_decode_list_project_info(SseDeserializer deserializer);
 
   @protected
+  List<ShapeHandleInfo> sse_decode_list_shape_handle_info(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<ShapeInfo> sse_decode_list_shape_info(SseDeserializer deserializer);
 
   @protected
@@ -361,6 +372,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PtsSummary sse_decode_pts_summary(SseDeserializer deserializer);
+
+  @protected
+  ShapeHandleInfo sse_decode_shape_handle_info(SseDeserializer deserializer);
 
   @protected
   ShapeInfo sse_decode_shape_info(SseDeserializer deserializer);
@@ -546,6 +560,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_shape_handle_info(
+    List<ShapeHandleInfo> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_shape_info(
     List<ShapeInfo> self,
     SseSerializer serializer,
@@ -607,6 +627,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_pts_summary(PtsSummary self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_shape_handle_info(
+    ShapeHandleInfo self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_shape_info(ShapeInfo self, SseSerializer serializer);

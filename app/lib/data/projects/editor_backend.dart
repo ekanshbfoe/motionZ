@@ -19,6 +19,7 @@ export '../../src/rust/api/project.dart'
         GroupInfo,
         ProjectInfo,
         ProjectView,
+        ShapeHandleInfo,
         StarterInfo;
 export '../../src/rust/api/style.dart' show FontNeed, ShapeInfo, ShapeParamInfo;
 
@@ -172,6 +173,19 @@ abstract interface class EditorBackend {
 
   /// The layer's frame on the canvas (scene px, x/y pairs clockwise from top-left), or null.
   List<double>? outline(String id, double atMs);
+
+  /// The dots that reshape shape layer `id` on the canvas (scene px); empty for other layers.
+  List<rust.ShapeHandleInfo> shapeHandles(String id, double atMs);
+
+  /// The value of shape parameter `param` with its dot dragged to scene point (`x`, `y`),
+  /// before clamping to the parameter's range; null when there is no such dot.
+  double? shapeHandleValue(
+    String id,
+    String param,
+    double x,
+    double y,
+    double atMs,
+  );
 
   /// The layer's style in document JSON (fill, stroke, decorations, font, geometry).
   Map<String, Object?> style(String id);
@@ -572,6 +586,25 @@ class EngineBackend implements EditorBackend {
   @override
   List<double>? outline(String id, double atMs) =>
       rust.projectElementOutline(elementId: id, atMs: atMs)?.toList();
+
+  @override
+  List<rust.ShapeHandleInfo> shapeHandles(String id, double atMs) =>
+      rust.projectShapeHandles(elementId: id, atMs: atMs);
+
+  @override
+  double? shapeHandleValue(
+    String id,
+    String param,
+    double x,
+    double y,
+    double atMs,
+  ) => rust.projectShapeHandleValue(
+    elementId: id,
+    param: param,
+    x: x,
+    y: y,
+    atMs: atMs,
+  );
 
   @override
   Map<String, Object?> style(String id) =>

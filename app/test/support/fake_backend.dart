@@ -666,6 +666,31 @@ class FakeBackend implements EditorBackend {
 
   /// A 200×200 box around the layer's position (nothing for cameras and nulls).
   @override
+  /// A star's `inner` dot sits 40 px right of the layer; dragging it sets `inner` to the
+  /// distance from the layer's centre over 100.
+  @override
+  List<ShapeHandleInfo> shapeHandles(String id, double atMs) {
+    final e = p.elements.firstWhere((x) => x.id == id);
+    final g = e.style['geometry'] as Map<String, Object?>?;
+    if (g?['shape'] != 'star') return const [];
+    return [ShapeHandleInfo(param: 'inner', x: e.x + 40, y: e.y)];
+  }
+
+  @override
+  double? shapeHandleValue(
+    String id,
+    String param,
+    double x,
+    double y,
+    double atMs,
+  ) {
+    final e = p.elements.firstWhere((x) => x.id == id);
+    calls.add('handle $param');
+    final (dx, dy) = (x - e.x, y - e.y);
+    return math.sqrt(dx * dx + dy * dy) / 100;
+  }
+
+  @override
   List<double>? outline(String id, double atMs) {
     final e = p.elements.firstWhere((x) => x.id == id);
     if (e.kind == 'camera' || e.kind == 'null') return null;
@@ -781,6 +806,7 @@ class FakeBackend implements EditorBackend {
       open: false,
       params: [
         ShapeParamInfo(name: 'points', defaultValue: 5, min: 3, max: 12),
+        ShapeParamInfo(name: 'inner', defaultValue: 0.45, min: 0.05, max: 1),
       ],
     ),
     ShapeInfo(

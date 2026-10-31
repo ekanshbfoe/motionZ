@@ -6,6 +6,7 @@
 
 pub mod brush;
 pub mod geometry;
+pub mod handles;
 pub mod shapes;
 pub mod strokeops;
 pub mod tess;

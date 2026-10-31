@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 41853121;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1350429539;
 
 // Section: executor
 
@@ -3921,6 +3921,82 @@ fn wire__crate__api__project__project_save_impl(
         },
     )
 }
+fn wire__crate__api__project__project_shape_handle_value_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "project_shape_handle_value",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_element_id = <String>::sse_decode(&mut deserializer);
+            let api_param = <String>::sse_decode(&mut deserializer);
+            let api_x = <f32>::sse_decode(&mut deserializer);
+            let api_y = <f32>::sse_decode(&mut deserializer);
+            let api_at_ms = <f64>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
+                (move || {
+                    let output_ok = crate::api::project::project_shape_handle_value(
+                        api_element_id,
+                        api_param,
+                        api_x,
+                        api_y,
+                        api_at_ms,
+                    )?;
+                    std::result::Result::Ok(output_ok)
+                })(),
+            )
+        },
+    )
+}
+fn wire__crate__api__project__project_shape_handles_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "project_shape_handles",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_element_id = <String>::sse_decode(&mut deserializer);
+            let api_at_ms = <f64>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>(
+                (move || {
+                    let output_ok =
+                        crate::api::project::project_shape_handles(api_element_id, api_at_ms)?;
+                    std::result::Result::Ok(output_ok)
+                })(),
+            )
+        },
+    )
+}
 fn wire__crate__api__project__project_thumbnail_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -5156,6 +5232,20 @@ impl SseDecode for Vec<crate::api::project::ProjectInfo> {
     }
 }
 
+impl SseDecode for Vec<crate::api::project::ShapeHandleInfo> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::project::ShapeHandleInfo>::sse_decode(
+                deserializer,
+            ));
+        }
+        return ans_;
+    }
+}
+
 impl SseDecode for Vec<crate::api::style::ShapeInfo> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -5452,6 +5542,20 @@ impl SseDecode for crate::api::media::PtsSummary {
     }
 }
 
+impl SseDecode for crate::api::project::ShapeHandleInfo {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_param = <String>::sse_decode(deserializer);
+        let mut var_x = <f32>::sse_decode(deserializer);
+        let mut var_y = <f32>::sse_decode(deserializer);
+        return crate::api::project::ShapeHandleInfo {
+            param: var_param,
+            x: var_x,
+            y: var_y,
+        };
+    }
+}
+
 impl SseDecode for crate::api::style::ShapeInfo {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -5690,49 +5794,49 @@ fn pde_ffi_dispatcher_primary_impl(
         }
         106 => wire__crate__api__project__project_open_impl(port, ptr, rust_vec_len, data_len),
         107 => wire__crate__api__project__project_save_impl(port, ptr, rust_vec_len, data_len),
-        108 => wire__crate__api__project__project_thumbnail_impl(port, ptr, rust_vec_len, data_len),
-        110 => wire__crate__api__project__projects_create_impl(port, ptr, rust_vec_len, data_len),
-        111 => wire__crate__api__project__projects_create_element_impl(
+        110 => wire__crate__api__project__project_thumbnail_impl(port, ptr, rust_vec_len, data_len),
+        112 => wire__crate__api__project__projects_create_impl(port, ptr, rust_vec_len, data_len),
+        113 => wire__crate__api__project__projects_create_element_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        112 => wire__crate__api__project__projects_create_starter_impl(
+        114 => wire__crate__api__project__projects_create_starter_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        113 => wire__crate__api__project__projects_delete_impl(port, ptr, rust_vec_len, data_len),
-        114 => {
+        115 => wire__crate__api__project__projects_delete_impl(port, ptr, rust_vec_len, data_len),
+        116 => {
             wire__crate__api__project__projects_duplicate_impl(port, ptr, rust_vec_len, data_len)
         }
-        115 => wire__crate__api__project__projects_export_package_impl(
+        117 => wire__crate__api__project__projects_export_package_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        116 => wire__crate__api__project__projects_import_package_impl(
+        118 => wire__crate__api__project__projects_import_package_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        117 => wire__crate__api__project__projects_init_impl(port, ptr, rust_vec_len, data_len),
-        118 => wire__crate__api__project__projects_list_impl(port, ptr, rust_vec_len, data_len),
-        119 => wire__crate__api__project__projects_rename_impl(port, ptr, rust_vec_len, data_len),
-        121 => wire__crate__api__script__script_benchmark_impl(port, ptr, rust_vec_len, data_len),
-        126 => wire__crate__api__media__tag_mp4_rotation_impl(port, ptr, rust_vec_len, data_len),
-        127 => wire__crate__api__project__templates_import_impl(port, ptr, rust_vec_len, data_len),
-        128 => wire__crate__api__project__templates_save_project_impl(
+        119 => wire__crate__api__project__projects_init_impl(port, ptr, rust_vec_len, data_len),
+        120 => wire__crate__api__project__projects_list_impl(port, ptr, rust_vec_len, data_len),
+        121 => wire__crate__api__project__projects_rename_impl(port, ptr, rust_vec_len, data_len),
+        123 => wire__crate__api__script__script_benchmark_impl(port, ptr, rust_vec_len, data_len),
+        128 => wire__crate__api__media__tag_mp4_rotation_impl(port, ptr, rust_vec_len, data_len),
+        129 => wire__crate__api__project__templates_import_impl(port, ptr, rust_vec_len, data_len),
+        130 => wire__crate__api__project__templates_save_project_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        129 => wire__crate__api__project__templates_use_impl(port, ptr, rust_vec_len, data_len),
+        131 => wire__crate__api__project__templates_use_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -5777,12 +5881,16 @@ fn pde_ffi_dispatcher_sync_impl(
         102 => wire__crate__api__style__project_element_style_impl(ptr, rust_vec_len, data_len),
         104 => wire__crate__api__script__project_expression_impl(ptr, rust_vec_len, data_len),
         105 => wire__crate__api__style__project_fonts_needed_impl(ptr, rust_vec_len, data_len),
-        109 => wire__crate__api__project__project_view_impl(ptr, rust_vec_len, data_len),
-        120 => wire__crate__api__project__projects_starters_impl(ptr, rust_vec_len, data_len),
-        122 => wire__crate__api__script__script_check_impl(ptr, rust_vec_len, data_len),
-        123 => wire__crate__api__style__shape_outline_impl(ptr, rust_vec_len, data_len),
-        124 => wire__crate__api__style__shapes_groups_impl(ptr, rust_vec_len, data_len),
-        125 => wire__crate__api__style__shapes_library_impl(ptr, rust_vec_len, data_len),
+        108 => {
+            wire__crate__api__project__project_shape_handle_value_impl(ptr, rust_vec_len, data_len)
+        }
+        109 => wire__crate__api__project__project_shape_handles_impl(ptr, rust_vec_len, data_len),
+        111 => wire__crate__api__project__project_view_impl(ptr, rust_vec_len, data_len),
+        122 => wire__crate__api__project__projects_starters_impl(ptr, rust_vec_len, data_len),
+        124 => wire__crate__api__script__script_check_impl(ptr, rust_vec_len, data_len),
+        125 => wire__crate__api__style__shape_outline_impl(ptr, rust_vec_len, data_len),
+        126 => wire__crate__api__style__shapes_groups_impl(ptr, rust_vec_len, data_len),
+        127 => wire__crate__api__style__shapes_library_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -6249,6 +6357,28 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::media::PtsSummary>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::project::ShapeHandleInfo {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.param.into_into_dart().into_dart(),
+            self.x.into_into_dart().into_dart(),
+            self.y.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::project::ShapeHandleInfo
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::project::ShapeHandleInfo>
+    for crate::api::project::ShapeHandleInfo
+{
+    fn into_into_dart(self) -> crate::api::project::ShapeHandleInfo {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::style::ShapeInfo {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -6657,6 +6787,16 @@ impl SseEncode for Vec<crate::api::project::ProjectInfo> {
     }
 }
 
+impl SseEncode for Vec<crate::api::project::ShapeHandleInfo> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::project::ShapeHandleInfo>::sse_encode(item, serializer);
+        }
+    }
+}
+
 impl SseEncode for Vec<crate::api::style::ShapeInfo> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -6849,6 +6989,15 @@ impl SseEncode for crate::api::media::PtsSummary {
         <i64>::sse_encode(self.max_error_us, serializer);
         <bool>::sse_encode(self.monotonic, serializer);
         <bool>::sse_encode(self.ok, serializer);
+    }
+}
+
+impl SseEncode for crate::api::project::ShapeHandleInfo {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.param, serializer);
+        <f32>::sse_encode(self.x, serializer);
+        <f32>::sse_encode(self.y, serializer);
     }
 }
 

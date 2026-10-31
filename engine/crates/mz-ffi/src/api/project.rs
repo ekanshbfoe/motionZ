@@ -688,6 +688,62 @@ pub fn project_element_outline(element_id: String, at_ms: f64) -> Result<Option<
     })
 }
 
+/// A dot that reshapes the selected shape on the canvas (Shapes v2).
+pub struct ShapeHandleInfo {
+    /// The shape parameter it drives (`inner`, `head`, `sweep`…).
+    pub param: String,
+    /// Where it is, in scene pixels.
+    pub x: f32,
+    pub y: f32,
+}
+
+/// The reshaping dots of shape layer `element_id` at `at_ms`; empty for layers without any.
+#[flutter_rust_bridge::frb(sync)]
+pub fn project_shape_handles(element_id: String, at_ms: f64) -> Result<Vec<ShapeHandleInfo>> {
+    let id = id(&element_id)?;
+    with_session(|s, _| {
+        let Some((handles, m)) = mz_render::shape_handles(&s.document().root, id, at_ms) else {
+            return Ok(Vec::new());
+        };
+        Ok(handles
+            .iter()
+            .map(|h| {
+                let p = m.apply(mz_model::Vec2::new(h.pos.x, h.pos.y));
+                ShapeHandleInfo {
+                    param: h.param.into(),
+                    x: p.x,
+                    y: p.y,
+                }
+            })
+            .collect())
+    })
+}
+
+/// The value of `param` with its dot dragged to scene point (`x`, `y`) at `at_ms`, before
+/// clamping to the parameter's range; `None` when the layer has no such dot.
+#[flutter_rust_bridge::frb(sync)]
+pub fn project_shape_handle_value(
+    element_id: String,
+    param: String,
+    x: f32,
+    y: f32,
+    at_ms: f64,
+) -> Result<Option<f32>> {
+    let id = id(&element_id)?;
+    with_session(|s, _| {
+        let Some((handles, m)) = mz_render::shape_handles(&s.document().root, id, at_ms) else {
+            return Ok(None);
+        };
+        let (Some(h), Some(inv)) = (handles.iter().find(|h| h.param == param), m.inverse()) else {
+            return Ok(None);
+        };
+        let local = inv.apply(mz_model::Vec2::new(x, y));
+        Ok(Some(
+            h.value_at(mz_vector::lyon_math::point(local.x, local.y)),
+        ))
+    })
+}
+
 /// Inserts a copy of an element project at `at_ms` as one nested layer (ADR-0020).
 pub fn edit_insert_element(element_id: String, at_ms: i64) -> Result<ProjectView> {
     let element = with(|st| Ok(st.store.open(&element_id)?.0))?;

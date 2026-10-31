@@ -9,6 +9,24 @@ use mz_model::content::{Contour, Geometry};
 use mz_model::effect::Param;
 use mz_model::EvalCtx;
 
+/// A parametric shape's number values and box size (`size`, 200 × 200 when unset) at `ctx`.
+pub fn parametric_values(
+    params: &BTreeMap<String, Param>,
+    ctx: EvalCtx,
+) -> (BTreeMap<String, f32>, f32, f32) {
+    let mut values = BTreeMap::new();
+    let (mut w, mut h) = (200.0, 200.0);
+    for (k, v) in params {
+        if let Param::Float(t) = v {
+            values.insert(k.clone(), t.sample(ctx));
+        } else if let (Param::Vec2(t), "size") = (v, k.as_str()) {
+            let s = t.sample(ctx);
+            (w, h) = (s.x, s.y);
+        }
+    }
+    (values, w, h)
+}
+
 /// The element-local path of `g` at `ctx`, and whether it fills even-odd.
 pub fn geometry_path(g: &Geometry, ctx: EvalCtx) -> (Path, bool) {
     match g {
@@ -39,16 +57,7 @@ pub fn geometry_path(g: &Geometry, ctx: EvalCtx) -> (Path, bool) {
             let Some(def) = crate::shapes::get(shape) else {
                 return (Path::new(), false);
             };
-            let mut values = BTreeMap::new();
-            let (mut w, mut h) = (200.0, 200.0);
-            for (k, v) in params {
-                if let Param::Float(t) = v {
-                    values.insert(k.clone(), t.sample(ctx));
-                } else if let (Param::Vec2(t), "size") = (v, k.as_str()) {
-                    let s = t.sample(ctx);
-                    (w, h) = (s.x, s.y);
-                }
-            }
+            let (values, w, h) = parametric_values(params, ctx);
             (def.path(w, h, &values), def.even_odd)
         }
         Geometry::Path { contours } => (

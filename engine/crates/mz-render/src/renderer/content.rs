@@ -869,6 +869,26 @@ pub fn element_outline(
     )
 }
 
+/// The reshaping dots of a top-level parametric shape at time `t`: each handle (element-local)
+/// with the element's local → scene matrix. `None` for anything else.
+pub fn shape_handles(
+    scene: &mz_model::Scene,
+    id: mz_model::Id,
+    t: f64,
+) -> Option<(Vec<mz_vector::handles::Handle>, mz_model::Affine2)> {
+    let el = scene.get(id)?;
+    let Content::Shape(s) = &el.content else {
+        return None;
+    };
+    let mz_model::content::Geometry::Parametric { shape, params } = &s.geometry else {
+        return None;
+    };
+    let def = mz_vector::shapes::get(shape)?;
+    let (values, w, h) = mz_vector::geometry::parametric_values(params, el.ctx_at(t));
+    let m = crate::world_matrices(scene, t).get(&id)?.matrix;
+    Some((def.handles(w, h, &values), m))
+}
+
 #[cfg(test)]
 mod outline_tests {
     use super::*;
@@ -904,5 +924,34 @@ mod outline_tests {
         assert_eq!(ys.iter().cloned().fold(f32::MAX, f32::min), 300.0);
         assert_eq!(ys.iter().cloned().fold(f32::MIN, f32::max), 500.0);
         assert!(element_outline(&fonts, &scene, mz_model::Id::new(), 0.0).is_none());
+    }
+
+    #[test]
+    fn shape_handles_come_with_the_layer_matrix() {
+        let mut scene = mz_model::Scene::new(1000, 1000, mz_time::FrameRate::FPS_30, 1000);
+        let mut params = std::collections::BTreeMap::new();
+        params.insert(
+            "size".to_owned(),
+            mz_model::effect::Param::Vec2(Track::fixed(Vec2::new(100.0, 100.0))),
+        );
+        let mut el = Element::new(
+            "star",
+            Lifespan::new(0, 1000),
+            Content::Shape(ShapeContent {
+                geometry: Geometry::Parametric {
+                    shape: "star".into(),
+                    params,
+                },
+                fill: mz_model::paint::Fill::solid(mz_model::Color::WHITE),
+            }),
+        );
+        el.transform.position = Track::fixed(Vec3::new(500.0, 400.0, 0.0));
+        let id = el.id;
+        scene.elements.push(std::sync::Arc::new(el));
+        let (hs, m) = shape_handles(&scene, id, 0.0).unwrap();
+        assert_eq!(hs[0].param, "inner");
+        let at = m.apply(Vec2::new(hs[0].pos.x, hs[0].pos.y));
+        // The inner corner sits up and to the right of the centre.
+        assert!(at.x > 500.0 && at.y < 400.0, "{at:?}");
     }
 }
