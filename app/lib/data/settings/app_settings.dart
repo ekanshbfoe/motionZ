@@ -136,6 +136,16 @@ class AppSettings extends ChangeNotifier {
   /// Colours saved in the colour picker, as ARGB.
   List<int> get savedColors => _savedColors;
 
+  /// Time spent in the editor per project id (ms), for Project settings' edit-time counter.
+  Map<String, int> _editMs = {};
+  int editTimeMs(String projectId) => _editMs[projectId] ?? 0;
+  // Saved quietly: nothing shows it live, and the editor adds to it while it closes.
+  Future<void> addEditTime(String projectId, int ms) {
+    if (ms <= 0) return Future.value();
+    _editMs = {..._editMs, projectId: editTimeMs(projectId) + ms};
+    return _save();
+  }
+
   Future<void> load() async {
     try {
       final f = file;
@@ -172,6 +182,13 @@ class AppSettings extends ChangeNotifier {
           for (final c in read<List<Object?>>('savedColors', const []))
             if (c is int) c,
         ];
+        _editMs = {
+          for (final MapEntry(:key, :value) in read<Map<String, Object?>>(
+            'editTime',
+            const {},
+          ).entries)
+            if (value is int) key: value,
+        };
       }
     } catch (_) {
       // Unreadable settings fall back to the defaults.
@@ -196,6 +213,7 @@ class AppSettings extends ChangeNotifier {
     'exportPresets': [for (final p in _exportPresets) p.toJson()],
     'lastExport': _lastExport,
     'savedColors': _savedColors,
+    'editTime': _editMs,
   };
 
   /// Saves run one after another, each writing a temporary file and renaming it over the
