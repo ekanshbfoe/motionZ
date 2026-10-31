@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../design/components/components.dart';
 import '../../../design/tokens.dart';
 import '../../../l10n/l10n.dart';
 import '../editor_controller.dart';
@@ -74,6 +75,36 @@ class _TimelineViewState extends State<TimelineView> {
   double _scrollFor(double width) =>
       TimelineLayout.leftPad + c.playheadMs * c.pxPerSecond / 1000 - width / 2;
 
+  /// "Split here" over the selected clip while the playhead is inside it.
+  Widget? _splitHere(BuildContext context, TimelineLayout l, double width) {
+    final e = c.single;
+    if (e == null || c.playing) return null;
+    if (c.playheadMs <= e.startMs || c.playheadMs >= e.endMs) return null;
+    final row = l.rowOf(e.id);
+    if (row < 0) return null;
+    final top = l.rowTop(row);
+    // Above the row when there is room under the ruler, else below it.
+    const h = 36.0;
+    final y = top - h - 2 >= TimelineLayout.rulerHeight
+        ? top - h - 2
+        : top + TimelineLayout.rowHeight + 2;
+    if (y + h > _height - widget.coveredBottom) return null;
+    return Positioned(
+      left: width / 2,
+      top: y,
+      child: FractionalTranslation(
+        translation: const Offset(-0.5, 0),
+        child: MzChip(
+          key: const Key('splitHere'),
+          label: context.l10n.splitHere,
+          icon: Icons.content_cut,
+          selected: true,
+          onTap: c.splitSelected,
+        ),
+      ),
+    );
+  }
+
   TimelineLayout _layout(double width) => TimelineLayout(
     elements: c.elements,
     pxPerSecond: c.pxPerSecond,
@@ -94,7 +125,7 @@ class _TimelineViewState extends State<TimelineView> {
     final max = l.maxRowScroll(visible);
     final selected = c.single?.id;
     if (selected != null && selected != _shownSelection) {
-      final row = l.rows.indexWhere((e) => e.id == selected);
+      final row = l.rowOf(selected);
       if (row >= 0) {
         final top = TimelineLayout.rulerHeight + row * TimelineLayout.rowHeight;
         final bottom = top + TimelineLayout.rowHeight;
@@ -293,15 +324,30 @@ class _TimelineViewState extends State<TimelineView> {
                         onScaleStart: (d) => _onStart(d, width),
                         onScaleUpdate: (d) => _onUpdate(d, width),
                         onScaleEnd: _onEnd,
-                        child: CustomPaint(
-                          size: Size(width, box.maxHeight),
-                          painter: TimelinePainter(
-                            layout: layout,
-                            playheadMs: c.playheadMs,
-                            durationMs: c.durationMs,
-                            palette: MzPalette.of(context),
-                            ghosts: _ghosts(context),
-                          ),
+                        child: Stack(
+                          children: [
+                            CustomPaint(
+                              size: Size(width, box.maxHeight),
+                              painter: TimelinePainter(
+                                layout: layout,
+                                playheadMs: c.playheadMs,
+                                durationMs: c.durationMs,
+                                palette: MzPalette.of(context),
+                                ghosts: _ghosts(context),
+                              ),
+                            ),
+                            Positioned(
+                              right: 8,
+                              bottom: widget.coveredBottom + 8,
+                              child: IconButton.filledTonal(
+                                key: const Key('timelineFit'),
+                                tooltip: context.l10n.timelineFit,
+                                onPressed: () => c.fitTimeline(width),
+                                icon: const Icon(Icons.fit_screen_outlined),
+                              ),
+                            ),
+                            ?_splitHere(context, layout, width),
+                          ],
                         ),
                       ),
                     ),

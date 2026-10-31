@@ -644,5 +644,7 @@
   "psSwap": "Tukar lebar dan tinggi",
   "psSummary": "Durasi {length} · {layers} lapisan · diedit selama {time}",
   "psHours": "{hours} j {minutes} mnt",
-  "psMinutes": "{minutes} mnt"
+  "psMinutes": "{minutes} mnt",
+  "timelineFit": "Pas",
+  "splitHere": "Potong di sini"
 }

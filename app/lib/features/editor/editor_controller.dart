@@ -527,6 +527,14 @@ class EditorController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Zooms the timeline so the whole project spans `width` px (half each side of the
+  /// centred playhead).
+  void fitTimeline(double width) {
+    if (durationMs <= 0) return;
+    pxPerSecond = ((width - 32) * 1000 / durationMs).clamp(10, 2000);
+    notifyListeners();
+  }
+
   void zoom(double factor) {
     pxPerSecond = (pxPerSecond * factor).clamp(10, 2000);
     notifyListeners();

@@ -322,6 +322,9 @@ class LayerToolbar extends StatelessWidget {
         onTap: () => c.select(const []),
       ),
       children: [
+        // Split first: the timeline's most common edit.
+        if (e != null)
+          tool('tool-split', Icons.content_cut, l.split, c.splitSelected),
         if (e != null)
           for (final (id, icon, label) in pagesFor(context, e))
             tool(
@@ -345,8 +348,6 @@ class LayerToolbar extends StatelessWidget {
             l.toolLayer,
             () => showLayerSheet(context, c, e.id),
           ),
-        if (e != null)
-          tool('tool-split', Icons.content_cut, l.split, c.splitSelected),
         if (onDraw != null) tool('tool-draw', Icons.brush, l.addDraw, onDraw!),
         if (onEditPath != null)
           tool('tool-path', Icons.gesture, l.points, onEditPath!),

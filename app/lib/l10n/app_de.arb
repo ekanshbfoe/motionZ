@@ -644,5 +644,7 @@
   "psSwap": "Breite und Höhe tauschen",
   "psSummary": "Länge {length} · {layers} Ebenen · {time} bearbeitet",
   "psHours": "{hours} Std. {minutes} Min.",
-  "psMinutes": "{minutes} Min."
+  "psMinutes": "{minutes} Min.",
+  "timelineFit": "Einpassen",
+  "splitHere": "Hier teilen"
 }

@@ -2103,4 +2103,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String psMinutes(int minutes) {
     return '$minutes min';
   }
+
+  @override
+  String get timelineFit => 'Ajustar';
+
+  @override
+  String get splitHere => 'Dividir aquí';
 }

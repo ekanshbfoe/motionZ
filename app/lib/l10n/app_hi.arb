@@ -644,5 +644,7 @@
   "psSwap": "चौड़ाई और ऊँचाई बदलें",
   "psSummary": "अवधि {length} · {layers} लेयर · {time} संपादित",
   "psHours": "{hours} घं {minutes} मि",
-  "psMinutes": "{minutes} मि"
+  "psMinutes": "{minutes} मि",
+  "timelineFit": "फ़िट",
+  "splitHere": "यहाँ काटें"
 }

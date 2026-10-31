@@ -2097,4 +2097,10 @@ class AppLocalizationsId extends AppLocalizations {
   String psMinutes(int minutes) {
     return '$minutes mnt';
   }
+
+  @override
+  String get timelineFit => 'Pas';
+
+  @override
+  String get splitHere => 'Potong di sini';
 }

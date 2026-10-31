@@ -3977,6 +3977,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{minutes} min'**
   String psMinutes(int minutes);
+
+  /// No description provided for @timelineFit.
+  ///
+  /// In en, this message translates to:
+  /// **'Fit'**
+  String get timelineFit;
+
+  /// No description provided for @splitHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Split here'**
+  String get splitHere;
 }
 
 class _AppLocalizationsDelegate

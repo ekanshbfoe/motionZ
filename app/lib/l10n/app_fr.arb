@@ -644,5 +644,7 @@
   "psSwap": "Inverser largeur et hauteur",
   "psSummary": "Durée {length} · {layers} calques · modifié pendant {time}",
   "psHours": "{hours} h {minutes} min",
-  "psMinutes": "{minutes} min"
+  "psMinutes": "{minutes} min",
+  "timelineFit": "Ajuster",
+  "splitHere": "Couper ici"
 }

@@ -1125,5 +1125,7 @@
         "type": "int"
       }
     }
-  }
+  },
+  "timelineFit": "Fit",
+  "splitHere": "Split here"
 }

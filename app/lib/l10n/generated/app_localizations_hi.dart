@@ -2095,4 +2095,10 @@ class AppLocalizationsHi extends AppLocalizations {
   String psMinutes(int minutes) {
     return '$minutes मि';
   }
+
+  @override
+  String get timelineFit => 'फ़िट';
+
+  @override
+  String get splitHere => 'यहाँ काटें';
 }
