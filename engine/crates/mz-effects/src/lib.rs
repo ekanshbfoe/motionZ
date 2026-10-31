@@ -11,6 +11,7 @@ use mz_model::{Color, EvalCtx, Id, Track, Vec2};
 use serde::Deserialize;
 
 pub mod am;
+pub mod cost;
 pub mod cube;
 pub mod l10n;
 pub mod presets;

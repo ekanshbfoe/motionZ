@@ -715,6 +715,9 @@ pub struct LibraryEntry {
     pub tags: Vec<String>,
     /// GPU passes a frame takes (more means slower on low-end phones).
     pub passes: u32,
+    /// `light`, `medium` or `heavy`, from the measured cost (heavy ones get a badge and play
+    /// back at a lower preview resolution on weak phones).
+    pub cost: &'static str,
     /// Works on text layers only.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub text: bool,
@@ -749,6 +752,7 @@ pub fn library() -> Vec<LibraryEntry> {
                 description: tr(&d.description),
                 tags: d.tags.clone(),
                 passes,
+                cost: mz_effects::cost::tier(&d.id).name(),
                 text: am.is_some_and(|a| a.kind == "text"),
             }
         })
