@@ -935,11 +935,14 @@ glsl = "vec4 effect(vec2 uv) { return mz_sample(uv); }"
                 "{path}: ids start with their folder"
             );
         }
-        let am = am_parsed();
-        for (path, def) in &am {
-            let def = def.as_ref().unwrap_or_else(|e| panic!("{path}: {e}"));
-            assert!(ids.insert(def.id.clone()), "duplicate id {}", def.id);
+        let mut failed = Vec::new();
+        for (path, def) in am_parsed() {
+            match def {
+                Ok(def) => assert!(ids.insert(def.id.clone()), "duplicate id {}", def.id),
+                Err(e) => failed.push(format!("{path}: {e}")),
+            }
         }
+        assert!(failed.is_empty(), "{}", failed.join("\n"));
         assert_eq!(registry().effects.len(), ids.len());
     }
 }

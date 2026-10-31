@@ -211,9 +211,9 @@ pub fn parse(xml: &str, path: &str) -> Result<EffectDef, String> {
         }
     }
     am.shaders.retain(|s| !s.fragment.trim().is_empty());
-    if am.shaders.is_empty() && am.kind == "shader" {
-        return Err(format!("{path}: no fragment shader"));
-    }
+    // Script-only effects (blink, jitter, echo) change the layer rather than its pixels; with
+    // neither a shader nor a script there is nothing to offer.
+    let empty = am.shaders.is_empty() && am.script.is_none() && am.external_script.is_none();
     Ok(EffectDef {
         id,
         name: a("name").unwrap_or("").to_owned(),
@@ -221,7 +221,7 @@ pub fn parse(xml: &str, path: &str) -> Result<EffectDef, String> {
         description: a("desc").or(a("description")).unwrap_or("").to_owned(),
         tags: targets(a("tags")),
         origin: path.to_owned(),
-        hidden: flag("internal") || flag("deprecated") || flag("hidden"),
+        hidden: flag("internal") || flag("deprecated") || flag("hidden") || empty,
         params,
         margin: Margin::default(),
         passes: Vec::new(),
@@ -571,9 +571,10 @@ mod tests {
     }
 
     #[test]
-    fn rejects_effects_without_a_shader() {
-        let bad = BLUR.replace("type=\"fragment\"", "type=\"vertex\"");
-        assert!(parse(&bad, "x.xml").is_err());
+    fn hides_effects_with_nothing_to_run() {
+        let bare = BLUR.replace("type=\"fragment\"", "type=\"vertex\"");
+        assert!(parse(&bare, "x.xml").unwrap().hidden);
+        assert!(!parse(BLUR, "x.xml").unwrap().hidden);
         assert!(parse("<scene/>", "x.xml").is_err());
     }
 }

@@ -138,6 +138,11 @@ fn render(r: &mut Renderer, doc: &Document) -> Rgba8Image {
     }
 }
 
+/// Our own manifests; Gold effects have their own sweep (`am_sweep.rs`).
+fn own_effects() -> impl Iterator<Item = &'static EffectDef> {
+    registry().effects.iter().filter(|d| d.am.is_none())
+}
+
 fn renderer() -> (EglContext, Renderer) {
     let ctx = EglContext::new(Target::Headless).unwrap();
     let gpu = unsafe { Gpu::new(|n| ctx.get_proc_address(n)) }.unwrap();
@@ -156,7 +161,7 @@ fn shaders_pass_glslang() {
     assert!(out.status.success());
     let dir = std::env::temp_dir().join(format!("mz-glsl-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    for def in &registry().effects {
+    for def in own_effects() {
         for (i, pass) in def.passes.iter().enumerate() {
             let Some(src) = def.fragment_source(pass) else {
                 continue;
@@ -182,7 +187,7 @@ fn shaders_pass_glslang() {
 fn every_effect_matches_its_golden() {
     let (_ctx, mut r) = renderer();
     assert!(!registry().effects.is_empty());
-    for def in &registry().effects {
+    for def in own_effects() {
         let inst = with_layer_params(def, default_instance(def));
         let img = render(&mut r, &scene(inst));
         assert_golden(
@@ -198,7 +203,7 @@ fn every_effect_matches_its_golden() {
 #[test]
 fn every_parameter_extreme_renders() {
     let (_ctx, mut r) = renderer();
-    for def in &registry().effects {
+    for def in own_effects() {
         for p in &def.params {
             let extremes: Vec<Param> = match &p.kind {
                 ParamKind::Float { min, max, .. } => vec![
