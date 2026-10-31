@@ -522,16 +522,42 @@ pub struct LibraryEntry {
     pub id: String,
     pub name: String,
     pub category: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub description: String,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub tags: Vec<String>,
+    /// GPU passes a frame takes (more means slower on low-end phones).
+    pub passes: u32,
+    /// Works on text layers only.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub text: bool,
 }
 
+/// Every effect the browser offers (internal and deprecated ones stay out; old projects that
+/// use them still render).
 pub fn library() -> Vec<LibraryEntry> {
     let mut v: Vec<LibraryEntry> = registry()
         .effects
         .iter()
-        .map(|d| LibraryEntry {
-            id: d.id.clone(),
-            name: d.name.clone(),
-            category: d.category.clone(),
+        .filter(|d| !d.hidden)
+        .map(|d| {
+            let am = d.am.as_deref();
+            let passes = match am {
+                Some(a) => {
+                    let iterations = if a.iterations.is_some() { 4 } else { 1 };
+                    (a.passes.len().max(1) * iterations) as u32
+                }
+                None => d.passes.len() as u32,
+            };
+            LibraryEntry {
+                id: d.id.clone(),
+                name: d.name.clone(),
+                category: d.category.clone(),
+                description: d.description.clone(),
+                tags: d.tags.clone(),
+                passes,
+                text: am.is_some_and(|a| a.kind == "text"),
+            }
         })
         .collect();
     v.sort_by(|a, b| (&a.category, &a.name).cmp(&(&b.category, &b.name)));
