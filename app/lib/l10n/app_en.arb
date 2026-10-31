@@ -1087,5 +1087,43 @@
         "type": "int"
       }
     }
+  },
+  "psTitle": "Project settings",
+  "psApply": "Apply",
+  "psReframe": "When the frame changes, layers",
+  "psKeep": "Keep size",
+  "psSwap": "Swap width and height",
+  "psSummary": "Length {length} · {layers} layers · edited for {time}",
+  "psHours": "{hours} h {minutes} min",
+  "psMinutes": "{minutes} min",
+  "@psSummary": {
+    "placeholders": {
+      "length": {
+        "type": "String"
+      },
+      "layers": {
+        "type": "int"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "@psHours": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "@psMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
   }
 }

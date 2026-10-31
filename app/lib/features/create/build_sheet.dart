@@ -88,6 +88,27 @@ const backgrounds = <int>[
   0x00000000,
 ];
 
+/// A frame preset's word ("Story", "Video", …).
+String frameWord(AppLocalizations l, String id) => switch (id) {
+  'story' => l.frameStory,
+  'video' => l.frameVideo,
+  'feed' => l.frameFeed,
+  'square' => l.frameSquare,
+  'classic' => l.frameClassic,
+  _ => l.frameCinema,
+};
+
+/// A background swatch's name, or its hex for any other colour.
+String backgroundName(AppLocalizations l, int rgba) =>
+    switch (backgrounds.indexOf(rgba)) {
+      0 => l.colorBlack,
+      1 => l.colorWhite,
+      2 => l.colorGrey,
+      3 => l.colorOrange,
+      4 => l.colorTransparent,
+      _ => hexOf(rgbaColor(rgba)),
+    };
+
 Color rgbaColor(int rgba) => Color(((rgba & 0xff) << 24) | (rgba >> 8));
 
 int colorRgba(Color c) =>
@@ -305,29 +326,9 @@ class _BuildSheetState extends State<BuildSheet> {
     );
   }
 
-  String _frameWord(String id) {
-    final l = context.l10n;
-    return switch (id) {
-      'story' => l.frameStory,
-      'video' => l.frameVideo,
-      'feed' => l.frameFeed,
-      'square' => l.frameSquare,
-      'classic' => l.frameClassic,
-      _ => l.frameCinema,
-    };
-  }
+  String _frameWord(String id) => frameWord(context.l10n, id);
 
-  String _bgName(int rgba) {
-    final l = context.l10n;
-    return switch (backgrounds.indexOf(rgba)) {
-      0 => l.colorBlack,
-      1 => l.colorWhite,
-      2 => l.colorGrey,
-      3 => l.colorOrange,
-      4 => l.colorTransparent,
-      _ => hexOf(rgbaColor(rgba)),
-    };
-  }
+  String _bgName(int rgba) => backgroundName(context.l10n, rgba);
 
   @override
   Widget build(BuildContext context) {

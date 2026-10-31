@@ -2059,4 +2059,34 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get easeSmoothing => 'Smoothing';
+
+  @override
+  String get psTitle => 'Project settings';
+
+  @override
+  String get psApply => 'Apply';
+
+  @override
+  String get psReframe => 'When the frame changes, layers';
+
+  @override
+  String get psKeep => 'Keep size';
+
+  @override
+  String get psSwap => 'Swap width and height';
+
+  @override
+  String psSummary(String length, int layers, String time) {
+    return 'Length $length · $layers layers · edited for $time';
+  }
+
+  @override
+  String psHours(int hours, int minutes) {
+    return '$hours h $minutes min';
+  }
+
+  @override
+  String psMinutes(int minutes) {
+    return '$minutes min';
+  }
 }

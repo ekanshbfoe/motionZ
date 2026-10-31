@@ -532,8 +532,12 @@ class EditorController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Disposed: the editor has closed.
+  bool closed = false;
+
   @override
   void dispose() {
+    closed = true;
     _autosave?.cancel();
     _clock?.cancel();
     super.dispose();

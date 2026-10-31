@@ -636,5 +636,13 @@
   "easeMagnitude": "Stärke",
   "easeSeed": "Startwert",
   "easeStepCount": "Stufen",
-  "easeSmoothing": "Glättung"
+  "easeSmoothing": "Glättung",
+  "psTitle": "Projekteinstellungen",
+  "psApply": "Übernehmen",
+  "psReframe": "Wenn sich der Rahmen ändert, Ebenen",
+  "psKeep": "Größe behalten",
+  "psSwap": "Breite und Höhe tauschen",
+  "psSummary": "Länge {length} · {layers} Ebenen · {time} bearbeitet",
+  "psHours": "{hours} Std. {minutes} Min.",
+  "psMinutes": "{minutes} Min."
 }

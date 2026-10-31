@@ -16,6 +16,9 @@ import '../export/export_page.dart';
 import '../fonts/font_browser_page.dart';
 import 'drawing/drawing_overlay.dart';
 import 'effects/effect_browser_page.dart';
+import '../../app/settings_scope.dart';
+import '../../data/settings/app_settings.dart';
+import 'project_settings_sheet.dart';
 import 'transform/transform_panel.dart';
 import 'pen/pen_overlay.dart';
 import '../preview/engine_preview.dart';
@@ -262,11 +265,20 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.inactive) {
       c.flush();
+      if (_editing.isRunning) _saveEditTime();
     }
+    if (state == AppLifecycleState.resumed) _editing.start();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _settings = SettingsScope.maybeOf(context);
   }
 
   @override
   void dispose() {
+    _saveEditTime();
     WidgetsBinding.instance.removeObserver(this);
     widget.onClosed?.call(c.close());
     c.dispose();
@@ -377,6 +389,27 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
         before) {
       await c.setText(id, before);
     }
+  }
+
+  // Time spent editing this project, added to the settings when the editor closes or the
+  // app goes to the background.
+  final _editing = Stopwatch()..start();
+  AppSettings? _settings;
+
+  void _saveEditTime() {
+    _editing.stop();
+    _settings?.addEditTime(widget.projectId, _editing.elapsedMilliseconds);
+    _editing.reset();
+  }
+
+  Future<void> _openSettings() {
+    final s = SettingsScope.maybeOf(context);
+    return showProjectSettings(
+      context,
+      c,
+      editedMs:
+          (s?.editTimeMs(widget.projectId) ?? 0) + _editing.elapsedMilliseconds,
+    );
   }
 
   /// The panel over the timeline for the current mode, or null; never taller than `max`.
@@ -704,6 +737,7 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
                     // The top bar's close always leaves; Back steps out a level at a time.
                     onClose: () => Navigator.of(context).pop(),
                     onExport: v == null ? null : _export,
+                    onSettings: v == null ? null : _openSettings,
                   ),
             body: v == null
                 ? Center(

@@ -636,5 +636,13 @@
   "easeMagnitude": "Intensidad",
   "easeSeed": "Semilla",
   "easeStepCount": "Pasos",
-  "easeSmoothing": "Suavidad"
+  "easeSmoothing": "Suavidad",
+  "psTitle": "Ajustes del proyecto",
+  "psApply": "Aplicar",
+  "psReframe": "Al cambiar el encuadre, las capas",
+  "psKeep": "Mantener tamaño",
+  "psSwap": "Intercambiar ancho y alto",
+  "psSummary": "Duración {length} · {layers} capas · editado durante {time}",
+  "psHours": "{hours} h {minutes} min",
+  "psMinutes": "{minutes} min"
 }

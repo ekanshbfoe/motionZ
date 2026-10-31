@@ -2065,4 +2065,34 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get easeSmoothing => 'चिकनापन';
+
+  @override
+  String get psTitle => 'प्रोजेक्ट सेटिंग्स';
+
+  @override
+  String get psApply => 'लागू करें';
+
+  @override
+  String get psReframe => 'फ़्रेम बदलने पर लेयर';
+
+  @override
+  String get psKeep => 'आकार रखें';
+
+  @override
+  String get psSwap => 'चौड़ाई और ऊँचाई बदलें';
+
+  @override
+  String psSummary(String length, int layers, String time) {
+    return 'अवधि $length · $layers लेयर · $time संपादित';
+  }
+
+  @override
+  String psHours(int hours, int minutes) {
+    return '$hours घं $minutes मि';
+  }
+
+  @override
+  String psMinutes(int minutes) {
+    return '$minutes मि';
+  }
 }

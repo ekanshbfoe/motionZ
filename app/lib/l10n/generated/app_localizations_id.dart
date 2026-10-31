@@ -2067,4 +2067,34 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get easeSmoothing => 'Kehalusan';
+
+  @override
+  String get psTitle => 'Pengaturan proyek';
+
+  @override
+  String get psApply => 'Terapkan';
+
+  @override
+  String get psReframe => 'Saat bingkai berubah, lapisan';
+
+  @override
+  String get psKeep => 'Pertahankan ukuran';
+
+  @override
+  String get psSwap => 'Tukar lebar dan tinggi';
+
+  @override
+  String psSummary(String length, int layers, String time) {
+    return 'Durasi $length · $layers lapisan · diedit selama $time';
+  }
+
+  @override
+  String psHours(int hours, int minutes) {
+    return '$hours j $minutes mnt';
+  }
+
+  @override
+  String psMinutes(int minutes) {
+    return '$minutes mnt';
+  }
 }

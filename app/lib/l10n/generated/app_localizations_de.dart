@@ -2071,4 +2071,34 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get easeSmoothing => 'Glättung';
+
+  @override
+  String get psTitle => 'Projekteinstellungen';
+
+  @override
+  String get psApply => 'Übernehmen';
+
+  @override
+  String get psReframe => 'Wenn sich der Rahmen ändert, Ebenen';
+
+  @override
+  String get psKeep => 'Größe behalten';
+
+  @override
+  String get psSwap => 'Breite und Höhe tauschen';
+
+  @override
+  String psSummary(String length, int layers, String time) {
+    return 'Länge $length · $layers Ebenen · $time bearbeitet';
+  }
+
+  @override
+  String psHours(int hours, int minutes) {
+    return '$hours Std. $minutes Min.';
+  }
+
+  @override
+  String psMinutes(int minutes) {
+    return '$minutes Min.';
+  }
 }

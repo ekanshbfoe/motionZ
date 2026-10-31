@@ -3929,6 +3929,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Smoothing'**
   String get easeSmoothing;
+
+  /// No description provided for @psTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Project settings'**
+  String get psTitle;
+
+  /// No description provided for @psApply.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply'**
+  String get psApply;
+
+  /// No description provided for @psReframe.
+  ///
+  /// In en, this message translates to:
+  /// **'When the frame changes, layers'**
+  String get psReframe;
+
+  /// No description provided for @psKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep size'**
+  String get psKeep;
+
+  /// No description provided for @psSwap.
+  ///
+  /// In en, this message translates to:
+  /// **'Swap width and height'**
+  String get psSwap;
+
+  /// No description provided for @psSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Length {length} · {layers} layers · edited for {time}'**
+  String psSummary(String length, int layers, String time);
+
+  /// No description provided for @psHours.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours} h {minutes} min'**
+  String psHours(int hours, int minutes);
+
+  /// No description provided for @psMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} min'**
+  String psMinutes(int minutes);
 }
 
 class _AppLocalizationsDelegate

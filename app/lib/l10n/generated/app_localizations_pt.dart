@@ -2066,4 +2066,34 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get easeSmoothing => 'Suavidade';
+
+  @override
+  String get psTitle => 'Configurações do projeto';
+
+  @override
+  String get psApply => 'Aplicar';
+
+  @override
+  String get psReframe => 'Ao mudar o quadro, as camadas';
+
+  @override
+  String get psKeep => 'Manter tamanho';
+
+  @override
+  String get psSwap => 'Trocar largura e altura';
+
+  @override
+  String psSummary(String length, int layers, String time) {
+    return 'Duração $length · $layers camadas · editado por $time';
+  }
+
+  @override
+  String psHours(int hours, int minutes) {
+    return '$hours h $minutes min';
+  }
+
+  @override
+  String psMinutes(int minutes) {
+    return '$minutes min';
+  }
 }

@@ -636,5 +636,13 @@
   "easeMagnitude": "Intensidade",
   "easeSeed": "Semente",
   "easeStepCount": "Degraus",
-  "easeSmoothing": "Suavidade"
+  "easeSmoothing": "Suavidade",
+  "psTitle": "Configurações do projeto",
+  "psApply": "Aplicar",
+  "psReframe": "Ao mudar o quadro, as camadas",
+  "psKeep": "Manter tamanho",
+  "psSwap": "Trocar largura e altura",
+  "psSummary": "Duração {length} · {layers} camadas · editado por {time}",
+  "psHours": "{hours} h {minutes} min",
+  "psMinutes": "{minutes} min"
 }

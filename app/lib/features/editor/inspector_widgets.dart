@@ -32,6 +32,7 @@ class PropSlider extends StatelessWidget {
   final double max;
   final ElementProps props;
   final List<double> Function(double) pack;
+
   /// The second value of a pair (Y of X/Y): it shares the first row's track, so its ◆ and ƒ
   /// act on the same property; they are shown on both rows so the rows line up.
   final bool secondAxis;

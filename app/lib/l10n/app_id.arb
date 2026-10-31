@@ -636,5 +636,13 @@
   "easeMagnitude": "Kekuatan",
   "easeSeed": "Seed",
   "easeStepCount": "Anak tangga",
-  "easeSmoothing": "Kehalusan"
+  "easeSmoothing": "Kehalusan",
+  "psTitle": "Pengaturan proyek",
+  "psApply": "Terapkan",
+  "psReframe": "Saat bingkai berubah, lapisan",
+  "psKeep": "Pertahankan ukuran",
+  "psSwap": "Tukar lebar dan tinggi",
+  "psSummary": "Durasi {length} · {layers} lapisan · diedit selama {time}",
+  "psHours": "{hours} j {minutes} mnt",
+  "psMinutes": "{minutes} mnt"
 }

@@ -11,11 +11,15 @@ class EditorTopBar extends StatelessWidget implements PreferredSizeWidget {
     required this.title,
     required this.onClose,
     required this.onExport,
+    this.onSettings,
   });
 
   final String title;
   final VoidCallback onClose;
   final VoidCallback? onExport;
+
+  /// Opens Project settings.
+  final VoidCallback? onSettings;
 
   @override
   Size get preferredSize => const Size.fromHeight(48);
@@ -44,6 +48,13 @@ class EditorTopBar extends StatelessWidget implements PreferredSizeWidget {
                 style: MzType.title(size: 15, color: p.text),
               ),
             ),
+            if (onSettings != null)
+              EditorIconButton(
+                key: const Key('projectSettings'),
+                icon: Icons.tune,
+                tooltip: context.l10n.psTitle,
+                onPressed: onSettings,
+              ),
             Semantics(
               button: true,
               enabled: onExport != null,
