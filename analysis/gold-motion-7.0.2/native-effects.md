@@ -50,3 +50,15 @@ Where to look: string-literal effect ids survive in a few classes only. Most of 
   - The decompiled Component branch rotates by `angle · v + 1`. motionZ treats the `+ 1` as a decompilation artefact and leaves it out.
 - **Obs:** `GmCurve` has 12 presets plus None. motionZ ports their formulas (`native::text::shape`): Bounce In, Bounce Out, Elastic, Back, Spring, Wave, Pulse, Wobble, Smooth Settle, Expo Snap, Rubber Band and Double Bounce. The port includes Direction (backward = `1 − p`), Hold (stretches progress by `1 / (1 − hold)`), Secondary Wobble (`secondary · (1 − p)^(2·damping + 1) · sin(2.5 · 2π · freq · p + 2π · phase)`) and the frequency clamp (`≤ 0 → 2`, max 24).
 - **Inf:** components. Contour is each closed outline of each glyph, Letter is each drawn glyph (spaces take no slot), and Word and Line follow the layout. GM labels component 0 "Whole Text", and motionZ treats it as one component for GM. For Text Transform, 0 is Contour as Gold's code has it.
+
+## Drawing Progress, Stroke Color and Stroke Taper
+
+`com.alightcreative.effects.drawing.progress`, `.drawing.strokecolor`, `.drawing.stroketaper`.
+
+- **Obs:** `VisualEffectParserKt.readEffect` gives these three ids their own effect type (`EnumC0145AY.ASH`) instead of a shader. The element renderers read them directly.
+- **Obs:** the text renderer in `SceneElementType.java` (around line 746) finds the first visible `drawing.progress` and reads `start / 100` and `end / 100`. It switches to partial outline drawing when start > 0.00001 or end < 0.99999.
+- **Obs:** `DrawingElementTypeImpl.render` (the freehand renderer) is "Method not decompiled" in jadx, so how freehand drawings use them is not visible.
+- **Inf:**
+  - **Drawing Progress** trims the layer's stroke to Start..End of its length, inside any trim the stroke already has. On freehand drawings the range runs over all strokes in drawing order by length.
+  - **Stroke Color** replaces the stroke colour (keeping its alpha) and the colour of a drawing's pen strokes. Erasers are left alone.
+  - **Stroke Taper** (freehand only) scales each stroke's width from Start at its beginning to End at its end. Squeeze pinches both ends: `(4u(1 − u))^(squeeze / 100)`. The squeeze shape is a guess from the name and its 0..100 range.

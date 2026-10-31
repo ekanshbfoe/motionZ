@@ -12,9 +12,6 @@ com.alightcreative.effects.colorize no-change
 com.alightcreative.effects.colortint no-change
 com.alightcreative.effects.colortune no-change
 com.alightcreative.effects.colortune2 no-change
-com.alightcreative.effects.drawing.progress no-change
-com.alightcreative.effects.drawing.strokecolor no-change
-com.alightcreative.effects.drawing.stroketaper no-change
 com.alightcreative.effects.facemotion no-change
 com.alightcreative.effects.fade no-change
 com.alightcreative.effects.featherfalls no-change

@@ -11,6 +11,7 @@ use mz_effects::Value;
 use mz_model::effect::EffectInstance;
 use mz_model::{Affine2, Element, EvalCtx};
 
+pub(crate) mod drawing;
 pub(crate) mod stagger;
 pub(crate) mod text;
 
@@ -43,11 +44,18 @@ pub(crate) fn is_copies(id: &str) -> bool {
 pub(crate) fn is_element_fx(id: &str) -> bool {
     matches!(
         id,
-        TIME_QUANT | text::TEXT_SPACING | text::TEXT_TRANSFORM | text::TEXT_ANIMATOR
+        TIME_QUANT
+            | text::TEXT_SPACING
+            | text::TEXT_TRANSFORM
+            | text::TEXT_ANIMATOR
+            | drawing::DRAWING_PROGRESS
+            | drawing::STROKE_COLOR
+            | drawing::STROKE_TAPER
     )
 }
 
-/// The element as Gold's element effects leave it (text spacing), or `None` when none apply.
+/// The element as Gold's element effects leave it (text spacing, stroke trim and colour), or
+/// `None` when none apply.
 pub(crate) fn prepare(el: &Element, ctx: EvalCtx) -> Option<Element> {
     if !el
         .effects
@@ -57,8 +65,9 @@ pub(crate) fn prepare(el: &Element, ctx: EvalCtx) -> Option<Element> {
         return None;
     }
     let mut out = el.clone();
-    let changed = text::spacing(&mut out, ctx);
-    changed.then_some(out)
+    let spaced = text::spacing(&mut out, ctx);
+    let stroked = drawing::strokes(&mut out, ctx);
+    (spaced || stroked).then_some(out)
 }
 
 /// The first enabled instance of effect `id` on `el` (Gold reads only the first).

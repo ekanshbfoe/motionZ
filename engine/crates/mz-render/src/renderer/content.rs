@@ -208,17 +208,31 @@ impl Renderer {
                 // Fine enough for a quarter pixel at the on-screen size; bucketed so the cache
                 // survives small scale changes.
                 let tolerance = (0.25 / screen_scale).log2().floor().exp2();
-                let key = drawing_key(d, tolerance);
+                // Gold's Drawing Progress and Stroke Taper cut and shape the strokes.
+                let fx = crate::native::drawing::DrawingFx::of(el, ctx);
+                let key = {
+                    use std::hash::{Hash, Hasher};
+                    let mut h = std::collections::hash_map::DefaultHasher::new();
+                    drawing_key(d, tolerance).hash(&mut h);
+                    fx.map(|f| f.key()).hash(&mut h);
+                    h.finish()
+                };
                 if self.drawings.get(&el.id).is_none_or(|(k, _)| *k != key) {
+                    let ranges = fx.map(|f| f.ranges(d));
                     let meshes = d
                         .strokes
                         .iter()
-                        .map(|st| {
-                            mz_vector::fill(
-                                &mz_vector::brush::brush_path(st, tolerance),
-                                false,
-                                tolerance,
-                            )
+                        .enumerate()
+                        .map(|(i, st)| {
+                            let path = match (&fx, &ranges) {
+                                (Some(f), Some(r)) => {
+                                    mz_vector::brush::brush_path_with(st, tolerance, r[i], &|u| {
+                                        f.width(u)
+                                    })
+                                }
+                                _ => mz_vector::brush::brush_path(st, tolerance),
+                            };
+                            mz_vector::fill(&path, false, tolerance)
                         })
                         .collect();
                     self.drawings.insert(el.id, (key, meshes));

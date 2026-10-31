@@ -80,9 +80,40 @@ pub fn stamps(stroke: &BrushStroke, step: f32) -> Vec<Stamp> {
 /// The stroke's outline: a circle per stamp plus the hull between neighbouring stamps, all
 /// wound the same way so a non-zero fill unions them.
 pub fn brush_path(stroke: &BrushStroke, tolerance: f32) -> Path {
+    brush_path_with(stroke, tolerance, (0.0, 1.0), &|_| 1.0)
+}
+
+/// [`brush_path`] keeping only the `range` fraction of the stroke's length, with each stamp's
+/// width multiplied by `taper(u)` (`u` = 0..1 along the whole stroke).
+pub fn brush_path_with(
+    stroke: &BrushStroke,
+    tolerance: f32,
+    range: (f32, f32),
+    taper: &dyn Fn(f32) -> f32,
+) -> Path {
     // Stamps closer than the flattening tolerance would only add triangles.
     let step = (tolerance * 4.0).max(stroke.width * 0.2).max(0.25);
     let s = stamps(stroke, step);
+    let mut along = Vec::with_capacity(s.len());
+    let mut total = 0.0;
+    for (i, st) in s.iter().enumerate() {
+        if i > 0 {
+            total += (st.at - s[i - 1].at).length();
+        }
+        along.push(total);
+    }
+    let (a, b) = (range.0.min(range.1), range.0.max(range.1));
+    let s: Vec<Stamp> = s
+        .iter()
+        .zip(&along)
+        .filter_map(|(st, d)| {
+            let u = if total > 0.0 { d / total } else { 0.0 };
+            (u >= a - 1e-6 && u <= b + 1e-6).then(|| Stamp {
+                at: st.at,
+                radius: (st.radius * taper(u).max(0.0)).max(0.05),
+            })
+        })
+        .collect();
     let mut b = Path::builder();
     for st in &s {
         b.add_circle(st.at, st.radius, Winding::Positive);

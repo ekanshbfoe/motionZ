@@ -237,3 +237,55 @@ fn gm_text_animator_bounces_letters_in() {
     assert!(at(0.0)[2] >= H || at(0.0)[0] >= W, "{:?}", at(0.0));
     assert_eq!(at(1.0), plain);
 }
+
+/// An unfilled 100 px square outlined in white, 6 px wide.
+fn outline() -> Element {
+    let mut e = Element::new(
+        "outline",
+        Lifespan::new(0, 2000),
+        Content::Shape(ShapeContent {
+            geometry: Geometry::Rect {
+                size: Track::fixed(Vec2::new(100.0, 100.0)),
+                radius: Track::fixed(0.0),
+            },
+            fill: Fill::None,
+        }),
+    );
+    e.transform.position = Track::fixed(Vec3::new(160.0, 90.0, 0.0));
+    e.decorations.stroke = Some(mz_model::paint::Stroke::solid(Color::WHITE, 6.0));
+    e
+}
+
+/// How many of the outline's four side midpoints are drawn.
+fn sides(px: &[u8]) -> usize {
+    [(160, 40), (210, 90), (160, 140), (110, 90)]
+        .iter()
+        .filter(|(x, y)| lit(px, *x, *y) > 128)
+        .count()
+}
+
+#[test]
+fn drawing_progress_draws_part_of_the_outline() {
+    assert_eq!(sides(&render(vec![outline()], 0.0)), 4);
+    let mut o = outline();
+    o.effects = vec![effect(
+        "com.alightcreative.effects.drawing.progress",
+        &[("end", f(50.0))],
+    )];
+    assert_eq!(sides(&render(vec![o], 0.0)), 2);
+}
+
+#[test]
+fn stroke_color_overrides_the_outline() {
+    let mut o = outline();
+    o.effects = vec![effect(
+        "com.alightcreative.effects.drawing.strokecolor",
+        &[(
+            "color",
+            Param::Color(Track::fixed(Color::rgba(1.0, 0.0, 0.0, 1.0))),
+        )],
+    )];
+    let px = render(vec![o], 0.0);
+    let i = ((40 * W + 160) * 4) as usize;
+    assert!(px[i] > 200 && px[i + 1] < 40, "{:?}", &px[i..i + 4]);
+}
