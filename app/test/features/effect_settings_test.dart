@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:motionz/design/theme.dart';
+import 'package:motionz/features/editor/canvas/selection_overlay.dart';
 import 'package:motionz/features/editor/editor_controller.dart';
 import 'package:motionz/features/editor/effects/effects_section.dart';
 
@@ -184,5 +185,16 @@ void main() {
     expect(find.text('GLOW'), findsOneWidget);
     expect(find.byKey(const Key('fxSlider-fx-1-secret')), findsNothing);
     await tester.pump(const Duration(seconds: 2)); // the autosave timer
+  });
+
+  test('effect points map between layer pixels and the scene', () {
+    // A 200×100 layer at 2× scale, turned 90° clockwise, centred on (500, 400).
+    final q = [600.0, 200.0, 600.0, 600.0, 400.0, 600.0, 400.0, 200.0];
+    final at = effectPointToScene(q, 2, 2, const Offset(50, 10));
+    expect(at.dx, closeTo(480, 1e-9));
+    expect(at.dy, closeTo(500, 1e-9));
+    final back = sceneToEffectPoint(q, 2, 2, at);
+    expect(back.dx, closeTo(50, 1e-9));
+    expect(back.dy, closeTo(10, 1e-9));
   });
 }

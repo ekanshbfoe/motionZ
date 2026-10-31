@@ -9,6 +9,29 @@ import '../editor_controller.dart';
 import '../style/style_json.dart';
 
 /// Is `p` inside the quad `q` (x/y pairs, any winding)?
+/// A Gold effect point (layer pixels from the layer's centre, y down) in scene px, given the
+/// layer's frame `q` (clockwise from top-left) and its scale.
+Offset effectPointToScene(List<double> q, double sx, double sy, Offset o) {
+  final (c, u, v) = _frameAxes(q);
+  return c + u * (o.dx * sx) + v * (o.dy * sy);
+}
+
+/// The inverse of [effectPointToScene].
+Offset sceneToEffectPoint(List<double> q, double sx, double sy, Offset s) {
+  final (c, u, v) = _frameAxes(q);
+  final d = s - c;
+  double dot(Offset a, Offset b) => a.dx * b.dx + a.dy * b.dy;
+  return Offset(sx == 0 ? 0 : dot(d, u) / sx, sy == 0 ? 0 : dot(d, v) / sy);
+}
+
+/// The frame's centre and its unit x (along the top edge) and y (down the left edge) axes.
+(Offset, Offset, Offset) _frameAxes(List<double> q) {
+  Offset at(int i) => Offset(q[i * 2], q[i * 2 + 1]);
+  final c = (at(0) + at(1) + at(2) + at(3)) / 4;
+  Offset unit(Offset d) => d.distance == 0 ? Offset.zero : d / d.distance;
+  return (c, unit(at(1) - at(0)), unit(at(3) - at(0)));
+}
+
 bool quadContains(List<double> q, Offset p) {
   var inside = false;
   for (var i = 0, j = 3; i < 4; j = i++) {
@@ -166,6 +189,70 @@ class _SelectionOverlayState extends State<CanvasSelection> {
         param: {'type': 'float', 'v': fixed(v.clamp(info.min, info.max))},
       }),
     }, gesture: true);
+  }
+
+  /// A crosshair for every point setting of the layer's effects; dragging one moves it.
+  List<Widget> effectPoints(String id, double k, MzPalette p) {
+    final props = c.propsOf(id);
+    final q = c.backend.outline(id, c.playheadMs.toDouble());
+    if (props == null || q == null) return const [];
+    final out = <Widget>[];
+    for (final fx in c.effectsOf(id)) {
+      if (fx['enabled'] != true) continue;
+      for (final param in (fx['params'] as List? ?? const []).cast<Json>()) {
+        if (param['kind'] != 'offset' || param['hidden'] == true) continue;
+        final v = (param['value'] as Json?)?['v'] as List?;
+        final o = Offset(
+          (v?[0] as num? ?? 0).toDouble(),
+          (v?[1] as num? ?? 0).toDouble(),
+        );
+        final at = effectPointToScene(q, props.scaleX, props.scaleY, o) / k;
+        final (fxId, name) = (fx['id'] as String, param['name'] as String);
+        out.add(
+          Positioned(
+            left: at.dx - 20,
+            top: at.dy - 20,
+            child: Semantics(
+              label: '${fx['name']}: ${param['label'] ?? name}',
+              child: GestureDetector(
+                key: Key('fxPoint-$fxId-$name'),
+                behavior: HitTestBehavior.opaque,
+                onPanUpdate: (d) {
+                  final box = context.findRenderObject() as RenderBox?;
+                  if (box == null) return;
+                  final scene = box.globalToLocal(d.globalPosition) * k;
+                  final pt = sceneToEffectPoint(
+                    q,
+                    props.scaleX,
+                    props.scaleY,
+                    scene,
+                  );
+                  c.setEffectParam(id, fxId, name, {
+                    'type': 'point',
+                    'v': [pt.dx, pt.dy],
+                  }, gesture: true);
+                },
+                onPanEnd: (_) => c.endGesture(),
+                child: SizedBox.square(
+                  dimension: 40,
+                  child: Center(
+                    child: Icon(
+                      Icons.add_circle_outline,
+                      size: 24,
+                      color: p.accent,
+                      shadows: const [
+                        Shadow(color: MzColors.shadow, blurRadius: 4),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      }
+    }
+    return out;
   }
 
   @override
@@ -331,6 +418,7 @@ class _SelectionOverlayState extends State<CanvasSelection> {
               ),
             ],
             for (final h in handles) dot(h),
+            if (e != null && !c.playing) ...effectPoints(e.id, k, p),
           ],
         );
       },
