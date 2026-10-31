@@ -74,11 +74,13 @@ impl Renderer {
             .sum::<f32>();
         // Time effects draw the element where it was at other times, so their layer covers the
         // whole output.
+        // So do Gold effects: AM shaders work in screen space (ADR-0024).
         let timed = fx.iter().any(|f| {
-            f.def
-                .passes
-                .iter()
-                .any(|p| matches!(p.kind, mz_effects::PassKind::Time { .. }))
+            f.def.am.is_some()
+                || f.def
+                    .passes
+                    .iter()
+                    .any(|p| matches!(p.kind, mz_effects::PassKind::Time { .. }))
         });
         let margin = margin.min(max_margin(self.gpu.caps().max_texture_size, main.size));
         let rect = if timed {
@@ -171,7 +173,28 @@ impl Renderer {
                 h: lh,
             };
             let subject = Some(el);
-            self.apply_effects(
+            let am_layer = AmLayer {
+                local,
+                m: to_layer,
+                start: el.span.start as f32 / 1000.0,
+                end: el.span.end as f32 / 1000.0,
+            };
+            let wants_backdrop = fx.iter().any(|f| {
+                f.def.am.as_ref().is_some_and(|a| {
+                    a.textures
+                        .iter()
+                        .any(|t| t.src == mz_effects::am::TexSrc::Comp)
+                })
+            });
+            let backdrop = if wants_backdrop {
+                Some(
+                    self.gpu
+                        .copy_region(main.surface(), main.size, (x0, y0, lw, lh))?,
+                )
+            } else {
+                None
+            };
+            let out = self.apply_effects(
                 layer,
                 &fx,
                 ctx.seconds as f32,
@@ -181,7 +204,12 @@ impl Renderer {
                 subject,
                 images,
                 stats,
-            )?
+                (Some(am_layer), backdrop.as_ref().map(|b| &b.texture)),
+            )?;
+            if let Some(b) = backdrop {
+                self.gpu.release_target(b);
+            }
+            out
         };
 
         // Image passes, then composite onto the main target.
@@ -298,6 +326,7 @@ impl Renderer {
             None,
             images,
             stats,
+            (None, None),
         )?;
         self.bind_main(main);
         // Normal at full opacity replaces what was below (effects may make it transparent).

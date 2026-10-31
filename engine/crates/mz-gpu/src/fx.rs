@@ -495,7 +495,21 @@ impl Gpu {
         textures: &[(&str, &Texture)],
         uniforms: &[(&str, Uniform)],
     ) -> Result<(), GpuError> {
-        let pid = self.fx_program(key, FX_VS, fs_src)?;
+        self.effect_pass_vs(key, FX_VS, fs_src, dst, textures, uniforms)
+    }
+
+    /// [`Gpu::effect_pass`] with its own vertex shader (any GLSL ES version; the quad's corner
+    /// arrives in attribute `a_pos`, 0..1).
+    pub fn effect_pass_vs(
+        &mut self,
+        key: &str,
+        vs_src: &str,
+        fs_src: &str,
+        dst: &RenderTarget,
+        textures: &[(&str, &Texture)],
+        uniforms: &[(&str, Uniform)],
+    ) -> Result<(), GpuError> {
+        let pid = self.fx_program(key, vs_src, fs_src)?;
         self.run_pass(pid, dst, textures, |gl, loc| unsafe {
             for (name, u) in uniforms {
                 let l = loc(name);

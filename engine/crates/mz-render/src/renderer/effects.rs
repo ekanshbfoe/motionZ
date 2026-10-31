@@ -16,12 +16,27 @@ impl Renderer {
         subject: Option<&Element>,
         images: &mut dyn ImageProvider,
         stats: &mut FrameStats,
+        am: (Option<AmLayer>, Option<&Texture>),
     ) -> Result<RenderTarget, RenderError> {
         use mz_effects::{Input, PassKind, TimeOp, Value};
         use mz_gpu::fx::Uniform;
         let (w, h) = (area.w, area.h);
         let mut current = layer;
         for f in fx {
+            if let Some(a) = &f.def.am {
+                let fr = AmFrame {
+                    w,
+                    h,
+                    k: frame.k,
+                    seconds,
+                    layer: am.0,
+                    backdrop: am.1,
+                };
+                let out = self.run_am(f.def, a, &f.values, &current.texture, &fr, 0)?;
+                self.gpu.release_target(current);
+                current = out;
+                continue;
+            }
             // Targets this effect makes: index 0 is its input; passes refer to others by index.
             let mut targets: Vec<Option<RenderTarget>> = vec![Some(current)];
             let mut prev = 0usize;

@@ -107,11 +107,13 @@ pub struct Renderer {
     pub effect_lod: f32,
 }
 
+mod am;
 mod camera;
 pub(crate) mod content;
 mod effects;
 mod layers;
 
+use am::*;
 use content::*;
 use effects::*;
 use layers::*;

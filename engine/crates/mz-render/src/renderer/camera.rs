@@ -272,6 +272,7 @@ impl Renderer {
                 None,
                 images,
                 stats,
+                (None, None),
             )?;
         }
         // Depth of field: `strength` 1 blurs by 1 scene px per 10 px outside the sharp band.
