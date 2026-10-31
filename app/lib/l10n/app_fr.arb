@@ -724,5 +724,7 @@
   "shapeGroupDecor": "Badges et déco",
   "shapeSearchHint": "Chercher : cœur, flèche, badge…",
   "shapeNoResults": "Aucune forme trouvée. Essayez un autre mot.",
-  "shapeHandle": "Remodeler : faites glisser pour changer {param}"
+  "shapeHandle": "Remodeler : faites glisser pour changer {param}",
+  "changeShape": "Changer de forme",
+  "toolShape": "Forme"
 }

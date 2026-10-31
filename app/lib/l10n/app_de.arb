@@ -724,5 +724,7 @@
   "shapeGroupDecor": "Abzeichen & Deko",
   "shapeSearchHint": "Formen suchen: Herz, Pfeil, Abzeichen…",
   "shapeNoResults": "Keine Form gefunden. Versuche ein anderes Wort.",
-  "shapeHandle": "Umformen: ziehen, um {param} zu ändern"
+  "shapeHandle": "Umformen: ziehen, um {param} zu ändern",
+  "changeShape": "Form ändern",
+  "toolShape": "Form"
 }

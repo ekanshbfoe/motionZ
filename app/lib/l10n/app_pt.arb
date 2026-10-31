@@ -724,5 +724,7 @@
   "shapeGroupDecor": "Selos e enfeites",
   "shapeSearchHint": "Buscar formas: coração, seta, selo…",
   "shapeNoResults": "Nenhuma forma encontrada. Tente outra palavra.",
-  "shapeHandle": "Remodelar: arraste para mudar {param}"
+  "shapeHandle": "Remodelar: arraste para mudar {param}",
+  "changeShape": "Mudar forma",
+  "toolShape": "Forma"
 }

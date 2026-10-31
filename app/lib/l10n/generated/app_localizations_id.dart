@@ -2361,4 +2361,10 @@ class AppLocalizationsId extends AppLocalizations {
   String shapeHandle(String param) {
     return 'Ubah bentuk: seret untuk mengubah $param';
   }
+
+  @override
+  String get changeShape => 'Ganti bentuk';
+
+  @override
+  String get toolShape => 'Bentuk';
 }

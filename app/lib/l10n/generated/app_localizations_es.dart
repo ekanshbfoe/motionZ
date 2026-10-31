@@ -2367,4 +2367,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String shapeHandle(String param) {
     return 'Remodelar: arrastra para cambiar $param';
   }
+
+  @override
+  String get changeShape => 'Cambiar forma';
+
+  @override
+  String get toolShape => 'Forma';
 }

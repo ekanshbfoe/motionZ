@@ -1240,5 +1240,7 @@
         "type": "String"
       }
     }
-  }
+  },
+  "changeShape": "Change shape",
+  "toolShape": "Shape"
 }

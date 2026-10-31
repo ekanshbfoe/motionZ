@@ -154,6 +154,14 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
     );
   }
 
+  /// Edit points: a shape that is not a path yet becomes one first.
+  Future<void> _editPoints() async {
+    final e = c.single;
+    if (e == null || e.kind != 'shape') return;
+    if (!_isPath(e)) await c.shapeToPath(e.id);
+    if (mounted) _editPath();
+  }
+
   void _editPath() {
     final e = c.single;
     final g = e == null ? null : c.styleOf(e.id)?['geometry'];
@@ -174,8 +182,18 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
     if (id != null) {
       final maps = _layerMaps(id);
       if (maps != null) {
+        // The pen edits the first outline; the others (a ring's hole, a picture's details)
+        // stay as they are.
+        final geometry = pathGeometry(points, closed, maps.$2);
+        final old = c.styleOf(id)?['geometry'];
+        final rest = old is Map && old['contours'] is List
+            ? (old['contours'] as List).skip(1)
+            : const [];
         c.setStyle(id, {
-          'geometry': pathGeometry(points, closed, maps.$2),
+          'geometry': {
+            ...geometry,
+            'contours': [...geometry['contours'] as List, ...rest],
+          },
         }, gesture: gesture);
       }
     }
@@ -640,7 +658,14 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
         },
         onOpenPage: (id) => setState(() => _page = id),
         onDraw: c.single?.kind == 'drawing' ? _startDrawing : null,
-        onEditPath: _isPath(c.single) ? _editPath : null,
+        onEditPath: c.single?.kind == 'shape' ? _editPoints : null,
+        onChangeShape: c.single?.kind == 'shape'
+            ? () => ShapeSheet.show(
+                context,
+                c,
+                onPick: (id) => c.changeShape(c.single!.id, id),
+              )
+            : null,
       );
     }
     return AddToolbar(

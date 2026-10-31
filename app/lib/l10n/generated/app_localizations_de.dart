@@ -2367,4 +2367,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String shapeHandle(String param) {
     return 'Umformen: ziehen, um $param zu ändern';
   }
+
+  @override
+  String get changeShape => 'Form ändern';
+
+  @override
+  String get toolShape => 'Form';
 }

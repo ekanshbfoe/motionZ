@@ -10,18 +10,23 @@ import '../style/style_json.dart';
 
 /// The shapes sheet (Shapes v2): every shape in groups (Recent first once something was added),
 /// with search, added filled or as an outline. Each tile is the shape itself, drawn from the
-/// engine's own outline, so what you tap is what you get.
+/// engine's own outline, so what you tap is what you get. With [onPick] it is "Change shape":
+/// the tap hands the shape back instead of adding a layer.
 class ShapeSheet extends StatefulWidget {
-  const ShapeSheet({super.key, required this.c, this.scroll});
+  const ShapeSheet({super.key, required this.c, this.scroll, this.onPick});
   final EditorController c;
   final ScrollController? scroll;
+  final ValueChanged<String>? onPick;
 
-  static Future<void> show(BuildContext context, EditorController c) =>
-      showMzSheet<void>(
-        context: context,
-        initial: 0.6,
-        builder: (_, scroll) => ShapeSheet(c: c, scroll: scroll),
-      );
+  static Future<void> show(
+    BuildContext context,
+    EditorController c, {
+    ValueChanged<String>? onPick,
+  }) => showMzSheet<void>(
+    context: context,
+    initial: 0.6,
+    builder: (_, scroll) => ShapeSheet(c: c, scroll: scroll, onPick: onPick),
+  );
 
   @override
   State<ShapeSheet> createState() => _ShapeSheetState();
@@ -77,6 +82,7 @@ class _ShapeSheetState extends State<ShapeSheet> {
   Future<void> _add(_Tile t) async {
     Navigator.of(context).pop();
     SettingsScope.maybeOf(context)?.usedShape(t.id);
+    if (widget.onPick case final pick?) return pick(t.id);
     if (t.info == null) {
       await c.addShape(t.id);
     } else {
@@ -117,23 +123,29 @@ class _ShapeSheetState extends State<ShapeSheet> {
               if (t.group == group) t,
           ];
     return MzSheet(
-      title: l.shapesTitle,
+      title: widget.onPick == null ? l.shapesTitle : l.changeShape,
       scrollController: widget.scroll,
       actions: [
-        SizedBox(
-          width: 160,
-          child: MzSegmented<bool>(
-            height: MzSize.compact + 4,
-            dense: true,
-            segments: [
-              MzSegment(false, l.shapeFilled, key: const Key('shapesFilled')),
-              MzSegment(true, l.styleOutline, key: const Key('shapesOutline')),
-            ],
-            selected: _outline,
-            onChanged: (v) => setState(() => _outline = v),
+        if (widget.onPick == null) ...[
+          SizedBox(
+            width: 160,
+            child: MzSegmented<bool>(
+              height: MzSize.compact + 4,
+              dense: true,
+              segments: [
+                MzSegment(false, l.shapeFilled, key: const Key('shapesFilled')),
+                MzSegment(
+                  true,
+                  l.styleOutline,
+                  key: const Key('shapesOutline'),
+                ),
+              ],
+              selected: _outline,
+              onChanged: (v) => setState(() => _outline = v),
+            ),
           ),
-        ),
-        const SizedBox(width: 4),
+          const SizedBox(width: 4),
+        ],
       ],
       search: MzSearchField(
         key: const Key('shapeSearch'),

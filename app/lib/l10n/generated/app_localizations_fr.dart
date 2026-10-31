@@ -2371,4 +2371,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String shapeHandle(String param) {
     return 'Remodeler : faites glisser pour changer $param';
   }
+
+  @override
+  String get changeShape => 'Changer de forme';
+
+  @override
+  String get toolShape => 'Forme';
 }

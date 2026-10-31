@@ -2359,4 +2359,10 @@ class AppLocalizationsHi extends AppLocalizations {
   String shapeHandle(String param) {
     return 'आकार बदलें: $param बदलने के लिए खींचें';
   }
+
+  @override
+  String get changeShape => 'आकार बदलें';
+
+  @override
+  String get toolShape => 'आकार';
 }

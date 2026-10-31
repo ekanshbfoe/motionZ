@@ -724,5 +724,7 @@
   "shapeGroupDecor": "Insignias y adornos",
   "shapeSearchHint": "Busca formas: corazón, flecha, insignia…",
   "shapeNoResults": "Ninguna forma coincide. Prueba otra palabra.",
-  "shapeHandle": "Remodelar: arrastra para cambiar {param}"
+  "shapeHandle": "Remodelar: arrastra para cambiar {param}",
+  "changeShape": "Cambiar forma",
+  "toolShape": "Forma"
 }

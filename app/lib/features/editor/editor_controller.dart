@@ -621,6 +621,13 @@ class EditorController extends ChangeNotifier {
   Future<void> addLibraryShape(String shapeId) =>
       _run(() => backend.addLibraryShape(shapeId, playheadMs));
 
+  Future<void> changeShape(String id, String shapeId) =>
+      _run(() => backend.changeShape(id, shapeId));
+
+  /// Turns shape layer `id` into a path as it looks at the playhead.
+  Future<void> shapeToPath(String id) =>
+      _run(() => backend.shapeToPath(id, playheadMs.toDouble()));
+
   Future<void> addDrawing() => _run(() => backend.addDrawing(playheadMs));
 
   Future<void> addPath(Map<String, Object?> geometry) =>

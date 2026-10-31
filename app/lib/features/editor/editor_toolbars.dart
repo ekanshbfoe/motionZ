@@ -284,6 +284,7 @@ class LayerToolbar extends StatelessWidget {
     required this.onOpenPage,
     this.onDraw,
     this.onEditPath,
+    this.onChangeShape,
     this.onSplit,
     this.onGroup,
   });
@@ -298,6 +299,9 @@ class LayerToolbar extends StatelessWidget {
   final VoidCallback? onGroup;
   final VoidCallback? onDraw;
   final VoidCallback? onEditPath;
+
+  /// Shape layers: pick another shape for it.
+  final VoidCallback? onChangeShape;
 
   @override
   Widget build(BuildContext context) {
@@ -362,6 +366,13 @@ class LayerToolbar extends StatelessWidget {
             () => showLayerSheet(context, c, e.id),
           ),
         if (onDraw != null) tool('tool-draw', Icons.brush, l.addDraw, onDraw!),
+        if (onChangeShape != null)
+          tool(
+            'tool-changeShape',
+            Icons.category_outlined,
+            l.toolShape,
+            onChangeShape!,
+          ),
         if (onEditPath != null)
           tool('tool-path', Icons.gesture, l.points, onEditPath!),
         if (sel.length > 1)

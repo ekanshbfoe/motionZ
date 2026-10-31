@@ -4457,6 +4457,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Reshape: drag to change {param}'**
   String shapeHandle(String param);
+
+  /// No description provided for @changeShape.
+  ///
+  /// In en, this message translates to:
+  /// **'Change shape'**
+  String get changeShape;
+
+  /// No description provided for @toolShape.
+  ///
+  /// In en, this message translates to:
+  /// **'Shape'**
+  String get toolShape;
 }
 
 class _AppLocalizationsDelegate

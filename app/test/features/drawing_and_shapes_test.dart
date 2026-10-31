@@ -185,4 +185,44 @@ void main() {
     // Lets the autosave timer fire.
     await tester.pump(const Duration(seconds: 2));
   });
+
+  testWidgets('Change shape swaps the shape; Points turns it into a path', (
+    tester,
+  ) async {
+    final backend = await _editor(tester);
+    await addFromDock(tester, 'add-shapes');
+    await tester.tap(find.byKey(const Key('shape-star')));
+    await tester.pumpAndSettle();
+    final id = backend.p.elements.last.id;
+
+    await tester.ensureVisible(find.byKey(const Key('tool-changeShape')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('tool-changeShape')));
+    await tester.pumpAndSettle();
+    // The picker changes the layer instead of adding one.
+    expect(find.byKey(const Key('shapesOutline')), findsNothing);
+    await tester.tap(find.byKey(const Key('shape-heart')));
+    await tester.pumpAndSettle();
+    expect(backend.calls, contains('changeShape $id heart'));
+    expect(backend.p.elements, hasLength(1));
+
+    await tester.ensureVisible(find.byKey(const Key('tool-path')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('tool-path')));
+    await tester.pumpAndSettle();
+    expect(backend.calls, contains('shapeToPath $id'));
+    expect(find.byKey(const Key('penOverlay')), findsOneWidget);
+    // Nudging a point edits the first outline and keeps the second (a hole).
+    final pad = await tester.startGesture(
+      tester.getCenter(find.byKey(const Key('precisionPad'))),
+    );
+    await pad.moveBy(const Offset(8, 0));
+    await pad.moveBy(const Offset(8, 0));
+    await pad.up();
+    await tester.pumpAndSettle();
+    final geometry = backend.patches.last['geometry'] as Map<String, Object?>;
+    expect(geometry['contours'] as List, hasLength(2));
+    await tester.tap(find.byKey(const Key('penDone')));
+    await tester.pumpAndSettle();
+  });
 }
