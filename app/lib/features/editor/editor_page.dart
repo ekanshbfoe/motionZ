@@ -16,6 +16,7 @@ import '../export/export_page.dart';
 import '../fonts/font_browser_page.dart';
 import 'drawing/drawing_overlay.dart';
 import 'effects/effect_browser_page.dart';
+import 'transform/transform_panel.dart';
 import 'pen/pen_overlay.dart';
 import '../preview/engine_preview.dart';
 import 'editor_chrome.dart';
@@ -445,12 +446,20 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
             _page = null;
             _full = false;
           }),
-          child: Inspector(
-            controller: c,
-            page: _full ? null : page,
-            showHeader: false,
-            onPickFont: widget.fonts == null ? null : _pickFont,
-            onAddEffect: _addEffect,
+          child: Builder(
+            builder: (context) {
+              final inspector = Inspector(
+                controller: c,
+                page: _full ? null : page,
+                showHeader: false,
+                onPickFont: widget.fonts == null ? null : _pickFont,
+                onAddEffect: _addEffect,
+              );
+              // Transform opens on the gesture tabs; its sliders are one of them.
+              return page == 'transform' && !_full
+                  ? TransformPanel(c: c, id: e.id, sliders: inspector)
+                  : inspector;
+            },
           ),
         ),
       );

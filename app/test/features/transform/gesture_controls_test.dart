@@ -17,7 +17,8 @@ void main() {
     String turns(int t, int r) => '$t turn + $r°';
     expect(turnsLabel(45, turns), '45°');
     expect(turnsLabel(405, turns), '1 turn + 45°');
-    expect(turnsLabel(-405, turns), '-1 turn + -45°');
+    expect(turnsLabel(-405, turns), '−1 turn + 45°');
+    expect(turnsLabel(-45, turns), '−45°');
   });
 
   testWidgets('the ruler follows a drag and reports start and end', (t) async {

@@ -1895,4 +1895,72 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get exitFullScreen => 'पूरी स्क्रीन से बाहर निकलें';
+
+  @override
+  String get trMove => 'खिसकाएँ';
+
+  @override
+  String get trRotate => 'घुमाएँ';
+
+  @override
+  String get trSkew => 'तिरछा';
+
+  @override
+  String get tr3d => '3D';
+
+  @override
+  String get trSliders => 'स्लाइडर';
+
+  @override
+  String get trMovePad => 'मूव पैड: लेयर खिसकाने के लिए खींचें';
+
+  @override
+  String get trMoveHint => 'खिसकाने के लिए खींचें · 2 उँगलियाँ = बारीक';
+
+  @override
+  String get trSnap => 'स्नैप';
+
+  @override
+  String get trSnap15 => '15° स्नैप';
+
+  @override
+  String get trReset => 'रीसेट';
+
+  @override
+  String get trFlat => 'सपाट';
+
+  @override
+  String get trFit => 'फ़िट';
+
+  @override
+  String get trFill => 'भरें';
+
+  @override
+  String get trFlip => 'पलटें';
+
+  @override
+  String get trLink => 'चौड़ाई और ऊँचाई जुड़ी रखें';
+
+  @override
+  String get trSkewX => 'तिरछा X';
+
+  @override
+  String get trSkewY => 'तिरछा Y';
+
+  @override
+  String get trTiltPad => 'टिल्ट पैड: लेयर को 3D में झुकाने के लिए खींचें';
+
+  @override
+  String get trTiltHint => '↔ झुकाव Y · ↕ झुकाव X';
+
+  @override
+  String trTurns(int turns, int rest) {
+    String _temp0 = intl.Intl.pluralLogic(
+      turns,
+      locale: localeName,
+      other: '$turns चक्कर',
+      one: '1 चक्कर',
+    );
+    return '$_temp0 + $rest°';
+  }
 }

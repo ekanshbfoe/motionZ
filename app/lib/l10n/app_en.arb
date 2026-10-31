@@ -1012,5 +1012,36 @@
   "sendToBack": "Send to back",
   "layerVisible": "Show",
   "fullScreen": "Full screen",
-  "exitFullScreen": "Exit full screen"
+  "exitFullScreen": "Exit full screen",
+  "trMove": "Move",
+  "trRotate": "Rotate",
+  "trSkew": "Skew",
+  "tr3d": "3D",
+  "trSliders": "Sliders",
+  "trMovePad": "Move pad: drag to move the layer",
+  "trMoveHint": "Drag to move · 2 fingers = fine",
+  "trSnap": "Snap",
+  "trSnap15": "Snap 15°",
+  "trReset": "Reset",
+  "trFlat": "Flat",
+  "trFit": "Fit",
+  "trFill": "Fill",
+  "trFlip": "Flip",
+  "trLink": "Keep width and height linked",
+  "trSkewX": "Skew X",
+  "trSkewY": "Skew Y",
+  "trTiltPad": "Tilt pad: drag to tilt the layer in 3D",
+  "trTiltHint": "↔ Tilt Y · ↕ Tilt X",
+  "trTurns": "{turns, plural, =1{1 turn} other{{turns} turns}} + {rest}°",
+  "@trTurns": {
+    "description": "A rotation of one or more whole turns plus the rest, e.g. 1 turn + 45°",
+    "placeholders": {
+      "turns": {
+        "type": "int"
+      },
+      "rest": {
+        "type": "int"
+      }
+    }
+  }
 }

@@ -1896,4 +1896,73 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get exitFullScreen => 'Keluar dari layar penuh';
+
+  @override
+  String get trMove => 'Pindah';
+
+  @override
+  String get trRotate => 'Putar';
+
+  @override
+  String get trSkew => 'Miring';
+
+  @override
+  String get tr3d => '3D';
+
+  @override
+  String get trSliders => 'Penggeser';
+
+  @override
+  String get trMovePad => 'Panel geser: seret untuk memindahkan lapisan';
+
+  @override
+  String get trMoveHint => 'Seret untuk memindah · 2 jari = halus';
+
+  @override
+  String get trSnap => 'Tempel';
+
+  @override
+  String get trSnap15 => 'Tempel 15°';
+
+  @override
+  String get trReset => 'Atur ulang';
+
+  @override
+  String get trFlat => 'Datar';
+
+  @override
+  String get trFit => 'Pas';
+
+  @override
+  String get trFill => 'Penuh';
+
+  @override
+  String get trFlip => 'Balik';
+
+  @override
+  String get trLink => 'Tautkan lebar dan tinggi';
+
+  @override
+  String get trSkewX => 'Miring X';
+
+  @override
+  String get trSkewY => 'Miring Y';
+
+  @override
+  String get trTiltPad =>
+      'Panel kemiringan: seret untuk memiringkan lapisan dalam 3D';
+
+  @override
+  String get trTiltHint => '↔ Kemiringan Y · ↕ Kemiringan X';
+
+  @override
+  String trTurns(int turns, int rest) {
+    String _temp0 = intl.Intl.pluralLogic(
+      turns,
+      locale: localeName,
+      other: '$turns putaran',
+      one: '1 putaran',
+    );
+    return '$_temp0 + $rest°';
+  }
 }

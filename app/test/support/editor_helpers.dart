@@ -78,6 +78,12 @@ Future<void> openPage(WidgetTester tester, [String? page]) async {
     await tester.tap(find.byKey(const Key('pageExpand')));
     await tester.pumpAndSettle();
   }
+  // Transform opens on its gesture tabs; the sliders are one tab along.
+  final sliders = find.byKey(const Key('trTab-sliders'));
+  if (sliders.evaluate().isNotEmpty) {
+    await tester.tap(sliders);
+    await tester.pumpAndSettle();
+  }
 }
 
 /// Closes an open inspector page, back to the dock's tiles.

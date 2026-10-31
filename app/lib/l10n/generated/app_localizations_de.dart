@@ -1901,4 +1901,72 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get exitFullScreen => 'Vollbild beenden';
+
+  @override
+  String get trMove => 'Bewegen';
+
+  @override
+  String get trRotate => 'Drehen';
+
+  @override
+  String get trSkew => 'Neigen';
+
+  @override
+  String get tr3d => '3D';
+
+  @override
+  String get trSliders => 'Regler';
+
+  @override
+  String get trMovePad => 'Bewegungsfeld: ziehen, um die Ebene zu bewegen';
+
+  @override
+  String get trMoveHint => 'Ziehen zum Bewegen · 2 Finger = fein';
+
+  @override
+  String get trSnap => 'Einrasten';
+
+  @override
+  String get trSnap15 => '15° einrasten';
+
+  @override
+  String get trReset => 'Zurücksetzen';
+
+  @override
+  String get trFlat => 'Flach';
+
+  @override
+  String get trFit => 'Einpassen';
+
+  @override
+  String get trFill => 'Füllen';
+
+  @override
+  String get trFlip => 'Spiegeln';
+
+  @override
+  String get trLink => 'Breite und Höhe verknüpfen';
+
+  @override
+  String get trSkewX => 'Neigung X';
+
+  @override
+  String get trSkewY => 'Neigung Y';
+
+  @override
+  String get trTiltPad => 'Kippfeld: ziehen, um die Ebene in 3D zu kippen';
+
+  @override
+  String get trTiltHint => '↔ Kippen Y · ↕ Kippen X';
+
+  @override
+  String trTurns(int turns, int rest) {
+    String _temp0 = intl.Intl.pluralLogic(
+      turns,
+      locale: localeName,
+      other: '$turns Umdrehungen',
+      one: '1 Umdrehung',
+    );
+    return '$_temp0 + $rest°';
+  }
 }

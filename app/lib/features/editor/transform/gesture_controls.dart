@@ -108,26 +108,29 @@ class _ScrubRulerState extends State<ScrubRuler> {
             child: v
                 ? Padding(
                     padding: const EdgeInsets.symmetric(vertical: 6),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Icon(
-                          Icons.keyboard_arrow_up,
-                          size: 18,
-                          color: p.textMuted,
-                        ),
-                        Text(
-                          widget.label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: MzType.body(size: 10, color: p.textMuted),
-                        ),
-                        Icon(
-                          Icons.keyboard_arrow_down,
-                          size: 18,
-                          color: p.textMuted,
-                        ),
-                      ],
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Icon(
+                            Icons.keyboard_arrow_up,
+                            size: 18,
+                            color: p.textMuted,
+                          ),
+                          Text(
+                            widget.label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: MzType.body(size: 10, color: p.textMuted),
+                          ),
+                          Icon(
+                            Icons.keyboard_arrow_down,
+                            size: 18,
+                            color: p.textMuted,
+                          ),
+                        ],
+                      ),
                     ),
                   )
                 : Padding(
@@ -380,17 +383,15 @@ class _DialPainter extends CustomPainter {
       old.degrees != degrees || old.arc != arc || old.track != track;
 }
 
-/// "1 turn + 45°" for 405°; just "45°" under one turn; negative turns count the other way.
+/// "1 turn + 45°" for 405°, "−1 turn + 45°" for −405°; just "45°" under one turn.
 String turnsLabel(
   double degrees,
   String Function(int turns, int rest) withTurns,
 ) {
   final whole = (degrees.abs() / 360).floor();
   final rest = (degrees.abs() - whole * 360).round();
-  final sign = degrees < 0 ? -1 : 1;
-  return whole == 0
-      ? '${(sign * rest)}°'
-      : withTurns(sign * whole, sign * rest);
+  final sign = degrees < 0 ? '−' : '';
+  return whole == 0 ? '$sign$rest°' : '$sign${withTurns(whole, rest)}';
 }
 
 /// A pad dragged with one finger to move something by the finger's travel, or with two

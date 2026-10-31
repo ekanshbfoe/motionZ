@@ -1895,4 +1895,73 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get exitFullScreen => 'Sair da tela cheia';
+
+  @override
+  String get trMove => 'Mover';
+
+  @override
+  String get trRotate => 'Girar';
+
+  @override
+  String get trSkew => 'Inclinar';
+
+  @override
+  String get tr3d => '3D';
+
+  @override
+  String get trSliders => 'Controles';
+
+  @override
+  String get trMovePad => 'Painel de movimento: arraste para mover a camada';
+
+  @override
+  String get trMoveHint => 'Arraste para mover · 2 dedos = preciso';
+
+  @override
+  String get trSnap => 'Encaixar';
+
+  @override
+  String get trSnap15 => 'Encaixar 15°';
+
+  @override
+  String get trReset => 'Redefinir';
+
+  @override
+  String get trFlat => 'Plano';
+
+  @override
+  String get trFit => 'Ajustar';
+
+  @override
+  String get trFill => 'Preencher';
+
+  @override
+  String get trFlip => 'Espelhar';
+
+  @override
+  String get trLink => 'Manter largura e altura vinculadas';
+
+  @override
+  String get trSkewX => 'Inclinar X';
+
+  @override
+  String get trSkewY => 'Inclinar Y';
+
+  @override
+  String get trTiltPad =>
+      'Painel de inclinação: arraste para inclinar a camada em 3D';
+
+  @override
+  String get trTiltHint => '↔ Inclinação Y · ↕ Inclinação X';
+
+  @override
+  String trTurns(int turns, int rest) {
+    String _temp0 = intl.Intl.pluralLogic(
+      turns,
+      locale: localeName,
+      other: '$turns voltas',
+      one: '1 volta',
+    );
+    return '$_temp0 + $rest°';
+  }
 }

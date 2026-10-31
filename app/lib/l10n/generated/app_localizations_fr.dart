@@ -1903,4 +1903,74 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get exitFullScreen => 'Quitter le plein écran';
+
+  @override
+  String get trMove => 'Déplacer';
+
+  @override
+  String get trRotate => 'Pivoter';
+
+  @override
+  String get trSkew => 'Inclinaison';
+
+  @override
+  String get tr3d => '3D';
+
+  @override
+  String get trSliders => 'Curseurs';
+
+  @override
+  String get trMovePad =>
+      'Pavé de déplacement : faites glisser pour déplacer le calque';
+
+  @override
+  String get trMoveHint => 'Glissez pour déplacer · 2 doigts = précis';
+
+  @override
+  String get trSnap => 'Aimanter';
+
+  @override
+  String get trSnap15 => 'Aimanter 15°';
+
+  @override
+  String get trReset => 'Réinitialiser';
+
+  @override
+  String get trFlat => 'À plat';
+
+  @override
+  String get trFit => 'Ajuster';
+
+  @override
+  String get trFill => 'Remplir';
+
+  @override
+  String get trFlip => 'Retourner';
+
+  @override
+  String get trLink => 'Lier la largeur et la hauteur';
+
+  @override
+  String get trSkewX => 'Inclinaison X';
+
+  @override
+  String get trSkewY => 'Inclinaison Y';
+
+  @override
+  String get trTiltPad =>
+      'Pavé d\'inclinaison : faites glisser pour incliner le calque en 3D';
+
+  @override
+  String get trTiltHint => '↔ Inclinaison Y · ↕ Inclinaison X';
+
+  @override
+  String trTurns(int turns, int rest) {
+    String _temp0 = intl.Intl.pluralLogic(
+      turns,
+      locale: localeName,
+      other: '$turns tours',
+      one: '1 tour',
+    );
+    return '$_temp0 + $rest°';
+  }
 }

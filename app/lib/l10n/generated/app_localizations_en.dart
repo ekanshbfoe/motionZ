@@ -1889,4 +1889,72 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get exitFullScreen => 'Exit full screen';
+
+  @override
+  String get trMove => 'Move';
+
+  @override
+  String get trRotate => 'Rotate';
+
+  @override
+  String get trSkew => 'Skew';
+
+  @override
+  String get tr3d => '3D';
+
+  @override
+  String get trSliders => 'Sliders';
+
+  @override
+  String get trMovePad => 'Move pad: drag to move the layer';
+
+  @override
+  String get trMoveHint => 'Drag to move · 2 fingers = fine';
+
+  @override
+  String get trSnap => 'Snap';
+
+  @override
+  String get trSnap15 => 'Snap 15°';
+
+  @override
+  String get trReset => 'Reset';
+
+  @override
+  String get trFlat => 'Flat';
+
+  @override
+  String get trFit => 'Fit';
+
+  @override
+  String get trFill => 'Fill';
+
+  @override
+  String get trFlip => 'Flip';
+
+  @override
+  String get trLink => 'Keep width and height linked';
+
+  @override
+  String get trSkewX => 'Skew X';
+
+  @override
+  String get trSkewY => 'Skew Y';
+
+  @override
+  String get trTiltPad => 'Tilt pad: drag to tilt the layer in 3D';
+
+  @override
+  String get trTiltHint => '↔ Tilt Y · ↕ Tilt X';
+
+  @override
+  String trTurns(int turns, int rest) {
+    String _temp0 = intl.Intl.pluralLogic(
+      turns,
+      locale: localeName,
+      other: '$turns turns',
+      one: '1 turn',
+    );
+    return '$_temp0 + $rest°';
+  }
 }

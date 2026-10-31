@@ -3611,6 +3611,126 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Exit full screen'**
   String get exitFullScreen;
+
+  /// No description provided for @trMove.
+  ///
+  /// In en, this message translates to:
+  /// **'Move'**
+  String get trMove;
+
+  /// No description provided for @trRotate.
+  ///
+  /// In en, this message translates to:
+  /// **'Rotate'**
+  String get trRotate;
+
+  /// No description provided for @trSkew.
+  ///
+  /// In en, this message translates to:
+  /// **'Skew'**
+  String get trSkew;
+
+  /// No description provided for @tr3d.
+  ///
+  /// In en, this message translates to:
+  /// **'3D'**
+  String get tr3d;
+
+  /// No description provided for @trSliders.
+  ///
+  /// In en, this message translates to:
+  /// **'Sliders'**
+  String get trSliders;
+
+  /// No description provided for @trMovePad.
+  ///
+  /// In en, this message translates to:
+  /// **'Move pad: drag to move the layer'**
+  String get trMovePad;
+
+  /// No description provided for @trMoveHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag to move · 2 fingers = fine'**
+  String get trMoveHint;
+
+  /// No description provided for @trSnap.
+  ///
+  /// In en, this message translates to:
+  /// **'Snap'**
+  String get trSnap;
+
+  /// No description provided for @trSnap15.
+  ///
+  /// In en, this message translates to:
+  /// **'Snap 15°'**
+  String get trSnap15;
+
+  /// No description provided for @trReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset'**
+  String get trReset;
+
+  /// No description provided for @trFlat.
+  ///
+  /// In en, this message translates to:
+  /// **'Flat'**
+  String get trFlat;
+
+  /// No description provided for @trFit.
+  ///
+  /// In en, this message translates to:
+  /// **'Fit'**
+  String get trFit;
+
+  /// No description provided for @trFill.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill'**
+  String get trFill;
+
+  /// No description provided for @trFlip.
+  ///
+  /// In en, this message translates to:
+  /// **'Flip'**
+  String get trFlip;
+
+  /// No description provided for @trLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep width and height linked'**
+  String get trLink;
+
+  /// No description provided for @trSkewX.
+  ///
+  /// In en, this message translates to:
+  /// **'Skew X'**
+  String get trSkewX;
+
+  /// No description provided for @trSkewY.
+  ///
+  /// In en, this message translates to:
+  /// **'Skew Y'**
+  String get trSkewY;
+
+  /// No description provided for @trTiltPad.
+  ///
+  /// In en, this message translates to:
+  /// **'Tilt pad: drag to tilt the layer in 3D'**
+  String get trTiltPad;
+
+  /// No description provided for @trTiltHint.
+  ///
+  /// In en, this message translates to:
+  /// **'↔ Tilt Y · ↕ Tilt X'**
+  String get trTiltHint;
+
+  /// A rotation of one or more whole turns plus the rest, e.g. 1 turn + 45°
+  ///
+  /// In en, this message translates to:
+  /// **'{turns, plural, =1{1 turn} other{{turns} turns}} + {rest}°'**
+  String trTurns(int turns, int rest);
 }
 
 class _AppLocalizationsDelegate
