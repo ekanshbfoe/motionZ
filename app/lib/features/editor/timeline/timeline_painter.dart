@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../../data/projects/editor_backend.dart';
 import '../../../design/tokens.dart';
 import 'timeline_layout.dart';
 
@@ -62,8 +63,18 @@ class TimelinePainter extends CustomPainter {
     _ruler(canvas, size);
     canvas.save();
     canvas.clipRect(rows);
-    for (var r = 0; r < l.rows.length; r++) {
-      _clip(canvas, size, r);
+    for (var r = 0; r < l.lanes.length; r++) {
+      // The selected piece last, so its handles sit over its neighbours.
+      final pieces = [
+        for (final e in l.lanes[r])
+          if (!e.selected) e,
+        for (final e in l.lanes[r])
+          if (e.selected) e,
+      ];
+      for (final e in pieces) {
+        _clip(canvas, size, r, e);
+      }
+      _cuts(canvas, r);
     }
     _ghosts(canvas, size);
     canvas.restore();
@@ -118,9 +129,30 @@ class TimelinePainter extends CustomPainter {
     }
   }
 
-  void _clip(Canvas canvas, Size size, int row) {
+  /// A thin light line where one piece of a split clip meets the next.
+  void _cuts(Canvas canvas, int row) {
     final l = layout;
-    final e = l.rows[row];
+    final pieces = l.lanes[row];
+    final top = l.rowTop(row) + 4;
+    final cut = Paint()
+      ..color = palette.text.withValues(alpha: 0.85)
+      ..strokeWidth = 2;
+    for (final a in pieces) {
+      for (final b in pieces) {
+        if (a.endMs == b.startMs && !a.selected && !b.selected) {
+          final x = l.x(a.endMs);
+          canvas.drawLine(
+            Offset(x, top),
+            Offset(x, top + TimelineLayout.rowHeight - 8),
+            cut,
+          );
+        }
+      }
+    }
+  }
+
+  void _clip(Canvas canvas, Size size, int row, ElementInfo e) {
+    final l = layout;
     final top = l.rowTop(row) + 4;
     final rect = Rect.fromLTRB(
       l.x(e.startMs),
@@ -150,7 +182,7 @@ class TimelinePainter extends CustomPainter {
       );
       canvas.drawRRect(
         RRect.fromRectAndCorners(
-          Rect.fromLTWH(rect.left - 14, rect.top, 14, rect.height),
+          Rect.fromLTWH(rect.left - 18, rect.top, 18, rect.height),
           topLeft: const Radius.circular(5),
           bottomLeft: const Radius.circular(5),
         ),
@@ -158,7 +190,7 @@ class TimelinePainter extends CustomPainter {
       );
       canvas.drawRRect(
         RRect.fromRectAndCorners(
-          Rect.fromLTWH(rect.right, rect.top, 14, rect.height),
+          Rect.fromLTWH(rect.right, rect.top, 18, rect.height),
           topRight: const Radius.circular(5),
           bottomRight: const Radius.circular(5),
         ),

@@ -21,7 +21,7 @@ class TimelineLayout {
   /// How close (px) a tap must land to a keyframe diamond to pick it.
   static const keyframeGrab = 10.0;
   static const leftPad = 16.0;
-  static const edgeGrab = 12.0;
+  static const edgeGrab = 16.0;
 
   /// Bottom-to-top elements; rows show the top layer first.
   final List<ElementInfo> elements;
@@ -32,7 +32,28 @@ class TimelineLayout {
   /// How far the rows are scrolled up under the ruler, when there are more than fit.
   final double rowScroll;
 
-  List<ElementInfo> get rows => elements.reversed.toList();
+  /// Rows, top layer first: neighbouring layers of one lane (the pieces of a split clip)
+  /// share a row.
+  late final List<List<ElementInfo>> lanes = () {
+    final out = <List<ElementInfo>>[];
+    for (final e in elements.reversed) {
+      if (out.isNotEmpty && out.last.first.lane == e.lane) {
+        out.last.add(e);
+      } else {
+        out.add([e]);
+      }
+    }
+    return out;
+  }();
+
+  /// The layer each row's header stands for: its selected piece, else its top one.
+  late final List<ElementInfo> rows = [
+    for (final l in lanes)
+      l.firstWhere((e) => e.selected, orElse: () => l.first),
+  ];
+
+  /// The row showing layer `id`, or -1.
+  int rowOf(String id) => lanes.indexWhere((l) => l.any((e) => e.id == id));
 
   double x(num ms) => leftPad + ms * pxPerSecond / 1000 - scroll;
   double ms(double x) => (x + scroll - leftPad) * 1000 / pxPerSecond;
@@ -47,11 +68,16 @@ class TimelineLayout {
   TimelineHit hit(double px, double py) {
     if (py < rulerHeight) return const TimelineHit(TimelineRegion.ruler);
     final row = ((py - rulerHeight + rowScroll) / rowHeight).floor();
-    final r = rows;
-    if (row < 0 || row >= r.length) {
+    if (row < 0 || row >= lanes.length) {
       return const TimelineHit(TimelineRegion.empty);
     }
-    final e = r[row];
+    // The piece under the finger, else the nearest one on the row.
+    double gap(ElementInfo e) {
+      final a = x(e.startMs), b = x(e.endMs);
+      return px < a ? a - px : (px > b ? px - b : 0);
+    }
+
+    final e = lanes[row].reduce((a, b) => gap(b) < gap(a) ? b : a);
     final x0 = x(e.startMs);
     final x1 = x(e.endMs);
     // A third of the clip, between 4 px and edgeGrab; `clamp` throws once a clip is narrower

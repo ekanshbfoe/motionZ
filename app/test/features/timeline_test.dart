@@ -366,6 +366,51 @@ void main() {
     expect(tester.getBottomLeft(row).dy, closeTo(height, 1));
   });
 
+  test('pieces of a split clip share a row and each can be hit', () {
+    ElementInfo piece(
+      String id,
+      int start,
+      int end,
+      String lane, {
+      bool sel = false,
+    }) => ElementInfo(
+      id: id,
+      name: id,
+      kind: 'media',
+      startMs: start,
+      endMs: end,
+      hidden: false,
+      locked: false,
+      selected: sel,
+      keyframesMs: Int64List.fromList(const []),
+      lane: lane,
+    );
+    // Bottom to top: a title alone, then two halves of one clip.
+    final l = TimelineLayout(
+      elements: [
+        piece('t', 0, 4000, 't'),
+        piece('a', 0, 2000, 'a'),
+        piece('b', 2000, 5000, 'a', sel: true),
+      ],
+      pxPerSecond: 100,
+      scroll: 0,
+      width: 600,
+    );
+    expect(l.lanes.map((r) => r.map((e) => e.id).toList()), [
+      ['b', 'a'],
+      ['t'],
+    ]);
+    expect(l.rows.map((e) => e.id), [
+      'b',
+      't',
+    ], reason: 'header = selected piece');
+    expect(l.rowOf('a'), 0);
+    final y = l.rowTop(0) + 20;
+    expect(l.hit(l.x(1000), y).element!.id, 'a');
+    expect(l.hit(l.x(3500), y).element!.id, 'b');
+    expect(l.hit(l.x(2000) + 2, y).region, TimelineRegion.startEdge);
+  });
+
   test('very narrow clips can still be hit', () {
     final e = ElementInfo(
       id: 'a',

@@ -74,13 +74,21 @@ class _TimelineHeadersState extends State<TimelineHeaders> {
     if (_targetRow != before) HapticFeedback.selectionClick();
   }
 
-  void _dragEnd() {
+  Future<void> _dragEnd() async {
     final id = _dragId;
     if (id == null) return;
     final target = _targetRow;
     setState(() => _dragId = null);
-    // Rows run top layer first; the element list runs bottom-to-top.
-    if (target != _fromRow) c.moveLayer(id, c.elements.length - 1 - target);
+    if (target == _fromRow) return;
+    // Rows run top layer first; the element list runs bottom-to-top. A row's pieces (a split
+    // clip) move together, above or below the row they land on.
+    final lanes = widget.layout.lanes;
+    int index(ElementInfo e) => c.elements.indexWhere((x) => x.id == e.id);
+    final to = lanes[target];
+    final dest = target > _fromRow ? index(to.last) : index(to.first);
+    for (final e in lanes[_fromRow]) {
+      await c.moveLayer(e.id, dest);
+    }
   }
 
   Future<void> _menu(ElementInfo e) async {
@@ -168,7 +176,12 @@ class _TimelineHeadersState extends State<TimelineHeaders> {
             HapticFeedback.selectionClick();
           },
           onLongPress: () => _menu(e),
-          onEye: () => c.setHidden(e.id, !e.hidden),
+          // Hides or shows every piece on the row.
+          onEye: () async {
+            for (final x in l.lanes[r]) {
+              await c.setHidden(x.id, !e.hidden);
+            }
+          },
           onDragStart: () => _dragStart(e.id, r),
           onDragUpdate: _dragUpdate,
           onDragEnd: _dragEnd,
