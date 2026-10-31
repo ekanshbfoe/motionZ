@@ -2,8 +2,10 @@
 //! and the views the effect panel shows. Parameter values are document `Param`s; floats,
 //! colours and points are tracks and can be keyframed like any other property.
 
+use mz_effects::presets::{presets_for, PresetValue};
 use mz_effects::{registry, EffectDef, ParamKind, Unit};
 use mz_model::effect::{EffectInstance, Param};
+use mz_model::track::Keyframe;
 use mz_model::{Color, Element, EvalCtx, Id, Quat, Track, Vec2, Vec3};
 use serde::{Deserialize, Serialize};
 
@@ -100,6 +102,89 @@ pub fn solo_effect(e: &mut Element, fx: Id) -> Result<(), String> {
 pub fn reset_effect(e: &mut Element, fx: Id) -> Result<(), String> {
     instance_mut(e, fx)?.params.clear();
     Ok(())
+}
+
+/// Replaces effect `fx`'s settings with its preset `preset`, keyframes fitted to a layer
+/// `layer_ms` long. Settings the preset leaves out go back to their defaults.
+pub fn apply_preset(e: &mut Element, fx: Id, preset: &str, layer_ms: i64) -> Result<(), String> {
+    let inst = instance_mut(e, fx)?;
+    let def = def_of(&inst.effect)?;
+    let p = presets_for(&def.id)
+        .iter()
+        .find(|p| p.id == preset)
+        .ok_or_else(|| format!("{} has no preset {preset}", def.id))?;
+    inst.params.clear();
+    for (name, v) in p.retime(layer_ms) {
+        if let Some(pdef) = def.param(&name) {
+            if let Some(param) = preset_param(&pdef.kind, &v) {
+                inst.params.insert(name, param);
+            }
+        }
+    }
+    Ok(())
+}
+
+/// A fixed or keyframed track from a preset value; `f` reads one value's numbers.
+fn preset_track<T>(v: &PresetValue, f: impl Fn(&[f32]) -> Option<T>) -> Option<Track<T>>
+where
+    T: mz_model::Interpolate + mz_model::track::Modulate,
+{
+    if v.keys.is_empty() {
+        return f(v.value.as_deref()?).map(Track::fixed);
+    }
+    let keys = v
+        .keys
+        .iter()
+        .map(|k| Some(Keyframe::new(k.t, f(&k.v)?).eased(k.e.clone().unwrap_or_default())))
+        .collect::<Option<Vec<_>>>()?;
+    Some(Track::keyed(keys))
+}
+
+fn preset_param(kind: &ParamKind, v: &PresetValue) -> Option<Param> {
+    // Settings that cannot animate take the preset's (first) value.
+    let first = || {
+        v.value
+            .as_deref()
+            .or(v.keys.first().map(|k| k.v.as_slice()))
+    };
+    let vec2 = |x: &[f32]| (x.len() >= 2).then(|| Vec2::new(x[0], x[1]));
+    Some(match kind {
+        ParamKind::Float { .. } => Param::Float(preset_track(v, |x| x.first().copied())?),
+        ParamKind::Color { .. } => Param::Color(preset_track(v, |x| {
+            (x.len() >= 4).then(|| Color::rgba(x[0], x[1], x[2], x[3]))
+        })?),
+        ParamKind::Point { .. } | ParamKind::Offset { .. } | ParamKind::Hue { .. } => {
+            Param::Vec2(preset_track(v, vec2)?)
+        }
+        ParamKind::Vec3 { .. } => Param::Vec3(preset_track(v, |x| {
+            (x.len() >= 3).then(|| Vec3::new(x[0], x[1], x[2]))
+        })?),
+        ParamKind::Orient { .. } => Param::Quat(preset_track(v, |x| {
+            (x.len() >= 4).then(|| {
+                Quat {
+                    x: x[0],
+                    y: x[1],
+                    z: x[2],
+                    w: x[3],
+                }
+                .normalized()
+            })
+        })?),
+        ParamKind::Int { .. } => Param::Int(*first()?.first()? as i64),
+        ParamKind::Bool { .. } => Param::Bool(*first()?.first()? != 0.0),
+        ParamKind::Choice {
+            options, values, ..
+        } => {
+            let want = *first()?.first()? as i32;
+            let i = if values.is_empty() {
+                usize::try_from(want).ok()?
+            } else {
+                values.iter().position(|x| *x == want)?
+            };
+            Param::Choice(options.get(i)?.clone())
+        }
+        _ => return None,
+    })
 }
 
 /// Effects `fx` of the element (all of them when empty), as JSON to paste elsewhere.
@@ -365,6 +450,15 @@ pub struct EffectView {
     /// The definition is missing (made by a newer version); kept, not rendered.
     pub unknown: bool,
     pub params: Vec<ParamView>,
+    /// Ready-made settings, applied with [`apply_preset`].
+    pub presets: Vec<PresetView>,
+}
+
+/// One preset on the effect panel's chip row.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct PresetView {
+    pub id: String,
+    pub label: String,
 }
 
 /// The effect stack of `e` at `ctx` (`tol` is half a frame in lifespan fraction).
@@ -380,6 +474,7 @@ pub fn effects_view(e: &Element, ctx: EvalCtx, tol: f64) -> Vec<EffectView> {
                 enabled: inst.enabled,
                 unknown: true,
                 params: Vec::new(),
+                presets: Vec::new(),
             },
             Some(def) => EffectView {
                 id: inst.id,
@@ -392,6 +487,13 @@ pub fn effects_view(e: &Element, ctx: EvalCtx, tol: f64) -> Vec<EffectView> {
                     .params
                     .iter()
                     .map(|p| param_view(def, inst, p, ctx, tol))
+                    .collect(),
+                presets: presets_for(&def.id)
+                    .iter()
+                    .map(|p| PresetView {
+                        id: p.id.clone(),
+                        label: p.label.clone(),
+                    })
                     .collect(),
             },
         })
@@ -671,6 +773,25 @@ mod tests {
                 fill: Fill::solid(Color::WHITE),
             }),
         )
+    }
+
+    #[test]
+    fn every_gold_preset_applies_and_keeps_its_settings() {
+        let (mut total, mut landed) = (0, 0);
+        for list in mz_effects::presets::presets().values() {
+            for p in list {
+                let mut e = el();
+                let fx = add_effect(&mut e, &p.effect).unwrap();
+                apply_preset(&mut e, fx, &p.id, 3000).unwrap();
+                total += p.params.len();
+                landed += e.effects[0].params.len();
+            }
+        }
+        // A few preset settings belong to older versions of their effect and are dropped.
+        assert!(
+            landed * 100 >= total * 95,
+            "{landed} of {total} settings kept"
+        );
     }
 
     #[test]

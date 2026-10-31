@@ -140,6 +140,17 @@ Future<ProjectView> editEffectKeyframe({
   add: add,
 );
 
+/// Replaces an effect's settings with one of its presets (the `presets` of its view).
+Future<ProjectView> editApplyEffectPreset({
+  required String elementId,
+  required String effectInstance,
+  required String preset,
+}) => RustLib.instance.api.crateApiEffectsEditApplyEffectPreset(
+  elementId: elementId,
+  effectInstance: effectInstance,
+  preset: preset,
+);
+
 /// The keyframes of an effect parameter with the easing into each, like `edit_keyframes`.
 List<KeyframeEasing> editEffectKeyframes({
   required String elementId,

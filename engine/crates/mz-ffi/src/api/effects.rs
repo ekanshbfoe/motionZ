@@ -137,6 +137,16 @@ pub fn edit_effect_keyframe(
     edited(|s| Ok(s.effect_keyframe(e, fx, &name, at_ms, add)?))
 }
 
+/// Replaces an effect's settings with one of its presets (the `presets` of its view).
+pub fn edit_apply_effect_preset(
+    element_id: String,
+    effect_instance: String,
+    preset: String,
+) -> Result<ProjectView> {
+    let (e, fx) = (id(&element_id)?, id(&effect_instance)?);
+    edited(|s| Ok(s.apply_effect_preset(e, fx, &preset)?))
+}
+
 /// The keyframes of an effect parameter with the easing into each, like `edit_keyframes`.
 #[flutter_rust_bridge::frb(sync)]
 pub fn edit_effect_keyframes(

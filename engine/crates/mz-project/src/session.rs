@@ -786,6 +786,16 @@ impl Session {
         Ok(())
     }
 
+    /// Replaces effect `fx`'s settings with one of its presets, fitted to the layer's length.
+    pub fn apply_effect_preset(&mut self, id: Id, fx: Id, preset: &str) -> Result<()> {
+        self.editor.transact("Apply preset", None, |d, _| {
+            let e = ops::element_mut(d, id)?;
+            let ms = e.span.duration();
+            effects::apply_preset(e, fx, preset, ms).map_err(EditError::Invalid)
+        })?;
+        Ok(())
+    }
+
     pub fn effect_keyframe(&mut self, id: Id, fx: Id, name: &str, at: Ms, add: bool) -> Result<()> {
         let (p, tol) = self.local(id, at)?;
         let label = if add {
@@ -2568,6 +2578,30 @@ mod tests {
         assert!(s
             .set_effect_easing(id, fx, "radius", 500, ease, false, false)
             .is_err());
+        std::fs::remove_dir_all(s.store.root()).unwrap();
+    }
+
+    #[test]
+    fn a_preset_replaces_settings_fitted_to_the_layer() {
+        let mut s = session("preset");
+        let id = s.add_shape(ShapeKind::Ellipse, 0).unwrap();
+        let fx = s
+            .add_effect(id, "com.alightcreative.effects.lensblur2")
+            .unwrap();
+        let ms = s.document().root.get(id).unwrap().span.duration();
+        s.apply_effect_preset(id, fx, "focusing").unwrap();
+        // "Focusing" keeps its 0.92 s start whatever the layer's length.
+        let keys = s.effect_keyframes(id, fx, "strength").unwrap();
+        assert_eq!(keys.len(), 2);
+        assert_eq!(keys[0].0, 0);
+        assert!((keys[1].0 - 920).abs() <= 2, "{ms} ms layer: {keys:?}");
+        assert!(matches!(keys[1].1, Easing::CubicBezier { .. }));
+        assert!(s.apply_effect_preset(id, fx, "nope").is_err());
+        assert!(s.undo());
+        assert!(s.effect_keyframes(id, fx, "strength").is_err(), "undone");
+        let e = s.document().root.get(id).unwrap();
+        let v = crate::effects::effects_view(e, mz_model::EvalCtx::new(0.0, 0.0), 0.0);
+        assert!(v[0].presets.iter().any(|p| p.label == "Focusing"));
         std::fs::remove_dir_all(s.store.root()).unwrap();
     }
 
