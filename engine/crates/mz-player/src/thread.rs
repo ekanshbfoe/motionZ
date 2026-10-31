@@ -858,7 +858,11 @@ mod tests {
         let end = doc.root.duration as f64;
         p.set_document(Arc::new(doc)).unwrap();
         p.seek(end + 500.0).unwrap();
-        std::thread::sleep(Duration::from_millis(200));
+        // Under a loaded test run the render thread can take longer than one short sleep.
+        let deadline = std::time::Instant::now() + Duration::from_secs(3);
+        while p.stats().time_ms != end - 1.0 && std::time::Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(20));
+        }
         assert_eq!(p.stats().time_ms, end - 1.0);
     }
 
