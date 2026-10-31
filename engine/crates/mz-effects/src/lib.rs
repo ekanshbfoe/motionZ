@@ -50,15 +50,52 @@ pub enum ParamKind {
     Color {
         /// Straight RGBA.
         default: [f32; 4],
+        /// Whether the alpha can be edited (some Gold colours are opaque only).
+        #[serde(default = "yes")]
+        alpha: bool,
     },
     /// A position in the layer, 0..1 from the top left.
     Point {
         default: [f32; 2],
     },
+    /// A position in layer pixels from the layer's centre, y down (Gold `point`); handed to the
+    /// shader unchanged.
+    Offset {
+        default: [f32; 2],
+        #[serde(default)]
+        min: Option<[f32; 2]>,
+        #[serde(default)]
+        max: Option<[f32; 2]>,
+    },
     Choice {
         options: Vec<String>,
         #[serde(default)]
         default: usize,
+        /// What the shader receives for each option (Gold choice values); the index without.
+        #[serde(default)]
+        values: Vec<i32>,
+        /// Parameters each option shows (Gold `enableTargets`); empty shows all.
+        #[serde(default)]
+        targets: Vec<Vec<String>>,
+    },
+    /// Three numbers (Gold `xyz`): a rotation in degrees, a position or a scale.
+    Vec3 {
+        default: [f32; 3],
+    },
+    /// A 3-D orientation (Gold `orient`), handed to the shader as a rotation matrix.
+    Orient {
+        #[serde(default)]
+        invert: bool,
+    },
+    /// A hue and strength picked on a colour wheel (Gold `hue-disc`), as an RGB tint.
+    Hue {
+        #[serde(default)]
+        bias: bool,
+    },
+    /// A heading or a hint between parameters; carries no value.
+    Label {
+        #[serde(default)]
+        tip: bool,
     },
     /// Another element, rendered alone (mattes, displacement sources).
     Layer,
@@ -73,6 +110,50 @@ pub struct ParamDef {
     pub label: String,
     #[serde(flatten)]
     pub kind: ParamKind,
+    #[serde(default)]
+    pub ui: ParamUi,
+}
+
+/// How a number is shown to the user; the value itself is unchanged.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Display {
+    #[default]
+    Number,
+    Integer,
+    /// 0..1 shown as 0..100 %.
+    Percent,
+    /// 0..1 relative to the layer, shown as %.
+    RelativePercent,
+    Angle,
+    AngleRange,
+    Seconds,
+    Frames,
+    Hz,
+    Rpm,
+    Kelvin,
+}
+
+/// Editing hints for a parameter (Gold slider attributes, visibility).
+#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
+pub struct ParamUi {
+    #[serde(default)]
+    pub step: Option<f32>,
+    #[serde(default)]
+    pub display: Display,
+    /// Marks on the slider, and values it snaps to.
+    #[serde(default)]
+    pub ticks: Vec<f32>,
+    #[serde(default)]
+    pub snap: Vec<f32>,
+    #[serde(default)]
+    pub logscale: bool,
+    /// Gold's `enabled="false"`: kept for the shader, not shown.
+    #[serde(default)]
+    pub hidden: bool,
+    /// Parameters a switch shows while it is on (Gold `enableTargets`).
+    #[serde(default)]
+    pub targets: Vec<String>,
 }
 
 /// What a pass reads as its main input.
@@ -156,6 +237,10 @@ fn one() -> f32 {
     1.0
 }
 
+fn yes() -> bool {
+    true
+}
+
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 pub struct EffectDef {
     pub id: String,
@@ -179,7 +264,10 @@ pub enum Value {
     Int(i32),
     Bool(bool),
     Vec2([f32; 2]),
+    Vec3([f32; 3]),
     Vec4([f32; 4]),
+    /// Column-major.
+    Mat4([f32; 16]),
     /// An element to render alone (None = not set).
     Layer(Option<Id>),
     /// A LUT media item (None = not set).
@@ -230,7 +318,9 @@ impl EffectDef {
                 ParamKind::Int { default, min, max } if !(min <= default && default <= max) => {
                     return err(format!("{} default outside its range", p.name));
                 }
-                ParamKind::Choice { options, default } if *default >= options.len() => {
+                ParamKind::Choice {
+                    options, default, ..
+                } if *default >= options.len() => {
                     return err(format!("{} default is not an option", p.name));
                 }
                 _ => {}
@@ -327,7 +417,10 @@ impl EffectDef {
                 ParamKind::Int { .. } | ParamKind::Choice { .. } => "int",
                 ParamKind::Bool { .. } => "bool",
                 ParamKind::Color { .. } => "vec4",
-                ParamKind::Point { .. } => "vec2",
+                ParamKind::Point { .. } | ParamKind::Offset { .. } => "vec2",
+                ParamKind::Vec3 { .. } | ParamKind::Hue { .. } => "vec3",
+                ParamKind::Orient { .. } => "mat4",
+                ParamKind::Label { .. } => continue,
                 ParamKind::Layer => {
                     s.push_str(&format!(
                         "uniform sampler2D p_{0};\nuniform bool p_{0}_set;\n",
@@ -427,7 +520,7 @@ fn value(def: &ParamDef, p: Option<&Param>, ctx: EvalCtx, px_scale: f32) -> Valu
             Some(Param::Bool(b)) => *b,
             _ => *default,
         }),
-        ParamKind::Color { default } => {
+        ParamKind::Color { default, .. } => {
             let c: Color = match p {
                 Some(Param::Color(t)) => t.sample(ctx),
                 _ => Color::rgba(default[0], default[1], default[2], default[3]),
@@ -441,10 +534,48 @@ fn value(def: &ParamDef, p: Option<&Param>, ctx: EvalCtx, px_scale: f32) -> Valu
             };
             Value::Vec2([v.x, v.y])
         }
-        ParamKind::Choice { options, default } => Value::Int(match p {
-            Some(Param::Choice(c)) => options.iter().position(|o| o == c).unwrap_or(*default),
-            _ => *default,
-        } as i32),
+        ParamKind::Offset { default, .. } => {
+            let v: Vec2 = match p {
+                Some(Param::Vec2(t)) => t.sample(ctx),
+                _ => Vec2::new(default[0], default[1]),
+            };
+            Value::Vec2([v.x, v.y])
+        }
+        ParamKind::Choice {
+            options,
+            default,
+            values,
+            ..
+        } => {
+            let i = match p {
+                Some(Param::Choice(c)) => options.iter().position(|o| o == c).unwrap_or(*default),
+                _ => *default,
+            };
+            Value::Int(values.get(i).copied().unwrap_or(i as i32))
+        }
+        ParamKind::Vec3 { default } => {
+            let v = match p {
+                Some(Param::Vec3(t)) => t.sample(ctx),
+                _ => mz_model::Vec3::new(default[0], default[1], default[2]),
+            };
+            Value::Vec3([v.x, v.y, v.z])
+        }
+        ParamKind::Orient { invert } => {
+            let q = match p {
+                Some(Param::Quat(t)) => t.sample(ctx),
+                _ => mz_model::Quat::IDENTITY,
+            };
+            Value::Mat4(quat_matrix(q, *invert))
+        }
+        ParamKind::Hue { .. } => {
+            // A point on the colour wheel: angle is the hue, distance the strength.
+            let v = match p {
+                Some(Param::Vec2(t)) => t.sample(ctx),
+                _ => Vec2::new(0.0, 0.0),
+            };
+            Value::Vec3(hue_tint(v.x, v.y))
+        }
+        ParamKind::Label { .. } => Value::Bool(false),
         ParamKind::Layer => Value::Layer(match p {
             Some(Param::Layer(id)) => *id,
             _ => None,
@@ -453,6 +584,80 @@ fn value(def: &ParamDef, p: Option<&Param>, ctx: EvalCtx, px_scale: f32) -> Valu
             Some(Param::Media(id)) => *id,
             _ => None,
         }),
+    }
+}
+
+/// The rotation matrix (column-major) of a unit quaternion; `invert` gives the inverse.
+fn quat_matrix(q: mz_model::Quat, invert: bool) -> [f32; 16] {
+    let (x, y, z, w) = if invert {
+        (-q.x, -q.y, -q.z, q.w)
+    } else {
+        (q.x, q.y, q.z, q.w)
+    };
+    let (xx, yy, zz) = (x * x, y * y, z * z);
+    let (xy, xz, yz) = (x * y, x * z, y * z);
+    let (wx, wy, wz) = (w * x, w * y, w * z);
+    [
+        1.0 - 2.0 * (yy + zz),
+        2.0 * (xy + wz),
+        2.0 * (xz - wy),
+        0.0,
+        2.0 * (xy - wz),
+        1.0 - 2.0 * (xx + zz),
+        2.0 * (yz + wx),
+        0.0,
+        2.0 * (xz + wy),
+        2.0 * (yz - wx),
+        1.0 - 2.0 * (xx + yy),
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+    ]
+}
+
+/// RGB offset for a colour-wheel pick at `degrees` with `strength` 0..1 (zero at the centre).
+fn hue_tint(degrees: f32, strength: f32) -> [f32; 3] {
+    let h = degrees.rem_euclid(360.0) / 60.0;
+    let x = 1.0 - (h % 2.0 - 1.0).abs();
+    let (r, g, b) = match h as i32 {
+        0 => (1.0, x, 0.0),
+        1 => (x, 1.0, 0.0),
+        2 => (0.0, 1.0, x),
+        3 => (0.0, x, 1.0),
+        4 => (x, 0.0, 1.0),
+        _ => (1.0, 0.0, x),
+    };
+    let s = strength.clamp(0.0, 1.0);
+    [r * s, g * s, b * s]
+}
+
+impl ParamKind {
+    /// The stored value a new instance starts with; None for kinds without one (labels).
+    pub fn default_param(&self) -> Option<Param> {
+        Some(match self {
+            ParamKind::Float { default, .. } => Param::Float(Track::fixed(*default)),
+            ParamKind::Int { default, .. } => Param::Int(*default),
+            ParamKind::Bool { default } => Param::Bool(*default),
+            ParamKind::Color { default, .. } => Param::Color(Track::fixed(Color::rgba(
+                default[0], default[1], default[2], default[3],
+            ))),
+            ParamKind::Point { default } | ParamKind::Offset { default, .. } => {
+                Param::Vec2(Track::fixed(Vec2::new(default[0], default[1])))
+            }
+            ParamKind::Choice {
+                options, default, ..
+            } => Param::Choice(options[*default].clone()),
+            ParamKind::Vec3 { default } => Param::Vec3(Track::fixed(mz_model::Vec3::new(
+                default[0], default[1], default[2],
+            ))),
+            ParamKind::Orient { .. } => Param::Quat(Track::fixed(mz_model::Quat::IDENTITY)),
+            ParamKind::Hue { .. } => Param::Vec2(Track::fixed(Vec2::new(0.0, 0.0))),
+            ParamKind::Layer => Param::Layer(None),
+            ParamKind::Lut => Param::Media(None),
+            ParamKind::Label { .. } => return None,
+        })
     }
 }
 
@@ -497,21 +702,9 @@ pub fn sources() -> impl Iterator<Item = (&'static str, Result<EffectDef, DefErr
 pub fn default_instance(def: &EffectDef) -> EffectInstance {
     let mut inst = EffectInstance::new(def.id.clone());
     for p in &def.params {
-        let v = match &p.kind {
-            ParamKind::Float { default, .. } => Param::Float(Track::fixed(*default)),
-            ParamKind::Int { default, .. } => Param::Int(*default),
-            ParamKind::Bool { default } => Param::Bool(*default),
-            ParamKind::Color { default } => Param::Color(Track::fixed(Color::rgba(
-                default[0], default[1], default[2], default[3],
-            ))),
-            ParamKind::Point { default } => {
-                Param::Vec2(Track::fixed(Vec2::new(default[0], default[1])))
-            }
-            ParamKind::Choice { options, default } => Param::Choice(options[*default].clone()),
-            ParamKind::Layer => Param::Layer(None),
-            ParamKind::Lut => Param::Media(None),
-        };
-        inst.params.insert(p.name.clone(), v);
+        if let Some(v) = p.kind.default_param() {
+            inst.params.insert(p.name.clone(), v);
+        }
     }
     inst
 }
@@ -599,6 +792,85 @@ vec4 effect(vec2 uv) { return mix(mz_sample(uv), mz_buffer_blurred(uv), p_amount
         assert!(bad("blur = \"radius\"", "blur = \"amount\""));
         assert!(bad("vec4 effect(vec2 uv)", "vec4 other(vec2 uv)"));
         assert!(bad("param = \"radius\"", "param = \"amount\""));
+    }
+
+    #[test]
+    fn gold_kinds_reach_the_shader() {
+        let src = r#"
+id = "test.gold"
+name = "Gold"
+category = "Other"
+
+[[param]]
+name = "mode"
+type = "choice"
+options = ["Low", "High"]
+default = 1
+values = [1, 3]
+
+[[param]]
+name = "centre"
+type = "offset"
+default = [10.0, -5.0]
+
+[[param]]
+name = "rot"
+type = "vec3"
+default = [0.0, 90.0, 0.0]
+
+[[param]]
+name = "orient"
+type = "orient"
+
+[[param]]
+name = "heading"
+type = "label"
+
+[[param]]
+name = "amount"
+type = "float"
+default = 0.5
+min = 0
+max = 1
+ui = { display = "percent", step = 0.01, ticks = [0.5] }
+
+[[pass]]
+glsl = "vec4 effect(vec2 uv) { return mz_sample(uv); }"
+"#;
+        let d = EffectDef::parse(src).unwrap();
+        let v = d.values(&default_instance(&d), EvalCtx::new(0.0, 0.0), 1.0);
+        assert_eq!(v["mode"], Value::Int(3));
+        assert_eq!(v["centre"], Value::Vec2([10.0, -5.0]));
+        assert_eq!(v["rot"], Value::Vec3([0.0, 90.0, 0.0]));
+        let Value::Mat4(m) = v["orient"] else {
+            panic!("orient is a matrix")
+        };
+        assert_eq!(m[0], 1.0);
+        assert_eq!(m[5], 1.0);
+        assert_eq!(d.param("amount").unwrap().ui.display, Display::Percent);
+        let fs = d.fragment_source(&d.passes[0]).unwrap();
+        assert!(fs.contains("uniform mat4 p_orient;"));
+        assert!(fs.contains("uniform vec3 p_rot;"));
+        assert!(!fs.contains("p_heading"));
+        assert!(!default_instance(&d).params.contains_key("heading"));
+    }
+
+    #[test]
+    fn a_quarter_turn_about_z_maps_x_to_y() {
+        let h = std::f32::consts::FRAC_1_SQRT_2;
+        let m = quat_matrix(
+            mz_model::Quat {
+                x: 0.0,
+                y: 0.0,
+                z: h,
+                w: h,
+            },
+            false,
+        );
+        // Column 0 is where x goes.
+        assert!(m[0].abs() < 1e-6 && (m[1] - 1.0).abs() < 1e-6);
+        assert_eq!(hue_tint(0.0, 1.0), [1.0, 0.0, 0.0]);
+        assert_eq!(hue_tint(120.0, 0.0), [0.0, 0.0, 0.0]);
     }
 
     #[test]

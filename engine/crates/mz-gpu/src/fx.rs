@@ -229,7 +229,12 @@ pub enum Uniform {
     I(i32),
     B(bool),
     V2([f32; 2]),
+    V3([f32; 3]),
     V4([f32; 4]),
+    /// Column-major.
+    M3([f32; 9]),
+    /// Column-major.
+    M4([f32; 16]),
 }
 
 /// A framebuffer to copy from.
@@ -499,7 +504,10 @@ impl Gpu {
                     Uniform::I(v) => gl.uniform_1_i32(l.as_ref(), v),
                     Uniform::B(v) => gl.uniform_1_i32(l.as_ref(), v as i32),
                     Uniform::V2(v) => gl.uniform_2_f32_slice(l.as_ref(), &v),
+                    Uniform::V3(v) => gl.uniform_3_f32_slice(l.as_ref(), &v),
                     Uniform::V4(v) => gl.uniform_4_f32_slice(l.as_ref(), &v),
+                    Uniform::M3(v) => gl.uniform_matrix_3_f32_slice(l.as_ref(), false, &v),
+                    Uniform::M4(v) => gl.uniform_matrix_4_f32_slice(l.as_ref(), false, &v),
                 }
             }
         });

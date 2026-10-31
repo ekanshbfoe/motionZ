@@ -220,6 +220,15 @@ fn every_parameter_extreme_renders() {
                 ],
                 ParamKind::Layer => vec![Param::Layer(None), Param::Layer(Some(MATTE))],
                 ParamKind::Lut => vec![Param::Media(None), Param::Media(Some(LUT))],
+                ParamKind::Offset { .. } | ParamKind::Hue { .. } => vec![
+                    Param::Vec2(Track::fixed(Vec2::new(-200.0, -200.0))),
+                    Param::Vec2(Track::fixed(Vec2::new(200.0, 200.0))),
+                ],
+                ParamKind::Vec3 { .. } => vec![
+                    Param::Vec3(Track::fixed(Vec3::new(-90.0, -90.0, -90.0))),
+                    Param::Vec3(Track::fixed(Vec3::new(90.0, 90.0, 90.0))),
+                ],
+                ParamKind::Orient { .. } | ParamKind::Label { .. } => Vec::new(),
             };
             for v in extremes {
                 let mut inst = with_layer_params(def, default_instance(def));

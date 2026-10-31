@@ -4,7 +4,7 @@
 
 use mz_effects::{registry, EffectDef, ParamKind, Unit};
 use mz_model::effect::{EffectInstance, Param};
-use mz_model::{Color, Element, EvalCtx, Id, Track, Vec2};
+use mz_model::{Color, Element, EvalCtx, Id, Quat, Track, Vec2, Vec3};
 use serde::{Deserialize, Serialize};
 
 /// A parameter value from the UI.
@@ -17,6 +17,9 @@ pub enum ParamValue {
     /// Straight RGBA.
     Color([f32; 4]),
     Point([f32; 2]),
+    Vec3([f32; 3]),
+    /// A unit quaternion `x, y, z, w`.
+    Quat([f32; 4]),
     Choice(String),
     Layer(Option<Id>),
     /// A LUT media item.
@@ -78,20 +81,7 @@ pub fn set_effect_enabled(e: &mut Element, fx: Id, on: bool) -> Result<(), Strin
 fn track_param<'a>(inst: &'a mut EffectInstance, name: &str, kind: &ParamKind) -> &'a mut Param {
     inst.params
         .entry(name.to_owned())
-        .or_insert_with(|| match kind {
-            ParamKind::Float { default, .. } => Param::Float(Track::fixed(*default)),
-            ParamKind::Color { default } => Param::Color(Track::fixed(Color::rgba(
-                default[0], default[1], default[2], default[3],
-            ))),
-            ParamKind::Point { default } => {
-                Param::Vec2(Track::fixed(Vec2::new(default[0], default[1])))
-            }
-            ParamKind::Int { default, .. } => Param::Int(*default),
-            ParamKind::Bool { default } => Param::Bool(*default),
-            ParamKind::Choice { options, default } => Param::Choice(options[*default].clone()),
-            ParamKind::Layer => Param::Layer(None),
-            ParamKind::Lut => Param::Media(None),
-        })
+        .or_insert_with(|| kind.default_param().unwrap_or(Param::Bool(false)))
 }
 
 fn set_track<T: mz_model::Interpolate + mz_model::track::Modulate>(
@@ -168,9 +158,34 @@ pub fn set_effect_param(
                 set_track(t, p, tol, Color::rgba(c[0], c[1], c[2], c[3]), animate);
             }
         }
-        (ParamKind::Point { .. }, ParamValue::Point(v)) => {
+        (
+            ParamKind::Point { .. } | ParamKind::Offset { .. } | ParamKind::Hue { .. },
+            ParamValue::Point(v),
+        ) => {
             if let Param::Vec2(t) = track_param(inst, name, &pdef.kind) {
                 set_track(t, p, tol, Vec2::new(v[0], v[1]), animate);
+            }
+        }
+        (ParamKind::Vec3 { .. }, ParamValue::Vec3(v)) => {
+            if let Param::Vec3(t) = track_param(inst, name, &pdef.kind) {
+                set_track(t, p, tol, Vec3::new(v[0], v[1], v[2]), animate);
+            }
+        }
+        (ParamKind::Orient { .. }, ParamValue::Quat(q)) => {
+            if let Param::Quat(t) = track_param(inst, name, &pdef.kind) {
+                set_track(
+                    t,
+                    p,
+                    tol,
+                    Quat {
+                        x: q[0],
+                        y: q[1],
+                        z: q[2],
+                        w: q[3],
+                    }
+                    .normalized(),
+                    animate,
+                );
             }
         }
         (ParamKind::Int { min, max, .. }, ParamValue::Int(v)) => {
@@ -245,6 +260,21 @@ pub struct ParamView {
     pub unit: Option<&'static str>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub options: Vec<String>,
+    /// Gold slider hints: step, how the number reads (`percent`, `angle`, `kelvin`…) and marks.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub step: Option<f32>,
+    #[serde(skip_serializing_if = "str::is_empty")]
+    pub display: &'static str,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub ticks: Vec<f32>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub logscale: bool,
+    /// Kept for the shader but not shown, or shown only while another parameter allows it.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub hidden: bool,
+    /// Parameters this switch (while on) or each choice option shows.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub targets: Vec<Vec<String>>,
     pub keyframeable: bool,
     pub keyed_here: bool,
     pub animated: bool,
@@ -308,6 +338,8 @@ fn param_view(
         Some(Param::Float(t)) => (t.key_near(ctx.p, tol).is_some(), t.is_animated()),
         Some(Param::Color(t)) => (t.key_near(ctx.p, tol).is_some(), t.is_animated()),
         Some(Param::Vec2(t)) => (t.key_near(ctx.p, tol).is_some(), t.is_animated()),
+        Some(Param::Vec3(t)) => (t.key_near(ctx.p, tol).is_some(), t.is_animated()),
+        Some(Param::Quat(t)) => (t.key_near(ctx.p, tol).is_some(), t.is_animated()),
         _ => (false, false),
     };
     let mut v = ParamView {
@@ -323,6 +355,16 @@ fn param_view(
         max: None,
         unit: None,
         options: Vec::new(),
+        step: p.ui.step,
+        display: display_name(p.ui.display),
+        ticks: p.ui.ticks.clone(),
+        logscale: p.ui.logscale,
+        hidden: p.ui.hidden,
+        targets: if p.ui.targets.is_empty() {
+            Vec::new()
+        } else {
+            vec![p.ui.targets.clone()]
+        },
         keyframeable: false,
         keyed_here,
         animated,
@@ -370,7 +412,7 @@ fn param_view(
                 _ => *default,
             });
         }
-        ParamKind::Color { default } => {
+        ParamKind::Color { default, .. } => {
             v.kind = "color";
             v.keyframeable = true;
             v.value = ParamValue::Color(match stored {
@@ -392,9 +434,64 @@ fn param_view(
                 _ => *default,
             });
         }
-        ParamKind::Choice { options, default } => {
+        ParamKind::Offset { default, min, max } => {
+            v.kind = "offset";
+            v.keyframeable = true;
+            v.min = min.map(|m| m[0].min(m[1]) as f64);
+            v.max = max.map(|m| m[0].max(m[1]) as f64);
+            v.value = ParamValue::Point(match stored {
+                Some(Param::Vec2(t)) => {
+                    let p = t.sample(ctx);
+                    [p.x, p.y]
+                }
+                _ => *default,
+            });
+        }
+        ParamKind::Vec3 { default } => {
+            v.kind = "vec3";
+            v.keyframeable = true;
+            v.value = ParamValue::Vec3(match stored {
+                Some(Param::Vec3(t)) => {
+                    let p = t.sample(ctx);
+                    [p.x, p.y, p.z]
+                }
+                _ => *default,
+            });
+        }
+        ParamKind::Orient { .. } => {
+            v.kind = "orient";
+            v.keyframeable = true;
+            let q = match stored {
+                Some(Param::Quat(t)) => t.sample(ctx),
+                _ => Quat::IDENTITY,
+            };
+            v.value = ParamValue::Quat([q.x, q.y, q.z, q.w]);
+        }
+        ParamKind::Hue { .. } => {
+            v.kind = "hue";
+            v.keyframeable = true;
+            v.value = ParamValue::Point(match stored {
+                Some(Param::Vec2(t)) => {
+                    let p = t.sample(ctx);
+                    [p.x, p.y]
+                }
+                _ => [0.0, 0.0],
+            });
+        }
+        ParamKind::Label { tip } => {
+            v.kind = if *tip { "tip" } else { "section" };
+        }
+        ParamKind::Choice {
+            options,
+            default,
+            targets,
+            ..
+        } => {
             v.kind = "choice";
             v.options = options.clone();
+            if !targets.is_empty() {
+                v.targets = targets.clone();
+            }
             v.value = ParamValue::Choice(match stored {
                 Some(Param::Choice(c)) => c.clone(),
                 _ => options[*default].clone(),
@@ -439,6 +536,23 @@ pub fn library() -> Vec<LibraryEntry> {
         .collect();
     v.sort_by(|a, b| (&a.category, &a.name).cmp(&(&b.category, &b.name)));
     v
+}
+
+fn display_name(d: mz_effects::Display) -> &'static str {
+    use mz_effects::Display as D;
+    match d {
+        D::Number => "",
+        D::Integer => "integer",
+        D::Percent => "percent",
+        D::RelativePercent => "relative-percent",
+        D::Angle => "angle",
+        D::AngleRange => "angle-range",
+        D::Seconds => "seconds",
+        D::Frames => "frames",
+        D::Hz => "hz",
+        D::Rpm => "rpm",
+        D::Kelvin => "kelvin",
+    }
 }
 
 #[cfg(test)]

@@ -218,7 +218,9 @@ impl Renderer {
                                 Value::Int(x) => Uniform::I(x),
                                 Value::Bool(x) => Uniform::B(x),
                                 Value::Vec2(x) => Uniform::V2(x),
+                                Value::Vec3(x) => Uniform::V3(x),
                                 Value::Vec4(x) => Uniform::V4(x),
+                                Value::Mat4(x) => Uniform::M4(x),
                                 Value::Layer(_) | Value::Lut(_) => continue,
                             };
                             uniforms.push((format!("p_{name}"), u));
