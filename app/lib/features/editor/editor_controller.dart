@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -305,6 +306,37 @@ class EditorController extends ChangeNotifier {
 
   Future<void> toggleKeyframe(String id, String name, bool present) =>
       _run(() => backend.keyframe(id, name, playheadMs, add: !present));
+
+  /// A property's keyframes on a layer with the easing into each (document JSON), in time
+  /// order; empty when the property has none or cannot be read.
+  List<({int atMs, Map<String, Object?> easing})> keyframesOf(
+    String id,
+    String name,
+  ) {
+    try {
+      return [
+        for (final k in backend.keyframes(id, name))
+          (
+            atMs: k.atMs,
+            easing: (jsonDecode(k.easingJson) as Map).cast<String, Object?>(),
+          ),
+      ];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// Sets the easing into `name`'s keyframe at `atMs`, or into all of its keyframes.
+  Future<void> setEasing(
+    String id,
+    String name,
+    int atMs,
+    Map<String, Object?> easing, {
+    bool all = false,
+    bool gesture = false,
+  }) => _run(
+    () => backend.setEasing(id, name, atMs, easing, all: all, gesture: gesture),
+  );
 
   Future<void> setText(String id, String text) =>
       _run(() => backend.setText(id, text));

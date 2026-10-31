@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -26,6 +27,12 @@ class FakeElement {
   double x = 500;
   double y = 500;
   final keyframes = <int>{};
+
+  /// Values last set per property name.
+  final values = <String, List<double>>{};
+
+  /// Easing JSON into each keyframe, by `name@atMs`.
+  final easings = <String, String>{};
 
   /// Style in document JSON, as the engine reports it.
   final style = <String, Object?>{};
@@ -486,7 +493,38 @@ class FakeBackend implements EditorBackend {
       e.x = values[0];
       e.y = values[1];
     }
+    e.values[name] = values;
     if (animate) e.keyframes.add(atMs);
+    return _view();
+  }
+
+  @override
+  List<KeyframeEasing> keyframes(String id, String name) {
+    final e = p.elements.firstWhere((e) => e.id == id);
+    return [
+      for (final at in e.keyframes.toList()..sort())
+        KeyframeEasing(
+          atMs: at,
+          easingJson: e.easings['$name@$at'] ?? '{"type":"linear"}',
+        ),
+    ];
+  }
+
+  @override
+  Future<ProjectView> setEasing(
+    String id,
+    String name,
+    int atMs,
+    Map<String, Object?> easing, {
+    bool all = false,
+    bool gesture = false,
+  }) async {
+    final json = jsonEncode(easing);
+    calls.add('easing $name $atMs $json${all ? ' all' : ''}');
+    final e = p.elements.firstWhere((e) => e.id == id);
+    for (final at in all ? e.keyframes : {atMs}) {
+      e.easings['$name@$at'] = json;
+    }
     return _view();
   }
 
@@ -543,9 +581,9 @@ class FakeBackend implements EditorBackend {
     return ElementProps(
       x: e.x,
       y: e.y,
-      scaleX: 1,
-      scaleY: 1,
-      rotation: 0,
+      scaleX: e.values['scale']?[0] ?? 1,
+      scaleY: e.values['scale']?[1] ?? 1,
+      rotation: e.values['rotation']?.first ?? 0,
       opacity: e.opacity,
       fillRgba: Float32List.fromList([1, 1, 1, 1]),
       textSize: e.kind == 'text' ? 64 : null,
@@ -570,9 +608,9 @@ class FakeBackend implements EditorBackend {
       glowRgba: e.style['glow'] == null
           ? null
           : Float32List.fromList([1, 1, 1, 1]),
-      depth: 0,
-      tilt: Float32List.fromList([0, 0]),
-      skew: Float32List.fromList([0, 0]),
+      depth: e.values['depth']?.first ?? 0,
+      tilt: Float32List.fromList(e.values['tilt'] ?? [0, 0]),
+      skew: Float32List.fromList(e.values['skew'] ?? [0, 0]),
       fov: e.kind == 'camera' ? 60 : null,
       timeRemap: (e.style['timing'] as Map?)?['remap'] == null ? null : 0,
       morph: e.style['morphTo'] == null ? null : 0,

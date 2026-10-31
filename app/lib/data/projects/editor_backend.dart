@@ -15,6 +15,7 @@ export '../../src/rust/api/project.dart'
     show
         ElementInfo,
         ElementProps,
+        KeyframeEasing,
         GroupInfo,
         ProjectInfo,
         ProjectView,
@@ -114,6 +115,19 @@ abstract interface class EditorBackend {
     String name,
     int atMs, {
     required bool add,
+  });
+
+  /// A property's keyframes on a layer, in time order, with the easing into each.
+  List<rust.KeyframeEasing> keyframes(String id, String name);
+
+  /// Sets the easing (document JSON) into the keyframe at `atMs`, or into all of them.
+  Future<rust.ProjectView> setEasing(
+    String id,
+    String name,
+    int atMs,
+    Map<String, Object?> easing, {
+    bool all = false,
+    bool gesture = false,
   });
   Future<rust.ProjectView> undo();
   Future<rust.ProjectView> redo();
@@ -424,6 +438,27 @@ class EngineBackend implements EditorBackend {
     int atMs, {
     required bool add,
   }) => rust.editKeyframe(elementId: id, name: name, atMs: atMs, add: add);
+
+  @override
+  List<rust.KeyframeEasing> keyframes(String id, String name) =>
+      rust.editKeyframes(elementId: id, name: name);
+
+  @override
+  Future<rust.ProjectView> setEasing(
+    String id,
+    String name,
+    int atMs,
+    Map<String, Object?> easing, {
+    bool all = false,
+    bool gesture = false,
+  }) => rust.editSetEasing(
+    elementId: id,
+    name: name,
+    atMs: atMs,
+    easingJson: jsonEncode(easing),
+    all: all,
+    gesture: gesture,
+  );
 
   @override
   Future<rust.ProjectView> undo() => rust.editUndo();
