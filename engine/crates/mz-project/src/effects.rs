@@ -72,6 +72,66 @@ pub fn move_effect(e: &mut Element, fx: Id, to: usize) -> Result<(), String> {
     Ok(())
 }
 
+/// A copy of effect `fx` right after it, with the same settings and keyframes.
+pub fn duplicate_effect(e: &mut Element, fx: Id) -> Result<Id, String> {
+    let at = e
+        .effects
+        .iter()
+        .position(|i| i.id == fx)
+        .ok_or("effect not found")?;
+    let mut copy = e.effects[at].clone();
+    copy.id = Id::new();
+    let id = copy.id;
+    e.effects.insert(at + 1, copy);
+    Ok(id)
+}
+
+/// Shows only effect `fx`; when it already is the only one on, turns them all back on.
+pub fn solo_effect(e: &mut Element, fx: Id) -> Result<(), String> {
+    instance_mut(e, fx)?;
+    let alone = e.effects.iter().all(|i| i.enabled == (i.id == fx));
+    for i in &mut e.effects {
+        i.enabled = alone || i.id == fx;
+    }
+    Ok(())
+}
+
+/// Every setting of effect `fx` back to its default (keyframes and expressions too).
+pub fn reset_effect(e: &mut Element, fx: Id) -> Result<(), String> {
+    instance_mut(e, fx)?.params.clear();
+    Ok(())
+}
+
+/// Effects `fx` of the element (all of them when empty), as JSON to paste elsewhere.
+pub fn copy_effects(e: &Element, fx: &[Id]) -> String {
+    let picked: Vec<&EffectInstance> = e
+        .effects
+        .iter()
+        .filter(|i| fx.is_empty() || fx.contains(&i.id))
+        .collect();
+    serde_json::to_string(&picked).unwrap_or_else(|_| "[]".into())
+}
+
+/// Adds copied effects (from [`copy_effects`]) to the end of the element's stack, as new
+/// instances. Effects this engine does not know are skipped.
+pub fn paste_effects(e: &mut Element, json: &str) -> Result<Vec<Id>, String> {
+    if !e.content.supports_effects() {
+        return Err("this layer cannot have effects".into());
+    }
+    let list: Vec<EffectInstance> =
+        serde_json::from_str(json).map_err(|err| format!("not copied effects: {err}"))?;
+    let mut ids = Vec::new();
+    for mut inst in list {
+        if def_of(&inst.effect).is_err() {
+            continue;
+        }
+        inst.id = Id::new();
+        ids.push(inst.id);
+        e.effects.push(inst);
+    }
+    Ok(ids)
+}
+
 pub fn set_effect_enabled(e: &mut Element, fx: Id, on: bool) -> Result<(), String> {
     instance_mut(e, fx)?.enabled = on;
     Ok(())
@@ -599,6 +659,48 @@ mod tests {
                 fill: Fill::solid(Color::WHITE),
             }),
         )
+    }
+
+    #[test]
+    fn duplicates_solos_resets_copies_and_pastes() {
+        let mut e = el();
+        let a = add_effect(&mut e, "blur.gaussian").unwrap();
+        let b = add_effect(&mut e, "color.invert").unwrap();
+        set_effect_param(
+            &mut e,
+            a,
+            "radius",
+            &ParamValue::Float(30.0),
+            0.0,
+            0.01,
+            false,
+        )
+        .unwrap();
+        let c = duplicate_effect(&mut e, a).unwrap();
+        assert_eq!(
+            e.effects.iter().map(|i| i.id).collect::<Vec<_>>(),
+            [a, c, b]
+        );
+        assert_eq!(e.effects[1].params, e.effects[0].params);
+        solo_effect(&mut e, b).unwrap();
+        assert_eq!(
+            e.effects.iter().map(|i| i.enabled).collect::<Vec<_>>(),
+            [false, false, true]
+        );
+        solo_effect(&mut e, b).unwrap();
+        assert!(
+            e.effects.iter().all(|i| i.enabled),
+            "solo again turns all back on"
+        );
+        reset_effect(&mut e, c).unwrap();
+        assert!(e.effects[1].params.is_empty());
+        let json = copy_effects(&e, &[a]);
+        let mut other = el();
+        let pasted = paste_effects(&mut other, &json).unwrap();
+        assert_eq!(pasted.len(), 1);
+        assert_ne!(pasted[0], a, "pasted effects are new instances");
+        assert_eq!(other.effects[0].params, e.effects[0].params);
+        assert!(paste_effects(&mut other, "nonsense").is_err());
     }
 
     #[test]

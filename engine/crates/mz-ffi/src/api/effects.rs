@@ -46,6 +46,51 @@ pub fn edit_remove_effect(element_id: String, effect_instance: String) -> Result
     edited(|s| Ok(s.remove_effect(e, fx)?))
 }
 
+pub fn edit_duplicate_effect(element_id: String, effect_instance: String) -> Result<ProjectView> {
+    let (e, fx) = (id(&element_id)?, id(&effect_instance)?);
+    edited(|s| s.duplicate_effect(e, fx).map(|_| ()).map_err(Into::into))
+}
+
+/// Shows only this effect of the layer (again: all of them).
+pub fn edit_solo_effect(element_id: String, effect_instance: String) -> Result<ProjectView> {
+    let (e, fx) = (id(&element_id)?, id(&effect_instance)?);
+    edited(|s| Ok(s.solo_effect(e, fx)?))
+}
+
+/// Every setting of the effect back to its default.
+pub fn edit_reset_effect(element_id: String, effect_instance: String) -> Result<ProjectView> {
+    let (e, fx) = (id(&element_id)?, id(&effect_instance)?);
+    edited(|s| Ok(s.reset_effect(e, fx)?))
+}
+
+/// The layer's effects `effect_instances` (all when empty) as JSON for
+/// [`edit_paste_effects`].
+#[flutter_rust_bridge::frb(sync)]
+pub fn project_copy_effects(element_id: String, effect_instances: Vec<String>) -> Result<String> {
+    let e = id(&element_id)?;
+    let fx = effect_instances
+        .iter()
+        .map(|x| id(x))
+        .collect::<Result<Vec<_>>>()?;
+    with_session(|s, _| {
+        let doc = s.document();
+        let (_, el) = doc
+            .root
+            .find_deep(e)
+            .ok_or_else(|| anyhow!("element not found"))?;
+        Ok(mz_project::effects::copy_effects(el, &fx))
+    })
+}
+
+/// Adds copied effects to each of the layers.
+pub fn edit_paste_effects(element_ids: Vec<String>, effects_json: String) -> Result<ProjectView> {
+    let ids = element_ids
+        .iter()
+        .map(|x| id(x))
+        .collect::<Result<Vec<_>>>()?;
+    edited(|s| Ok(s.paste_effects(&ids, &effects_json)?))
+}
+
 pub fn edit_move_effect(
     element_id: String,
     effect_instance: String,

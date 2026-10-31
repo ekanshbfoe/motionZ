@@ -659,6 +659,32 @@ class EditorController extends ChangeNotifier {
   Future<void> setEffectEnabled(String id, String fx, bool on) =>
       _run(() => backend.setEffectEnabled(id, fx, on));
 
+  Future<void> duplicateEffect(String id, String fx) =>
+      _run(() => backend.duplicateEffect(id, fx));
+
+  Future<void> soloEffect(String id, String fx) =>
+      _run(() => backend.soloEffect(id, fx));
+
+  Future<void> resetEffect(String id, String fx) =>
+      _run(() => backend.resetEffect(id, fx));
+
+  /// Effects copied with [copyEffects] (JSON), waiting to be pasted.
+  String? copiedEffects;
+
+  /// Copies the layer's effect `fx` (all its effects when null).
+  void copyEffects(String id, [String? fx]) {
+    copiedEffects = backend.copyEffects(id, [?fx]);
+    notifyListeners();
+  }
+
+  /// Pastes copied effects onto the selected layers (or `ids`).
+  Future<void> pasteEffects([List<String>? ids]) async {
+    final json = copiedEffects;
+    final to = ids ?? [for (final e in selected) e.id];
+    if (json == null || to.isEmpty) return;
+    await _run(() => backend.pasteEffects(to, json));
+  }
+
   /// Sets an effect parameter at the playhead (keyframed when auto-key is on).
   Future<void> setEffectParam(
     String id,

@@ -41,6 +41,51 @@ Future<ProjectView> editRemoveEffect({
   effectInstance: effectInstance,
 );
 
+Future<ProjectView> editDuplicateEffect({
+  required String elementId,
+  required String effectInstance,
+}) => RustLib.instance.api.crateApiEffectsEditDuplicateEffect(
+  elementId: elementId,
+  effectInstance: effectInstance,
+);
+
+/// Shows only this effect of the layer (again: all of them).
+Future<ProjectView> editSoloEffect({
+  required String elementId,
+  required String effectInstance,
+}) => RustLib.instance.api.crateApiEffectsEditSoloEffect(
+  elementId: elementId,
+  effectInstance: effectInstance,
+);
+
+/// Every setting of the effect back to its default.
+Future<ProjectView> editResetEffect({
+  required String elementId,
+  required String effectInstance,
+}) => RustLib.instance.api.crateApiEffectsEditResetEffect(
+  elementId: elementId,
+  effectInstance: effectInstance,
+);
+
+/// The layer's effects `effect_instances` (all when empty) as JSON for
+/// [`edit_paste_effects`].
+String projectCopyEffects({
+  required String elementId,
+  required List<String> effectInstances,
+}) => RustLib.instance.api.crateApiEffectsProjectCopyEffects(
+  elementId: elementId,
+  effectInstances: effectInstances,
+);
+
+/// Adds copied effects to each of the layers.
+Future<ProjectView> editPasteEffects({
+  required List<String> elementIds,
+  required String effectsJson,
+}) => RustLib.instance.api.crateApiEffectsEditPasteEffects(
+  elementIds: elementIds,
+  effectsJson: effectsJson,
+);
+
 Future<ProjectView> editMoveEffect({
   required String elementId,
   required String effectInstance,

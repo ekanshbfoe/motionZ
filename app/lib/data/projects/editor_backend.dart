@@ -235,6 +235,21 @@ abstract interface class EditorBackend {
   Future<rust.ProjectView> moveEffect(String id, String fx, int to);
   Future<rust.ProjectView> setEffectEnabled(String id, String fx, bool enabled);
 
+  /// A copy of the effect right after it.
+  Future<rust.ProjectView> duplicateEffect(String id, String fx);
+
+  /// Only this effect on (again: all on).
+  Future<rust.ProjectView> soloEffect(String id, String fx);
+
+  /// Every setting back to its default.
+  Future<rust.ProjectView> resetEffect(String id, String fx);
+
+  /// The layer's effects `fx` (all when empty) as JSON for [pasteEffects].
+  String copyEffects(String id, List<String> fx);
+
+  /// Adds copied effects to each layer of `ids`.
+  Future<rust.ProjectView> pasteEffects(List<String> ids, String json);
+
   /// `value` is `{type, v}` as the engine reads parameter values.
   Future<rust.ProjectView> setEffectParam(
     String id,
@@ -704,6 +719,26 @@ class EngineBackend implements EditorBackend {
   @override
   Future<rust.ProjectView> moveEffect(String id, String fx, int to) =>
       rust_fx.editMoveEffect(elementId: id, effectInstance: fx, to: to);
+
+  @override
+  Future<rust.ProjectView> duplicateEffect(String id, String fx) =>
+      rust_fx.editDuplicateEffect(elementId: id, effectInstance: fx);
+
+  @override
+  Future<rust.ProjectView> soloEffect(String id, String fx) =>
+      rust_fx.editSoloEffect(elementId: id, effectInstance: fx);
+
+  @override
+  Future<rust.ProjectView> resetEffect(String id, String fx) =>
+      rust_fx.editResetEffect(elementId: id, effectInstance: fx);
+
+  @override
+  String copyEffects(String id, List<String> fx) =>
+      rust_fx.projectCopyEffects(elementId: id, effectInstances: fx);
+
+  @override
+  Future<rust.ProjectView> pasteEffects(List<String> ids, String json) =>
+      rust_fx.editPasteEffects(elementIds: ids, effectsJson: json);
 
   @override
   Future<rust.ProjectView> setEffectEnabled(

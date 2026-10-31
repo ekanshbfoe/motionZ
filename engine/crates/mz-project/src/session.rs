@@ -703,6 +703,46 @@ impl Session {
         Ok(())
     }
 
+    pub fn duplicate_effect(&mut self, id: Id, fx: Id) -> Result<Id> {
+        Ok(self.editor.transact("Duplicate effect", None, |d, _| {
+            effects::duplicate_effect(ops::element_mut(d, id)?, fx).map_err(EditError::Invalid)
+        })?)
+    }
+
+    pub fn solo_effect(&mut self, id: Id, fx: Id) -> Result<()> {
+        self.editor.transact("Solo effect", None, |d, _| {
+            effects::solo_effect(ops::element_mut(d, id)?, fx).map_err(EditError::Invalid)
+        })?;
+        Ok(())
+    }
+
+    pub fn reset_effect(&mut self, id: Id, fx: Id) -> Result<()> {
+        self.editor.transact("Reset effect", None, |d, _| {
+            effects::reset_effect(ops::element_mut(d, id)?, fx).map_err(EditError::Invalid)
+        })?;
+        Ok(())
+    }
+
+    /// Pastes copied effects onto every layer in `ids` that can have effects, as one step.
+    pub fn paste_effects(&mut self, ids: &[Id], json: &str) -> Result<()> {
+        self.editor.transact("Paste effects", None, |d, _| {
+            let mut pasted = false;
+            for id in ids {
+                if effects::paste_effects(ops::element_mut(d, *id)?, json).is_ok() {
+                    pasted = true;
+                }
+            }
+            if pasted {
+                Ok(())
+            } else {
+                Err(EditError::Invalid(
+                    "these layers cannot have effects".into(),
+                ))
+            }
+        })?;
+        Ok(())
+    }
+
     pub fn set_effect_enabled(&mut self, id: Id, fx: Id, on: bool) -> Result<()> {
         let label = if on {
             "Enable effect"

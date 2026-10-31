@@ -1023,6 +1023,49 @@ class FakeBackend implements EditorBackend {
   }
 
   @override
+  Future<ProjectView> duplicateEffect(String id, String fx) async {
+    calls.add('duplicateEffect');
+    final list = effects[id]!;
+    final i = list.indexWhere((e) => e['id'] == fx);
+    list.insert(i + 1, {...list[i], 'id': 'fx-${_fx++}'});
+    return _view();
+  }
+
+  @override
+  Future<ProjectView> soloEffect(String id, String fx) async {
+    calls.add('soloEffect');
+    final list = effects[id]!;
+    final alone = list.every((e) => (e['enabled'] == true) == (e['id'] == fx));
+    for (final (i, e) in list.indexed) {
+      list[i] = {...e, 'enabled': alone || e['id'] == fx};
+    }
+    return _view();
+  }
+
+  @override
+  Future<ProjectView> resetEffect(String id, String fx) async {
+    calls.add('resetEffect');
+    return _view();
+  }
+
+  @override
+  String copyEffects(String id, List<String> fx) => jsonEncode([
+    for (final e in effects[id] ?? const <Map<String, Object?>>[])
+      if (fx.isEmpty || fx.contains(e['id'])) e,
+  ]);
+
+  @override
+  Future<ProjectView> pasteEffects(List<String> ids, String json) async {
+    calls.add('pasteEffects ${ids.length}');
+    for (final id in ids) {
+      for (final e in (jsonDecode(json) as List).cast<Map<String, Object?>>()) {
+        (effects[id] ??= []).add({...e, 'id': 'fx-${_fx++}'});
+      }
+    }
+    return _view();
+  }
+
+  @override
   Future<ProjectView> moveEffect(String id, String fx, int to) async {
     calls.add('moveEffect $to');
     final list = effects[id]!;
