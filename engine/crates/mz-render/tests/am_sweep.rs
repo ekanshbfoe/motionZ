@@ -5,6 +5,9 @@
 //! limits the run to matching ids; `MZ_SWEEP_PNG=<dir>` also writes each frame there (contact
 //! sheets: `tools/effects/sheets.py`).
 //!
+//! `effect_cost` (ignored; run with `--ignored`) times each effect at 540×960 and rewrites
+//! `engine/effects/gm/cost.json`, the milliseconds an effect adds to a frame on this machine.
+//!
 //! Effects without a shader (Gold's native ones) go on the kind of layer they are made for: a
 //! text layer for text effects, a stroked shape for stroke and path effects, a freehand drawing
 //! for drawing effects, and a child of a turned, scaled parent for parenting effects.
@@ -176,6 +179,10 @@ fn scene(effect: Option<EffectInstance>, subject: Subject) -> Document {
 }
 
 fn render(r: &mut Renderer, doc: &Document) -> Result<Vec<u8>, String> {
+    render_at(r, doc, (W, H))
+}
+
+fn render_at(r: &mut Renderer, doc: &Document, output: (u32, u32)) -> Result<Vec<u8>, String> {
     // Effect scripts run before the frame renders, as in the player and export.
     thread_local! {
         static SCRIPTS: std::cell::RefCell<mz_script::resolve::FrameResolver> =
@@ -200,7 +207,7 @@ fn render(r: &mut Renderer, doc: &Document) -> Result<Vec<u8>, String> {
         document: doc,
         scene: &doc.root,
         time: 1000.0,
-        output: (W, H),
+        output,
     };
     let px = r
         .render_to_rgba8(&req, &mut Card)
@@ -381,4 +388,56 @@ fn every_gold_effect_renders() {
             .collect::<Vec<_>>()
             .join("\n")
     );
+}
+
+#[test]
+#[ignore = "slow: measures every effect; run by hand to refresh cost.json"]
+fn effect_cost() {
+    const SIZE: (u32, u32) = (540, 960);
+    let ctx = EglContext::new(Target::Headless).unwrap();
+    let gpu = unsafe { Gpu::new(|n| ctx.get_proc_address(n)) }.unwrap();
+    let mut r = Renderer::new(gpu);
+    // The fastest of a few frames, after one that compiles the shaders.
+    let time = |r: &mut Renderer, doc: &Document| -> Option<f64> {
+        render_at(r, doc, SIZE).ok()?;
+        (0..3)
+            .map(|_| {
+                let t = std::time::Instant::now();
+                render_at(r, doc, SIZE).map(|_| t.elapsed().as_secs_f64() * 1000.0)
+            })
+            .collect::<Result<Vec<_>, _>>()
+            .ok()?
+            .into_iter()
+            .reduce(f64::min)
+    };
+    let mut bases: BTreeMap<String, f64> = BTreeMap::new();
+    let mut cost = BTreeMap::new();
+    for def in registry()
+        .effects
+        .iter()
+        .filter(|d| d.am.is_some() && !d.hidden)
+    {
+        let sub = subject(def);
+        let key = format!("{sub:?}");
+        if !bases.contains_key(&key) {
+            let t = time(&mut r, &scene(None, sub)).unwrap();
+            bases.insert(key.clone(), t);
+        }
+        if let Some(t) = time(&mut r, &scene(Some(default_instance(def)), sub)) {
+            let ms = ((t - bases[&key]).max(0.0) * 100.0).round() / 100.0;
+            cost.insert(def.id.clone(), ms);
+        }
+    }
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../effects/gm/cost.json");
+    let mut text = String::from("{\n");
+    let n = cost.len();
+    for (i, (id, ms)) in cost.iter().enumerate() {
+        text.push_str(&format!(
+            " \"{id}\": {ms}{}\n",
+            if i + 1 < n { "," } else { "" }
+        ));
+    }
+    text.push_str("}\n");
+    std::fs::write(&path, text).unwrap();
+    eprintln!("timed {n} effects into {}", path.display());
 }
