@@ -208,41 +208,29 @@ class _TransformPanelState extends State<TransformPanel> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _values(
-          props,
-          [
-            _Value(
-              key: const Key('tr-x'),
-              text: props.x.round().toString(),
-              label: 'X',
-              live: live,
-              onTap: () => _type('X', props.x, (v) => moveTo(v, props.y)),
-            ),
-            _Value(
-              key: const Key('tr-y'),
-              text: props.y.round().toString(),
-              label: 'Y',
-              live: live,
-              onTap: () => _type('Y', props.y, (v) => moveTo(props.x, v)),
-            ),
-            _Value(
-              key: const Key('tr-z'),
-              text: props.depth.round().toString(),
-              label: l.composeDepth,
-              onTap: () =>
-                  _type(l.composeDepth, props.depth, (v) => _set('depth', [v])),
-            ),
-          ],
-          extras: [
-            MzChip(
-              key: const Key('tr-snap'),
-              label: l.trSnap,
-              icon: Icons.grid_4x4,
-              selected: _snapMove,
-              onTap: () => setState(() => _snapMove = !_snapMove),
-            ),
-          ],
-        ),
+        _values(props, [
+          _Value(
+            key: const Key('tr-x'),
+            text: props.x.round().toString(),
+            label: 'X',
+            live: live,
+            onTap: () => _type('X', props.x, (v) => moveTo(v, props.y)),
+          ),
+          _Value(
+            key: const Key('tr-y'),
+            text: props.y.round().toString(),
+            label: 'Y',
+            live: live,
+            onTap: () => _type('Y', props.y, (v) => moveTo(props.x, v)),
+          ),
+          _Value(
+            key: const Key('tr-z'),
+            text: props.depth.round().toString(),
+            label: l.composeDepth,
+            onTap: () =>
+                _type(l.composeDepth, props.depth, (v) => _set('depth', [v])),
+          ),
+        ]),
         const SizedBox(height: 6),
         Expanded(
           child: Row(
@@ -253,19 +241,36 @@ class _TransformPanelState extends State<TransformPanel> {
                   builder: (context, box) {
                     // Across the pad = across the canvas.
                     final perPx = canvas.width / math.max(1, box.maxWidth);
-                    return DragPad(
-                      key: const Key('tr-movePad'),
-                      semanticLabel: l.trMovePad,
-                      onStart: () => _begin([props.x, props.y]),
-                      onDelta: (d) {
-                        _drag += d * perPx;
-                        moveTo(_from[0] + _drag.dx, _from[1] + _drag.dy);
-                      },
-                      onEnd: _end,
-                      child: _Hint(
-                        icon: Icons.pan_tool_outlined,
-                        text: l.trMoveHint,
-                      ),
+                    return Stack(
+                      children: [
+                        Positioned.fill(
+                          child: DragPad(
+                            key: const Key('tr-movePad'),
+                            semanticLabel: l.trMovePad,
+                            onStart: () => _begin([props.x, props.y]),
+                            onDelta: (d) {
+                              _drag += d * perPx;
+                              moveTo(_from[0] + _drag.dx, _from[1] + _drag.dy);
+                            },
+                            onEnd: _end,
+                            child: _Hint(
+                              icon: Icons.pan_tool_outlined,
+                              text: l.trMoveHint,
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          top: 6,
+                          right: 6,
+                          child: MzChip(
+                            key: const Key('tr-snap'),
+                            label: l.trSnap,
+                            icon: Icons.grid_4x4,
+                            selected: _snapMove,
+                            onTap: () => setState(() => _snapMove = !_snapMove),
+                          ),
+                        ),
+                      ],
                     );
                   },
                 ),
@@ -327,25 +332,48 @@ class _TransformPanelState extends State<TransformPanel> {
           ),
         ),
         SizedBox(
-          width: 132,
+          width: 140,
           child: SingleChildScrollView(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Align(
                   alignment: Alignment.centerRight,
-                  child: _values(props, const []),
+                  child: _KeyButton(
+                    keyed: props.keyedHere.contains('rotation'),
+                    tooltip: props.keyedHere.contains('rotation')
+                        ? l.removeKeyframe
+                        : l.addKeyframe,
+                    onTap: () => c.toggleKeyframe(
+                      id,
+                      'rotation',
+                      props.keyedHere.contains('rotation'),
+                    ),
+                  ),
                 ),
-                const SizedBox(height: 6),
-                _Action(
-                  icon: Icons.rotate_left,
-                  label: '−90°',
-                  onTap: () => _once('rotation', [deg - 90]),
-                ),
-                _Action(
-                  icon: Icons.rotate_right,
-                  label: '+90°',
-                  onTap: () => _once('rotation', [deg + 90]),
+                if (props.animated.contains('rotation'))
+                  _Action(
+                    key: const Key('tr-ease'),
+                    icon: Icons.show_chart,
+                    label: l.easeButton,
+                    onTap: () => setState(() => _easing = 'rotation'),
+                  ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _Action(
+                        label: '−90°',
+                        onTap: () => _once('rotation', [deg - 90]),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: _Action(
+                        label: '+90°',
+                        onTap: () => _once('rotation', [deg + 90]),
+                      ),
+                    ),
+                  ],
                 ),
                 _Action(
                   icon: Icons.restart_alt,
@@ -894,12 +922,12 @@ class _IconToggle extends StatelessWidget {
 class _Action extends StatelessWidget {
   const _Action({
     super.key,
-    required this.icon,
+    this.icon,
     required this.label,
     required this.onTap,
     this.selected = false,
   });
-  final IconData icon;
+  final IconData? icon;
   final String label;
   final VoidCallback onTap;
   final bool selected;

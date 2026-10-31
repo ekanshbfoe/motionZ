@@ -1969,7 +1969,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String easeInto(int index, int count) {
-    return '◆ $index / $count तक';
+    return 'कीफ़्रेम $index / $count तक';
   }
 
   @override

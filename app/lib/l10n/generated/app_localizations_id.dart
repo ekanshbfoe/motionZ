@@ -1971,7 +1971,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String easeInto(int index, int count) {
-    return 'Menuju ◆ $index dari $count';
+    return 'Menuju keyframe $index dari $count';
   }
 
   @override

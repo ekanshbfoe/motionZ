@@ -605,7 +605,7 @@
   "trTiltHint": "↔ झुकाव Y · ↕ झुकाव X",
   "trTurns": "{turns, plural, =1{1 चक्कर} other{{turns} चक्कर}} + {rest}°",
   "easeButton": "ईज़िंग",
-  "easeInto": "◆ {index} / {count} तक",
+  "easeInto": "कीफ़्रेम {index} / {count} तक",
   "easeNeedsTwo": "बीच की चाल को आकार देने के लिए दूसरा कीफ़्रेम जोड़ें।",
   "easePlaySegment": "यह हिस्सा चलाएँ",
   "easeApplyAll": "सभी कीफ़्रेम पर लागू करें",

@@ -3741,7 +3741,7 @@ abstract class AppLocalizations {
   /// Which keyframe's incoming easing is being edited
   ///
   /// In en, this message translates to:
-  /// **'Into ◆ {index} of {count}'**
+  /// **'Into keyframe {index} of {count}'**
   String easeInto(int index, int count);
 
   /// No description provided for @easeNeedsTwo.

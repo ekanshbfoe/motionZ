@@ -1045,7 +1045,7 @@
     }
   },
   "easeButton": "Ease",
-  "easeInto": "Into ◆ {index} of {count}",
+  "easeInto": "Into keyframe {index} of {count}",
   "easeNeedsTwo": "Add a second keyframe to shape how the value travels between them.",
   "easePlaySegment": "Play this segment",
   "easeApplyAll": "Apply to all keyframes",

@@ -1963,7 +1963,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String easeInto(int index, int count) {
-    return 'Into ◆ $index of $count';
+    return 'Into keyframe $index of $count';
   }
 
   @override

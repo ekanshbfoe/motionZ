@@ -605,7 +605,7 @@
   "trTiltHint": "↔ Inclinar Y · ↕ Inclinar X",
   "trTurns": "{turns, plural, =1{1 vuelta} other{{turns} vueltas}} + {rest}°",
   "easeButton": "Suavizado",
-  "easeInto": "Hacia ◆ {index} de {count}",
+  "easeInto": "Hacia el fotograma clave {index} de {count}",
   "easeNeedsTwo": "Añade un segundo fotograma clave para dar forma al recorrido entre ellos.",
   "easePlaySegment": "Reproducir este tramo",
   "easeApplyAll": "Aplicar a todos los fotogramas clave",

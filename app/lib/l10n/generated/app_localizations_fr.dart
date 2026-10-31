@@ -1979,7 +1979,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String easeInto(int index, int count) {
-    return 'Vers ◆ $index sur $count';
+    return 'Vers l\'image clé $index sur $count';
   }
 
   @override

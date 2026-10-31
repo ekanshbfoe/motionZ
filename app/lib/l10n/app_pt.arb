@@ -605,7 +605,7 @@
   "trTiltHint": "↔ Inclinação Y · ↕ Inclinação X",
   "trTurns": "{turns, plural, =1{1 volta} other{{turns} voltas}} + {rest}°",
   "easeButton": "Suavização",
-  "easeInto": "Para ◆ {index} de {count}",
+  "easeInto": "Para o quadro-chave {index} de {count}",
   "easeNeedsTwo": "Adicione um segundo quadro-chave para moldar o trajeto entre eles.",
   "easePlaySegment": "Reproduzir este trecho",
   "easeApplyAll": "Aplicar a todos os quadros-chave",

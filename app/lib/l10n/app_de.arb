@@ -605,7 +605,7 @@
   "trTiltHint": "↔ Kippen Y · ↕ Kippen X",
   "trTurns": "{turns, plural, =1{1 Umdrehung} other{{turns} Umdrehungen}} + {rest}°",
   "easeButton": "Easing",
-  "easeInto": "Zu ◆ {index} von {count}",
+  "easeInto": "Zu Keyframe {index} von {count}",
   "easeNeedsTwo": "Füge einen zweiten Keyframe hinzu, um den Verlauf dazwischen zu formen.",
   "easePlaySegment": "Diesen Abschnitt abspielen",
   "easeApplyAll": "Auf alle Keyframes anwenden",

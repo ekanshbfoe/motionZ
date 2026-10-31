@@ -518,6 +518,17 @@ class FakeBackend implements EditorBackend {
         'steps' =>
           (i / (n - 1) * ((easing['count'] as num?) ?? 4)).floor() /
               ((easing['count'] as num?) ?? 4),
+        // A Bézier sampled along its parameter: close enough to draw.
+        'cubicBezier' => () {
+          final t = i / (n - 1), u = 1 - t;
+          final y1 = (easing['y1'] as num).toDouble();
+          final y2 = (easing['y2'] as num).toDouble();
+          return 3 * u * u * t * y1 + 3 * u * t * t * y2 + t * t * t;
+        }(),
+        'bounce' => () {
+          final t = i / (n - 1);
+          return 1 - (math.cos(t * math.pi * 3.5)).abs() * (1 - t);
+        }(),
         _ => i / (n - 1),
       },
   ];

@@ -1976,7 +1976,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String easeInto(int index, int count) {
-    return 'Hacia ◆ $index de $count';
+    return 'Hacia el fotograma clave $index de $count';
   }
 
   @override

@@ -1970,7 +1970,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String easeInto(int index, int count) {
-    return 'Para ◆ $index de $count';
+    return 'Para o quadro-chave $index de $count';
   }
 
   @override

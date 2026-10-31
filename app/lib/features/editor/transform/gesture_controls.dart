@@ -106,32 +106,42 @@ class _ScrubRulerState extends State<ScrubRuler> {
               mark: p.accent,
             ),
             child: v
-                ? Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 6),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Icon(
-                            Icons.keyboard_arrow_up,
-                            size: 18,
-                            color: p.textMuted,
-                          ),
-                          Text(
+                ? Stack(
+                    children: [
+                      Align(
+                        alignment: Alignment.topCenter,
+                        child: Icon(
+                          Icons.keyboard_arrow_up,
+                          size: 18,
+                          color: p.textMuted,
+                        ),
+                      ),
+                      Align(
+                        alignment: const Alignment(0, 0.35),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          color: p.background,
+                          child: Text(
                             widget.label,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: MzType.body(size: 10, color: p.textMuted),
+                            style: MzType.body(
+                              size: 10,
+                              weight: FontWeight.w700,
+                              color: p.textMuted,
+                            ),
                           ),
-                          Icon(
-                            Icons.keyboard_arrow_down,
-                            size: 18,
-                            color: p.textMuted,
-                          ),
-                        ],
+                        ),
                       ),
-                    ),
+                      Align(
+                        alignment: Alignment.bottomCenter,
+                        child: Icon(
+                          Icons.keyboard_arrow_down,
+                          size: 18,
+                          color: p.textMuted,
+                        ),
+                      ),
+                    ],
                   )
                 : Padding(
                     padding: const EdgeInsets.fromLTRB(10, 6, 10, 0),

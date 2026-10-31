@@ -285,17 +285,29 @@ class _EasingEditorState extends State<EasingEditor> {
                   icon: const Icon(Icons.chevron_left, size: 20),
                 ),
                 Expanded(
-                  child: Text(
-                    l.easeInto(_index + 1, keys.length),
-                    key: const Key('ease-title'),
-                    textAlign: TextAlign.center,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: MzType.body(
-                      size: 13,
-                      weight: FontWeight.w800,
-                      color: p.text,
-                    ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(
+                        Icons.diamond,
+                        size: 14,
+                        color: MzColors.keyframe,
+                      ),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(
+                          l.easeInto(_index + 1, keys.length),
+                          key: const Key('ease-title'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: MzType.body(
+                            size: 13,
+                            weight: FontWeight.w800,
+                            color: p.text,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
                 IconButton(
@@ -490,8 +502,8 @@ class _Presets extends StatelessWidget {
                     onTap: () => onPick(easingPresets[i]),
                     borderRadius: const BorderRadius.all(MzRadius.m),
                     child: Container(
-                      width: 36,
-                      height: 36,
+                      width: 32,
+                      height: 32,
                       decoration: BoxDecoration(
                         color: same(easingPresets[i])
                             ? p.accent.withValues(alpha: 0.16)
@@ -525,7 +537,7 @@ class _PresetIcon extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    const m = 9.0;
+    const m = 8.0;
     final w = size.width - 2 * m;
     final h = size.height - 2 * m;
     Offset at(double x, double y) => Offset(m + x * w, m + (1 - y) * h);

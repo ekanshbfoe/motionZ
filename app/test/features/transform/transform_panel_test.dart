@@ -108,7 +108,7 @@ void main() {
     await tab(tester, 'move');
     await tester.tap(find.byKey(const Key('tr-ease')));
     await tester.pumpAndSettle();
-    expect(find.text('Into ◆ 2 of 3'), findsOneWidget);
+    expect(find.text('Into keyframe 2 of 3'), findsOneWidget);
     List<String> eases() =>
         b.calls.where((c) => c.startsWith('easing ')).toList();
 
@@ -119,11 +119,11 @@ void main() {
 
     await tester.tap(find.byKey(const Key('ease-next')));
     await tester.pumpAndSettle();
-    expect(find.text('Into ◆ 3 of 3'), findsOneWidget);
+    expect(find.text('Into keyframe 3 of 3'), findsOneWidget);
     // The playhead landing on a keyframe (a ◆ tapped on the timeline, or ⏮) picks it.
     await tester.tap(find.byKey(const Key('prevKey')));
     await tester.pumpAndSettle();
-    expect(find.text('Into ◆ 2 of 3'), findsOneWidget);
+    expect(find.text('Into keyframe 2 of 3'), findsOneWidget);
     await tester.tap(find.byKey(const Key('ease-next')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('ease-family-spring')));

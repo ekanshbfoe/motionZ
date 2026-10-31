@@ -605,7 +605,7 @@
   "trTiltHint": "↔ Kemiringan Y · ↕ Kemiringan X",
   "trTurns": "{turns, plural, =1{1 putaran} other{{turns} putaran}} + {rest}°",
   "easeButton": "Pelandaian",
-  "easeInto": "Menuju ◆ {index} dari {count}",
+  "easeInto": "Menuju keyframe {index} dari {count}",
   "easeNeedsTwo": "Tambahkan keyframe kedua untuk membentuk gerak di antaranya.",
   "easePlaySegment": "Putar segmen ini",
   "easeApplyAll": "Terapkan ke semua keyframe",

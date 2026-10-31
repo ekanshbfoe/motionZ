@@ -605,7 +605,7 @@
   "trTiltHint": "↔ Inclinaison Y · ↕ Inclinaison X",
   "trTurns": "{turns, plural, =1{1 tour} other{{turns} tours}} + {rest}°",
   "easeButton": "Lissage",
-  "easeInto": "Vers ◆ {index} sur {count}",
+  "easeInto": "Vers l'image clé {index} sur {count}",
   "easeNeedsTwo": "Ajoutez une deuxième image clé pour façonner le trajet entre les deux.",
   "easePlaySegment": "Lire ce segment",
   "easeApplyAll": "Appliquer à toutes les images clés",
