@@ -6,7 +6,7 @@ Reverse engineering an Android app with [REA](https://github.com/morluto/rea) an
 
 | Path        | Contents                                                                  |
 | ----------- | ------------------------------------------------------------------------- |
-| `apk/`      | Target APKs (git-ignored, never committed)                                |
+| `apk/`      | `targets/` (apps we study) and `builds/` (our APKs), git-ignored          |
 | `analysis/` | Notes and findings per target; bulky decompiler output is git-ignored     |
 | `app/`      | The rebuilt application                                                   |
 | `scripts/`  | Toolchain setup and decompile helpers                                     |
@@ -25,7 +25,8 @@ scripts/setup-toolchain.sh
 
 ## Workflow
 
-1. Drop the APK into `apk/`.
-2. Decompile it: `scripts/decompile.sh apk/<app>.apk`, which writes to `analysis/<app>/`.
+1. Drop the APK into `apk/targets/<app>-<version>.apk`.
+2. Decompile it: `scripts/decompile.sh apk/targets/<app>-<version>.apk`, which writes to `analysis/<app>-<version>/`.
+   Add a row to `analysis/README.md`.
 3. Investigate features with REA and write the findings under `analysis/<app>/`.
 4. Rebuild the app in `app/`.

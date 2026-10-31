@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Usage: scripts/decompile.sh apk/<app>.apk
+# Usage: scripts/decompile.sh apk/targets/<app>-<version>.apk
 # Writes Java sources (jadx), decoded resources (apktool) and REA package facts to analysis/<app>/.
 set -euo pipefail
 
