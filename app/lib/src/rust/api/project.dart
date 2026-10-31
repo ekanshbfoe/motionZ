@@ -415,6 +415,9 @@ class ElementProps {
   /// 3D tilt about x and y, degrees.
   final Float32List tilt;
 
+  /// Shear along x and y, degrees.
+  final Float32List skew;
+
   /// A camera's field of view, degrees.
   final double? fov;
 
@@ -456,6 +459,7 @@ class ElementProps {
     this.glowRgba,
     required this.depth,
     required this.tilt,
+    required this.skew,
     this.fov,
     this.timeRemap,
     this.morph,
@@ -490,6 +494,7 @@ class ElementProps {
       glowRgba.hashCode ^
       depth.hashCode ^
       tilt.hashCode ^
+      skew.hashCode ^
       fov.hashCode ^
       timeRemap.hashCode ^
       morph.hashCode ^
@@ -526,6 +531,7 @@ class ElementProps {
           glowRgba == other.glowRgba &&
           depth == other.depth &&
           tilt == other.tilt &&
+          skew == other.skew &&
           fov == other.fov &&
           timeRemap == other.timeRemap &&
           morph == other.morph &&

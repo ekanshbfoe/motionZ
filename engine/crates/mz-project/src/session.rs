@@ -109,6 +109,8 @@ pub enum Property {
     Depth,
     /// 3D tilt about x and y (degrees).
     Tilt,
+    /// Shear along x and y (degrees).
+    Skew,
     /// A camera's field of view (degrees).
     Fov,
     /// Media time shown (ms) for a clip with a time remap.
@@ -121,7 +123,7 @@ pub enum Property {
 
 impl Property {
     /// Every property with its edit-API name.
-    pub const ALL: [(Property, &'static str); 28] = [
+    pub const ALL: [(Property, &'static str); 29] = [
         (Property::Position, "position"),
         (Property::Anchor, "anchor"),
         (Property::Scale, "scale"),
@@ -146,6 +148,7 @@ impl Property {
         (Property::GlowColor, "glowColor"),
         (Property::Depth, "depth"),
         (Property::Tilt, "tilt"),
+        (Property::Skew, "skew"),
         (Property::Fov, "fov"),
         (Property::TimeRemap, "timeRemap"),
         (Property::Morph, "morph"),
@@ -1183,6 +1186,7 @@ fn with_track(
         Property::GlowColor => f(&mut glow_mut(e)?.color),
         Property::Depth => f(&mut e.transform.position),
         Property::Tilt => f(&mut e.transform.tilt),
+        Property::Skew => f(&mut e.transform.skew),
         Property::Fov => f(&mut camera_mut(e)?.fov),
         Property::TimeRemap => f(remap_mut(e)?),
         Property::Morph => f(morph_mut(e)?),
@@ -1400,6 +1404,13 @@ fn apply(
             )
         }
         (Property::Tilt, Value::Vec2(v)) => set(&mut e.transform.tilt, p, tol, *v, animate),
+        (Property::Skew, Value::Vec2(v)) => set(
+            &mut e.transform.skew,
+            p,
+            tol,
+            Vec2::new(v.x.clamp(-85.0, 85.0), v.y.clamp(-85.0, 85.0)),
+            animate,
+        ),
         (Property::Fov, Value::Scalar(s)) => set(
             &mut camera_mut(e)?.fov,
             p,
@@ -1908,6 +1919,17 @@ mod tests {
             .unwrap();
         let ae = s.document().root.get(a).unwrap().clone();
         assert_eq!(ae.transform.position.value.z, 300.0);
+        s.set_property(
+            a,
+            Property::Skew,
+            Value::Vec2(Vec2::new(-21.0, 120.0)),
+            0,
+            false,
+            false,
+        )
+        .unwrap();
+        let skew = s.document().root.get(a).unwrap().transform.skew.value;
+        assert_eq!((skew.x, skew.y), (-21.0, 85.0));
         assert_eq!(ae.transform.tilt.value, Vec2::new(20.0, 0.0));
 
         let null = s.add_null(0).unwrap();

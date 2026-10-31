@@ -4351,6 +4351,7 @@ impl SseDecode for crate::api::project::ElementProps {
         let mut var_glowRgba = <Option<Vec<f32>>>::sse_decode(deserializer);
         let mut var_depth = <f32>::sse_decode(deserializer);
         let mut var_tilt = <Vec<f32>>::sse_decode(deserializer);
+        let mut var_skew = <Vec<f32>>::sse_decode(deserializer);
         let mut var_fov = <Option<f32>>::sse_decode(deserializer);
         let mut var_timeRemap = <Option<f32>>::sse_decode(deserializer);
         let mut var_morph = <Option<f32>>::sse_decode(deserializer);
@@ -4382,6 +4383,7 @@ impl SseDecode for crate::api::project::ElementProps {
             glow_rgba: var_glowRgba,
             depth: var_depth,
             tilt: var_tilt,
+            skew: var_skew,
             fov: var_fov,
             time_remap: var_timeRemap,
             morph: var_morph,
@@ -5362,6 +5364,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::project::ElementProps {
             self.glow_rgba.into_into_dart().into_dart(),
             self.depth.into_into_dart().into_dart(),
             self.tilt.into_into_dart().into_dart(),
+            self.skew.into_into_dart().into_dart(),
             self.fov.into_into_dart().into_dart(),
             self.time_remap.into_into_dart().into_dart(),
             self.morph.into_into_dart().into_dart(),
@@ -5879,6 +5882,7 @@ impl SseEncode for crate::api::project::ElementProps {
         <Option<Vec<f32>>>::sse_encode(self.glow_rgba, serializer);
         <f32>::sse_encode(self.depth, serializer);
         <Vec<f32>>::sse_encode(self.tilt, serializer);
+        <Vec<f32>>::sse_encode(self.skew, serializer);
         <Option<f32>>::sse_encode(self.fov, serializer);
         <Option<f32>>::sse_encode(self.time_remap, serializer);
         <Option<f32>>::sse_encode(self.morph, serializer);

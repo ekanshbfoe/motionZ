@@ -572,6 +572,7 @@ class FakeBackend implements EditorBackend {
           : Float32List.fromList([1, 1, 1, 1]),
       depth: 0,
       tilt: Float32List.fromList([0, 0]),
+      skew: Float32List.fromList([0, 0]),
       fov: e.kind == 'camera' ? 60 : null,
       timeRemap: (e.style['timing'] as Map?)?['remap'] == null ? null : 0,
       morph: e.style['morphTo'] == null ? null : 0,

@@ -125,6 +125,8 @@ pub struct PropsView {
     pub depth: f32,
     /// 3D tilt about x and y, degrees.
     pub tilt: (f32, f32),
+    /// Shear along x and y, degrees.
+    pub skew: (f32, f32),
     /// A camera's field of view.
     pub fov: Option<f32>,
     /// Media time (ms) a time-remapped clip shows.
@@ -314,6 +316,7 @@ pub fn element_props(doc: &Document, id: Id, at_ms: i64) -> Option<PropsView> {
         extra.follow = Some(track!("follow", &f.progress));
     }
     let tilt = track!("tilt", &e.transform.tilt);
+    let skew = track!("skew", &e.transform.skew);
     Some(PropsView {
         position: (tv.position.x, tv.position.y),
         scale: (tv.scale.x, tv.scale.y),
@@ -336,6 +339,7 @@ pub fn element_props(doc: &Document, id: Id, at_ms: i64) -> Option<PropsView> {
         glow_rgba: extra.glow_rgba,
         depth: tv.position.z,
         tilt: (tilt.x, tilt.y),
+        skew: (skew.x, skew.y),
         fov: extra.fov,
         time_remap: extra.time_remap,
         morph: extra.morph,

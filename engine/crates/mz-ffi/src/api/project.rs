@@ -88,6 +88,8 @@ pub struct ElementProps {
     pub depth: f32,
     /// 3D tilt about x and y, degrees.
     pub tilt: Vec<f32>,
+    /// Shear along x and y, degrees.
+    pub skew: Vec<f32>,
     /// A camera's field of view, degrees.
     pub fov: Option<f32>,
     /// Media time (ms) shown by a time-remapped clip.
@@ -674,6 +676,7 @@ pub fn project_element_props(element_id: String, at_ms: i64) -> Result<ElementPr
             glow_rgba: p.glow_rgba.map(|c| c.to_vec()),
             depth: p.depth,
             tilt: vec![p.tilt.0, p.tilt.1],
+            skew: vec![p.skew.0, p.skew.1],
             fov: p.fov,
             time_remap: p.time_remap,
             morph: p.morph,

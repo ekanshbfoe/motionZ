@@ -4369,8 +4369,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ElementProps dco_decode_element_props(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 30)
-      throw Exception('unexpected arr length: expect 30 but see ${arr.length}');
+    if (arr.length != 31)
+      throw Exception('unexpected arr length: expect 31 but see ${arr.length}');
     return ElementProps(
       x: dco_decode_f_32(arr[0]),
       y: dco_decode_f_32(arr[1]),
@@ -4395,13 +4395,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       glowRgba: dco_decode_opt_list_prim_f_32_strict(arr[20]),
       depth: dco_decode_f_32(arr[21]),
       tilt: dco_decode_list_prim_f_32_strict(arr[22]),
-      fov: dco_decode_opt_box_autoadd_f_32(arr[23]),
-      timeRemap: dco_decode_opt_box_autoadd_f_32(arr[24]),
-      morph: dco_decode_opt_box_autoadd_f_32(arr[25]),
-      follow: dco_decode_opt_box_autoadd_f_32(arr[26]),
-      keyedHere: dco_decode_list_String(arr[27]),
-      animated: dco_decode_list_String(arr[28]),
-      expressions: dco_decode_list_String(arr[29]),
+      skew: dco_decode_list_prim_f_32_strict(arr[23]),
+      fov: dco_decode_opt_box_autoadd_f_32(arr[24]),
+      timeRemap: dco_decode_opt_box_autoadd_f_32(arr[25]),
+      morph: dco_decode_opt_box_autoadd_f_32(arr[26]),
+      follow: dco_decode_opt_box_autoadd_f_32(arr[27]),
+      keyedHere: dco_decode_list_String(arr[28]),
+      animated: dco_decode_list_String(arr[29]),
+      expressions: dco_decode_list_String(arr[30]),
     );
   }
 
@@ -4988,6 +4989,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_glowRgba = sse_decode_opt_list_prim_f_32_strict(deserializer);
     var var_depth = sse_decode_f_32(deserializer);
     var var_tilt = sse_decode_list_prim_f_32_strict(deserializer);
+    var var_skew = sse_decode_list_prim_f_32_strict(deserializer);
     var var_fov = sse_decode_opt_box_autoadd_f_32(deserializer);
     var var_timeRemap = sse_decode_opt_box_autoadd_f_32(deserializer);
     var var_morph = sse_decode_opt_box_autoadd_f_32(deserializer);
@@ -5019,6 +5021,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       glowRgba: var_glowRgba,
       depth: var_depth,
       tilt: var_tilt,
+      skew: var_skew,
       fov: var_fov,
       timeRemap: var_timeRemap,
       morph: var_morph,
@@ -5778,6 +5781,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_list_prim_f_32_strict(self.glowRgba, serializer);
     sse_encode_f_32(self.depth, serializer);
     sse_encode_list_prim_f_32_strict(self.tilt, serializer);
+    sse_encode_list_prim_f_32_strict(self.skew, serializer);
     sse_encode_opt_box_autoadd_f_32(self.fov, serializer);
     sse_encode_opt_box_autoadd_f_32(self.timeRemap, serializer);
     sse_encode_opt_box_autoadd_f_32(self.morph, serializer);
