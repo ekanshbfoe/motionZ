@@ -2515,4 +2515,12 @@ class AppLocalizationsId extends AppLocalizations {
   String fxAlsoMatching(String words) {
     return 'juga: $words';
   }
+
+  @override
+  String get fxEssentials => 'Inti';
+
+  @override
+  String fxAllSettings(int n) {
+    return 'Semua pengaturan · $n';
+  }
 }

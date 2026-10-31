@@ -2513,4 +2513,12 @@ class AppLocalizationsHi extends AppLocalizations {
   String fxAlsoMatching(String words) {
     return 'यह भी: $words';
   }
+
+  @override
+  String get fxEssentials => 'ज़रूरी';
+
+  @override
+  String fxAllSettings(int n) {
+    return 'सभी सेटिंग्स · $n';
+  }
 }

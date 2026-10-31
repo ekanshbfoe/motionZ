@@ -2520,4 +2520,12 @@ class AppLocalizationsPt extends AppLocalizations {
   String fxAlsoMatching(String words) {
     return 'também: $words';
   }
+
+  @override
+  String get fxEssentials => 'Essenciais';
+
+  @override
+  String fxAllSettings(int n) {
+    return 'Todos os ajustes · $n';
+  }
 }

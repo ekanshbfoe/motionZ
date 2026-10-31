@@ -2513,4 +2513,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String fxAlsoMatching(String words) {
     return 'also matching $words';
   }
+
+  @override
+  String get fxEssentials => 'Essentials';
+
+  @override
+  String fxAllSettings(int n) {
+    return 'All settings · $n';
+  }
 }

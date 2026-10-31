@@ -774,5 +774,7 @@
   "fxNoRecent": "जोड़े गए इफ़ेक्ट यहाँ दिखते हैं।",
   "fxFavourite": "पसंदीदा",
   "fxResults": "{n} परिणाम",
-  "fxAlsoMatching": "यह भी: {words}"
+  "fxAlsoMatching": "यह भी: {words}",
+  "fxEssentials": "ज़रूरी",
+  "fxAllSettings": "सभी सेटिंग्स · {n}"
 }

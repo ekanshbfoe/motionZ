@@ -774,5 +774,7 @@
   "fxNoRecent": "Hinzugefügte Effekte erscheinen hier.",
   "fxFavourite": "Favorit",
   "fxResults": "{n, plural, =1{1 Ergebnis} other{{n} Ergebnisse}}",
-  "fxAlsoMatching": "auch: {words}"
+  "fxAlsoMatching": "auch: {words}",
+  "fxEssentials": "Wichtigste",
+  "fxAllSettings": "Alle Einstellungen · {n}"
 }

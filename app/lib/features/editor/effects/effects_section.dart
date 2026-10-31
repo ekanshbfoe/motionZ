@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
@@ -225,6 +227,9 @@ class _EffectCard extends StatefulWidget {
 class _EffectCardState extends State<_EffectCard> {
   bool _open = true;
 
+  /// Every setting, not just the essentials.
+  bool _all = false;
+
   String get fxId => widget.fx['id']! as String;
 
   @override
@@ -309,21 +314,146 @@ class _EffectCardState extends State<_EffectCard> {
               ],
             ),
             if (_open)
-              for (final param in params)
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  child: _ParamEditor(
-                    c: c,
-                    id: widget.id,
-                    fxId: fxId,
-                    p: param,
-                  ),
-                ),
+              ...() {
+                final shown = visibleParams(params);
+                final essentials = essentialParams(shown);
+                final more = shown.length > essentials.length;
+                return [
+                  for (final param in _all || !more ? shown : essentials)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      child: _ParamEditor(
+                        c: c,
+                        id: widget.id,
+                        fxId: fxId,
+                        p: param,
+                      ),
+                    ),
+                  if (more)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
+                      child: MzChip(
+                        key: Key('fxAll-$index'),
+                        label: _all
+                            ? l.fxEssentials
+                            : l.fxAllSettings(
+                                shown.where((x) => !_isLabel(x)).length,
+                              ),
+                        icon: _all ? Icons.unfold_less : Icons.tune,
+                        onTap: () => setState(() => _all = !_all),
+                      ),
+                    ),
+                ];
+              }(),
           ],
         ),
       ),
     );
   }
+}
+
+bool _isLabel(Json p) => p['kind'] == 'section' || p['kind'] == 'tip';
+
+/// The settings to show: not hidden, and allowed by the switches and choices that control
+/// them (Gold's `enableTargets`).
+List<Json> visibleParams(List<Json> params) {
+  final controlled = <String>{};
+  final allowed = <String>{};
+  for (final p in params) {
+    final targets = [
+      for (final t in (p['targets'] as List? ?? const []))
+        [for (final x in t as List) x as String],
+    ];
+    if (targets.isEmpty) continue;
+    for (final t in targets) {
+      controlled.addAll(t);
+    }
+    final v = (p['value'] as Json?)?['v'];
+    if (p['kind'] == 'bool') {
+      if (v == true) allowed.addAll(targets.first);
+    } else if (p['kind'] == 'choice') {
+      final i = (p['options'] as List? ?? const []).indexOf(v);
+      if (i >= 0 && i < targets.length) allowed.addAll(targets[i]);
+    }
+  }
+  final shown = [
+    for (final p in params)
+      if (p['hidden'] != true &&
+          (!controlled.contains(p['name']) || allowed.contains(p['name'])))
+        p,
+  ];
+  // A heading with nothing under it before the next heading is dropped.
+  return [
+    for (final (i, p) in shown.indexed)
+      if (p['kind'] != 'section' ||
+          (i + 1 < shown.length && shown[i + 1]['kind'] != 'section'))
+        p,
+  ];
+}
+
+/// The few settings a beginner needs: the first four that are not headings.
+List<Json> essentialParams(List<Json> shown) => [
+  ...shown.where((p) => !_isLabel(p)).take(4),
+];
+
+/// How a number reads for its Gold display type.
+String formatValue(double v, String display, double min, double max) =>
+    switch (display) {
+      'percent' || 'relative-percent' => '${(v * 100).round()}%',
+      'angle' || 'angle-range' => '${v.toStringAsFixed(v % 1 == 0 ? 0 : 1)}°',
+      'seconds' => '${v.toStringAsFixed(2)} s',
+      'frames' => '${v.round()} f',
+      'hz' => '${v.toStringAsFixed(v < 10 ? 1 : 0)} Hz',
+      'rpm' => '${v.round()} rpm',
+      'kelvin' => '${v.round()} K',
+      'integer' => '${v.round()}',
+      _ => v.toStringAsFixed(max - min <= 4 ? 2 : (max - min <= 40 ? 1 : 0)),
+    };
+
+/// A slider position (0..1) for `v`, on a log scale when asked (and possible).
+double sliderPos(double v, double min, double max, bool log) {
+  if (max <= min) return 0;
+  if (log && min > 0) {
+    return (math.log(v.clamp(min, max) / min) / math.log(max / min)).clamp(
+      0,
+      1,
+    );
+  }
+  return ((v - min) / (max - min)).clamp(0, 1);
+}
+
+/// The value for slider position `t`, snapped to `step`.
+double sliderValue(double t, double min, double max, bool log, double? step) {
+  var v = log && min > 0 ? min * math.pow(max / min, t) : min + (max - min) * t;
+  if (step != null && step > 0) v = (v / step).round() * step;
+  return v.clamp(min, max).toDouble();
+}
+
+/// Euler angles in degrees (roll about x, pitch about y, yaw about z; applied x, then y,
+/// then z) → quaternion x, y, z, w.
+List<double> eulerToQuat(double x, double y, double z) {
+  double h(double d) => d * math.pi / 360;
+  final (cx, sx) = (math.cos(h(x)), math.sin(h(x)));
+  final (cy, sy) = (math.cos(h(y)), math.sin(h(y)));
+  final (cz, sz) = (math.cos(h(z)), math.sin(h(z)));
+  return [
+    sx * cy * cz - cx * sy * sz,
+    cx * sy * cz + sx * cy * sz,
+    cx * cy * sz - sx * sy * cz,
+    cx * cy * cz + sx * sy * sz,
+  ];
+}
+
+/// Quaternion x, y, z, w → Euler degrees (inverse of [eulerToQuat]).
+List<double> quatToEuler(List<double> q) {
+  final (x, y, z, w) = (q[0], q[1], q[2], q[3]);
+  double d(double r) => r * 180 / math.pi;
+  final sinp = (2 * (w * y - z * x)).clamp(-1.0, 1.0);
+  return [
+    d(math.atan2(2 * (w * x + y * z), 1 - 2 * (x * x + y * y))),
+    d(math.asin(sinp)),
+    d(math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z))),
+  ];
 }
 
 class _ParamEditor extends StatelessWidget {
@@ -425,24 +555,29 @@ class _ParamEditor extends StatelessWidget {
     ValueChanged<double> onChanged, {
     int? divisions,
     String? suffix,
+    String? display,
+    double? step,
+    bool log = false,
+    String? keySuffix,
   }) {
+    final text = display == null
+        ? '${value.toStringAsFixed(max - min <= 4 ? 2 : 0)}${suffix ?? ''}'
+        : formatValue(value, display, min, max);
     return Row(
       children: [
         Expanded(
           child: Slider(
-            key: Key('fxSlider-$fxId-$name'),
-            value: value.clamp(min, max).toDouble(),
-            min: min,
-            max: max,
+            key: Key('fxSlider-$fxId-$name${keySuffix ?? ''}'),
+            value: sliderPos(value, min, max, log),
             divisions: divisions,
-            onChanged: onChanged,
+            onChanged: (t) => onChanged(sliderValue(t, min, max, log, step)),
             onChangeEnd: (_) => c.endGesture(),
           ),
         ),
         SizedBox(
-          width: 52,
+          width: 60,
           child: Text(
-            '${value.toStringAsFixed(max - min <= 4 ? 2 : 0)}${suffix ?? ''}',
+            text,
             textAlign: TextAlign.end,
             style: const TextStyle(fontSize: 12),
           ),
@@ -462,6 +597,10 @@ class _ParamEditor extends StatelessWidget {
           'px' => '',
           _ => '',
         };
+        final display = p['display'] as String?;
+        final step = (p['step'] as num?)?.toDouble();
+        final whole = display == 'integer' || display == 'frames';
+        final steps = whole ? (max - min).round() : null;
         return _labelled(
           context,
           _slider(
@@ -470,6 +609,144 @@ class _ParamEditor extends StatelessWidget {
             max,
             (x) => _set('float', x, gesture: true),
             suffix: unit,
+            display: display,
+            step: whole ? 1 : step,
+            log: p['logscale'] == true,
+            divisions: steps != null && steps > 0 && steps <= 200
+                ? steps
+                : null,
+          ),
+          keyframeable: true,
+        );
+      case 'section':
+        return Padding(
+          padding: const EdgeInsets.only(top: 10, bottom: 2),
+          child: Text(
+            label.toUpperCase(),
+            style: MzType.body(
+              size: 10.5,
+              color: MzPalette.of(context).textMuted,
+              weight: FontWeight.w800,
+            ).copyWith(letterSpacing: 1),
+          ),
+        );
+      case 'tip':
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Text(
+            label,
+            style: MzType.body(
+              size: 11,
+              color: MzPalette.of(context).textMuted,
+            ),
+          ),
+        );
+      case 'offset':
+        final xy =
+            (v as List?)?.map((e) => (e as num).toDouble()).toList() ??
+            [0.0, 0.0];
+        // Pixels from the layer's centre; without a range, a screen's worth either way.
+        final lo = (p['min'] as num?)?.toDouble() ?? -1000;
+        final hi = (p['max'] as num?)?.toDouble() ?? 1000;
+        return _labelled(
+          context,
+          Column(
+            children: [
+              _slider(
+                xy[0],
+                math.min(lo, xy[0]),
+                math.max(hi, xy[0]),
+                (x) => _set('point', [x, xy[1]], gesture: true),
+                suffix: ' x',
+                keySuffix: '-x',
+              ),
+              _slider(
+                xy[1],
+                math.min(lo, xy[1]),
+                math.max(hi, xy[1]),
+                (y) => _set('point', [xy[0], y], gesture: true),
+                suffix: ' y',
+                keySuffix: '-y',
+              ),
+            ],
+          ),
+          keyframeable: true,
+        );
+      case 'vec3':
+        final xyz =
+            (v as List?)?.map((e) => (e as num).toDouble()).toList() ??
+            [0.0, 0.0, 0.0];
+        return _labelled(
+          context,
+          Column(
+            children: [
+              for (final i in [0, 1, 2])
+                _slider(
+                  xyz[i],
+                  math.min(-360, xyz[i]),
+                  math.max(360, xyz[i]),
+                  (x) => _set('vec3', [
+                    for (final j in [0, 1, 2]) j == i ? x : xyz[j],
+                  ], gesture: true),
+                  suffix: ' ${'xyz'[i]}',
+                  keySuffix: '-${'xyz'[i]}',
+                ),
+            ],
+          ),
+          keyframeable: true,
+        );
+      case 'orient':
+        final q =
+            (v as List?)?.map((e) => (e as num).toDouble()).toList() ??
+            [0.0, 0.0, 0.0, 1.0];
+        final e = quatToEuler(q);
+        return _labelled(
+          context,
+          Column(
+            children: [
+              for (final i in [0, 1, 2])
+                _slider(
+                  e[i],
+                  -180,
+                  180,
+                  (x) {
+                    final n = [
+                      for (final j in [0, 1, 2]) j == i ? x : e[j],
+                    ];
+                    _set('quat', eulerToQuat(n[0], n[1], n[2]), gesture: true);
+                  },
+                  display: 'angle',
+                  keySuffix: '-${'xyz'[i]}',
+                ),
+            ],
+          ),
+          keyframeable: true,
+        );
+      case 'hue':
+        final hs =
+            (v as List?)?.map((e) => (e as num).toDouble()).toList() ??
+            [0.0, 0.0];
+        return _labelled(
+          context,
+          Column(
+            children: [
+              _slider(
+                hs[0],
+                0,
+                360,
+                (x) => _set('point', [x, hs[1]], gesture: true),
+                display: 'angle',
+                keySuffix: '-hue',
+              ),
+              _slider(
+                hs[1],
+                0,
+                1,
+                (x) => _set('point', [hs[0], x], gesture: true),
+                display: 'percent',
+                keySuffix: '-amount',
+              ),
+            ],
           ),
           keyframeable: true,
         );
@@ -541,7 +818,12 @@ class _ParamEditor extends StatelessWidget {
               for (final o in options)
                 DropdownMenuItem(
                   value: o,
-                  child: Text(modeLabel(o.replaceAll('_', ' '))),
+                  // Our ids read as words; Gold labels are already words.
+                  child: Text(
+                    o.contains(RegExp('[A-Z ]'))
+                        ? o
+                        : modeLabel(o.replaceAll('_', ' ')),
+                  ),
                 ),
             ],
             onChanged: (o) => o == null ? null : _set('choice', o),

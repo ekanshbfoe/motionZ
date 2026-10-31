@@ -774,5 +774,7 @@
   "fxNoRecent": "Efek yang kamu tambahkan muncul di sini.",
   "fxFavourite": "Favorit",
   "fxResults": "{n} hasil",
-  "fxAlsoMatching": "juga: {words}"
+  "fxAlsoMatching": "juga: {words}",
+  "fxEssentials": "Inti",
+  "fxAllSettings": "Semua pengaturan · {n}"
 }

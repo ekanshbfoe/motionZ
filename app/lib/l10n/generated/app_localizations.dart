@@ -4757,6 +4757,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'also matching {words}'**
   String fxAlsoMatching(String words);
+
+  /// No description provided for @fxEssentials.
+  ///
+  /// In en, this message translates to:
+  /// **'Essentials'**
+  String get fxEssentials;
+
+  /// No description provided for @fxAllSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'All settings · {n}'**
+  String fxAllSettings(int n);
 }
 
 class _AppLocalizationsDelegate

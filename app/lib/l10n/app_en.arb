@@ -1304,5 +1304,14 @@
         "type": "String"
       }
     }
+  },
+  "fxEssentials": "Essentials",
+  "fxAllSettings": "All settings · {n}",
+  "@fxAllSettings": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
   }
 }
