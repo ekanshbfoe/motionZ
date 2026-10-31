@@ -289,3 +289,45 @@ fn stroke_color_overrides_the_outline() {
     let i = ((40 * W + 160) * 4) as usize;
     assert!(px[i] > 200 && px[i + 1] < 40, "{:?}", &px[i..i + 4]);
 }
+
+#[test]
+fn morph_path_turns_the_shape_into_the_one_beneath() {
+    // A circle beneath, off to the side; the square on top becomes a circle in place.
+    let mut circle = Element::new(
+        "circle",
+        Lifespan::new(0, 2000),
+        Content::Shape(ShapeContent {
+            geometry: Geometry::Ellipse {
+                size: Track::fixed(Vec2::new(100.0, 100.0)),
+            },
+            fill: Fill::solid(Color::rgba(0.0, 0.0, 1.0, 1.0)),
+        }),
+    );
+    circle.transform.position = Track::fixed(Vec3::new(40.0, 40.0, 0.0));
+    let mut sq = square(false);
+    sq.content = Content::Shape(ShapeContent {
+        geometry: Geometry::Rect {
+            size: Track::fixed(Vec2::new(100.0, 100.0)),
+            radius: Track::fixed(0.0),
+        },
+        fill: Fill::solid(Color::WHITE),
+    });
+    let corner = |px: &[u8]| lit(px, 115, 45);
+    assert!(corner(&render(vec![circle.clone(), sq.clone()], 0.0)) > 200);
+    sq.effects = vec![effect(
+        "com.alightcreative.effect.morphpath",
+        &[("progress", f(1.0))],
+    )];
+    let px = render(vec![circle, sq], 0.0);
+    assert!(corner(&px) < 30, "corner cut away");
+    assert!(lit(&px, 160, 90) > 200, "still there");
+}
+
+#[test]
+fn grow_parts_hides_the_layer_until_it_grows() {
+    let mut s = square(false);
+    s.effects = vec![effect("com.alightcreative.effect.growparts", &[])];
+    assert!(lit(&render(vec![s.clone()], 0.0), 160, 90) < 30);
+    s.effects[0].params.insert("progress".into(), f(1.0));
+    assert!(lit(&render(vec![s], 0.0), 160, 90) > 200);
+}

@@ -12,6 +12,7 @@ use mz_model::effect::EffectInstance;
 use mz_model::{Affine2, Element, EvalCtx};
 
 pub(crate) mod drawing;
+pub(crate) mod parts;
 pub(crate) mod placement;
 pub(crate) mod stagger;
 pub(crate) mod text;
@@ -53,12 +54,15 @@ pub(crate) fn is_element_fx(id: &str) -> bool {
             | drawing::STROKE_COLOR
             | drawing::STROKE_TAPER
             | placement::PARENT_HELPER
+            | parts::GROW_PARTS
+            | parts::SHAKE_PARTS
+            | parts::MORPH_PATH
     ) || placement::MOVE_ALONG_PATH.contains(&id)
 }
 
-/// The element as Gold's element effects leave it (text spacing, stroke trim and colour), or
-/// `None` when none apply.
-pub(crate) fn prepare(el: &Element, ctx: EvalCtx) -> Option<Element> {
+/// The element as Gold's element effects leave it (text spacing, stroke trim and colour, path
+/// morph; `scene` holds the layer beneath), or `None` when none apply.
+pub(crate) fn prepare(el: &Element, ctx: EvalCtx, scene: &mz_model::Scene) -> Option<Element> {
     if !el
         .effects
         .iter()
@@ -69,7 +73,8 @@ pub(crate) fn prepare(el: &Element, ctx: EvalCtx) -> Option<Element> {
     let mut out = el.clone();
     let spaced = text::spacing(&mut out, ctx);
     let stroked = drawing::strokes(&mut out, ctx);
-    (spaced || stroked).then_some(out)
+    let morphed = parts::morph(&mut out, ctx, scene);
+    (spaced || stroked || morphed).then_some(out)
 }
 
 /// The first enabled instance of effect `id` on `el` (Gold reads only the first).

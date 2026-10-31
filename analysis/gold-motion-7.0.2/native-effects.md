@@ -72,3 +72,17 @@ Where to look: string-literal effect ids survive in a few classes only. Most of 
 - **Obs:** the effect's tip string: "Parent this layer to another using Layer Parenting (this effect should be applied to a child layer)". **Inf** (no code found for `scaleMode`, `rotateMode`, `autoRotate`, `radiusAdjust`):
   - Scale and Rotation set how much of the parent's scale and turn reach the child. Normal takes all of it, Locked none, and Weighted takes the parent's value scaled by Scale Weight or Rotation Weight. The child's position always follows the parent fully.
   - Auto Rotate points the child's X or Y axis along the line from the parent's anchor to the child. Radius Adjust then moves the child that many px along that line.
+
+## Grow Parts, Shake Parts and Morph Path
+
+`com.alightcreative.effect.growparts`, `.shakeparts`, `.morphpath` (experimental, external scripts `com.alightcreative.script.growparts`, `shakeparts`, `morphpath`; the thumbnails are under `thumb/SKEXNXX/`, so these come from a mod).
+
+- **Obs:** only their name strings exist (`effect_growparts_name`, `effect_shakeparts_name`, `effect_morphpath_name` in `com/goldmotion/pnkj/R.java`). The scripts are not in the jadx output.
+- **Inf:** a part is a text layer's drawn letter, a freehand drawing's stroke, or the whole layer for anything else.
+  - **Grow Parts:** parts scale up from nothing around their own centres, one after another as Progress goes 0 → 1, with Depth of them growing at once (cubic ease-out). At the default Progress 0 the layer is hidden.
+  - **Shake Parts:** each part is offset by up to Magnitude px by smooth noise. Evolution moves it. motionZ does not add time to it, so it holds still unless Evolution is animated.
+  - **Morph Path:** a shape layer's outline turns into the outline of the shape layer beneath it as Progress goes 0 → 1, in place. motionZ uses its shape morph for this (`Geometry::Morph`).
+
+## Free Palette Color and About Us
+
+`com.alightcreative.effects.freepalette` lists 54 colour swatches under section headings ("Choose The Color And Click +"). It renders nothing: it is a palette for copying colours, so it stays a no-op and in `known-issues.txt`. `com.alightcreative.effect.skexnxx` ("About Us") is the same kind of entry with nothing to render.

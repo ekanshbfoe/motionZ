@@ -18,8 +18,20 @@ impl Renderer {
     ) -> Result<(), RenderError> {
         let ctx = el.ctx_at(req.time);
         // Gold's element effects (text spacing, stroke overrides) change what is drawn.
-        let prepared = crate::native::prepare(el, ctx);
+        let prepared = crate::native::prepare(el, ctx, req.scene);
         let el = prepared.as_ref().unwrap_or(el);
+        // Gold's Grow Parts and Shake Parts: letters and strokes move on their own; any other
+        // layer is one part.
+        let parts = crate::native::parts::PartsFx::of(el, ctx);
+        let m = match (&parts, &el.content) {
+            (Some(p), c) if !matches!(c, Content::Text(_) | Content::Drawing(_)) => {
+                let c = self.local_bounds(el, ctx).map_or(Vec2::ZERO, |b| {
+                    Vec2::new((b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0)
+                });
+                m.then_after(p.part(0, 1, c))
+            }
+            _ => m,
+        };
         let screen_scale = m.determinant().abs().sqrt().max(1e-3);
         let stroke = el.decorations.stroke.as_ref().filter(|_| pass.strokes());
         // Inside and outside strokes are drawn twice as wide, then masked to the fill's shape.
@@ -53,7 +65,7 @@ impl Renderer {
                 );
                 let tolerance = 0.2 / screen_scale;
                 let gold = crate::native::text::TextFx::of(el, ctx);
-                if !t.animators.is_empty() || gold.is_some() {
+                if !t.animators.is_empty() || gold.is_some() || parts.is_some() {
                     let text = AnimatedText {
                         el,
                         t,
@@ -63,6 +75,7 @@ impl Renderer {
                         stroke_scale,
                         tolerance,
                         gold,
+                        parts,
                     };
                     return self.draw_animated_text(&text, req, m, opacity, pass, images, stats);
                 }
@@ -238,7 +251,17 @@ impl Renderer {
                     self.drawings.insert(el.id, (key, meshes));
                 }
                 let (_, meshes) = &self.drawings[&el.id];
-                for (st, mesh) in d.strokes.iter().zip(meshes) {
+                let count = d.strokes.len();
+                for (i, (st, mesh)) in d.strokes.iter().zip(meshes).enumerate() {
+                    let m = match &parts {
+                        Some(p) => {
+                            let c = mesh.bounds().map_or(Vec2::ZERO, |b| {
+                                Vec2::new((b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0)
+                            });
+                            m.then_after(p.part(i, count, c))
+                        }
+                        None => m,
+                    };
                     let (rgba, blend) = match st.tool {
                         BrushTool::Eraser => ([0.0, 0.0, 0.0, 1.0], BlendState::DestinationOut),
                         // A marker is translucent; its outline is one union, so it never
@@ -558,9 +581,22 @@ impl Renderer {
             }
             None => Vec::new(),
         };
+        // Grow and Shake Parts: each drawn letter is a part.
+        let letters = glyphs.iter().filter(|(g, _)| !is_space(g.cluster)).count();
+        let mut part_at = 0usize;
         let mut extra = 0.0f32;
         let mut last_line = usize::MAX;
         for (i, (g, geom)) in glyphs.iter().enumerate() {
+            let part = a.parts.map(|p| {
+                let c = mz_vector::path_bounds(&geom.mono).map_or(Vec2::ZERO, |b| {
+                    Vec2::new((b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0)
+                });
+                p.part(part_at, letters, c)
+            });
+            if !is_space(g.cluster) {
+                part_at += 1;
+            }
+            let m = part.map_or(m, |p| m.then_after(p));
             if line_of.get(i).copied() != Some(last_line) {
                 extra = 0.0;
                 last_line = line_of.get(i).copied().unwrap_or(0);
@@ -892,6 +928,8 @@ pub(super) struct AnimatedText<'a> {
     pub(super) tolerance: f32,
     /// Gold's Text Transform or GM Text Animator.
     pub(super) gold: Option<crate::native::text::TextFx>,
+    /// Gold's Grow Parts and Shake Parts, per letter.
+    pub(super) parts: Option<crate::native::parts::PartsFx>,
 }
 
 #[cfg(test)]

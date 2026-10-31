@@ -1,7 +1,4 @@
 # Gold effects with known issues (tests/am_sweep.rs); regenerate with MZ_SWEEP_WRITE=1.
-com.alightcreative.effect.growparts no-change
-com.alightcreative.effect.morphpath no-change
-com.alightcreative.effect.shakeparts no-change
 com.alightcreative.effect.skexnxx no-change
 com.alightcreative.effects.blink no-change
 com.alightcreative.effects.blink2 no-change

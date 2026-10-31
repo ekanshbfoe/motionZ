@@ -6,8 +6,8 @@
 //! sheets: `tools/effects/sheets.py`).
 //!
 //! Effects without a shader (Gold's native ones) go on the kind of layer they are made for: a
-//! text layer for text effects, a stroked shape for stroke effects, a freehand drawing for
-//! drawing effects, a child layer (of a turned, scaled parent) for parenting effects.
+//! text layer for text effects, a stroked shape for stroke and path effects, a freehand drawing
+//! for drawing effects, and a child of a turned, scaled parent for parenting effects.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -73,7 +73,7 @@ fn subject(def: &mz_effects::EffectDef) -> Subject {
         Subject::Text
     } else if am.kind == "drawing" || aff.starts_with("freehand") {
         Subject::Drawing
-    } else if aff.starts_with("stroke") || def.category == "drawing" {
+    } else if aff.starts_with("stroke") || def.category == "drawing" || def.name.contains("Path") {
         Subject::Stroke
     } else {
         Subject::Photo
