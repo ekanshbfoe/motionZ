@@ -4555,8 +4555,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ElementInfo dco_decode_element_info(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 11)
-      throw Exception('unexpected arr length: expect 11 but see ${arr.length}');
+    if (arr.length != 12)
+      throw Exception('unexpected arr length: expect 12 but see ${arr.length}');
     return ElementInfo(
       id: dco_decode_String(arr[0]),
       name: dco_decode_String(arr[1]),
@@ -4569,6 +4569,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       keyframesMs: dco_decode_list_prim_i_64_strict(arr[8]),
       mediaId: dco_decode_opt_String(arr[9]),
       text: dco_decode_opt_String(arr[10]),
+      lane: dco_decode_String(arr[11]),
     );
   }
 
@@ -5174,6 +5175,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_keyframesMs = sse_decode_list_prim_i_64_strict(deserializer);
     var var_mediaId = sse_decode_opt_String(deserializer);
     var var_text = sse_decode_opt_String(deserializer);
+    var var_lane = sse_decode_String(deserializer);
     return ElementInfo(
       id: var_id,
       name: var_name,
@@ -5186,6 +5188,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       keyframesMs: var_keyframesMs,
       mediaId: var_mediaId,
       text: var_text,
+      lane: var_lane,
     );
   }
 
@@ -6003,6 +6006,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_list_prim_i_64_strict(self.keyframesMs, serializer);
     sse_encode_opt_String(self.mediaId, serializer);
     sse_encode_opt_String(self.text, serializer);
+    sse_encode_String(self.lane, serializer);
   }
 
   @protected

@@ -20,6 +20,8 @@ pub struct ElementView {
     pub keyframes_ms: Vec<i64>,
     pub media_id: Option<String>,
     pub text: Option<String>,
+    /// The timeline row this element shares with split pieces (its own id when alone).
+    pub lane: String,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -83,6 +85,7 @@ pub fn doc_view(doc: &Document, editor: &mz_edit::Editor) -> DocView {
                     Content::Text(t) => Some(t.text.clone()),
                     _ => None,
                 },
+                lane: e.lane.unwrap_or(e.id).to_string(),
             })
             .collect(),
         undo_label: info.undo,

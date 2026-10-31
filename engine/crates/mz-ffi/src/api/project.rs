@@ -58,6 +58,8 @@ pub struct ElementInfo {
     pub keyframes_ms: Vec<i64>,
     pub media_id: Option<String>,
     pub text: Option<String>,
+    /// The timeline row this element shares with split pieces (its own id when alone).
+    pub lane: String,
 }
 
 pub struct ElementProps {
@@ -178,6 +180,7 @@ fn view(s: &Session) -> ProjectView {
                 keyframes_ms: e.keyframes_ms,
                 media_id: e.media_id,
                 text: e.text,
+                lane: e.lane,
             })
             .collect(),
         undo_label: v.undo_label,

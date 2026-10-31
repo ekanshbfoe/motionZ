@@ -28,6 +28,9 @@ class FakeElement {
   double y = 500;
   final keyframes = <int>{};
 
+  /// The timeline row shared with split pieces.
+  String? lane;
+
   /// Values last set per property name.
   final values = <String, List<double>>{};
 
@@ -105,6 +108,7 @@ class FakeBackend implements EditorBackend {
           keyframesMs: Int64List.fromList(e.keyframes.toList()..sort()),
           mediaId: null,
           text: e.text,
+          lane: e.lane ?? e.id,
         ),
     ],
     undoLabel: p.history.isEmpty ? null : 'Edit',
@@ -442,6 +446,12 @@ class FakeBackend implements EditorBackend {
     final r = _add('${e.name} 2', e.kind, atMs)..end = e.end;
     e.end = atMs;
     r.selected = true;
+    // Like the engine: right above the original, on its row.
+    p.elements
+      ..remove(r)
+      ..insert(p.elements.indexOf(e) + 1, r);
+    e.lane ??= e.id;
+    r.lane = e.lane;
     return _view();
   }
 

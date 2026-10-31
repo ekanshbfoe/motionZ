@@ -44,6 +44,9 @@ pub struct Element {
     /// Layer parenting: follows this element's transform (same scene). Not nesting.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parent: Option<Id>,
+    /// Pieces of one clip cut apart share a lane: the timeline shows them on one row.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lane: Option<Id>,
     #[serde(default)]
     pub transform: Transform,
     #[serde(default, skip_serializing_if = "is_normal")]
@@ -94,6 +97,7 @@ impl Element {
             locked: false,
             label: Label::None,
             parent: None,
+            lane: None,
             transform: Transform::default(),
             blend: BlendMode::Normal,
             clip_to_below: false,

@@ -294,6 +294,10 @@ pub fn split(doc: &mut Document, id: Id, t: Ms) -> Result<Id, EditError> {
         shift_in_point(timing, original.span, t, media);
     }
     respan_keeping_keys(&mut right, Lifespan::new(t, original.span.end));
+    // Both halves stay on the original's timeline row.
+    let lane = Some(original.lane.unwrap_or(original.id));
+    left.lane = lane;
+    right.lane = lane;
     let right_id = right.id;
     scene.elements[idx] = Arc::new(left);
     scene.elements.insert(idx + 1, Arc::new(right));
@@ -667,6 +671,12 @@ mod tests {
         assert_eq!(d.root.get(right).unwrap().span, Lifespan::new(1000, 4000));
         assert_eq!(media_in(&d, right), 3000);
         assert_eq!(d.root.index_of(right), Some(1));
+        // Both halves share the original's lane, and a second cut keeps it.
+        assert_eq!(d.root.get(id).unwrap().lane, Some(id));
+        assert_eq!(d.root.get(right).unwrap().lane, Some(id));
+        let third = split(&mut d, right, 2000).unwrap();
+        assert_eq!(d.root.get(third).unwrap().lane, Some(id));
+        d.root.elements.remove(2);
 
         let bid = d.root.elements[2].id;
         let r = split(&mut d, bid, 2500).unwrap();

@@ -377,6 +377,7 @@ void main() {
       locked: false,
       selected: false,
       keyframesMs: Int64List.fromList(const []),
+      lane: 'a',
     );
     final l = TimelineLayout(
       elements: [e],

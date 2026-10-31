@@ -4499,6 +4499,7 @@ impl SseDecode for crate::api::project::ElementInfo {
         let mut var_keyframesMs = <Vec<i64>>::sse_decode(deserializer);
         let mut var_mediaId = <Option<String>>::sse_decode(deserializer);
         let mut var_text = <Option<String>>::sse_decode(deserializer);
+        let mut var_lane = <String>::sse_decode(deserializer);
         return crate::api::project::ElementInfo {
             id: var_id,
             name: var_name,
@@ -4511,6 +4512,7 @@ impl SseDecode for crate::api::project::ElementInfo {
             keyframes_ms: var_keyframesMs,
             media_id: var_mediaId,
             text: var_text,
+            lane: var_lane,
         };
     }
 }
@@ -5545,6 +5547,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::project::ElementInfo {
             self.keyframes_ms.into_into_dart().into_dart(),
             self.media_id.into_into_dart().into_dart(),
             self.text.into_into_dart().into_dart(),
+            self.lane.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -6098,6 +6101,7 @@ impl SseEncode for crate::api::project::ElementInfo {
         <Vec<i64>>::sse_encode(self.keyframes_ms, serializer);
         <Option<String>>::sse_encode(self.media_id, serializer);
         <Option<String>>::sse_encode(self.text, serializer);
+        <String>::sse_encode(self.lane, serializer);
     }
 }
 

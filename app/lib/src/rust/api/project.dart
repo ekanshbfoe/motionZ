@@ -391,6 +391,9 @@ class ElementInfo {
   final String? mediaId;
   final String? text;
 
+  /// The timeline row this element shares with split pieces (its own id when alone).
+  final String lane;
+
   const ElementInfo({
     required this.id,
     required this.name,
@@ -403,6 +406,7 @@ class ElementInfo {
     required this.keyframesMs,
     this.mediaId,
     this.text,
+    required this.lane,
   });
 
   @override
@@ -417,7 +421,8 @@ class ElementInfo {
       selected.hashCode ^
       keyframesMs.hashCode ^
       mediaId.hashCode ^
-      text.hashCode;
+      text.hashCode ^
+      lane.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -434,7 +439,8 @@ class ElementInfo {
           selected == other.selected &&
           keyframesMs == other.keyframesMs &&
           mediaId == other.mediaId &&
-          text == other.text;
+          text == other.text &&
+          lane == other.lane;
 }
 
 class ElementProps {
