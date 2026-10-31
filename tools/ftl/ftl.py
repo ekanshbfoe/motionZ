@@ -86,7 +86,7 @@ def run_devices(devices: list, label: str, note: str) -> dict:
     stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d-%H%M%S")
     results_dir = f"motionz/{stamp}-{label}"
     cmd = ["gcloud", "firebase", "test", "android", "run", "--type=instrumentation",
-           f"--app={APP_APK}", f"--test={TEST_APK}", "--timeout=15m", "--num-flaky-test-attempts=0",
+           f"--app={APP_APK}", f"--test={TEST_APK}", "--timeout=30m", "--num-flaky-test-attempts=0",
            f"--results-dir={results_dir}", f"--directories-to-pull=/sdcard/Android/data/{PACKAGE}/files/ftl",
            "--environment-variables=clearPackageData=true", "--format=json"]
     for d in devices:

@@ -1,1 +1,2 @@
-{"devices": [{"model": "a10", "version": "29"}], "matrix": "lowend", "note": "32-bit render-thread exit: panic now logged (tag motionz) and in lastError", "priority": 2, "queued": "2026-10-31"}
+{"devices": [{"model": "a10", "version": "29"}, {"model": "RMX3231", "version": "30"}], "matrix": "gpu-spread", "note": "rerun: strict-GLSL effect rewrite, 32-bit clock fix, measured grip drag, 30-minute limit", "priority": 2, "queued": "2026-10-31"}
+{"devices": [{"model": "SC-51E", "version": "36"}], "matrix": "gpu-spread", "note": "effects library: on-device compile of every effect, effect flows", "priority": 0, "queued": "2026-10-31"}
