@@ -1140,6 +1140,12 @@ class FakeBackend implements EditorBackend {
     return _view();
   }
 
+  /// The language effect text was last asked in.
+  String? effectLanguage;
+
+  @override
+  void setEffectLanguage(String lang) => effectLanguage = lang;
+
   @override
   Future<ProjectView> applyEffectPreset(
     String id,

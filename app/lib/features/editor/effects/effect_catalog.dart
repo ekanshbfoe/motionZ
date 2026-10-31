@@ -6,6 +6,7 @@ class FxEntry {
   FxEntry(Map<String, Object?> e)
     : id = e['id'] as String,
       name = displayName(e['name'] as String? ?? ''),
+      english = (e['english'] as String?) ?? '',
       raw = (e['category'] as String?) ?? '',
       description = (e['description'] as String?) ?? '',
       tags = [
@@ -15,7 +16,12 @@ class FxEntry {
       text = e['text'] == true;
 
   final String id;
+
+  /// In the app's language.
   final String name;
+
+  /// The English name when [name] is a translation.
+  final String english;
 
   /// The category the effect file names (`glowUp`, `distortion`, `Blur`…).
   final String raw;
@@ -36,7 +42,8 @@ class FxEntry {
 
   /// Name, tags and description, lower-cased, for search.
   late final String haystack =
-      '${name.toLowerCase()} ${tags.join(' ')} ${description.toLowerCase()} '
+      '${name.toLowerCase()} ${english.toLowerCase()} ${tags.join(' ')} '
+      '${description.toLowerCase()} '
       '${id.toLowerCase()}';
 }
 

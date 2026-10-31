@@ -295,6 +295,8 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _settings = SettingsScope.maybeOf(context);
+    // Effect names, settings and presets follow the app's language.
+    c.backend.setEffectLanguage(Localizations.localeOf(context).languageCode);
   }
 
   @override

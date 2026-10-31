@@ -936,6 +936,8 @@ class _ParamEditor extends StatelessWidget {
         );
       case 'choice':
         final options = (p['options'] as List? ?? const []).cast<String>();
+        // Translated options, when the engine has them.
+        final shown = (p['optionLabels'] as List? ?? const []).cast<String>();
         return _labelled(
           context,
           DropdownButton<String>(
@@ -943,12 +945,14 @@ class _ParamEditor extends StatelessWidget {
             isExpanded: true,
             value: options.contains(v) ? v as String : options.firstOrNull,
             items: [
-              for (final o in options)
+              for (final (i, o) in options.indexed)
                 DropdownMenuItem(
                   value: o,
                   // Our ids read as words; Gold labels are already words.
                   child: Text(
-                    o.contains(RegExp('[A-Z ]'))
+                    i < shown.length
+                        ? shown[i]
+                        : o.contains(RegExp('[A-Z ]'))
                         ? o
                         : modeLabel(o.replaceAll('_', ' ')),
                   ),

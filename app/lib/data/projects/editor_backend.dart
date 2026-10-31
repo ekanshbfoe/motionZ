@@ -240,6 +240,9 @@ abstract interface class EditorBackend {
   /// The effect library: `[{id, name, category}]`.
   List<Map<String, Object?>> effectsLibrary();
 
+  /// The language effect text comes in (`es`, …); English when the engine has none.
+  void setEffectLanguage(String lang);
+
   /// A layer's effect stack at `atMs` (parameters with values, ranges and keyframes).
   List<Map<String, Object?>> effectsOf(String id, int atMs);
   Future<rust.ProjectView> addEffect(String id, String effectId);
@@ -752,6 +755,9 @@ class EngineBackend implements EditorBackend {
   @override
   List<Map<String, Object?>> effectsLibrary() =>
       _list(rust_fx.effectsLibrary());
+
+  @override
+  void setEffectLanguage(String lang) => rust_fx.setEffectLanguage(lang: lang);
 
   @override
   List<Map<String, Object?>> effectsOf(String id, int atMs) =>
