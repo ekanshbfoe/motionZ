@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:motionz/data/export/export_platform.dart';
 import 'package:motionz/features/preview/preview_demo_page.dart';
+import 'package:motionz/features/editor/timeline/timeline_layout.dart';
 import 'package:motionz/main.dart' as app;
 import 'package:motionz/src/rust/api/compose.dart' as compose;
 import 'package:motionz/src/rust/api/effects.dart' as effects;
@@ -1243,6 +1244,24 @@ void main() {
           report['afterSplit'] = els.length;
           expect(els.length, 2);
           expect(els[0].lane, els[1].lane, reason: 'both halves on one row');
+
+          // Timeline v3: the right half is picked; slide it right by its body.
+          final right = els.firstWhere((x) => x.selected);
+          report['pickedRightHalf'] = right.startMs;
+          final r = tester.getRect(find.byKey(const Key('timeline')));
+          await tester.dragFrom(
+            Offset(
+              r.center.dx + 30,
+              r.top + TimelineLayout.rulerHeight + TimelineLayout.rowHeight / 2,
+            ),
+            const Offset(48, 0),
+          );
+          await settle();
+          final slid = projects.projectView().elements.firstWhere(
+            (x) => x.id == right.id,
+          );
+          report['slid'] = slid.startMs - right.startMs;
+          expect(slid.startMs, greaterThan(right.startMs));
         } else {
           report['splitHere'] = 'not shown at ${e.startMs}-${e.endMs}';
         }
