@@ -10,6 +10,7 @@ import '../../../l10n/l10n.dart';
 import '../editor_controller.dart';
 import '../inspector_widgets.dart';
 import '../expressions/expression_sheet.dart';
+import '../transform/easing_editor.dart';
 import 'effect_browser_page.dart';
 import 'effect_catalog.dart';
 
@@ -578,7 +579,7 @@ class _ParamEditor extends StatelessWidget {
     final animated = p['animated'] == true;
     final expression = p['expression'] as String?;
     final l = context.l10n;
-    return Row(
+    final row = Row(
       children: [
         SizedBox(
           width: 72,
@@ -625,6 +626,21 @@ class _ParamEditor extends StatelessWidget {
             ),
             onPressed: () => c.toggleEffectKeyframe(id, fxId, name, keyed),
           ),
+      ],
+    );
+    if (!keyframeable || !animated || expression != null) return row;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        row,
+        Padding(
+          padding: const EdgeInsets.only(left: 72, bottom: 4),
+          child: MzEaseChip(
+            key: Key('fxEase-$fxId-$name'),
+            onTap: () => showEasingSheet(context, c, id, name, fx: fxId),
+          ),
+        ),
       ],
     );
   }

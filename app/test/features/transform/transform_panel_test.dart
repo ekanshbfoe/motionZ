@@ -187,7 +187,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(b.p.elements.last.keyframes, contains(0));
     await tab(tester, 'sliders');
-    expect(find.byKey(const Key('slider-opacity-Opacity')), findsOneWidget);
+    // The keyed position row now carries an Ease chip, which pushes Opacity down.
+    expect(find.byKey(const Key('ease-position')), findsOneWidget);
+    expect(
+      find.byKey(const Key('slider-opacity-Opacity'), skipOffstage: false),
+      findsOneWidget,
+    );
     expect(find.byKey(const Key('tr-movePad')), findsNothing);
   });
 }

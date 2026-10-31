@@ -22,11 +22,13 @@ class MzPropertyRow extends StatelessWidget {
     this.expression,
     this.onExpression,
     this.onKeyframe,
+    this.onEase,
     this.onValueTap,
     this.sliderKey,
     this.expressionKey,
     this.keyframeKey,
     this.valueKey,
+    this.easeKey,
   });
 
   final String label;
@@ -52,12 +54,16 @@ class MzPropertyRow extends StatelessWidget {
   final VoidCallback? onExpression;
   final VoidCallback? onKeyframe;
 
+  /// Opens the easing graph; offered under the row while the value is animated.
+  final VoidCallback? onEase;
+
   /// Opens the keypad for an exact value.
   final VoidCallback? onValueTap;
   final Key? sliderKey;
   final Key? expressionKey;
   final Key? keyframeKey;
   final Key? valueKey;
+  final Key? easeKey;
 
   int get _decimals => decimals ?? (max - min <= 4 ? 2 : 0);
 
@@ -169,6 +175,14 @@ class MzPropertyRow extends StatelessWidget {
             ],
           ),
         ),
+        if (animated && !scripted && onEase != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(88, 0, 16, 6),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: MzEaseChip(key: easeKey, onTap: onEase!),
+            ),
+          ),
         if (scripted)
           Padding(
             padding: const EdgeInsets.fromLTRB(88, 0, 16, 8),
@@ -395,6 +409,48 @@ class _KeypadState extends State<_Keypad> {
               ],
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The small “Ease” chip under an animated value: opens the easing graph of its keyframes.
+class MzEaseChip extends StatelessWidget {
+  const MzEaseChip({super.key, required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = MzPalette.of(context);
+    return Semantics(
+      button: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 32),
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          decoration: BoxDecoration(
+            color: MzColors.keyframe.withValues(alpha: 0.14),
+            borderRadius: const BorderRadius.all(Radius.circular(8)),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.show_chart, size: 16, color: MzColors.keyframe),
+              const SizedBox(width: 4),
+              Text(
+                context.l10n.easeButton,
+                style: MzType.body(
+                  size: 12,
+                  weight: FontWeight.w800,
+                  color: p.text,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

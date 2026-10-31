@@ -6,6 +6,7 @@ import '../../design/tokens.dart';
 import '../../l10n/l10n.dart';
 import 'editor_controller.dart';
 import 'expressions/expression_sheet.dart';
+import 'transform/easing_editor.dart';
 
 /// A keyframeable property slider: label, slider, value and keyframe toggle.
 class PropSlider extends StatelessWidget {
@@ -72,6 +73,9 @@ class PropSlider extends StatelessWidget {
       onChangeEnd: (_) => c.endGesture(),
       onExpression: () => _editExpression(context),
       onKeyframe: () => c.toggleKeyframe(id, prop, keyed),
+      // The pair's two rows share one track: one Ease chip, under the first.
+      onEase: secondAxis ? null : () => showEasingSheet(context, c, id, prop),
+      easeKey: Key('ease-$prop'),
       onValueTap: () async {
         // Previews are one gesture; OK keeps it as one undo step, while Cancel or an unchanged
         // value takes it back out of the history.
@@ -245,6 +249,15 @@ class ColorPropRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = MzPalette.of(context);
+    final animated = c.propsOf(id)?.animated.contains(prop) ?? false;
+    final key = IconButton(
+      icon: Icon(
+        keyed ? Icons.diamond : Icons.diamond_outlined,
+        size: 18,
+        color: keyed ? p.accent : (animated ? MzColors.keyframe : p.textMuted),
+      ),
+      onPressed: () => c.toggleKeyframe(id, prop, keyed),
+    );
     return ColourRow(
       label: label ?? context.l10n.colour,
       rowKey: 'colour-$prop',
@@ -256,14 +269,25 @@ class ColorPropRow extends StatelessWidget {
       ),
       onPick: (s) =>
           c.setProperty(id, prop, [s.r, s.g, s.b, rgba[3]], gesture: false),
-      trailing: IconButton(
-        icon: Icon(
-          keyed ? Icons.diamond : Icons.diamond_outlined,
-          size: 18,
-          color: keyed ? p.accent : p.textMuted,
-        ),
-        onPressed: () => c.toggleKeyframe(id, prop, keyed),
-      ),
+      trailing: animated
+          ? Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  key: Key('ease-$prop'),
+                  tooltip: context.l10n.easeButton,
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(
+                    Icons.show_chart,
+                    size: 18,
+                    color: MzColors.keyframe,
+                  ),
+                  onPressed: () => showEasingSheet(context, c, id, prop),
+                ),
+                key,
+              ],
+            )
+          : key,
     );
   }
 }

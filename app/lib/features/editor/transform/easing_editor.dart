@@ -90,11 +90,15 @@ class EasingEditor extends StatefulWidget {
     required this.id,
     required this.property,
     required this.onClose,
+    this.fx,
   });
 
   final EditorController c;
   final String id;
   final String property;
+
+  /// The effect instance whose parameter [property] is, for an effect setting.
+  final String? fx;
   final VoidCallback onClose;
 
   /// The ••• menu's Copy.
@@ -111,7 +115,7 @@ class _EasingEditorState extends State<EasingEditor> {
   EditorController get c => widget.c;
 
   List<({int atMs, EasingJson easing})> get _keys =>
-      c.keyframesOf(widget.id, widget.property);
+      c.keyframesOf(widget.id, widget.property, fx: widget.fx);
 
   @override
   void initState() {
@@ -150,6 +154,7 @@ class _EasingEditorState extends State<EasingEditor> {
       widget.property,
       keys[_index].atMs,
       e,
+      fx: widget.fx,
       all: all,
       gesture: gesture,
     );
@@ -843,3 +848,33 @@ class _Param extends StatelessWidget {
     );
   }
 }
+
+/// Opens the easing graph for a property (or effect `fx`'s parameter) in a sheet, for rows
+/// outside the Transform panel.
+Future<void> showEasingSheet(
+  BuildContext context,
+  EditorController c,
+  String id,
+  String property, {
+  String? fx,
+}) => showModalBottomSheet<void>(
+  context: context,
+  isScrollControlled: true,
+  showDragHandle: true,
+  builder: (sheet) => SafeArea(
+    child: SizedBox(
+      height: 380,
+      child: ListenableBuilder(
+        listenable: c,
+        builder: (context, _) => EasingEditor(
+          key: ValueKey('easing-${fx ?? ''}$property'),
+          c: c,
+          id: id,
+          property: property,
+          fx: fx,
+          onClose: () => Navigator.pop(sheet),
+        ),
+      ),
+    ),
+  ),
+);
