@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'dart:convert';
 import 'dart:io';
 
@@ -1066,6 +1067,110 @@ void main() {
       }
     },
   );
+
+  testWidgets('Transform v2 and the easing editor change the real document', (
+    tester,
+  ) async {
+    final report = <String, Object?>{};
+    Future<void> settle([int ms = 800]) async {
+      for (var i = 0; i < ms ~/ 100; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    Future<void> tapKey(String key) async {
+      final f = find.byKey(Key(key));
+      await tester.ensureVisible(f);
+      await tester.tap(f);
+      await settle();
+    }
+
+    try {
+      await app.start();
+      await settle();
+      await skipIntro(tester);
+      await tester.tap(find.byKey(const Key('newProject')));
+      await settle();
+      await tester.tap(find.byKey(const Key('aspect-16:9')));
+      await settle(300);
+      await tester.tap(find.byKey(const Key('createProject')));
+      await settle(2000);
+      await tapKey('add-shape');
+      await tapKey('add-rectangle');
+      await settle(700);
+      final id = projects.projectView().elements.last.id;
+      projects.ElementProps props() =>
+          projects.projectElementProps(elementId: id, atMs: 0);
+
+      await tapKey('prop-transform');
+      await tapKey('trTab-move');
+      final x0 = props().x;
+      await tester.drag(
+        find.byKey(const Key('tr-movePad')),
+        const Offset(80, 0),
+      );
+      await settle();
+      report['moved'] = props().x - x0;
+      expect(props().x, greaterThan(x0));
+
+      await tapKey('trTab-skew');
+      await tester.drag(
+        find.byKey(const Key('tr-skewRulerX')),
+        const Offset(-60, 0),
+      );
+      await settle();
+      report['skew'] = props().skew.toList();
+      expect(props().skew[0], lessThan(0));
+
+      await tapKey('trTab-threeD');
+      await tester.drag(
+        find.byKey(const Key('tr-tiltPad')),
+        const Offset(60, 0),
+      );
+      await settle();
+      expect(props().tilt[1], isNot(0));
+      await tapKey('tr-flat');
+      expect(props().tilt.toList(), [0, 0]);
+
+      // Rotation keyed at 0 here and at 1 s through the engine, then eased.
+      await tapKey('trTab-rotate');
+      await tapKey('tr-key');
+      await projects.editSetProperty(
+        elementId: id,
+        name: 'rotation',
+        values: Float32List.fromList([90]),
+        atMs: 1000,
+        animate: true,
+        gesture: false,
+      );
+      await tapKey('trTab-move');
+      await tapKey('trTab-rotate');
+      await tapKey('tr-ease');
+      expect(find.text('Into keyframe 2 of 2'), findsOneWidget);
+      await tapKey('ease-preset-3');
+      String easing() =>
+          projects.editKeyframes(elementId: id, name: 'rotation')[1].easingJson;
+      report['bezier'] = easing();
+      expect(easing(), contains('"x1":0.42'));
+      await tapKey('ease-family-spring');
+      expect(easing(), contains('"type":"bounce"'));
+      await tapKey('ease-more');
+      await tapKey('ease-mirror');
+      report['mirrored'] = easing();
+      expect(easing(), contains('"type":"reverse"'));
+      // The curve is drawn from the engine's own samples.
+      report['samples'] = projects
+          .easingSample(easingJson: easing(), n: 5)
+          .toList();
+      await tapKey('ease-back');
+      expect(find.byKey(const Key('tr-dial')), findsOneWidget);
+    } catch (err) {
+      report['error'] = err.toString();
+      rethrow;
+    } finally {
+      await Report.write(binding, 'transformV2', report);
+    }
+  });
 
   testWidgets(
     'every export format, a 4K encode where offered, and resume after a kill',
