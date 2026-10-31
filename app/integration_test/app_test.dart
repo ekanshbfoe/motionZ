@@ -1173,6 +1173,109 @@ void main() {
   });
 
   testWidgets(
+    'Project settings reframe in place; timeline split, select, align, copy and paste',
+    (tester) async {
+      final report = <String, Object?>{};
+      Future<void> settle([int ms = 800]) async {
+        for (var i = 0; i < ms ~/ 100; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+      }
+
+      Future<void> tapKey(String key) async {
+        final f = find.byKey(Key(key));
+        await tester.ensureVisible(f);
+        await tester.tap(f);
+        await settle();
+      }
+
+      try {
+        await app.start();
+        await settle();
+        await skipIntro(tester);
+        await tester.tap(find.byKey(const Key('newProject')));
+        await settle();
+        await tester.tap(find.byKey(const Key('aspect-9:16')));
+        await settle(300);
+        await tester.tap(find.byKey(const Key('createProject')));
+        await settle(2000);
+        await tapKey('add-shape');
+        await tapKey('add-rectangle');
+        await settle(700);
+        String top() => projects.projectView().elements.last.id;
+        final id = top();
+        projects.ElementProps props(String e) =>
+            projects.projectElementProps(elementId: e, atMs: 0);
+        final v0 = projects.projectView();
+        final p0 = props(id);
+        // Its offset from the centre, which Fit scales with the frame.
+        final off = (p0.x - v0.width / 2, p0.y - v0.height / 2);
+
+        // Project settings: 9:16 → 16:9, Fit keeps the layer where it was relative to the
+        // centre (their app pins it to the corner).
+        await tapKey('projectSettings');
+        await tapKey('ps-aspect-16:9');
+        await tapKey('ps-apply');
+        final v1 = projects.projectView();
+        final p1 = props(id);
+        final k = (v1.width / v0.width) < (v1.height / v0.height)
+            ? v1.width / v0.width
+            : v1.height / v0.height;
+        report['canvas'] = [v1.width, v1.height];
+        report['position'] = [p1.x, p1.y];
+        expect(v1.width, greaterThan(v1.height));
+        expect((p1.x - (v1.width / 2 + off.$1 * k)).abs(), lessThan(1));
+        expect((p1.y - (v1.height / 2 + off.$2 * k)).abs(), lessThan(1));
+        await tester.binding.handlePopRoute();
+        await settle();
+        await tester.tap(find.byKey(Key('layerName-$id')));
+        await settle();
+
+        // Split here at a point inside the clip: two layers, one row.
+        final e = projects.projectView().elements.last;
+        // A tap on the ruler right of the centred playhead moves the playhead there.
+        final t = tester.getRect(find.byKey(const Key('timeline')));
+        await tester.tapAt(Offset(t.center.dx + 40, t.top + 10));
+        await settle();
+        if (find.byKey(const Key('splitHere')).evaluate().isNotEmpty) {
+          await tapKey('splitHere');
+          final els = projects.projectView().elements;
+          report['afterSplit'] = els.length;
+          expect(els.length, 2);
+          expect(els[0].lane, els[1].lane, reason: 'both halves on one row');
+        } else {
+          report['splitHere'] = 'not shown at ${e.startMs}-${e.endMs}';
+        }
+
+        // Layers menu → select all → align left → copy → paste.
+        await tapKey('layersMenu');
+        await tapKey('menu-selectAll');
+        expect(find.byKey(const Key('selectDone')), findsOneWidget);
+        await tapKey('align-left');
+        await tapKey('selCopy');
+        await tapKey('selectDone');
+        final before = projects.projectView().elements.length;
+        await tapKey('layersMenu');
+        await tapKey('menu-paste');
+        report['pasted'] = projects.projectView().elements.length - before;
+        expect(projects.projectView().elements.length, greaterThan(before));
+
+        // Canvas rail: zoom out and back.
+        await tapKey('canvasRail');
+        await tapKey('canvasZoomOut');
+        expect(find.text('80%'), findsOneWidget);
+        await tapKey('canvasFit');
+        expect(find.text('100%'), findsOneWidget);
+      } catch (err) {
+        report['error'] = err.toString();
+        rethrow;
+      } finally {
+        await Report.write(binding, 'timelineV2', report);
+      }
+    },
+  );
+
+  testWidgets(
     'every export format, a 4K encode where offered, and resume after a kill',
     (tester) async {
       final report = <String, Object?>{};
