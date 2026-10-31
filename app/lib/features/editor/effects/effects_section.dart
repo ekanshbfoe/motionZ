@@ -10,6 +10,8 @@ import '../../../l10n/l10n.dart';
 import '../editor_controller.dart';
 import '../inspector_widgets.dart';
 import '../expressions/expression_sheet.dart';
+import 'effect_browser_page.dart';
+import 'effect_catalog.dart';
 
 typedef Json = Map<String, Object?>;
 
@@ -232,6 +234,19 @@ class _EffectCardState extends State<_EffectCard> {
 
   String get fxId => widget.fx['id']! as String;
 
+  /// The effect's Look or category, as the browser names it.
+  String? _category(AppLocalizations l) {
+    final raw = widget.fx['category'] as String? ?? '';
+    if (raw.isEmpty) return null;
+    return looks.contains(raw)
+        ? lookLabel(l, raw)
+        : groupLabel(l, groupOf(raw));
+  }
+
+  Widget _menuRow(IconData i, String label) => Row(
+    children: [Icon(i, size: 18), const SizedBox(width: 12), Text(label)],
+  );
+
   @override
   Widget build(BuildContext context) {
     final p = MzPalette.of(context);
@@ -273,37 +288,66 @@ class _EffectCardState extends State<_EffectCard> {
                   () => c.setEffectEnabled(widget.id, fxId, !enabled),
                   key: Key('effectOn-$index'),
                 ),
-                Expanded(
-                  child: Text(
-                    widget.fx['name'] as String? ?? '',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: MzType.body(
-                      size: 14,
-                      color: p.text,
-                      weight: FontWeight.w800,
+                ClipRRect(
+                  borderRadius: const BorderRadius.all(Radius.circular(9)),
+                  child: SizedBox.square(
+                    dimension: 36,
+                    child: EffectThumb(
+                      backend: c.backend,
+                      id: widget.fx['effect'] as String? ?? '',
                     ),
                   ),
                 ),
-                icon(
-                  Icons.arrow_upward,
-                  l.fxMoveUp,
-                  index == 0
-                      ? null
-                      : () => c.moveEffect(widget.id, fxId, index - 1),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        displayName(widget.fx['name'] as String? ?? ''),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: MzType.body(
+                          size: 14,
+                          color: p.text,
+                          weight: FontWeight.w800,
+                        ),
+                      ),
+                      if (_category(l) case final cat?)
+                        Text(
+                          cat,
+                          maxLines: 1,
+                          style: MzType.body(size: 11, color: p.textMuted),
+                        ),
+                    ],
+                  ),
                 ),
-                icon(
-                  Icons.arrow_downward,
-                  l.fxMoveDown,
-                  index == widget.count - 1
-                      ? null
-                      : () => c.moveEffect(widget.id, fxId, index + 1),
-                ),
-                icon(
-                  Icons.close,
-                  l.remove,
-                  () => c.removeEffect(widget.id, fxId),
-                  key: Key('effectRemove-$index'),
+                PopupMenuButton<String>(
+                  key: Key('effectMenu-$index'),
+                  tooltip: l.more,
+                  icon: Icon(Icons.more_vert, size: 20, color: p.textMuted),
+                  onSelected: (a) => switch (a) {
+                    'up' => c.moveEffect(widget.id, fxId, index - 1),
+                    'down' => c.moveEffect(widget.id, fxId, index + 1),
+                    _ => c.removeEffect(widget.id, fxId),
+                  },
+                  itemBuilder: (_) => [
+                    if (index > 0)
+                      PopupMenuItem(
+                        value: 'up',
+                        child: _menuRow(Icons.arrow_upward, l.fxMoveUp),
+                      ),
+                    if (index < widget.count - 1)
+                      PopupMenuItem(
+                        value: 'down',
+                        child: _menuRow(Icons.arrow_downward, l.fxMoveDown),
+                      ),
+                    PopupMenuItem(
+                      key: Key('effectRemove-$index'),
+                      value: 'remove',
+                      child: _menuRow(Icons.delete_outline, l.remove),
+                    ),
+                  ],
                 ),
                 icon(
                   _open ? Icons.expand_less : Icons.expand_more,

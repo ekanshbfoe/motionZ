@@ -97,6 +97,8 @@ void main() {
       await tester.tap(find.byKey(const Key('effectOn-0')));
       await tester.pumpAndSettle();
       expect(backend.calls, contains('setEffectEnabled false'));
+      await tester.tap(find.byKey(const Key('effectMenu-0')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('effectRemove-0')));
       await tester.pumpAndSettle();
       expect(backend.calls, contains('removeEffect'));
