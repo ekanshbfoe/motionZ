@@ -62,3 +62,13 @@ Where to look: string-literal effect ids survive in a few classes only. Most of 
   - **Drawing Progress** trims the layer's stroke to Start..End of its length, inside any trim the stroke already has. On freehand drawings the range runs over all strokes in drawing order by length.
   - **Stroke Color** replaces the stroke colour (keeping its alpha) and the colour of a drawing's pen strokes. Erasers are left alone.
   - **Stroke Taper** (freehand only) scales each stroke's width from Start at its beginning to End at its end. Squeeze pinches both ends: `(4u(1 − u))^(squeeze / 100)`. The squeeze shape is a guess from the name and its 0..100 range.
+
+## Move Along Path and Parenting Helper
+
+`com.alightcreative.effect.movealongpath`, `movealongpath2`, `movealongpath3` (external scripts `com.alightcreative.script.movealongpath*`), `com.alightcreative.effects.parenthelper`.
+
+- **Obs:** `VisualEffectParserKt.readEffect` maps an external script whose source is `com.alightcreative.script.movealongpath` to the scripted effect type (`EnumC0145AY.f734O`). The script bodies are built into the app and are not in the jadx output (no `growparts`, `shakeparts`, `morphpath` or `movealongpath2/3` strings outside `com/goldmotion/pnkj/R.java`). The XML marks the effect `auto-transform="true"`, and versions 1 and 2 are deprecated.
+- **Inf:** Move Along Path sets the layer's position to the point at Progress along the outline of the layer immediately beneath (a shape layer). Inset/Outset moves it that many px towards the inside of the path (negative: outside), then Offset is added. Orientation adds to the rotation, and Tangent (Rotate Automatically) also turns the layer with the path. motionZ evaluates this with world transforms (`layout::resolve`, `native::placement::MoveAlong`), so other layers parented to it follow.
+- **Obs:** the effect's tip string: "Parent this layer to another using Layer Parenting (this effect should be applied to a child layer)". **Inf** (no code found for `scaleMode`, `rotateMode`, `autoRotate`, `radiusAdjust`):
+  - Scale and Rotation set how much of the parent's scale and turn reach the child. Normal takes all of it, Locked none, and Weighted takes the parent's value scaled by Scale Weight or Rotation Weight. The child's position always follows the parent fully.
+  - Auto Rotate points the child's X or Y axis along the line from the parent's anchor to the child. Radius Adjust then moves the child that many px along that line.

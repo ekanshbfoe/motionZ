@@ -7,7 +7,7 @@
 //!
 //! Effects without a shader (Gold's native ones) go on the kind of layer they are made for: a
 //! text layer for text effects, a stroked shape for stroke effects, a freehand drawing for
-//! drawing effects.
+//! drawing effects, a child layer (of a turned, scaled parent) for parenting effects.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -56,6 +56,7 @@ enum Subject {
     Text,
     Stroke,
     Drawing,
+    Child,
 }
 
 fn subject(def: &mz_effects::EffectDef) -> Subject {
@@ -66,7 +67,9 @@ fn subject(def: &mz_effects::EffectDef) -> Subject {
         return Subject::Photo;
     }
     let aff = am.affinity.as_str();
-    if am.kind == "text" || aff.starts_with("text") {
+    if def.tags.iter().any(|t| t == "parenting") {
+        Subject::Child
+    } else if am.kind == "text" || aff.starts_with("text") {
         Subject::Text
     } else if am.kind == "drawing" || aff.starts_with("freehand") {
         Subject::Drawing
@@ -79,7 +82,7 @@ fn subject(def: &mz_effects::EffectDef) -> Subject {
 
 fn content(subject: Subject) -> Content {
     match subject {
-        Subject::Photo => Content::Media(MediaContent {
+        Subject::Photo | Subject::Child => Content::Media(MediaContent {
             media: MEDIA,
             size: Vec2::new(1000.0, 667.0),
             fit: Fit::Fill,
@@ -151,6 +154,24 @@ fn scene(effect: Option<EffectInstance>, subject: Subject) -> Document {
     );
     dot.transform.position = Track::fixed(Vec3::new(1500.0, 300.0, 0.0));
     doc.root.elements = vec![Arc::new(dot), Arc::new(photo)];
+    if subject == Subject::Child {
+        // The same motion, relative to a parent turned and scaled at the frame's centre.
+        let mut parent = Element::new("parent", Lifespan::new(0, 2000), Content::Null);
+        parent.transform.position = Track::fixed(Vec3::new(960.0, 540.0, 0.0));
+        parent.transform.rotation = Track::fixed(30.0);
+        parent.transform.scale = Track::fixed(Vec2::new(0.7, 0.7));
+        let mut child = (*doc.root.elements[1]).clone();
+        child.parent = Some(parent.id);
+        child.transform.position = Track::keyed(vec![
+            Keyframe::new(0.0, Vec3::new(-760.0, 0.0, 0.0)),
+            Keyframe::new(1.0, Vec3::new(760.0, 0.0, 0.0)),
+        ]);
+        doc.root.elements = vec![
+            Arc::new(parent),
+            doc.root.elements[0].clone(),
+            Arc::new(child),
+        ];
+    }
     doc
 }
 

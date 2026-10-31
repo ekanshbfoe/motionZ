@@ -1,9 +1,6 @@
 # Gold effects with known issues (tests/am_sweep.rs); regenerate with MZ_SWEEP_WRITE=1.
 com.alightcreative.effect.growparts no-change
 com.alightcreative.effect.morphpath no-change
-com.alightcreative.effect.movealongpath no-change
-com.alightcreative.effect.movealongpath2 no-change
-com.alightcreative.effect.movealongpath3 no-change
 com.alightcreative.effect.shakeparts no-change
 com.alightcreative.effect.skexnxx no-change
 com.alightcreative.effects.blink no-change
@@ -17,7 +14,6 @@ com.alightcreative.effects.fade no-change
 com.alightcreative.effects.featherfalls no-change
 com.alightcreative.effects.freepalette no-change
 com.alightcreative.effects.ghost no-change
-com.alightcreative.effects.parenthelper no-change
 com.alightcreative.effects.qualityfixer no-change
 com.alightcreative.effects.rockfield no-change
 com.alightcreative.effects.simplegrid no-change

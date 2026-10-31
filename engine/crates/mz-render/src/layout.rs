@@ -17,9 +17,15 @@ pub struct WorldTransform {
 /// same time; opacity is not inherited. Cycles are broken by ignoring the repeated link.
 pub fn world_matrices(scene: &Scene, t: f64) -> HashMap<Id, WorldTransform> {
     let by_id: HashMap<Id, &Element> = scene.elements.iter().map(|e| (e.id, &**e)).collect();
+    // The layer immediately beneath each one (Gold's Move Along Path follows its outline).
+    let below: HashMap<Id, Id> = scene
+        .elements
+        .windows(2)
+        .map(|w| (w[1].id, w[0].id))
+        .collect();
     let mut out = HashMap::with_capacity(by_id.len());
     for e in &scene.elements {
-        resolve(e, &by_id, t, &mut out, &mut Vec::new());
+        resolve(e, &by_id, &below, t, &mut out, &mut Vec::new());
     }
     out
 }
@@ -27,6 +33,7 @@ pub fn world_matrices(scene: &Scene, t: f64) -> HashMap<Id, WorldTransform> {
 fn resolve(
     e: &Element,
     by_id: &HashMap<Id, &Element>,
+    below: &HashMap<Id, Id>,
     t: f64,
     out: &mut HashMap<Id, WorldTransform>,
     stack: &mut Vec<Id>,
@@ -34,12 +41,36 @@ fn resolve(
     if let Some(w) = out.get(&e.id) {
         return *w;
     }
-    let mut local = e.transform.sample(e.ctx_at(t));
+    let ctx = e.ctx_at(t);
+    let mut local = e.transform.sample(ctx);
+    // Gold's Move Along Path: the position is a point on the outline of the layer beneath.
+    if let Some(mv) = crate::native::placement::MoveAlong::of(e, ctx) {
+        let target = below
+            .get(&e.id)
+            .and_then(|b| by_id.get(b))
+            .filter(|b| !stack.contains(&b.id));
+        if let Some(target) = target {
+            if let mz_model::content::Content::Shape(sh) = &target.content {
+                stack.push(e.id);
+                let tw = resolve(target, by_id, below, t, out, stack);
+                stack.pop();
+                let (path, _) = mz_vector::geometry_path(&sh.geometry, target.ctx_at(t));
+                if mv.place(&path, tw.matrix, &mut local) {
+                    let w = WorldTransform {
+                        matrix: local.matrix(),
+                        opacity: local.opacity,
+                    };
+                    out.insert(e.id, w);
+                    return w;
+                }
+            }
+        }
+    }
     // Path-follow: the position is a point on another element's outline, in scene space.
     if let Some(f) = &e.follow {
         if let Some(target) = by_id.get(&f.path).filter(|_| !stack.contains(&f.path)) {
             stack.push(e.id);
-            let tw = resolve(target, by_id, t, out, stack);
+            let tw = resolve(target, by_id, below, t, out, stack);
             stack.pop();
             if let mz_model::content::Content::Shape(sh) = &target.content {
                 let (path, _) = mz_vector::geometry_path(&sh.geometry, target.ctx_at(t));
@@ -68,9 +99,12 @@ fn resolve(
         if !stack.contains(&pid) {
             if let Some(p) = by_id.get(&pid) {
                 stack.push(e.id);
-                let pw = resolve(p, by_id, t, out, stack);
+                let pw = resolve(p, by_id, below, t, out, stack);
                 stack.pop();
-                matrix = pw.matrix.then_after(matrix);
+                // Gold's Parenting Helper changes how the parent's turn and scale carry over.
+                let pivot = pw.matrix.apply(p.transform.anchor.sample(p.ctx_at(t)));
+                matrix = crate::native::placement::parented(e, ctx, &local, pw.matrix, pivot)
+                    .unwrap_or_else(|| pw.matrix.then_after(matrix));
             }
         }
     }
@@ -160,6 +194,118 @@ mod tests {
         );
         assert_eq!(w[&cid].opacity, 0.5);
         assert_eq!(w[&pid].opacity, 1.0);
+    }
+
+    fn with_effect(
+        mut e: Element,
+        id: &str,
+        params: &[(&str, mz_model::effect::Param)],
+    ) -> Element {
+        let mut inst = mz_effects::default_instance(mz_effects::registry().get(id).unwrap());
+        for (k, v) in params {
+            inst.params.insert((*k).to_owned(), v.clone());
+        }
+        e.effects.push(inst);
+        e
+    }
+
+    #[test]
+    fn gold_move_along_path_rides_the_layer_beneath() {
+        use mz_model::content::{Geometry, ShapeContent};
+        use mz_model::effect::Param;
+        use mz_model::paint::Fill;
+        let mut path = Element::new(
+            "path",
+            Lifespan::new(0, 1000),
+            Content::Shape(ShapeContent {
+                geometry: Geometry::Rect {
+                    size: Track::fixed(Vec2::new(100.0, 100.0)),
+                    radius: Track::fixed(0.0),
+                },
+                fill: Fill::None,
+            }),
+        );
+        path.transform.position = Track::fixed(Vec3::new(200.0, 100.0, 0.0));
+        let rider = with_effect(
+            null_at(0.0, 0.0, 0.0),
+            "com.alightcreative.effect.movealongpath3",
+            &[("progress", Param::Float(Track::fixed(0.125)))],
+        );
+        let mut s = Scene::new(400, 200, FrameRate::FPS_30, 1000);
+        let rid = rider.id;
+        s.elements = vec![Arc::new(path), Arc::new(rider.clone())];
+        let p = world_matrices(&s, 0.0)[&rid].matrix.apply(Vec2::ZERO);
+        // An eighth of the way round a square: the middle of a side, on its outline.
+        let on_side = |p: Vec2| {
+            ((p.x - 150.0).abs() < 1.0 || (p.x - 250.0).abs() < 1.0)
+                || ((p.y - 50.0).abs() < 1.0 || (p.y - 150.0).abs() < 1.0)
+        };
+        assert!(on_side(p), "{p:?}");
+        // Inset moves it inwards, towards the middle.
+        let inset = with_effect(
+            null_at(0.0, 0.0, 0.0),
+            "com.alightcreative.effect.movealongpath3",
+            &[
+                ("progress", Param::Float(Track::fixed(0.125))),
+                ("inset", Param::Float(Track::fixed(10.0))),
+            ],
+        );
+        let iid = inset.id;
+        s.elements[1] = Arc::new(inset);
+        let q = world_matrices(&s, 0.0)[&iid].matrix.apply(Vec2::ZERO);
+        let d = |p: Vec2| (p.x - 200.0).hypot(p.y - 100.0);
+        assert!((d(p) - d(q) - 10.0).abs() < 0.5, "{p:?} {q:?}");
+    }
+
+    #[test]
+    fn gold_parenting_helper_locks_or_weights_the_parent() {
+        use mz_model::effect::Param;
+        let mut parent = null_at(100.0, 100.0, 90.0);
+        parent.transform.scale = Track::fixed(Vec2::new(2.0, 2.0));
+        let child = null_at(10.0, 0.0, 0.0);
+        let world = |child: Element| {
+            let mut c = child;
+            c.parent = Some(parent.id);
+            let cid = c.id;
+            let mut s = Scene::new(200, 200, FrameRate::FPS_30, 1000);
+            s.elements = vec![Arc::new(c), Arc::new(parent.clone())];
+            world_matrices(&s, 0.0)[&cid].matrix
+        };
+        let normal = world(child.clone());
+        let helper = |params: &[(&str, Param)]| {
+            world(with_effect(
+                child.clone(),
+                "com.alightcreative.effects.parenthelper",
+                params,
+            ))
+        };
+        // Normal settings change nothing.
+        let same = helper(&[]);
+        assert!((same.a - normal.a).abs() < 1e-5 && (same.e - normal.e).abs() < 1e-4);
+        // Locked: the child still rides along (20 px down the turned, doubled x axis) but keeps
+        // its own size and angle.
+        let locked = helper(&[
+            ("scaleMode", Param::Choice("Locked".into())),
+            ("rotateMode", Param::Choice("Locked".into())),
+        ]);
+        let p = locked.apply(Vec2::ZERO);
+        assert!(
+            (p.x - 100.0).abs() < 1e-3 && (p.y - 120.0).abs() < 1e-3,
+            "{p:?}"
+        );
+        assert!(
+            (locked.a - 1.0).abs() < 1e-5 && locked.b.abs() < 1e-5,
+            "{locked:?}"
+        );
+        // Weighted half: half the parent's turn and scale.
+        let half = helper(&[
+            ("scaleMode", Param::Choice("Weighted".into())),
+            ("rotateMode", Param::Choice("Weighted".into())),
+            ("scaleWeight", Param::Float(Track::fixed(0.5))),
+            ("rotateWeight", Param::Float(Track::fixed(0.5))),
+        ]);
+        let turn = half.b.atan2(half.a).to_degrees();
+        assert!((turn - 45.0).abs() < 1e-3 && (half.a.hypot(half.b) - 1.5).abs() < 1e-4);
     }
 
     #[test]

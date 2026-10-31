@@ -12,6 +12,7 @@ use mz_model::effect::EffectInstance;
 use mz_model::{Affine2, Element, EvalCtx};
 
 pub(crate) mod drawing;
+pub(crate) mod placement;
 pub(crate) mod stagger;
 pub(crate) mod text;
 
@@ -51,7 +52,8 @@ pub(crate) fn is_element_fx(id: &str) -> bool {
             | drawing::DRAWING_PROGRESS
             | drawing::STROKE_COLOR
             | drawing::STROKE_TAPER
-    )
+            | placement::PARENT_HELPER
+    ) || placement::MOVE_ALONG_PATH.contains(&id)
 }
 
 /// The element as Gold's element effects leave it (text spacing, stroke trim and colour), or
