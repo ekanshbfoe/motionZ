@@ -708,8 +708,9 @@
   "tipTrimBody": "Raccourcit le clip ; affiche le temps et s’aimante à la tête de lecture et aux autres clips.",
   "tipPinch": "Pincer",
   "tipPinchBody": "Zoome la timeline. Ajuster montre tout le projet.",
-  "tipRow": "Tirez l’icône d’une ligne",
-  "tipRowBody": "Monte ou descend tout le calque.",
+  "tipRow": "Maintenez une ligne et glissez",
+  "tipRowBody": "Maintenez une partie vide d’une ligne, son icône ou la poignée ≡, puis glissez tout le calque vers le haut ou le bas.",
   "tipSplit": "Touchez les ciseaux",
-  "tipSplitBody": "Scinde le clip choisi à la tête de lecture. Les deux moitiés restent sur la ligne."
+  "tipSplitBody": "Scinde le clip choisi à la tête de lecture. Les deux moitiés restent sur la ligne.",
+  "layerMoved": "Calque déplacé"
 }

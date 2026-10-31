@@ -19,7 +19,16 @@ class TimelinePainter extends CustomPainter {
     this.liftDy = 0,
     this.targetRow,
     this.selecting = false,
+    this.rowLift,
+    this.rowLiftDy = 0,
+    this.rowTarget,
   }) : super(repaint: thumbs);
+
+  /// A whole row held and slid up or down: its index, how far it has moved, and the row it
+  /// would land on. The rows in between slide aside to open the gap.
+  final int? rowLift;
+  final double rowLiftDy;
+  final int? rowTarget;
 
   /// The clip being dragged and how far up or down it has moved with the finger.
   final String? liftId;
@@ -89,7 +98,15 @@ class TimelinePainter extends CustomPainter {
       );
     }
     (int, ElementInfo)? lifted;
+    final from = rowLift, to = rowTarget ?? rowLift;
+    if (from != null && to != null) _slot(canvas, size, to);
     for (var r = 0; r < l.lanes.length; r++) {
+      if (r == from) continue;
+      final shift = from != null && to != null
+          ? TimelineLayout.gapShift(r, from, to)
+          : 0.0;
+      canvas.save();
+      canvas.translate(0, shift);
       // The selected piece last, so its handles sit over its neighbours.
       final pieces = [
         for (final e in l.lanes[r])
@@ -106,9 +123,13 @@ class TimelinePainter extends CustomPainter {
         _clip(canvas, size, r, e);
       }
       _cuts(canvas, r);
+      canvas.restore();
     }
     _ghosts(canvas, size);
     canvas.restore();
+    if (from != null && from < l.lanes.length) {
+      _liftedRow(canvas, size, rows, from);
+    }
     // The dragged clip floats over the rows, under the finger.
     if (lifted case (final r, final e)) {
       canvas.save();
@@ -281,6 +302,52 @@ class TimelinePainter extends CustomPainter {
     }
   }
 
+  /// Where a lifted row will land: a dashed slot.
+  void _slot(Canvas canvas, Size size, int row) {
+    final rect = Rect.fromLTWH(
+      4,
+      layout.rowTop(row) + 3,
+      size.width - 8,
+      TimelineLayout.rowHeight - 6,
+    );
+    final path = Path()
+      ..addRRect(RRect.fromRectAndRadius(rect, const Radius.circular(12)));
+    canvas.drawPath(
+      path,
+      Paint()..color = palette.accent.withValues(alpha: 0.08),
+    );
+    _dashed(canvas, path, palette.accent);
+  }
+
+  /// The held row, floating under the finger: a grey band with all of its clips.
+  void _liftedRow(Canvas canvas, Size size, Rect rows, int r) {
+    canvas.save();
+    canvas.clipRect(rows);
+    canvas.translate(0, rowLiftDy);
+    final band = RRect.fromRectAndRadius(
+      Rect.fromLTWH(
+        -14,
+        layout.rowTop(r),
+        size.width + 10,
+        TimelineLayout.rowHeight,
+      ),
+      const Radius.circular(14),
+    );
+    canvas.drawShadow(Path()..addRRect(band), MzColors.shadow, 10, true);
+    canvas.drawRRect(band, Paint()..color = palette.raised);
+    for (final e in layout.lanes[r]) {
+      _clip(canvas, size, r, e);
+    }
+    canvas.drawRRect(
+      band,
+      Paint()
+        ..color = palette.accent
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.5,
+    );
+    canvas.restore();
+  }
+
   Rect _rect(int row, ElementInfo e) {
     final l = layout;
     final top = l.rowTop(row) + TimelineLayout.clipInset;
@@ -298,8 +365,12 @@ class TimelinePainter extends CustomPainter {
       ..addRRect(
         RRect.fromRectAndRadius(_rect(row, e), const Radius.circular(8)),
       );
+    _dashed(canvas, path, palette.textMuted);
+  }
+
+  void _dashed(Canvas canvas, Path path, Color color) {
     final dash = Paint()
-      ..color = palette.textMuted
+      ..color = color
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.5;
     for (final m in path.computeMetrics()) {
@@ -473,5 +544,8 @@ class TimelinePainter extends CustomPainter {
       old.liftDy != liftDy ||
       old.targetRow != targetRow ||
       old.selecting != selecting ||
+      old.rowLift != rowLift ||
+      old.rowLiftDy != rowLiftDy ||
+      old.rowTarget != rowTarget ||
       !identical(old.layout.elements, layout.elements);
 }

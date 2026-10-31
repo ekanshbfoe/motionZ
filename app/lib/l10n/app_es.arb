@@ -708,8 +708,9 @@
   "tipTrimBody": "Recorta el clip; muestra el tiempo y se ajusta al cabezal y a otros clips.",
   "tipPinch": "Pellizca",
   "tipPinchBody": "Acerca o aleja la línea de tiempo. Ajustar muestra todo el proyecto.",
-  "tipRow": "Arrastra el icono de una fila",
-  "tipRowBody": "Sube o baja toda la capa.",
+  "tipRow": "Mantén una fila y desliza",
+  "tipRowBody": "Mantén pulsada una parte vacía de una fila, su icono o el agarre ≡ y desliza toda la capa arriba o abajo.",
   "tipSplit": "Toca las tijeras",
-  "tipSplitBody": "Divide el clip elegido en el cabezal. Las dos mitades quedan en la fila."
+  "tipSplitBody": "Divide el clip elegido en el cabezal. Las dos mitades quedan en la fila.",
+  "layerMoved": "Capa movida"
 }

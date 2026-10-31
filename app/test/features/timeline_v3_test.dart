@@ -181,6 +181,59 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
   });
 
+  testWidgets('hold an empty part of a row and slide: the whole row moves', (
+    tester,
+  ) async {
+    final c = await timeline(tester);
+    final b = c.backend as FakeBackend;
+    final top = c.elements.last;
+    // Right of the clips on the top row, then one row down.
+    final g = await tester.startGesture(at(tester, c, 0, 3500));
+    await tester.pump(const Duration(milliseconds: 600));
+    await g.moveBy(const Offset(0, 30));
+    await g.moveBy(const Offset(0, TimelineLayout.rowHeight - 30));
+    await tester.pump();
+    expect(find.byKey(Key('rowGrip-${top.id}')), findsNothing);
+    await g.up();
+    await tester.pumpAndSettle();
+    expect(b.calls, contains('reorder ${top.id} 0'));
+    expect(b.p.elements.first.id, top.id, reason: 'now the bottom row');
+    expect(find.byType(SnackBar), findsOneWidget);
+    // Lets the autosave timer fire.
+    await tester.pump(const Duration(seconds: 2));
+  });
+
+  testWidgets('the ≡ grip and a held header both lift the row', (tester) async {
+    final c = await timeline(tester);
+    final b = c.backend as FakeBackend;
+    final bottom = c.elements.first.id;
+    await tester.drag(
+      find.byKey(Key('rowGrip-$bottom')),
+      const Offset(0, -TimelineLayout.rowHeight),
+    );
+    await tester.pumpAndSettle();
+    expect(b.calls, contains('reorder $bottom 1'));
+    expect(b.p.elements.last.id, bottom);
+
+    // Hold the header's icon and slide down: back to the bottom.
+    final g = await tester.startGesture(
+      tester.getCenter(find.byKey(Key('layerName-$bottom'))),
+    );
+    await tester.pump(const Duration(milliseconds: 600));
+    await g.moveBy(const Offset(0, 20));
+    await g.moveBy(const Offset(0, TimelineLayout.rowHeight - 20));
+    await g.up();
+    await tester.pumpAndSettle();
+    expect(b.p.elements.first.id, bottom);
+    expect(
+      find.byKey(const Key('layer-rename')),
+      findsNothing,
+      reason: 'a held header that slides does not open the menu',
+    );
+    // Lets the autosave timer fire.
+    await tester.pump(const Duration(seconds: 2));
+  });
+
   testWidgets('the scissors split; the right half is picked on the same row', (
     tester,
   ) async {

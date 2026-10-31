@@ -90,11 +90,18 @@ class _TimelineViewState extends State<TimelineView> {
   /// The moved clip's span, shown while moving.
   (int, int)? _moveLabel;
 
+  /// A whole row held and slid up or down (from an empty part of it, its header or its ≡
+  /// grip): which row, and how far it has gone.
+  int? _liftRow;
+  double _liftRowDy = 0;
+  Timer? _liftScroll;
+
   late final _thumbs = ClipThumbs(c.backend);
 
   @override
   void dispose() {
     _autoScroll?.cancel();
+    _liftScroll?.cancel();
     _thumbs.dispose();
     super.dispose();
   }
@@ -269,7 +276,15 @@ class _TimelineViewState extends State<TimelineView> {
   void _onLongPress(LongPressStartDetails d, double width) {
     final l = _layout(width);
     final hit = l.hit(d.localPosition.dx, d.localPosition.dy);
-    if (hit.element == null) return;
+    if (hit.element == null) {
+      // The empty part of a row: the whole row lifts.
+      final row = l.rowAt(d.localPosition.dy);
+      if (hit.region != TimelineRegion.empty || widget.selecting) return;
+      if (row < 0 || row >= l.lanes.length) return;
+      _pressing = true;
+      _liftStart(row);
+      return;
+    }
     final id = hit.element!.id;
     if (!c.selected.any((e) => e.id == id)) c.toggleSelected(id);
     HapticFeedback.mediumImpact();
@@ -279,16 +294,165 @@ class _TimelineViewState extends State<TimelineView> {
 
   void _onLongPressMove(LongPressMoveUpdateDetails d, double width) {
     if (!_pressing) return;
+    if (_liftRow != null) {
+      return _liftMove(
+        d.offsetFromOrigin.dy - _liftPressDy,
+        d.localPosition.dy,
+      );
+    }
     _apply(d.localPosition, width);
   }
+
+  /// How far the long-press that lifted a row had moved at the last update.
+  double _liftPressDy = 0;
 
   void _onLongPressEnd(LongPressEndDetails d) {
     if (!_pressing) return;
     _pressing = false;
+    if (_liftRow != null) {
+      _liftEnd();
+      return;
+    }
     final moved =
         _sentDeltaMs != 0 || _liftDy.abs() > TimelineLayout.rowHeight / 2;
     _finishMove();
     if (!moved) widget.onSelectMode?.call();
+  }
+
+  /// The row a lifted row would land on.
+  int? get _liftTarget {
+    final from = _liftRow;
+    if (from == null) return null;
+    final n = _layout(0).lanes.length;
+    return (from + (_liftRowDy / TimelineLayout.rowHeight).round())
+        .clamp(0, math.max(0, n - 1))
+        .toInt();
+  }
+
+  void _liftStart(int row) {
+    if (c.playing) c.pause();
+    HapticFeedback.mediumImpact();
+    _liftPressDy = 0;
+    setState(() {
+      _liftRow = row;
+      _liftRowDy = 0;
+    });
+  }
+
+  /// The lifted row follows the finger by `dy`; at `fingerY` near the top or bottom the rows
+  /// scroll by themselves, carrying the row along.
+  void _liftMove(double dy, [double? fingerY]) {
+    if (_liftRow == null) return;
+    _liftPressDy += dy;
+    final before = _liftTarget;
+    setState(() => _liftRowDy += dy);
+    if (_liftTarget != before) HapticFeedback.selectionClick();
+    final y = fingerY ?? _layout(0).rowTop(_liftRow!) + _liftRowDy;
+    const edge = 40.0;
+    final bottom = _height - widget.coveredBottom;
+    final dir = y < TimelineLayout.rulerHeight + edge
+        ? -1
+        : (y > bottom - edge ? 1 : 0);
+    if (dir == 0) {
+      _liftScroll?.cancel();
+      _liftScroll = null;
+      return;
+    }
+    _liftScroll ??= Timer.periodic(const Duration(milliseconds: 32), (_) {
+      if (_liftRow == null) return;
+      final max = _layout(0).maxRowScroll(bottom);
+      final to = (_rowScroll + dir * 8).clamp(0, max).toDouble();
+      final step = to - _rowScroll;
+      if (step == 0) return;
+      final before = _liftTarget;
+      setState(() {
+        _rowScroll = to;
+        _liftRowDy += step;
+      });
+      if (_liftTarget != before) HapticFeedback.selectionClick();
+    });
+  }
+
+  /// Drops the lifted row into its gap: every piece on it moves above or below the row it
+  /// lands on, as one undo step.
+  Future<void> _liftEnd() async {
+    _liftScroll?.cancel();
+    _liftScroll = null;
+    final from = _liftRow;
+    final target = _liftTarget;
+    setState(() {
+      _liftRow = null;
+      _liftRowDy = 0;
+    });
+    if (from == null || target == null || target == from) return;
+    HapticFeedback.lightImpact();
+    final lanes = _layout(0).lanes;
+    int index(String x) => c.elements.indexWhere((e) => e.id == x);
+    final to = lanes[target];
+    final ids = [for (final e in lanes[from]) e.id];
+    for (final id in ids) {
+      await c.moveLayer(
+        id,
+        target > from ? index(to.last.id) : index(to.first.id),
+      );
+    }
+    if (!mounted) return;
+    final l = context.l10n;
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(l.layerMoved),
+          action: SnackBarAction(
+            label: l.undo,
+            onPressed: () async {
+              for (var i = 0; i < ids.length; i++) {
+                await c.undo();
+              }
+            },
+          ),
+        ),
+      );
+  }
+
+  /// The ≡ grip at the right end of every row: slide it up or down to move the whole row.
+  List<Widget> _rowGrips(BuildContext context, TimelineLayout l, double width) {
+    if (widget.selecting || c.playing) return const [];
+    final p = MzPalette.of(context);
+    return [
+      for (var r = 0; r < l.lanes.length; r++)
+        if (l.rowTop(r) >= TimelineLayout.rulerHeight - 1 &&
+            l.rowTop(r) + TimelineLayout.rowHeight <=
+                _height - widget.coveredBottom &&
+            r != _liftRow)
+          Positioned(
+            right: 0,
+            top:
+                l.rowTop(r) +
+                (_liftRow != null
+                    ? TimelineLayout.gapShift(r, _liftRow!, _liftTarget!)
+                    : 0),
+            width: 28,
+            height: TimelineLayout.rowHeight,
+            child: Semantics(
+              label: context.l10n.layerReorder,
+              child: GestureDetector(
+                key: Key('rowGrip-${l.lanes[r].first.id}'),
+                behavior: HitTestBehavior.opaque,
+                onVerticalDragStart: (_) => _liftStart(r),
+                onVerticalDragUpdate: (d) =>
+                    _liftMove(d.delta.dy, d.localPosition.dy + l.rowTop(r)),
+                onVerticalDragEnd: (_) => _liftEnd(),
+                onVerticalDragCancel: _liftEnd,
+                child: Icon(
+                  Icons.drag_handle,
+                  size: 20,
+                  color: p.textMuted.withValues(alpha: 0.7),
+                ),
+              ),
+            ),
+          ),
+    ];
   }
 
   void _onStart(ScaleStartDetails d, double width) {
@@ -524,6 +688,12 @@ class _TimelineViewState extends State<TimelineView> {
                     controller: c,
                     layout: layout,
                     selecting: widget.selecting,
+                    liftRow: _liftRow,
+                    liftDy: _liftRowDy,
+                    liftTarget: _liftTarget,
+                    onLiftStart: _liftStart,
+                    onLiftMove: _liftMove,
+                    onLiftEnd: _liftEnd,
                     onScroll: (dy) => setState(() {
                       _rowScroll = (_rowScroll - dy).clamp(
                         0,
@@ -564,8 +734,13 @@ class _TimelineViewState extends State<TimelineView> {
                                 liftDy: _liftDy,
                                 targetRow: _targetRow,
                                 selecting: widget.selecting,
+                                rowLift: _liftRow,
+                                rowLiftDy: _liftRowDy,
+                                rowTarget: _liftTarget,
                               ),
                             ),
+                            // Under the Fit button.
+                            ..._rowGrips(context, layout, width),
                             Positioned(
                               right: 8,
                               bottom: widget.coveredBottom + 8,
@@ -576,7 +751,8 @@ class _TimelineViewState extends State<TimelineView> {
                                 icon: const Icon(Icons.fit_screen_outlined),
                               ),
                             ),
-                            ?_splitHere(context, layout, width),
+                            if (_liftRow == null)
+                              ?_splitHere(context, layout, width),
                             if (widget.tips case final tips?)
                               if (layout.rowTop(layout.rows.length) + 64 <=
                                   _height - widget.coveredBottom)

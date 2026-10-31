@@ -2313,10 +2313,11 @@ class AppLocalizationsDe extends AppLocalizations {
       'Zeitleiste zoomen. Einpassen zeigt das ganze Projekt.';
 
   @override
-  String get tipRow => 'Symbol einer Zeile ziehen';
+  String get tipRow => 'Zeile halten und schieben';
 
   @override
-  String get tipRowBody => 'Die ganze Ebene nach oben oder unten verschieben.';
+  String get tipRowBody =>
+      'Halte einen leeren Teil einer Zeile, ihr Symbol oder den ≡-Griff und schiebe die ganze Ebene nach oben oder unten.';
 
   @override
   String get tipSplit => 'Schere antippen';
@@ -2324,4 +2325,7 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get tipSplitBody =>
       'Teilt den gewählten Clip am Abspielkopf. Beide Hälften bleiben in der Zeile.';
+
+  @override
+  String get layerMoved => 'Ebene verschoben';
 }

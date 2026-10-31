@@ -708,8 +708,9 @@
   "tipTrimBody": "Apara o clipe; mostra o tempo e encaixa no cursor e em outros clipes.",
   "tipPinch": "Pinça",
   "tipPinchBody": "Aproxima ou afasta a linha do tempo. Ajustar mostra o projeto todo.",
-  "tipRow": "Arraste o ícone de uma linha",
-  "tipRowBody": "Sobe ou desce a camada inteira.",
+  "tipRow": "Segure uma linha e deslize",
+  "tipRowBody": "Segure uma parte vazia da linha, o ícone ou a alça ≡ e deslize a camada inteira para cima ou para baixo.",
   "tipSplit": "Toque na tesoura",
-  "tipSplitBody": "Divide o clipe escolhido no cursor. As duas metades ficam na linha."
+  "tipSplitBody": "Divide o clipe escolhido no cursor. As duas metades ficam na linha.",
+  "layerMoved": "Camada movida"
 }

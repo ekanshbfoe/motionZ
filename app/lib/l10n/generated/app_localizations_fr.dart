@@ -2318,10 +2318,11 @@ class AppLocalizationsFr extends AppLocalizations {
       'Zoome la timeline. Ajuster montre tout le projet.';
 
   @override
-  String get tipRow => 'Tirez l’icône d’une ligne';
+  String get tipRow => 'Maintenez une ligne et glissez';
 
   @override
-  String get tipRowBody => 'Monte ou descend tout le calque.';
+  String get tipRowBody =>
+      'Maintenez une partie vide d’une ligne, son icône ou la poignée ≡, puis glissez tout le calque vers le haut ou le bas.';
 
   @override
   String get tipSplit => 'Touchez les ciseaux';
@@ -2329,4 +2330,7 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get tipSplitBody =>
       'Scinde le clip choisi à la tête de lecture. Les deux moitiés restent sur la ligne.';
+
+  @override
+  String get layerMoved => 'Calque déplacé';
 }

@@ -33,7 +33,13 @@ class TimelineHeaders extends StatefulWidget {
     required this.controller,
     required this.layout,
     required this.onScroll,
+    required this.onLiftStart,
+    required this.onLiftMove,
+    required this.onLiftEnd,
     this.selecting = false,
+    this.liftRow,
+    this.liftDy = 0,
+    this.liftTarget,
   });
   final EditorController controller;
 
@@ -44,57 +50,26 @@ class TimelineHeaders extends StatefulWidget {
   /// Rows dragged up or down by `dy` on the column (not on a grip).
   final ValueChanged<double> onScroll;
 
+  /// The row held and slid up or down (the timeline owns the drag, so a row can be lifted
+  /// from either side): where it is, and where it would land.
+  final int? liftRow;
+  final double liftDy;
+  final int? liftTarget;
+  final ValueChanged<int> onLiftStart;
+  final ValueChanged<double> onLiftMove;
+  final VoidCallback onLiftEnd;
+
   @override
   State<TimelineHeaders> createState() => _TimelineHeadersState();
 }
 
 class _TimelineHeadersState extends State<TimelineHeaders> {
-  /// The layer being dragged by its grip, how far it has moved and where it started.
-  String? _dragId;
-  double _dragDy = 0;
-  int _fromRow = 0;
+  /// A long-press on a header that slid past [_pressSlop]: it lifts the row.
+  bool _pressLift = false;
+  double _pressDy = 0;
+  static const _pressSlop = 6.0;
 
   EditorController get c => widget.controller;
-
-  int get _targetRow {
-    final n = widget.layout.rows.length;
-    return (_fromRow + (_dragDy / TimelineLayout.rowHeight).round()).clamp(
-      0,
-      n - 1,
-    );
-  }
-
-  void _dragStart(String id, int row) {
-    setState(() {
-      _dragId = id;
-      _fromRow = row;
-      _dragDy = 0;
-    });
-    HapticFeedback.mediumImpact();
-  }
-
-  void _dragUpdate(DragUpdateDetails d) {
-    final before = _targetRow;
-    setState(() => _dragDy += d.delta.dy);
-    if (_targetRow != before) HapticFeedback.selectionClick();
-  }
-
-  Future<void> _dragEnd() async {
-    final id = _dragId;
-    if (id == null) return;
-    final target = _targetRow;
-    setState(() => _dragId = null);
-    if (target == _fromRow) return;
-    // Rows run top layer first; the element list runs bottom-to-top. A row's pieces (a split
-    // clip) move together, above or below the row they land on.
-    final lanes = widget.layout.lanes;
-    int index(ElementInfo e) => c.elements.indexWhere((x) => x.id == e.id);
-    final to = lanes[target];
-    final dest = target > _fromRow ? index(to.last) : index(to.first);
-    for (final e in lanes[_fromRow]) {
-      await c.moveLayer(e.id, dest);
-    }
-  }
 
   Future<void> _menu(ElementInfo e) async {
     c.select([e.id]);
@@ -183,38 +158,63 @@ class _TimelineHeadersState extends State<TimelineHeaders> {
     double top(int r) => l.rowTop(r) - TimelineLayout.rulerHeight;
     Widget header(int r) {
       final e = rows[r];
-      final dragging = e.id == _dragId;
+      final lifted = r == widget.liftRow;
+      final from = widget.liftRow, to = widget.liftTarget ?? widget.liftRow;
       return Positioned(
         key: ValueKey(e.id),
         left: 0,
         right: 0,
-        top: top(r) + (dragging ? _dragDy : 0),
+        top:
+            top(r) +
+            (lifted
+                ? widget.liftDy
+                : from != null && to != null
+                ? TimelineLayout.gapShift(r, from, to)
+                : 0),
         height: TimelineLayout.rowHeight,
         child: _HeaderRow(
           element: e,
-          lifted: dragging,
+          lifted: lifted,
           wide: c.timelineNames,
           selecting: widget.selecting,
           onTap: () {
             widget.selecting ? c.toggleSelected(e.id) : c.select([e.id]);
             HapticFeedback.selectionClick();
           },
-          onLongPress: () => _menu(e),
+          // Hold and slide lifts the row; hold and let go opens the menu.
+          onPressMove: (d) {
+            final dy = d.offsetFromOrigin.dy;
+            if (!_pressLift) {
+              if (dy.abs() < _pressSlop) return;
+              _pressLift = true;
+              _pressDy = 0;
+              widget.onLiftStart(r);
+            }
+            widget.onLiftMove(dy - _pressDy);
+            _pressDy = dy;
+          },
+          onPressEnd: () {
+            if (!_pressLift) {
+              _menu(e);
+              return;
+            }
+            _pressLift = false;
+            widget.onLiftEnd();
+          },
           // Hides or shows every piece on the row.
           onEye: () async {
             for (final x in l.lanes[r]) {
               await c.setHidden(x.id, !e.hidden);
             }
           },
-          onDragStart: () => _dragStart(e.id, r),
-          onDragUpdate: _dragUpdate,
-          onDragEnd: _dragEnd,
+          onDragStart: () => widget.onLiftStart(r),
+          onDragUpdate: (d) => widget.onLiftMove(d.delta.dy),
+          onDragEnd: widget.onLiftEnd,
         ),
       );
     }
 
-    final lifted = rows.indexWhere((e) => e.id == _dragId);
-    final t = lifted >= 0 ? _targetRow : 0;
+    final lifted = widget.liftRow ?? -1;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onVerticalDragUpdate: (d) => widget.onScroll(d.delta.dy),
@@ -275,17 +275,7 @@ class _TimelineHeadersState extends State<TimelineHeaders> {
                           style: MzType.body(size: 11, color: p.textMuted),
                         ),
                       ),
-                    if (lifted >= 0) ...[
-                      // Where the lifted row will land.
-                      Positioned(
-                        left: 0,
-                        right: 0,
-                        top: top(t > _fromRow ? t + 1 : t) - 1.5,
-                        height: 3,
-                        child: ColoredBox(color: p.accent),
-                      ),
-                      header(lifted),
-                    ],
+                    if (lifted >= 0 && lifted < rows.length) header(lifted),
                   ],
                 ),
               ),
@@ -297,6 +287,12 @@ class _TimelineHeadersState extends State<TimelineHeaders> {
   }
 }
 
+/// A lifted header: the left end of the row's grey band, outlined in the accent.
+ShapeBorder _liftShape(MzPalette p) => RoundedRectangleBorder(
+  borderRadius: const BorderRadius.horizontal(left: Radius.circular(14)),
+  side: BorderSide(color: p.accent, width: 2.5),
+);
+
 class _HeaderRow extends StatelessWidget {
   const _HeaderRow({
     required this.element,
@@ -304,7 +300,8 @@ class _HeaderRow extends StatelessWidget {
     this.wide = true,
     this.selecting = false,
     required this.onTap,
-    required this.onLongPress,
+    required this.onPressMove,
+    required this.onPressEnd,
     required this.onEye,
     required this.onDragStart,
     required this.onDragUpdate,
@@ -317,7 +314,8 @@ class _HeaderRow extends StatelessWidget {
   final bool wide;
   final bool selecting;
   final VoidCallback onTap;
-  final VoidCallback onLongPress;
+  final GestureLongPressMoveUpdateCallback onPressMove;
+  final VoidCallback onPressEnd;
   final VoidCallback onEye;
   final VoidCallback onDragStart;
   final GestureDragUpdateCallback onDragUpdate;
@@ -364,11 +362,12 @@ class _HeaderRow extends StatelessWidget {
       );
       return Material(
         color: lifted
-            ? p.surface
+            ? p.raised
             : e.selected
             ? p.accent.withValues(alpha: 0.14)
             : Colors.transparent,
         elevation: lifted ? 6 : 0,
+        shape: lifted ? _liftShape(p) : null,
         child: Row(
           children: [
             Container(
@@ -387,7 +386,8 @@ class _HeaderRow extends StatelessWidget {
                   key: Key('layerName-${e.id}'),
                   behavior: HitTestBehavior.opaque,
                   onTap: onTap,
-                  onLongPress: selecting ? null : onLongPress,
+                  onLongPressMoveUpdate: selecting ? null : onPressMove,
+                  onLongPressEnd: selecting ? null : (_) => onPressEnd(),
                   child: Semantics(
                     label: name,
                     hint: selecting ? null : l.layerReorder,
@@ -408,11 +408,12 @@ class _HeaderRow extends StatelessWidget {
     }
     return Material(
       color: lifted
-          ? p.surface
+          ? p.raised
           : e.selected
           ? p.accent.withValues(alpha: 0.14)
           : Colors.transparent,
       elevation: lifted ? 6 : 0,
+      shape: lifted ? _liftShape(p) : null,
       child: Row(
         children: [
           // The selected row's accent bar.
@@ -467,7 +468,8 @@ class _HeaderRow extends StatelessWidget {
               key: Key('layerName-${e.id}'),
               behavior: HitTestBehavior.opaque,
               onTap: onTap,
-              onLongPress: onLongPress,
+              onLongPressMoveUpdate: onPressMove,
+              onLongPressEnd: (_) => onPressEnd(),
               child: Opacity(
                 opacity: dim,
                 child: Row(

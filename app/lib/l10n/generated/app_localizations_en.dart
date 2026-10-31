@@ -2300,10 +2300,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'Zoom the timeline in or out. Fit shows the whole project.';
 
   @override
-  String get tipRow => 'Drag a row\'s icon';
+  String get tipRow => 'Hold a row and slide';
 
   @override
-  String get tipRowBody => 'Move the whole layer up or down.';
+  String get tipRowBody =>
+      'Hold an empty part of a row, its icon or the ≡ grip, then slide the whole layer up or down.';
 
   @override
   String get tipSplit => 'Tap the scissors';
@@ -2311,4 +2312,7 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get tipSplitBody =>
       'Split the picked clip at the playhead. Both halves stay on the row.';
+
+  @override
+  String get layerMoved => 'Layer moved';
 }

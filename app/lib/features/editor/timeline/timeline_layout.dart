@@ -72,6 +72,13 @@ class TimelineLayout {
   /// The furthest the rows can scroll in a timeline `height` tall.
   double maxRowScroll(double height) => math.max(0, contentHeight - height);
 
+  /// While row `from` is lifted towards row `to`, how far row `r` slides to open the gap.
+  static double gapShift(int r, int from, int to) {
+    if (from < to && r > from && r <= to) return -rowHeight;
+    if (from > to && r >= to && r < from) return rowHeight;
+    return 0;
+  }
+
   /// The row under `py` (may be outside the rows).
   int rowAt(double py) => ((py - rulerHeight + rowScroll) / rowHeight).floor();
 

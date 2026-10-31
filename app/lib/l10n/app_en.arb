@@ -1217,8 +1217,9 @@
   "tipTrimBody": "Trim the clip; it shows the time and snaps to the playhead and other clips.",
   "tipPinch": "Pinch",
   "tipPinchBody": "Zoom the timeline in or out. Fit shows the whole project.",
-  "tipRow": "Drag a row's icon",
-  "tipRowBody": "Move the whole layer up or down.",
+  "tipRow": "Hold a row and slide",
+  "tipRowBody": "Hold an empty part of a row, its icon or the ≡ grip, then slide the whole layer up or down.",
   "tipSplit": "Tap the scissors",
-  "tipSplitBody": "Split the picked clip at the playhead. Both halves stay on the row."
+  "tipSplitBody": "Split the picked clip at the playhead. Both halves stay on the row.",
+  "layerMoved": "Layer moved"
 }

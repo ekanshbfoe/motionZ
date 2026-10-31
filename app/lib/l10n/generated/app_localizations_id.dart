@@ -2308,10 +2308,11 @@ class AppLocalizationsId extends AppLocalizations {
       'Perbesar atau perkecil timeline. Pas menampilkan seluruh proyek.';
 
   @override
-  String get tipRow => 'Tarik ikon baris';
+  String get tipRow => 'Tahan baris lalu geser';
 
   @override
-  String get tipRowBody => 'Naikkan atau turunkan seluruh lapisan.';
+  String get tipRowBody =>
+      'Tahan bagian kosong baris, ikonnya, atau pegangan ≡, lalu geser seluruh lapisan ke atas atau bawah.';
 
   @override
   String get tipSplit => 'Ketuk gunting';
@@ -2319,4 +2320,7 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String get tipSplitBody =>
       'Bagi klip terpilih di playhead. Kedua bagian tetap di baris itu.';
+
+  @override
+  String get layerMoved => 'Lapisan dipindah';
 }

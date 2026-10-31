@@ -708,8 +708,9 @@
   "tipTrimBody": "Kürzt den Clip; zeigt die Zeit und rastet am Abspielkopf und an anderen Clips ein.",
   "tipPinch": "Zwei Finger",
   "tipPinchBody": "Zeitleiste zoomen. Einpassen zeigt das ganze Projekt.",
-  "tipRow": "Symbol einer Zeile ziehen",
-  "tipRowBody": "Die ganze Ebene nach oben oder unten verschieben.",
+  "tipRow": "Zeile halten und schieben",
+  "tipRowBody": "Halte einen leeren Teil einer Zeile, ihr Symbol oder den ≡-Griff und schiebe die ganze Ebene nach oben oder unten.",
   "tipSplit": "Schere antippen",
-  "tipSplitBody": "Teilt den gewählten Clip am Abspielkopf. Beide Hälften bleiben in der Zeile."
+  "tipSplitBody": "Teilt den gewählten Clip am Abspielkopf. Beide Hälften bleiben in der Zeile.",
+  "layerMoved": "Ebene verschoben"
 }

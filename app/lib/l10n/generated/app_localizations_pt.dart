@@ -2307,10 +2307,11 @@ class AppLocalizationsPt extends AppLocalizations {
       'Aproxima ou afasta a linha do tempo. Ajustar mostra o projeto todo.';
 
   @override
-  String get tipRow => 'Arraste o ícone de uma linha';
+  String get tipRow => 'Segure uma linha e deslize';
 
   @override
-  String get tipRowBody => 'Sobe ou desce a camada inteira.';
+  String get tipRowBody =>
+      'Segure uma parte vazia da linha, o ícone ou a alça ≡ e deslize a camada inteira para cima ou para baixo.';
 
   @override
   String get tipSplit => 'Toque na tesoura';
@@ -2318,4 +2319,7 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get tipSplitBody =>
       'Divide o clipe escolhido no cursor. As duas metades ficam na linha.';
+
+  @override
+  String get layerMoved => 'Camada movida';
 }

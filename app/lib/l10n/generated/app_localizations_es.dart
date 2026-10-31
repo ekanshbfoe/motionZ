@@ -2314,10 +2314,11 @@ class AppLocalizationsEs extends AppLocalizations {
       'Acerca o aleja la línea de tiempo. Ajustar muestra todo el proyecto.';
 
   @override
-  String get tipRow => 'Arrastra el icono de una fila';
+  String get tipRow => 'Mantén una fila y desliza';
 
   @override
-  String get tipRowBody => 'Sube o baja toda la capa.';
+  String get tipRowBody =>
+      'Mantén pulsada una parte vacía de una fila, su icono o el agarre ≡ y desliza toda la capa arriba o abajo.';
 
   @override
   String get tipSplit => 'Toca las tijeras';
@@ -2325,4 +2326,7 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get tipSplitBody =>
       'Divide el clip elegido en el cabezal. Las dos mitades quedan en la fila.';
+
+  @override
+  String get layerMoved => 'Capa movida';
 }

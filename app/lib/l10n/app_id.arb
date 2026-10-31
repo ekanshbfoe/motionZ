@@ -708,8 +708,9 @@
   "tipTrimBody": "Pangkas klip; menampilkan waktu dan menempel ke playhead dan klip lain.",
   "tipPinch": "Cubit",
   "tipPinchBody": "Perbesar atau perkecil timeline. Pas menampilkan seluruh proyek.",
-  "tipRow": "Tarik ikon baris",
-  "tipRowBody": "Naikkan atau turunkan seluruh lapisan.",
+  "tipRow": "Tahan baris lalu geser",
+  "tipRowBody": "Tahan bagian kosong baris, ikonnya, atau pegangan ≡, lalu geser seluruh lapisan ke atas atau bawah.",
   "tipSplit": "Ketuk gunting",
-  "tipSplitBody": "Bagi klip terpilih di playhead. Kedua bagian tetap di baris itu."
+  "tipSplitBody": "Bagi klip terpilih di playhead. Kedua bagian tetap di baris itu.",
+  "layerMoved": "Lapisan dipindah"
 }

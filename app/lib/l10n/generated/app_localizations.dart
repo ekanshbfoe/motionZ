@@ -4359,13 +4359,13 @@ abstract class AppLocalizations {
   /// No description provided for @tipRow.
   ///
   /// In en, this message translates to:
-  /// **'Drag a row\'s icon'**
+  /// **'Hold a row and slide'**
   String get tipRow;
 
   /// No description provided for @tipRowBody.
   ///
   /// In en, this message translates to:
-  /// **'Move the whole layer up or down.'**
+  /// **'Hold an empty part of a row, its icon or the ≡ grip, then slide the whole layer up or down.'**
   String get tipRowBody;
 
   /// No description provided for @tipSplit.
@@ -4379,6 +4379,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Split the picked clip at the playhead. Both halves stay on the row.'**
   String get tipSplitBody;
+
+  /// No description provided for @layerMoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Layer moved'**
+  String get layerMoved;
 }
 
 class _AppLocalizationsDelegate

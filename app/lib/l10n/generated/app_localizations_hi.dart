@@ -2306,10 +2306,11 @@ class AppLocalizationsHi extends AppLocalizations {
       'टाइमलाइन ज़ूम करें। फ़िट पूरा प्रोजेक्ट दिखाता है।';
 
   @override
-  String get tipRow => 'पंक्ति का आइकन खींचें';
+  String get tipRow => 'पंक्ति दबाकर खिसकाएँ';
 
   @override
-  String get tipRowBody => 'पूरी लेयर ऊपर या नीचे करें।';
+  String get tipRowBody =>
+      'पंक्ति का खाली हिस्सा, उसका आइकन या ≡ ग्रिप दबाकर रखें, फिर पूरी लेयर ऊपर या नीचे खिसकाएँ।';
 
   @override
   String get tipSplit => 'कैंची पर टैप करें';
@@ -2317,4 +2318,7 @@ class AppLocalizationsHi extends AppLocalizations {
   @override
   String get tipSplitBody =>
       'चुनी क्लिप को प्लेहेड पर बाँटें। दोनों हिस्से उसी पंक्ति में रहते हैं।';
+
+  @override
+  String get layerMoved => 'लेयर खिसकाई गई';
 }
