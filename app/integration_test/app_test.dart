@@ -983,10 +983,13 @@ void main() {
         expect(ids.length, 3);
         final (a, b, top) = (ids[0], ids[1], ids[2]);
 
-        // Grip: drag the top row two rows down, to the bottom.
+        // Grip: drag the top row two rows down, to the bottom. Rows grow with the interface
+        // scale, so the distance comes from where the bottom row really is.
+        final gripTop = tester.getCenter(find.byKey(Key('layerGrip-$top')));
+        final gripBottom = tester.getCenter(find.byKey(Key('layerGrip-$a')));
         await tester.drag(
           find.byKey(Key('layerGrip-$top')),
-          const Offset(0, 2 * 44 + 4),
+          Offset(0, gripBottom.dy - gripTop.dy + 4),
         );
         await settle();
         report['afterGrip'] = order();
