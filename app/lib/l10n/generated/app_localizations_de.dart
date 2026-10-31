@@ -2197,4 +2197,131 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get canvasSafeAreas => 'Sichere Bereiche';
+
+  @override
+  String get timelineShowNames => 'Ebenennamen zeigen';
+
+  @override
+  String get timelineHideNames => 'Ebenennamen ausblenden';
+
+  @override
+  String get cutBefore => 'Davor schneiden';
+
+  @override
+  String get cutAfter => 'Danach schneiden';
+
+  @override
+  String get cutBeforeHint => 'Löscht den Teil vor dem Abspielkopf';
+
+  @override
+  String get cutAfterHint => 'Löscht den Teil nach dem Abspielkopf';
+
+  @override
+  String get splitThis => 'Diesen Clip teilen';
+
+  @override
+  String get splitEveryLayer => 'Alle Ebenen hier teilen';
+
+  @override
+  String get splitDone => 'In 2 geteilt';
+
+  @override
+  String splitDoneMany(int count) {
+    return '$count Clips geteilt';
+  }
+
+  @override
+  String get splitOffClip => 'Der Abspielkopf ist nicht auf diesem Clip.';
+
+  @override
+  String get goToClip => 'Zum Clip';
+
+  @override
+  String get inTime => 'Zeitlich';
+
+  @override
+  String get alignStarts => 'Anfänge angleichen';
+
+  @override
+  String get alignEnds => 'Enden angleichen';
+
+  @override
+  String get splitAllHere => 'Alle hier teilen';
+
+  @override
+  String get tipsTitle => 'So bewegt sich die Zeitleiste';
+
+  @override
+  String get tipsCard => 'Neu: eine einfachere Zeitleiste';
+
+  @override
+  String get tipsShow => 'So geht’s';
+
+  @override
+  String get gotIt => 'Verstanden';
+
+  @override
+  String get timelineTips => 'Zeitleisten-Tipps';
+
+  @override
+  String get tipTap => 'Clip antippen';
+
+  @override
+  String get tipTapBody =>
+      'Er ist gewählt: orange Griffe, Schere und Schnellleiste erscheinen.';
+
+  @override
+  String get tipSlide => 'Gewählten Clip schieben';
+
+  @override
+  String get tipSlideBody =>
+      'Zeitlich verschieben; nach oben oder unten in eine andere Zeile.';
+
+  @override
+  String get tipScroll => 'Woanders wischen';
+
+  @override
+  String get tipScrollBody =>
+      'Scrollt die Zeitleiste. Ein nicht gewählter Clip bewegt sich nie aus Versehen.';
+
+  @override
+  String get tipHold => 'Lang drücken und schieben';
+
+  @override
+  String get tipHoldBody =>
+      'Beliebigen Clip wählen und in einem Zug verschieben.';
+
+  @override
+  String get tipSelect => 'Lang drücken und loslassen';
+
+  @override
+  String get tipSelectBody =>
+      'Auswahlmodus: weitere Clips abhaken, dann gemeinsam verschieben, schneiden oder angleichen.';
+
+  @override
+  String get tipTrim => 'Orangen Griff ziehen';
+
+  @override
+  String get tipTrimBody =>
+      'Kürzt den Clip; zeigt die Zeit und rastet am Abspielkopf und an anderen Clips ein.';
+
+  @override
+  String get tipPinch => 'Zwei Finger';
+
+  @override
+  String get tipPinchBody =>
+      'Zeitleiste zoomen. Einpassen zeigt das ganze Projekt.';
+
+  @override
+  String get tipRow => 'Symbol einer Zeile ziehen';
+
+  @override
+  String get tipRowBody => 'Die ganze Ebene nach oben oder unten verschieben.';
+
+  @override
+  String get tipSplit => 'Schere antippen';
+
+  @override
+  String get tipSplitBody =>
+      'Teilt den gewählten Clip am Abspielkopf. Beide Hälften bleiben in der Zeile.';
 }

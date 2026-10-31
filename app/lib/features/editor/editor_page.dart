@@ -36,6 +36,7 @@ import 'tool_panels.dart';
 import 'inspector.dart';
 import 'playback.dart';
 import 'timeline/timeline_layout.dart' show formatTimecode;
+import 'timeline/timeline_tools.dart';
 import 'timeline/timeline_view.dart';
 
 class EditorPage extends StatefulWidget {
@@ -418,6 +419,92 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
     );
   }
 
+  void _snack(String text, {String? action, VoidCallback? onAction}) {
+    final m = ScaffoldMessenger.of(context);
+    m.hideCurrentSnackBar();
+    m.showSnackBar(
+      SnackBar(
+        content: Text(text),
+        duration: const Duration(seconds: 3),
+        action: action == null
+            ? null
+            : SnackBarAction(label: action, onPressed: onAction!),
+      ),
+    );
+  }
+
+  /// Off the clip, says why and offers to move the playhead into it.
+  bool _offClip() {
+    final e = c.single;
+    if (e == null || c.playheadIn(e)) return false;
+    final l = context.l10n;
+    _snack(
+      l.splitOffClip,
+      action: l.goToClip,
+      onAction: () => c.seek(e.startMs + (e.endMs - e.startMs) ~/ 2),
+    );
+    return true;
+  }
+
+  /// Split (quick bar, toolbar, the playhead's scissors): both halves stay on the row, the
+  /// right one is picked, Undo is a tap away.
+  Future<void> _split() async {
+    if (_offClip()) return;
+    final l = context.l10n;
+    if (await c.splitSelected() && mounted) {
+      _snack(l.splitDone, action: l.undo, onAction: c.undo);
+    }
+  }
+
+  Future<void> _cut(bool before) async {
+    if (_offClip()) return;
+    await c.cutAt(before: before);
+  }
+
+  Future<void> _splitMenu() async {
+    final picked = await showSplitMenu(context);
+    if (!mounted) return;
+    switch (picked) {
+      case 'split-this':
+        await _split();
+      case 'split-all':
+        await _splitAll();
+      case 'split-before':
+        await _cut(true);
+      case 'split-after':
+        await _cut(false);
+    }
+  }
+
+  /// Splits every clip under the playhead (the ticked ones, when several are ticked).
+  Future<void> _splitAll() async {
+    final n = await c.splitAllHere();
+    if (n == 0 || !mounted) return;
+    final l = context.l10n;
+    _snack(
+      l.splitDoneMany(n),
+      action: l.undo,
+      onAction: () async {
+        for (var i = 0; i < n; i++) {
+          await c.undo();
+        }
+      },
+    );
+  }
+
+  /// The one-time card pointing at the timeline tips.
+  Widget? _tipsCard() {
+    final s = SettingsScope.maybeOf(context);
+    if (s == null || s.timelineTipsSeen || c.elements.isEmpty) return null;
+    return TipsCard(
+      onShow: () async {
+        await showTimelineTips(context);
+        s.setTimelineTipsSeen(true);
+      },
+      onClose: () => s.setTimelineTipsSeen(true),
+    );
+  }
+
   /// The panel over the timeline for the current mode, or null; never taller than `max`.
   Widget? _panel(BuildContext context, double max) {
     final e = c.single;
@@ -469,9 +556,11 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
     }
     if (_selectPanel) {
       return fit(
-        172,
+        SelectionPanel.height,
         SelectionPanel(
           c: c,
+          onSplitAll: _splitAll,
+          onCut: (before) => c.cutAt(before: before),
           onClose: () {
             setState(() => _selecting = false);
             c.select(const []);
@@ -518,6 +607,23 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
     return null;
   }
 
+  /// The quick bar while one clip is picked and no panel is open.
+  Widget? _quickBar() {
+    final e = c.single;
+    if (e == null || _textId != null || _pen != null || _drawingId != null) {
+      return null;
+    }
+    final speed = e.kind == 'media' || e.kind == 'audio';
+    return QuickBar(
+      key: const Key('quickBar'),
+      c: c,
+      onSplit: _split,
+      onSplitMenu: _splitMenu,
+      onCut: _cut,
+      onSpeed: speed ? () => setState(() => _page = 'speed') : null,
+    );
+  }
+
   /// The bottom toolbar: adding layers, or the selected layer's tools. None while a mode
   /// (pen, drawing, typing) has its own Done.
   Widget? _toolbar() {
@@ -526,6 +632,12 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
     if (c.selected.isNotEmpty) {
       return LayerToolbar(
         c: c,
+        onSplit: _split,
+        // The group is one layer: select mode has done its job.
+        onGroup: () async {
+          await c.groupSelected();
+          if (mounted) setState(() => _selecting = false);
+        },
         onOpenPage: (id) => setState(() => _page = id),
         onDraw: c.single?.kind == 'drawing' ? _startDrawing : null,
         onEditPath: _isPath(c.single) ? _editPath : null,
@@ -897,6 +1009,9 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
                             child: LayoutBuilder(
                               builder: (context, area) {
                                 final panel = _panel(context, area.maxHeight);
+                                final quick = panel == null
+                                    ? _quickBar()
+                                    : null;
                                 return Stack(
                                   children: [
                                     Positioned.fill(
@@ -905,11 +1020,37 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
                                         onAddMedia: _addMedia,
                                         onAddAudio: _addAudio,
                                         selecting: _selectPanel,
+                                        onSelectMode: () =>
+                                            setState(() => _selecting = true),
+                                        onSplit: _split,
+                                        tips: _tipsCard(),
                                         coveredBottom: panel is SizedBox
                                             ? panel.height ?? 0
+                                            : quick != null
+                                            ? QuickBar.height
                                             : 0,
                                       ),
                                     ),
+                                    if (quick != null)
+                                      Positioned(
+                                        left: 0,
+                                        right: 0,
+                                        bottom: 0,
+                                        height: QuickBar.height,
+                                        child: DecoratedBox(
+                                          decoration: BoxDecoration(
+                                            color: MzPalette.of(context)
+                                                .surface,
+                                            border: Border(
+                                              top: BorderSide(
+                                                color: MzPalette.of(context)
+                                                    .line,
+                                              ),
+                                            ),
+                                          ),
+                                          child: quick,
+                                        ),
+                                      ),
                                     if (panel != null)
                                       Positioned(
                                         left: 0,

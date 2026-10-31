@@ -23,9 +23,10 @@ IconData kindIcon(String kind) => switch (kind) {
   _ => Icons.layers_outlined,
 };
 
-/// The timeline's left column (Editor v3): the timecode over one header per row, top layer
-/// first. Each header has a grip to drag the layer up or down, the kind, the name (tap to
-/// select, long-press for Rename / Duplicate / Delete) and an eye to hide it.
+/// The timeline's left column (Editor v3): one header per row, top layer first, under a
+/// button that shows or hides the names. Compact, a header is the kind (drag it up or down to
+/// reorder, tap to select, long-press for Rename / Duplicate / Delete) and an eye. With names
+/// it adds a grip and the name, and the timecode sits over it.
 class TimelineHeaders extends StatefulWidget {
   const TimelineHeaders({
     super.key,
@@ -156,6 +157,23 @@ class _TimelineHeadersState extends State<TimelineHeaders> {
     }
   }
 
+  Widget _timecode(MzPalette p) => Text.rich(
+    TextSpan(
+      children: [
+        TextSpan(
+          text: formatTimecode(c.playheadMs, c.fps),
+          style: MzType.mono(size: 11, color: p.text),
+        ),
+        TextSpan(
+          text: ' / ${formatTimecode(c.durationMs, c.fps, frames: false)}',
+          style: MzType.mono(size: 11, color: p.textMuted),
+        ),
+      ],
+    ),
+    maxLines: 1,
+    overflow: TextOverflow.clip,
+  );
+
   @override
   Widget build(BuildContext context) {
     final p = MzPalette.of(context);
@@ -175,6 +193,7 @@ class _TimelineHeadersState extends State<TimelineHeaders> {
         child: _HeaderRow(
           element: e,
           lifted: dragging,
+          wide: c.timelineNames,
           selecting: widget.selecting,
           onTap: () {
             widget.selecting ? c.toggleSelected(e.id) : c.select([e.id]);
@@ -209,27 +228,34 @@ class _TimelineHeadersState extends State<TimelineHeaders> {
           children: [
             Container(
               height: TimelineLayout.rulerHeight,
-              alignment: Alignment.centerLeft,
-              padding: const EdgeInsets.only(left: 12),
               decoration: BoxDecoration(
                 border: Border(bottom: BorderSide(color: p.line)),
               ),
-              child: Text.rich(
-                TextSpan(
-                  children: [
-                    TextSpan(
-                      text: formatTimecode(c.playheadMs, c.fps),
-                      style: MzType.mono(size: 11, color: p.text),
+              child: Row(
+                children: [
+                  Semantics(
+                    button: true,
+                    label: c.timelineNames
+                        ? context.l10n.timelineHideNames
+                        : context.l10n.timelineShowNames,
+                    child: InkWell(
+                      key: const Key('timelineNames'),
+                      onTap: c.toggleTimelineNames,
+                      child: SizedBox(
+                        width: 48,
+                        height: TimelineLayout.rulerHeight,
+                        child: Icon(
+                          c.timelineNames
+                              ? Icons.chevron_left
+                              : Icons.chevron_right,
+                          size: 18,
+                          color: p.textMuted,
+                        ),
+                      ),
                     ),
-                    TextSpan(
-                      text:
-                          ' / ${formatTimecode(c.durationMs, c.fps, frames: false)}',
-                      style: MzType.mono(size: 11, color: p.textMuted),
-                    ),
-                  ],
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.clip,
+                  ),
+                  if (c.timelineNames) Expanded(child: _timecode(p)),
+                ],
               ),
             ),
             Expanded(
@@ -238,7 +264,7 @@ class _TimelineHeadersState extends State<TimelineHeaders> {
                   children: [
                     for (var r = 0; r < rows.length; r++)
                       if (r != lifted) header(r),
-                    if (rows.isNotEmpty)
+                    if (rows.isNotEmpty && c.timelineNames)
                       Positioned(
                         left: 12,
                         right: 8,
@@ -275,6 +301,7 @@ class _HeaderRow extends StatelessWidget {
   const _HeaderRow({
     required this.element,
     required this.lifted,
+    this.wide = true,
     this.selecting = false,
     required this.onTap,
     required this.onLongPress,
@@ -285,6 +312,9 @@ class _HeaderRow extends StatelessWidget {
   });
   final ElementInfo element;
   final bool lifted;
+
+  /// With the grip and the name; compact, the kind icon is the grip.
+  final bool wide;
   final bool selecting;
   final VoidCallback onTap;
   final VoidCallback onLongPress;
@@ -300,6 +330,82 @@ class _HeaderRow extends StatelessWidget {
     final e = element;
     final dim = e.hidden ? 0.4 : 1.0;
     final name = e.text?.isNotEmpty == true ? e.text! : e.name;
+    final eye = SizedBox(
+      width: wide ? 36 : 28,
+      height: TimelineLayout.rowHeight,
+      child: IconButton(
+        key: Key('layerEye-${e.id}'),
+        padding: EdgeInsets.zero,
+        tooltip: e.hidden ? l.layerShow : l.layerHide,
+        iconSize: 18,
+        color: e.hidden ? p.textMuted : p.text,
+        icon: Icon(
+          e.hidden ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+        ),
+        onPressed: onEye,
+      ),
+    );
+    if (!wide) {
+      // Compact: the kind chip is the row's handle. Drag it up or down to reorder, tap it to
+      // select, long-press it for the menu; in select mode it is a tick box.
+      final kind = Container(
+        width: 24,
+        height: 24,
+        decoration: BoxDecoration(
+          color: MzColors.clip(e.kind).withValues(alpha: e.hidden ? 0.4 : 1),
+          borderRadius: const BorderRadius.all(MzRadius.s),
+        ),
+        child: Icon(kindIcon(e.kind), size: 15, color: MzColors.onImage),
+      );
+      final tick = Icon(
+        e.selected ? Icons.check_box : Icons.check_box_outline_blank,
+        size: 22,
+        color: e.selected ? p.accent : p.textMuted,
+      );
+      return Material(
+        color: lifted
+            ? p.surface
+            : e.selected
+            ? p.accent.withValues(alpha: 0.14)
+            : Colors.transparent,
+        elevation: lifted ? 6 : 0,
+        child: Row(
+          children: [
+            Container(
+              width: 3,
+              color: e.selected ? p.accent : Colors.transparent,
+            ),
+            Expanded(
+              child: GestureDetector(
+                key: Key(selecting ? 'layerTick-${e.id}' : 'layerGrip-${e.id}'),
+                behavior: HitTestBehavior.opaque,
+                onVerticalDragStart: selecting ? null : (_) => onDragStart(),
+                onVerticalDragUpdate: selecting ? null : onDragUpdate,
+                onVerticalDragEnd: selecting ? null : (_) => onDragEnd(),
+                onVerticalDragCancel: selecting ? null : onDragEnd,
+                child: GestureDetector(
+                  key: Key('layerName-${e.id}'),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: onTap,
+                  onLongPress: selecting ? null : onLongPress,
+                  child: Semantics(
+                    label: name,
+                    hint: selecting ? null : l.layerReorder,
+                    checked: selecting ? e.selected : null,
+                    selected: e.selected,
+                    child: SizedBox(
+                      height: TimelineLayout.rowHeight,
+                      child: Center(child: selecting ? tick : kind),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            eye,
+          ],
+        ),
+      );
+    }
     return Material(
       color: lifted
           ? p.surface
@@ -391,23 +497,7 @@ class _HeaderRow extends StatelessWidget {
               ),
             ),
           ),
-          SizedBox(
-            width: 36,
-            height: TimelineLayout.rowHeight,
-            child: IconButton(
-              key: Key('layerEye-${e.id}'),
-              padding: EdgeInsets.zero,
-              tooltip: e.hidden ? l.layerShow : l.layerHide,
-              iconSize: 18,
-              color: e.hidden ? p.textMuted : p.text,
-              icon: Icon(
-                e.hidden
-                    ? Icons.visibility_off_outlined
-                    : Icons.visibility_outlined,
-              ),
-              onPressed: onEye,
-            ),
-          ),
+          eye,
         ],
       ),
     );

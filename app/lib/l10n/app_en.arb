@@ -1174,5 +1174,51 @@
   },
   "canvasTools": "Canvas zoom and guides",
   "canvasGrid": "Grid",
-  "canvasSafeAreas": "Safe areas"
+  "canvasSafeAreas": "Safe areas",
+  "timelineShowNames": "Show layer names",
+  "timelineHideNames": "Hide layer names",
+  "cutBefore": "Cut before",
+  "cutAfter": "Cut after",
+  "cutBeforeHint": "Delete the part before the playhead",
+  "cutAfterHint": "Delete the part after the playhead",
+  "splitThis": "Split this clip",
+  "splitEveryLayer": "Split every layer here",
+  "splitDone": "Split in 2",
+  "splitDoneMany": "Split {count} clips",
+  "@splitDoneMany": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "splitOffClip": "The playhead isn't on this clip.",
+  "goToClip": "Go to clip",
+  "inTime": "In time",
+  "alignStarts": "Line up starts",
+  "alignEnds": "Line up ends",
+  "splitAllHere": "Split all here",
+  "tipsTitle": "How the timeline moves",
+  "tipsCard": "New: an easier timeline",
+  "tipsShow": "See how",
+  "gotIt": "Got it",
+  "timelineTips": "Timeline tips",
+  "tipTap": "Tap a clip",
+  "tipTapBody": "Pick it: orange handles, scissors and the quick bar appear.",
+  "tipSlide": "Slide a picked clip",
+  "tipSlideBody": "Move it in time; slide up or down to put it on another row.",
+  "tipScroll": "Slide anywhere else",
+  "tipScrollBody": "Scroll the timeline. A clip that is not picked never moves by accident.",
+  "tipHold": "Long-press and slide",
+  "tipHoldBody": "Pick any clip and move it in one go.",
+  "tipSelect": "Long-press and let go",
+  "tipSelectBody": "Select mode: tick more clips, then move, cut or line them up together.",
+  "tipTrim": "Drag an orange handle",
+  "tipTrimBody": "Trim the clip; it shows the time and snaps to the playhead and other clips.",
+  "tipPinch": "Pinch",
+  "tipPinchBody": "Zoom the timeline in or out. Fit shows the whole project.",
+  "tipRow": "Drag a row's icon",
+  "tipRowBody": "Move the whole layer up or down.",
+  "tipSplit": "Tap the scissors",
+  "tipSplitBody": "Split the picked clip at the playhead. Both halves stay on the row."
 }

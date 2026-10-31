@@ -2202,4 +2202,131 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get canvasSafeAreas => 'Zones de sécurité';
+
+  @override
+  String get timelineShowNames => 'Afficher les noms des calques';
+
+  @override
+  String get timelineHideNames => 'Masquer les noms des calques';
+
+  @override
+  String get cutBefore => 'Couper avant';
+
+  @override
+  String get cutAfter => 'Couper après';
+
+  @override
+  String get cutBeforeHint => 'Supprime la partie avant la tête de lecture';
+
+  @override
+  String get cutAfterHint => 'Supprime la partie après la tête de lecture';
+
+  @override
+  String get splitThis => 'Scinder ce clip';
+
+  @override
+  String get splitEveryLayer => 'Scinder tous les calques ici';
+
+  @override
+  String get splitDone => 'Scindé en 2';
+
+  @override
+  String splitDoneMany(int count) {
+    return '$count clips scindés';
+  }
+
+  @override
+  String get splitOffClip => 'La tête de lecture n\'est pas sur ce clip.';
+
+  @override
+  String get goToClip => 'Aller au clip';
+
+  @override
+  String get inTime => 'Dans le temps';
+
+  @override
+  String get alignStarts => 'Aligner les débuts';
+
+  @override
+  String get alignEnds => 'Aligner les fins';
+
+  @override
+  String get splitAllHere => 'Tout scinder ici';
+
+  @override
+  String get tipsTitle => 'Comment bouge la timeline';
+
+  @override
+  String get tipsCard => 'Nouveau : une timeline plus simple';
+
+  @override
+  String get tipsShow => 'Voir comment';
+
+  @override
+  String get gotIt => 'Compris';
+
+  @override
+  String get timelineTips => 'Astuces de la timeline';
+
+  @override
+  String get tipTap => 'Touchez un clip';
+
+  @override
+  String get tipTapBody =>
+      'Il est choisi : poignées orange, ciseaux et barre rapide apparaissent.';
+
+  @override
+  String get tipSlide => 'Glissez un clip choisi';
+
+  @override
+  String get tipSlideBody =>
+      'Déplacez-le dans le temps ; vers le haut ou le bas pour changer de ligne.';
+
+  @override
+  String get tipScroll => 'Glissez ailleurs';
+
+  @override
+  String get tipScrollBody =>
+      'Fait défiler la timeline. Un clip non choisi ne bouge jamais par erreur.';
+
+  @override
+  String get tipHold => 'Appui long et glisser';
+
+  @override
+  String get tipHoldBody =>
+      'Choisissez un clip et déplacez-le d’un seul geste.';
+
+  @override
+  String get tipSelect => 'Appui long puis relâcher';
+
+  @override
+  String get tipSelectBody =>
+      'Mode sélection : cochez d’autres clips puis déplacez, coupez ou alignez-les ensemble.';
+
+  @override
+  String get tipTrim => 'Tirez une poignée orange';
+
+  @override
+  String get tipTrimBody =>
+      'Raccourcit le clip ; affiche le temps et s’aimante à la tête de lecture et aux autres clips.';
+
+  @override
+  String get tipPinch => 'Pincer';
+
+  @override
+  String get tipPinchBody =>
+      'Zoome la timeline. Ajuster montre tout le projet.';
+
+  @override
+  String get tipRow => 'Tirez l’icône d’une ligne';
+
+  @override
+  String get tipRowBody => 'Monte ou descend tout le calque.';
+
+  @override
+  String get tipSplit => 'Touchez les ciseaux';
+
+  @override
+  String get tipSplitBody =>
+      'Scinde le clip choisi à la tête de lecture. Les deux moitiés restent sur la ligne.';
 }

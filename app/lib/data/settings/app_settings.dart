@@ -90,6 +90,7 @@ class AppSettings extends ChangeNotifier {
   String _projectsFilter = 'projects';
   String _projectsSort = 'recent';
   bool _onboardingSeen = false;
+  bool _timelineTipsSeen = false;
   List<ExportPreset> _exportPresets = const [];
   Map<String, Object?>? _lastExport;
   List<int> _savedColors = const [];
@@ -128,6 +129,9 @@ class AppSettings extends ChangeNotifier {
   /// `recent`, `name` or `length`.
   String get projectsSort => _projectsSort;
   bool get onboardingSeen => _onboardingSeen;
+
+  /// The timeline's "how it moves" card was dismissed.
+  bool get timelineTipsSeen => _timelineTipsSeen;
   List<ExportPreset> get exportPresets => _exportPresets;
 
   /// The options of the last export, offered as "Last used".
@@ -171,6 +175,7 @@ class AppSettings extends ChangeNotifier {
         _projectsFilter = read('projectsFilter', 'projects');
         _projectsSort = read('projectsSort', 'recent');
         _onboardingSeen = read('onboardingSeen', false);
+        _timelineTipsSeen = read('timelineTipsSeen', false);
         _exportPresets = [
           for (final p in read<List<Object?>>('exportPresets', const []))
             ?ExportPreset.fromJson(p),
@@ -210,6 +215,7 @@ class AppSettings extends ChangeNotifier {
     'projectsFilter': _projectsFilter,
     'projectsSort': _projectsSort,
     'onboardingSeen': _onboardingSeen,
+    'timelineTipsSeen': _timelineTipsSeen,
     'exportPresets': [for (final p in _exportPresets) p.toJson()],
     'lastExport': _lastExport,
     'savedColors': _savedColors,
@@ -267,6 +273,8 @@ class AppSettings extends ChangeNotifier {
       _change(() => _projectsFilter = f);
   Future<void> setProjectsSort(String s) => _change(() => _projectsSort = s);
   Future<void> setOnboardingSeen(bool v) => _change(() => _onboardingSeen = v);
+  Future<void> setTimelineTipsSeen(bool v) =>
+      _change(() => _timelineTipsSeen = v);
   Future<void> addExportPreset(ExportPreset p) => _change(
     () => _exportPresets = [
       for (final x in _exportPresets)

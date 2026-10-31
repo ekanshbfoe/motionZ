@@ -2199,4 +2199,130 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get canvasSafeAreas => 'Zonas seguras';
+
+  @override
+  String get timelineShowNames => 'Mostrar nombres de capas';
+
+  @override
+  String get timelineHideNames => 'Ocultar nombres de capas';
+
+  @override
+  String get cutBefore => 'Cortar antes';
+
+  @override
+  String get cutAfter => 'Cortar después';
+
+  @override
+  String get cutBeforeHint => 'Borra la parte anterior al cabezal';
+
+  @override
+  String get cutAfterHint => 'Borra la parte posterior al cabezal';
+
+  @override
+  String get splitThis => 'Dividir este clip';
+
+  @override
+  String get splitEveryLayer => 'Dividir todas las capas aquí';
+
+  @override
+  String get splitDone => 'Dividido en 2';
+
+  @override
+  String splitDoneMany(int count) {
+    return '$count clips divididos';
+  }
+
+  @override
+  String get splitOffClip => 'El cabezal no está sobre este clip.';
+
+  @override
+  String get goToClip => 'Ir al clip';
+
+  @override
+  String get inTime => 'En el tiempo';
+
+  @override
+  String get alignStarts => 'Alinear inicios';
+
+  @override
+  String get alignEnds => 'Alinear finales';
+
+  @override
+  String get splitAllHere => 'Dividir todo aquí';
+
+  @override
+  String get tipsTitle => 'Cómo se mueve la línea de tiempo';
+
+  @override
+  String get tipsCard => 'Nuevo: una línea de tiempo más fácil';
+
+  @override
+  String get tipsShow => 'Ver cómo';
+
+  @override
+  String get gotIt => 'Entendido';
+
+  @override
+  String get timelineTips => 'Consejos de la línea de tiempo';
+
+  @override
+  String get tipTap => 'Toca un clip';
+
+  @override
+  String get tipTapBody =>
+      'Lo eliges: aparecen las asas naranjas, las tijeras y la barra rápida.';
+
+  @override
+  String get tipSlide => 'Desliza un clip elegido';
+
+  @override
+  String get tipSlideBody =>
+      'Muévelo en el tiempo; desliza arriba o abajo para pasarlo a otra fila.';
+
+  @override
+  String get tipScroll => 'Desliza en otro sitio';
+
+  @override
+  String get tipScrollBody =>
+      'Desplaza la línea de tiempo. Un clip no elegido nunca se mueve por accidente.';
+
+  @override
+  String get tipHold => 'Mantén pulsado y desliza';
+
+  @override
+  String get tipHoldBody => 'Elige cualquier clip y muévelo de una vez.';
+
+  @override
+  String get tipSelect => 'Mantén pulsado y suelta';
+
+  @override
+  String get tipSelectBody =>
+      'Modo selección: marca más clips y muévelos, córtalos o alinéalos juntos.';
+
+  @override
+  String get tipTrim => 'Arrastra un asa naranja';
+
+  @override
+  String get tipTrimBody =>
+      'Recorta el clip; muestra el tiempo y se ajusta al cabezal y a otros clips.';
+
+  @override
+  String get tipPinch => 'Pellizca';
+
+  @override
+  String get tipPinchBody =>
+      'Acerca o aleja la línea de tiempo. Ajustar muestra todo el proyecto.';
+
+  @override
+  String get tipRow => 'Arrastra el icono de una fila';
+
+  @override
+  String get tipRowBody => 'Sube o baja toda la capa.';
+
+  @override
+  String get tipSplit => 'Toca las tijeras';
+
+  @override
+  String get tipSplitBody =>
+      'Divide el clip elegido en el cabezal. Las dos mitades quedan en la fila.';
 }

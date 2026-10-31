@@ -284,10 +284,18 @@ class LayerToolbar extends StatelessWidget {
     required this.onOpenPage,
     this.onDraw,
     this.onEditPath,
+    this.onSplit,
+    this.onGroup,
   });
 
   final EditorController c;
   final ValueChanged<String> onOpenPage;
+
+  /// Split with its messages; [EditorController.splitSelected] when null.
+  final VoidCallback? onSplit;
+
+  /// Group, then leave select mode; [EditorController.groupSelected] when null.
+  final VoidCallback? onGroup;
   final VoidCallback? onDraw;
   final VoidCallback? onEditPath;
 
@@ -324,7 +332,12 @@ class LayerToolbar extends StatelessWidget {
       children: [
         // Split first: the timeline's most common edit.
         if (e != null)
-          tool('tool-split', Icons.content_cut, l.split, c.splitSelected),
+          tool(
+            'tool-split',
+            Icons.content_cut,
+            l.split,
+            onSplit ?? c.splitSelected,
+          ),
         if (e != null)
           for (final (id, icon, label) in pagesFor(context, e))
             tool(
@@ -352,7 +365,12 @@ class LayerToolbar extends StatelessWidget {
         if (onEditPath != null)
           tool('tool-path', Icons.gesture, l.points, onEditPath!),
         if (sel.length > 1)
-          tool('tool-group', Icons.layers_outlined, l.group, c.groupSelected)
+          tool(
+            'tool-group',
+            Icons.layers_outlined,
+            l.group,
+            onGroup ?? c.groupSelected,
+          )
         else if (e?.kind == 'group')
           tool(
             'tool-ungroup',

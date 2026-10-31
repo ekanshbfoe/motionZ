@@ -2191,4 +2191,130 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get canvasSafeAreas => 'सुरक्षित क्षेत्र';
+
+  @override
+  String get timelineShowNames => 'लेयर के नाम दिखाएँ';
+
+  @override
+  String get timelineHideNames => 'लेयर के नाम छिपाएँ';
+
+  @override
+  String get cutBefore => 'पहले काटें';
+
+  @override
+  String get cutAfter => 'बाद में काटें';
+
+  @override
+  String get cutBeforeHint => 'प्लेहेड से पहले का हिस्सा हटाएँ';
+
+  @override
+  String get cutAfterHint => 'प्लेहेड के बाद का हिस्सा हटाएँ';
+
+  @override
+  String get splitThis => 'यह क्लिप बाँटें';
+
+  @override
+  String get splitEveryLayer => 'यहाँ हर लेयर बाँटें';
+
+  @override
+  String get splitDone => '2 में बँटा';
+
+  @override
+  String splitDoneMany(int count) {
+    return '$count क्लिप बँटे';
+  }
+
+  @override
+  String get splitOffClip => 'प्लेहेड इस क्लिप पर नहीं है।';
+
+  @override
+  String get goToClip => 'क्लिप पर जाएँ';
+
+  @override
+  String get inTime => 'समय में';
+
+  @override
+  String get alignStarts => 'शुरुआत मिलाएँ';
+
+  @override
+  String get alignEnds => 'अंत मिलाएँ';
+
+  @override
+  String get splitAllHere => 'यहाँ सब बाँटें';
+
+  @override
+  String get tipsTitle => 'टाइमलाइन कैसे चलती है';
+
+  @override
+  String get tipsCard => 'नया: आसान टाइमलाइन';
+
+  @override
+  String get tipsShow => 'देखें कैसे';
+
+  @override
+  String get gotIt => 'समझ गया';
+
+  @override
+  String get timelineTips => 'टाइमलाइन टिप्स';
+
+  @override
+  String get tipTap => 'क्लिप पर टैप करें';
+
+  @override
+  String get tipTapBody =>
+      'चुन लिया: नारंगी हैंडल, कैंची और क्विक बार दिखते हैं।';
+
+  @override
+  String get tipSlide => 'चुनी क्लिप खिसकाएँ';
+
+  @override
+  String get tipSlideBody =>
+      'समय में खिसकाएँ; ऊपर या नीचे खिसकाकर दूसरी पंक्ति में रखें।';
+
+  @override
+  String get tipScroll => 'कहीं और खिसकाएँ';
+
+  @override
+  String get tipScrollBody =>
+      'टाइमलाइन स्क्रॉल होती है। बिना चुनी क्लिप गलती से नहीं हिलती।';
+
+  @override
+  String get tipHold => 'देर तक दबाएँ और खिसकाएँ';
+
+  @override
+  String get tipHoldBody => 'कोई भी क्लिप चुनें और एक ही बार में खिसकाएँ।';
+
+  @override
+  String get tipSelect => 'देर तक दबाएँ और छोड़ें';
+
+  @override
+  String get tipSelectBody =>
+      'चुनने का मोड: और क्लिप पर टिक करें, फिर साथ में खिसकाएँ, काटें या मिलाएँ।';
+
+  @override
+  String get tipTrim => 'नारंगी हैंडल खींचें';
+
+  @override
+  String get tipTrimBody =>
+      'क्लिप छोटी करें; समय दिखता है और प्लेहेड व दूसरी क्लिप से चिपकता है।';
+
+  @override
+  String get tipPinch => 'पिंच करें';
+
+  @override
+  String get tipPinchBody =>
+      'टाइमलाइन ज़ूम करें। फ़िट पूरा प्रोजेक्ट दिखाता है।';
+
+  @override
+  String get tipRow => 'पंक्ति का आइकन खींचें';
+
+  @override
+  String get tipRowBody => 'पूरी लेयर ऊपर या नीचे करें।';
+
+  @override
+  String get tipSplit => 'कैंची पर टैप करें';
+
+  @override
+  String get tipSplitBody =>
+      'चुनी क्लिप को प्लेहेड पर बाँटें। दोनों हिस्से उसी पंक्ति में रहते हैं।';
 }

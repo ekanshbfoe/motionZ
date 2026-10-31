@@ -2185,4 +2185,130 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get canvasSafeAreas => 'Safe areas';
+
+  @override
+  String get timelineShowNames => 'Show layer names';
+
+  @override
+  String get timelineHideNames => 'Hide layer names';
+
+  @override
+  String get cutBefore => 'Cut before';
+
+  @override
+  String get cutAfter => 'Cut after';
+
+  @override
+  String get cutBeforeHint => 'Delete the part before the playhead';
+
+  @override
+  String get cutAfterHint => 'Delete the part after the playhead';
+
+  @override
+  String get splitThis => 'Split this clip';
+
+  @override
+  String get splitEveryLayer => 'Split every layer here';
+
+  @override
+  String get splitDone => 'Split in 2';
+
+  @override
+  String splitDoneMany(int count) {
+    return 'Split $count clips';
+  }
+
+  @override
+  String get splitOffClip => 'The playhead isn\'t on this clip.';
+
+  @override
+  String get goToClip => 'Go to clip';
+
+  @override
+  String get inTime => 'In time';
+
+  @override
+  String get alignStarts => 'Line up starts';
+
+  @override
+  String get alignEnds => 'Line up ends';
+
+  @override
+  String get splitAllHere => 'Split all here';
+
+  @override
+  String get tipsTitle => 'How the timeline moves';
+
+  @override
+  String get tipsCard => 'New: an easier timeline';
+
+  @override
+  String get tipsShow => 'See how';
+
+  @override
+  String get gotIt => 'Got it';
+
+  @override
+  String get timelineTips => 'Timeline tips';
+
+  @override
+  String get tipTap => 'Tap a clip';
+
+  @override
+  String get tipTapBody =>
+      'Pick it: orange handles, scissors and the quick bar appear.';
+
+  @override
+  String get tipSlide => 'Slide a picked clip';
+
+  @override
+  String get tipSlideBody =>
+      'Move it in time; slide up or down to put it on another row.';
+
+  @override
+  String get tipScroll => 'Slide anywhere else';
+
+  @override
+  String get tipScrollBody =>
+      'Scroll the timeline. A clip that is not picked never moves by accident.';
+
+  @override
+  String get tipHold => 'Long-press and slide';
+
+  @override
+  String get tipHoldBody => 'Pick any clip and move it in one go.';
+
+  @override
+  String get tipSelect => 'Long-press and let go';
+
+  @override
+  String get tipSelectBody =>
+      'Select mode: tick more clips, then move, cut or line them up together.';
+
+  @override
+  String get tipTrim => 'Drag an orange handle';
+
+  @override
+  String get tipTrimBody =>
+      'Trim the clip; it shows the time and snaps to the playhead and other clips.';
+
+  @override
+  String get tipPinch => 'Pinch';
+
+  @override
+  String get tipPinchBody =>
+      'Zoom the timeline in or out. Fit shows the whole project.';
+
+  @override
+  String get tipRow => 'Drag a row\'s icon';
+
+  @override
+  String get tipRowBody => 'Move the whole layer up or down.';
+
+  @override
+  String get tipSplit => 'Tap the scissors';
+
+  @override
+  String get tipSplitBody =>
+      'Split the picked clip at the playhead. Both halves stay on the row.';
 }

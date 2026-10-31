@@ -108,7 +108,8 @@ void main() {
   });
 
   testWidgets('selecting another layer closes the open page', (tester) async {
-    tester.view.physicalSize = const Size(1080, 2400);
+    // Tall enough for the second row to show above the page.
+    tester.view.physicalSize = const Size(1080, 2700);
     tester.view.devicePixelRatio = 2.5;
     addTearDown(tester.view.reset);
     final backend = FakeBackend();

@@ -373,10 +373,70 @@ class EditorController extends ChangeNotifier {
     endGesture();
   }
 
-  Future<void> splitSelected() async {
+  /// Whether the playhead is inside clip `e`, where it can be split.
+  bool playheadIn(ElementInfo e) =>
+      playheadMs > e.startMs && playheadMs < e.endMs;
+
+  /// Splits the picked clip at the playhead; both halves stay on its row and the right half
+  /// is picked, ready for the next cut. False when the playhead is not inside it.
+  Future<bool> splitSelected() async {
     final e = single;
-    if (e == null || playheadMs <= e.startMs || playheadMs >= e.endMs) return;
-    await _run(() => backend.split(e.id, playheadMs));
+    if (e == null || !playheadIn(e)) return false;
+    final at = playheadMs;
+    if (!await _run(() => backend.split(e.id, at))) return false;
+    _pickRightHalf(e, at);
+    return true;
+  }
+
+  void _pickRightHalf(ElementInfo e, int at) {
+    final right = elements.where((x) => x.lane == e.lane && x.startMs == at);
+    if (right.isNotEmpty) select([right.first.id]);
+  }
+
+  /// Splits every clip the playhead is inside (the ticked ones, when some are ticked);
+  /// returns how many were split (each its own undo step).
+  Future<int> splitAllHere() async {
+    final at = playheadMs;
+    final pool = selected.length > 1 ? selected : elements;
+    final clips = [
+      for (final e in pool)
+        if (playheadIn(e)) e,
+    ];
+    var n = 0;
+    for (final e in clips) {
+      if (await _run(() => backend.split(e.id, at))) n++;
+    }
+    return n;
+  }
+
+  /// Cuts the picked (or ticked) clips at the playhead, keeping the part after it
+  /// (`before`) or before it, as one undo step.
+  Future<bool> cutAt({required bool before}) async {
+    final clips = [
+      for (final e in selected)
+        if (playheadIn(e)) e,
+    ];
+    if (clips.isEmpty) return false;
+    for (final e in clips) {
+      await trim(e.id, start: before, atMs: playheadMs);
+    }
+    endGesture();
+    return true;
+  }
+
+  /// Lines the ticked clips up in time: their starts with the earliest start (`'start'`), or
+  /// their ends with the latest end (`'end'`), as one undo step.
+  Future<void> alignTimes(String how) async {
+    final clips = selected;
+    if (clips.length < 2) return;
+    final to = how == 'start'
+        ? clips.map((e) => e.startMs).reduce(math.min)
+        : clips.map((e) => e.endMs).reduce(math.max);
+    for (final e in clips) {
+      final d = to - (how == 'start' ? e.startMs : e.endMs);
+      if (d != 0) await moveBy([e.id], d);
+    }
+    endGesture();
   }
 
   // ------------------------------------------------------------ layer order
@@ -419,6 +479,14 @@ class EditorController extends ChangeNotifier {
   });
 
   // ------------------------------------------------------------ timeline gestures
+
+  /// The timeline's header column shows layer names (wide) or just kind and eye.
+  bool timelineNames = false;
+
+  void toggleTimelineNames() {
+    timelineNames = !timelineNames;
+    notifyListeners();
+  }
 
   Future<void> moveBy(List<String> ids, int deltaMs) =>
       _run(() => backend.move(ids, deltaMs, gesture: true));

@@ -2193,4 +2193,130 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get canvasSafeAreas => 'Area aman';
+
+  @override
+  String get timelineShowNames => 'Tampilkan nama lapisan';
+
+  @override
+  String get timelineHideNames => 'Sembunyikan nama lapisan';
+
+  @override
+  String get cutBefore => 'Potong sebelum';
+
+  @override
+  String get cutAfter => 'Potong sesudah';
+
+  @override
+  String get cutBeforeHint => 'Hapus bagian sebelum playhead';
+
+  @override
+  String get cutAfterHint => 'Hapus bagian sesudah playhead';
+
+  @override
+  String get splitThis => 'Bagi klip ini';
+
+  @override
+  String get splitEveryLayer => 'Bagi semua lapisan di sini';
+
+  @override
+  String get splitDone => 'Dibagi jadi 2';
+
+  @override
+  String splitDoneMany(int count) {
+    return '$count klip dibagi';
+  }
+
+  @override
+  String get splitOffClip => 'Playhead tidak berada di klip ini.';
+
+  @override
+  String get goToClip => 'Ke klip';
+
+  @override
+  String get inTime => 'Dalam waktu';
+
+  @override
+  String get alignStarts => 'Samakan awal';
+
+  @override
+  String get alignEnds => 'Samakan akhir';
+
+  @override
+  String get splitAllHere => 'Bagi semua di sini';
+
+  @override
+  String get tipsTitle => 'Cara timeline bergerak';
+
+  @override
+  String get tipsCard => 'Baru: timeline yang lebih mudah';
+
+  @override
+  String get tipsShow => 'Lihat caranya';
+
+  @override
+  String get gotIt => 'Mengerti';
+
+  @override
+  String get timelineTips => 'Tips timeline';
+
+  @override
+  String get tipTap => 'Ketuk klip';
+
+  @override
+  String get tipTapBody =>
+      'Klip terpilih: pegangan oranye, gunting, dan bilah cepat muncul.';
+
+  @override
+  String get tipSlide => 'Geser klip terpilih';
+
+  @override
+  String get tipSlideBody =>
+      'Pindahkan dalam waktu; geser ke atas atau bawah untuk pindah baris.';
+
+  @override
+  String get tipScroll => 'Geser di tempat lain';
+
+  @override
+  String get tipScrollBody =>
+      'Menggulir timeline. Klip yang tidak dipilih tak pernah bergeser tanpa sengaja.';
+
+  @override
+  String get tipHold => 'Tekan lama lalu geser';
+
+  @override
+  String get tipHoldBody => 'Pilih klip apa pun dan pindahkan sekaligus.';
+
+  @override
+  String get tipSelect => 'Tekan lama lalu lepas';
+
+  @override
+  String get tipSelectBody =>
+      'Mode pilih: centang klip lain, lalu pindahkan, potong, atau samakan bersama.';
+
+  @override
+  String get tipTrim => 'Tarik pegangan oranye';
+
+  @override
+  String get tipTrimBody =>
+      'Pangkas klip; menampilkan waktu dan menempel ke playhead dan klip lain.';
+
+  @override
+  String get tipPinch => 'Cubit';
+
+  @override
+  String get tipPinchBody =>
+      'Perbesar atau perkecil timeline. Pas menampilkan seluruh proyek.';
+
+  @override
+  String get tipRow => 'Tarik ikon baris';
+
+  @override
+  String get tipRowBody => 'Naikkan atau turunkan seluruh lapisan.';
+
+  @override
+  String get tipSplit => 'Ketuk gunting';
+
+  @override
+  String get tipSplitBody =>
+      'Bagi klip terpilih di playhead. Kedua bagian tetap di baris itu.';
 }

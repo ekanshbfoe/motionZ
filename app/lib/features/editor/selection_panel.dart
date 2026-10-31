@@ -5,14 +5,30 @@ import '../../design/tokens.dart';
 import '../../l10n/l10n.dart';
 import '../projects/project_actions.dart' show askName;
 import 'editor_controller.dart';
+import 'timeline/timeline_tools.dart' show showTimelineTips;
 
-/// Select mode's panel (Editor v3): how many are ticked, Select all, the align row (to the
-/// selection or the canvas), Distribute, Copy and Line up. Group, Duplicate and Delete stay in
-/// the layer toolbar below.
+/// Select mode's panel (Editor v3): how many are ticked, Select all, the In time row (split or
+/// cut at the playhead, line up starts or ends), the align row (to the selection or the
+/// canvas), Distribute, Copy and Line up. Group, Duplicate and Delete stay in the layer
+/// toolbar below.
 class SelectionPanel extends StatefulWidget {
-  const SelectionPanel({super.key, required this.c, required this.onClose});
+  const SelectionPanel({
+    super.key,
+    required this.c,
+    required this.onClose,
+    this.onSplitAll,
+    this.onCut,
+  });
   final EditorController c;
   final VoidCallback onClose;
+
+  /// Split every ticked clip at the playhead (with its message).
+  final VoidCallback? onSplitAll;
+
+  /// Cut the ticked clips before (true) or after the playhead.
+  final ValueChanged<bool>? onCut;
+
+  static const height = 220.0;
 
   @override
   State<SelectionPanel> createState() => _SelectionPanelState();
@@ -66,6 +82,59 @@ class _SelectionPanelState extends State<SelectionPanel> {
                   onTap: c.selectAll,
                 ),
               ],
+            ),
+            // In time: cuts at the playhead and lining clips up.
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(left: 8, right: 4),
+                    child: Text(
+                      l.inTime.toUpperCase(),
+                      style: MzType.body(
+                        size: 10,
+                        weight: FontWeight.w800,
+                        color: p.textMuted,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    key: const Key('time-split'),
+                    tooltip: l.splitAllHere,
+                    onPressed: n == 0 ? null : widget.onSplitAll,
+                    icon: const Icon(Icons.content_cut, size: 22),
+                  ),
+                  IconButton(
+                    key: const Key('time-cutBefore'),
+                    tooltip: l.cutBefore,
+                    onPressed: n == 0 || widget.onCut == null
+                        ? null
+                        : () => widget.onCut!(true),
+                    icon: const Icon(Icons.first_page, size: 22),
+                  ),
+                  IconButton(
+                    key: const Key('time-cutAfter'),
+                    tooltip: l.cutAfter,
+                    onPressed: n == 0 || widget.onCut == null
+                        ? null
+                        : () => widget.onCut!(false),
+                    icon: const Icon(Icons.last_page, size: 22),
+                  ),
+                  IconButton(
+                    key: const Key('time-starts'),
+                    tooltip: l.alignStarts,
+                    onPressed: n < 2 ? null : () => c.alignTimes('start'),
+                    icon: const Icon(Icons.align_horizontal_left, size: 22),
+                  ),
+                  IconButton(
+                    key: const Key('time-ends'),
+                    tooltip: l.alignEnds,
+                    onPressed: n < 2 ? null : () => c.alignTimes('end'),
+                    icon: const Icon(Icons.align_horizontal_right, size: 22),
+                  ),
+                ],
+              ),
             ),
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
@@ -176,6 +245,7 @@ Future<void> showLayersMenu(
       l.pasteStyleHint,
       sel.isNotEmpty && EditorController.styleClipboard != null,
     ),
+    ('menu-tips', Icons.lightbulb_outline, l.timelineTips, null, true),
     (
       'menu-element',
       Icons.widgets_outlined,
@@ -230,6 +300,8 @@ Future<void> showLayersMenu(
       c.copyStyle();
     case 'menu-pasteStyle':
       await c.pasteStyle();
+    case 'menu-tips':
+      await showTimelineTips(context);
     case 'menu-element':
       final name = await askName(
         context,

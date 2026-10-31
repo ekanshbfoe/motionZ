@@ -13,10 +13,17 @@ class TimelineLayout {
   });
 
   static const rulerHeight = 24.0;
-  static const rowHeight = 44.0;
+  static const rowHeight = 52.0;
 
-  /// The column of layer headers (grip, kind, name, eye) left of the clips.
-  static const headerWidth = 148.0;
+  /// The column of layer headers left of the clips: compact (kind and eye) or with names
+  /// (grip, kind, name, eye).
+  static const headerCompact = 60.0, headerWide = 148.0;
+
+  /// The picked clip's trim handles, outside its ends.
+  static const handleWidth = 24.0;
+
+  /// A clip's inset from the top and bottom of its row.
+  static const clipInset = 6.0;
 
   /// How close (px) a tap must land to a keyframe diamond to pick it.
   static const keyframeGrab = 10.0;
@@ -65,34 +72,38 @@ class TimelineLayout {
   /// The furthest the rows can scroll in a timeline `height` tall.
   double maxRowScroll(double height) => math.max(0, contentHeight - height);
 
+  /// The row under `py` (may be outside the rows).
+  int rowAt(double py) => ((py - rulerHeight + rowScroll) / rowHeight).floor();
+
   TimelineHit hit(double px, double py) {
     if (py < rulerHeight) return const TimelineHit(TimelineRegion.ruler);
-    final row = ((py - rulerHeight + rowScroll) / rowHeight).floor();
+    final row = rowAt(py);
     if (row < 0 || row >= lanes.length) {
       return const TimelineHit(TimelineRegion.empty);
     }
-    // The piece under the finger, else the nearest one on the row.
-    double gap(ElementInfo e) {
-      final a = x(e.startMs), b = x(e.endMs);
-      return px < a ? a - px : (px > b ? px - b : 0);
-    }
-
-    final e = lanes[row].reduce((a, b) => gap(b) < gap(a) ? b : a);
-    final x0 = x(e.startMs);
-    final x1 = x(e.endMs);
-    // A third of the clip, between 4 px and edgeGrab; `clamp` throws once a clip is narrower
-    // than 12 px.
-    final grab = math.min(edgeGrab, math.max(4.0, (x1 - x0) / 3));
-    if ((px - x0).abs() <= grab) {
-      return TimelineHit(TimelineRegion.startEdge, e);
-    }
-    if ((px - x1).abs() <= grab) return TimelineHit(TimelineRegion.endEdge, e);
-    for (final t in e.keyframesMs) {
-      if ((px - x(t.toInt())).abs() <= keyframeGrab) {
-        return TimelineHit(TimelineRegion.keyframe, e, t.toInt());
+    // Only the picked clip has trim handles: outside its ends, plus a sliver inside, so a
+    // drag on any clip's body always moves it rather than trimming it.
+    for (final e in lanes[row]) {
+      if (!e.selected) continue;
+      final x0 = x(e.startMs), x1 = x(e.endMs);
+      final inside = math.min(edgeGrab / 2, (x1 - x0) / 4);
+      if (px >= x0 - handleWidth - 4 && px <= x0 + inside) {
+        return TimelineHit(TimelineRegion.startEdge, e);
+      }
+      if (px >= x1 - inside && px <= x1 + handleWidth + 4) {
+        return TimelineHit(TimelineRegion.endEdge, e);
       }
     }
-    if (px > x0 && px < x1) return TimelineHit(TimelineRegion.body, e);
+    for (final e in lanes[row]) {
+      final x0 = x(e.startMs), x1 = x(e.endMs);
+      if (px < x0 || px > x1) continue;
+      for (final t in e.keyframesMs) {
+        if ((px - x(t.toInt())).abs() <= keyframeGrab) {
+          return TimelineHit(TimelineRegion.keyframe, e, t.toInt());
+        }
+      }
+      return TimelineHit(TimelineRegion.body, e);
+    }
     return const TimelineHit(TimelineRegion.empty);
   }
 }

@@ -4145,6 +4145,240 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Safe areas'**
   String get canvasSafeAreas;
+
+  /// No description provided for @timelineShowNames.
+  ///
+  /// In en, this message translates to:
+  /// **'Show layer names'**
+  String get timelineShowNames;
+
+  /// No description provided for @timelineHideNames.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide layer names'**
+  String get timelineHideNames;
+
+  /// No description provided for @cutBefore.
+  ///
+  /// In en, this message translates to:
+  /// **'Cut before'**
+  String get cutBefore;
+
+  /// No description provided for @cutAfter.
+  ///
+  /// In en, this message translates to:
+  /// **'Cut after'**
+  String get cutAfter;
+
+  /// No description provided for @cutBeforeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the part before the playhead'**
+  String get cutBeforeHint;
+
+  /// No description provided for @cutAfterHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the part after the playhead'**
+  String get cutAfterHint;
+
+  /// No description provided for @splitThis.
+  ///
+  /// In en, this message translates to:
+  /// **'Split this clip'**
+  String get splitThis;
+
+  /// No description provided for @splitEveryLayer.
+  ///
+  /// In en, this message translates to:
+  /// **'Split every layer here'**
+  String get splitEveryLayer;
+
+  /// No description provided for @splitDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Split in 2'**
+  String get splitDone;
+
+  /// No description provided for @splitDoneMany.
+  ///
+  /// In en, this message translates to:
+  /// **'Split {count} clips'**
+  String splitDoneMany(int count);
+
+  /// No description provided for @splitOffClip.
+  ///
+  /// In en, this message translates to:
+  /// **'The playhead isn\'t on this clip.'**
+  String get splitOffClip;
+
+  /// No description provided for @goToClip.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to clip'**
+  String get goToClip;
+
+  /// No description provided for @inTime.
+  ///
+  /// In en, this message translates to:
+  /// **'In time'**
+  String get inTime;
+
+  /// No description provided for @alignStarts.
+  ///
+  /// In en, this message translates to:
+  /// **'Line up starts'**
+  String get alignStarts;
+
+  /// No description provided for @alignEnds.
+  ///
+  /// In en, this message translates to:
+  /// **'Line up ends'**
+  String get alignEnds;
+
+  /// No description provided for @splitAllHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Split all here'**
+  String get splitAllHere;
+
+  /// No description provided for @tipsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'How the timeline moves'**
+  String get tipsTitle;
+
+  /// No description provided for @tipsCard.
+  ///
+  /// In en, this message translates to:
+  /// **'New: an easier timeline'**
+  String get tipsCard;
+
+  /// No description provided for @tipsShow.
+  ///
+  /// In en, this message translates to:
+  /// **'See how'**
+  String get tipsShow;
+
+  /// No description provided for @gotIt.
+  ///
+  /// In en, this message translates to:
+  /// **'Got it'**
+  String get gotIt;
+
+  /// No description provided for @timelineTips.
+  ///
+  /// In en, this message translates to:
+  /// **'Timeline tips'**
+  String get timelineTips;
+
+  /// No description provided for @tipTap.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap a clip'**
+  String get tipTap;
+
+  /// No description provided for @tipTapBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick it: orange handles, scissors and the quick bar appear.'**
+  String get tipTapBody;
+
+  /// No description provided for @tipSlide.
+  ///
+  /// In en, this message translates to:
+  /// **'Slide a picked clip'**
+  String get tipSlide;
+
+  /// No description provided for @tipSlideBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Move it in time; slide up or down to put it on another row.'**
+  String get tipSlideBody;
+
+  /// No description provided for @tipScroll.
+  ///
+  /// In en, this message translates to:
+  /// **'Slide anywhere else'**
+  String get tipScroll;
+
+  /// No description provided for @tipScrollBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Scroll the timeline. A clip that is not picked never moves by accident.'**
+  String get tipScrollBody;
+
+  /// No description provided for @tipHold.
+  ///
+  /// In en, this message translates to:
+  /// **'Long-press and slide'**
+  String get tipHold;
+
+  /// No description provided for @tipHoldBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick any clip and move it in one go.'**
+  String get tipHoldBody;
+
+  /// No description provided for @tipSelect.
+  ///
+  /// In en, this message translates to:
+  /// **'Long-press and let go'**
+  String get tipSelect;
+
+  /// No description provided for @tipSelectBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Select mode: tick more clips, then move, cut or line them up together.'**
+  String get tipSelectBody;
+
+  /// No description provided for @tipTrim.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag an orange handle'**
+  String get tipTrim;
+
+  /// No description provided for @tipTrimBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Trim the clip; it shows the time and snaps to the playhead and other clips.'**
+  String get tipTrimBody;
+
+  /// No description provided for @tipPinch.
+  ///
+  /// In en, this message translates to:
+  /// **'Pinch'**
+  String get tipPinch;
+
+  /// No description provided for @tipPinchBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom the timeline in or out. Fit shows the whole project.'**
+  String get tipPinchBody;
+
+  /// No description provided for @tipRow.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag a row\'s icon'**
+  String get tipRow;
+
+  /// No description provided for @tipRowBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Move the whole layer up or down.'**
+  String get tipRowBody;
+
+  /// No description provided for @tipSplit.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap the scissors'**
+  String get tipSplit;
+
+  /// No description provided for @tipSplitBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Split the picked clip at the playhead. Both halves stay on the row.'**
+  String get tipSplitBody;
 }
 
 class _AppLocalizationsDelegate
