@@ -852,6 +852,44 @@ class FakeBackend implements EditorBackend {
   ];
 
   @override
+  Future<ProjectView> changeShape(String id, String shapeId) async {
+    calls.add('changeShape $id $shapeId');
+    p.elements.firstWhere((e) => e.id == id).style['geometry'] = {
+      'type': 'parametric',
+      'shape': shapeId,
+      'params': <String, Object?>{},
+    };
+    return _view();
+  }
+
+  /// Every shape becomes a 100 px square with a second contour (a hole) behind it.
+  @override
+  Future<ProjectView> shapeToPath(String id, double atMs) async {
+    calls.add('shapeToPath $id');
+    Map<String, Object?> pt(double x, double y) => {
+      'pos': {
+        'value': {'x': x, 'y': y},
+      },
+    };
+    p.elements.firstWhere((e) => e.id == id).style['geometry'] = {
+      'type': 'path',
+      'contours': [
+        {
+          'closed': true,
+          'hole': false,
+          'points': [pt(-50, -50), pt(50, -50), pt(50, 50), pt(-50, 50)],
+        },
+        {
+          'closed': true,
+          'hole': false,
+          'points': [pt(-10, -10), pt(-10, 10), pt(10, 10), pt(10, -10)],
+        },
+      ],
+    };
+    return _view();
+  }
+
+  @override
   Future<ProjectView> addLibraryShape(String shapeId, int atMs) async {
     calls.add('addLibraryShape $shapeId');
     _add(shapeId, 'shape', atMs);

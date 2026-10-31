@@ -959,6 +959,101 @@ impl Session {
         Ok(())
     }
 
+    /// The name a shape layer gets for `geometry`: its library label, or the basic shape's.
+    fn shape_name(geometry: &Geometry) -> Option<&'static str> {
+        match geometry {
+            Geometry::Rect { radius, .. }
+                if radius.sample(mz_model::EvalCtx::new(0.0, 0.0)) > 0.0 =>
+            {
+                Some("Rounded rectangle")
+            }
+            Geometry::Rect { .. } => Some("Rectangle"),
+            Geometry::Ellipse { .. } => Some("Ellipse"),
+            Geometry::Parametric { shape, .. } => mz_vector::shapes::get(shape).map(|d| d.label),
+            _ => None,
+        }
+    }
+
+    /// Turns a shape layer into shape `shape` (a library id, or `rectangle`, `rounded`,
+    /// `ellipse`) the same size, keeping its colours, effects and animation. A layer still
+    /// named after its old shape takes the new shape's name.
+    pub fn change_shape(&mut self, id: Id, shape: &str) -> Result<()> {
+        let def = mz_vector::shapes::get(shape);
+        if def.is_none() && !matches!(shape, "rectangle" | "rounded" | "ellipse") {
+            return Err(SessionError::Invalid(format!("no shape {shape}")));
+        }
+        self.editor.transact("Change shape", None, |d, _| {
+            let e = ops::element_mut(d, id)?;
+            let ctx = e.ctx_at(e.span.start as f64);
+            let Content::Shape(s) = &mut e.content else {
+                return Err(EditError::Invalid("only shapes change shape".into()));
+            };
+            let size = mz_vector::path_bounds(&mz_vector::geometry_path(&s.geometry, ctx).0)
+                .map_or(Vec2::new(200.0, 200.0), |b| {
+                    Vec2::new(b[2] - b[0], b[3] - b[1])
+                });
+            let old = Self::shape_name(&s.geometry);
+            s.geometry = match shape {
+                "rectangle" | "rounded" => Geometry::Rect {
+                    size: Track::fixed(size),
+                    radius: Track::fixed(if shape == "rounded" {
+                        size.x.min(size.y) * 0.15
+                    } else {
+                        0.0
+                    }),
+                },
+                "ellipse" => Geometry::Ellipse {
+                    size: Track::fixed(size),
+                },
+                name => {
+                    let mut params = std::collections::BTreeMap::new();
+                    params.insert(
+                        "size".to_owned(),
+                        mz_model::effect::Param::Vec2(Track::fixed(size)),
+                    );
+                    Geometry::Parametric {
+                        shape: name.to_owned(),
+                        params,
+                    }
+                }
+            };
+            // A line has no area: without an outline it would vanish.
+            if def.is_some_and(|d| d.open) && e.decorations.stroke.is_none() {
+                e.decorations.stroke = Some(mz_model::paint::Stroke::solid(Color::WHITE, 6.0));
+            }
+            if old.is_some_and(|n| n == e.name) {
+                if let Some(new) = Self::shape_name(&s.geometry) {
+                    e.name = new.to_owned();
+                }
+            }
+            Ok(())
+        })?;
+        Ok(())
+    }
+
+    /// Turns a shape layer into a free path as it looks at `at` (ms), so its points can be
+    /// edited with the pen tool. Animated shape settings are fixed at that moment.
+    pub fn shape_to_path(&mut self, id: Id, at: f64) -> Result<()> {
+        self.editor.transact("Edit points", None, |d, _| {
+            let e = ops::element_mut(d, id)?;
+            let ctx = e.ctx_at(at);
+            let Content::Shape(s) = &mut e.content else {
+                return Err(EditError::Invalid("only shapes have points".into()));
+            };
+            if matches!(s.geometry, Geometry::Path { .. }) {
+                return Ok(());
+            }
+            let contours =
+                mz_vector::geometry::to_contours(&mz_vector::geometry_path(&s.geometry, ctx).0);
+            if contours.is_empty() {
+                return Err(EditError::Invalid("nothing to edit".into()));
+            }
+            s.geometry = Geometry::Path { contours };
+            Ok(())
+        })?;
+        Ok(())
+    }
+
     /// Morphs a shape into a library shape over its time (`None` keeps whichever shape the
     /// morph shows most and ends it).
     pub fn morph_into(&mut self, id: Id, shape: Option<&str>) -> Result<()> {
@@ -2414,6 +2509,24 @@ mod tests {
         assert!(matches!(
             &e.content,
             Content::Shape(ShapeContent { geometry: Geometry::Parametric { shape, .. }, .. }) if shape == "star"
+        ));
+        // Change shape keeps the size and colour; the default name follows the shape.
+        let heart = s.add_library_shape("heart", "Heart", 0).unwrap();
+        s.change_shape(heart, "rocket").unwrap();
+        let e = s.document().root.get(heart).unwrap();
+        assert_eq!(e.name, "Rocket");
+        assert!(matches!(
+            &e.content,
+            Content::Shape(ShapeContent { geometry: Geometry::Parametric { shape, .. }, .. }) if shape == "rocket"
+        ));
+        s.change_shape(heart, "ellipse").unwrap();
+        assert!(s.change_shape(heart, "nope").is_err());
+        // Edit points: a free path with the shape's curves.
+        s.shape_to_path(star, 0.0).unwrap();
+        let e = s.document().root.get(star).unwrap();
+        assert!(matches!(
+            &e.content,
+            Content::Shape(ShapeContent { geometry: Geometry::Path { contours }, .. }) if contours[0].points.len() == 10
         ));
         // A ribbon is added wide; a zigzag is a line, so it gets an outline and no fill.
         let ribbon = s.add_library_shape("ribbon", "Ribbon", 0).unwrap();

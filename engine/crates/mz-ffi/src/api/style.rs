@@ -113,6 +113,19 @@ pub fn edit_add_library_shape(shape_id: String, at_ms: i64) -> Result<ProjectVie
     })
 }
 
+/// Turns shape layer `element_id` into shape `shape_id` (a library id, or `rectangle`,
+/// `rounded`, `ellipse`), keeping its size, colours and animation.
+pub fn edit_change_shape(element_id: String, shape_id: String) -> Result<ProjectView> {
+    let e = id(&element_id)?;
+    edited(|s| Ok(s.change_shape(e, &shape_id)?))
+}
+
+/// Turns shape layer `element_id` into a free path as it looks at `at_ms`, for editing its points.
+pub fn edit_shape_to_path(element_id: String, at_ms: f64) -> Result<ProjectView> {
+    let e = id(&element_id)?;
+    edited(|s| Ok(s.shape_to_path(e, at_ms)?))
+}
+
 /// Adds a pen-tool shape: `geometry_json` is a document `Geometry` of type `path`.
 pub fn edit_add_path(geometry_json: String, at_ms: i64) -> Result<ProjectView> {
     let g: mz_model::content::Geometry =

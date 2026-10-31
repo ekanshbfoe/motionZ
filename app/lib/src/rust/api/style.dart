@@ -54,6 +54,25 @@ Future<ProjectView> editAddLibraryShape({
   atMs: atMs,
 );
 
+/// Turns shape layer `element_id` into shape `shape_id` (a library id, or `rectangle`,
+/// `rounded`, `ellipse`), keeping its size, colours and animation.
+Future<ProjectView> editChangeShape({
+  required String elementId,
+  required String shapeId,
+}) => RustLib.instance.api.crateApiStyleEditChangeShape(
+  elementId: elementId,
+  shapeId: shapeId,
+);
+
+/// Turns shape layer `element_id` into a free path as it looks at `at_ms`, for editing its points.
+Future<ProjectView> editShapeToPath({
+  required String elementId,
+  required double atMs,
+}) => RustLib.instance.api.crateApiStyleEditShapeToPath(
+  elementId: elementId,
+  atMs: atMs,
+);
+
 /// Adds a pen-tool shape: `geometry_json` is a document `Geometry` of type `path`.
 Future<ProjectView> editAddPath({
   required String geometryJson,

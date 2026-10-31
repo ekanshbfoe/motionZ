@@ -9,6 +9,68 @@ use mz_model::content::{Contour, Geometry};
 use mz_model::effect::Param;
 use mz_model::EvalCtx;
 
+/// `path` as editable contours (pen-tool points): lines become corners, curves become handles.
+/// Holes keep their reversed winding, so the result fills like the original.
+pub fn to_contours(path: &Path) -> Vec<Contour> {
+    use lyon::path::Event;
+    use mz_model::content::PathPoint;
+    use mz_model::{Track, Vec2};
+    let v = |p: lyon::math::Point| Vec2::new(p.x, p.y);
+    let corner = |p| PathPoint {
+        pos: Track::fixed(v(p)),
+        handle_in: None,
+        handle_out: None,
+    };
+    let mut out = Vec::new();
+    let mut points: Vec<PathPoint> = Vec::new();
+    // Gives the last point an outgoing handle and adds `to` with an incoming one.
+    let curve = |points: &mut Vec<PathPoint>,
+                 from: lyon::math::Point,
+                 c1: lyon::math::Point,
+                 c2: lyon::math::Point,
+                 to: lyon::math::Point| {
+        if let Some(last) = points.last_mut() {
+            last.handle_out = Some(Track::fixed(v((c1 - from).to_point())));
+        }
+        points.push(PathPoint {
+            pos: Track::fixed(v(to)),
+            handle_in: Some(Track::fixed(v((c2 - to).to_point()))),
+            handle_out: None,
+        });
+    };
+    for e in path.iter() {
+        match e {
+            Event::Begin { at } => points = vec![corner(at)],
+            Event::Line { to, .. } => points.push(corner(to)),
+            Event::Quadratic { from, ctrl, to } => {
+                // The same curve as a cubic.
+                let c1 = from + (ctrl - from) * (2.0 / 3.0);
+                let c2 = to + (ctrl - to) * (2.0 / 3.0);
+                curve(&mut points, from, c1, c2, to);
+            }
+            Event::Cubic {
+                from,
+                ctrl1,
+                ctrl2,
+                to,
+            } => curve(&mut points, from, ctrl1, ctrl2, to),
+            Event::End { close, first, last } => {
+                // A closing point on top of the first merges into it.
+                if close && points.len() > 1 && (last - first).length() < 1e-3 {
+                    let end = points.pop().unwrap();
+                    points[0].handle_in = end.handle_in;
+                }
+                out.push(Contour {
+                    closed: close,
+                    hole: false,
+                    points: std::mem::take(&mut points),
+                });
+            }
+        }
+    }
+    out
+}
+
 /// A parametric shape's number values and box size (`size`, 200 × 200 when unset) at `ctx`.
 pub fn parametric_values(
     params: &BTreeMap<String, Param>,
@@ -293,6 +355,23 @@ mod tests {
             (a - b - (400.0 - std::f32::consts::PI * 100.0)).abs() < 2.0,
             "{a} {b}"
         );
+    }
+
+    #[test]
+    fn shapes_become_editable_paths_that_fill_the_same() {
+        let ctx = EvalCtx::new(0.0, 0.0);
+        for id in ["star", "heart", "ring", "check", "drop"] {
+            let def = crate::shapes::get(id).unwrap();
+            let path = def.path(100.0, 100.0, &BTreeMap::new());
+            let contours = to_contours(&path);
+            assert!(contours.iter().all(|c| c.closed), "{id}");
+            let (back, _) = geometry_path(&Geometry::Path { contours }, ctx);
+            let (a, b) = (
+                fill(&path, def.even_odd, 0.05).area(),
+                fill(&back, def.even_odd, 0.05).area(),
+            );
+            assert!((a - b).abs() < a * 0.01, "{id}: {a} vs {b}");
+        }
     }
 
     #[test]

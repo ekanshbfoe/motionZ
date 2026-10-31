@@ -203,6 +203,13 @@ abstract interface class EditorBackend {
   /// (see `shape_outline` in the engine). Empty for an unknown shape.
   List<double> shapeOutline(String id, double width, double height);
   Future<rust.ProjectView> addLibraryShape(String shapeId, int atMs);
+
+  /// Turns shape layer `id` into shape `shapeId` (library id, `rectangle`, `rounded`,
+  /// `ellipse`) the same size, keeping colours and animation.
+  Future<rust.ProjectView> changeShape(String id, String shapeId);
+
+  /// Turns shape layer `id` into a free path as it looks at `atMs`, to edit its points.
+  Future<rust.ProjectView> shapeToPath(String id, double atMs);
   Future<rust.ProjectView> addDrawing(int atMs);
 
   /// Adds a pen-tool shape from document `Geometry` JSON (type `path`).
@@ -631,6 +638,14 @@ class EngineBackend implements EditorBackend {
   @override
   List<double> shapeOutline(String id, double width, double height) =>
       rust_style.shapeOutline(shapeId: id, width: width, height: height);
+
+  @override
+  Future<rust.ProjectView> changeShape(String id, String shapeId) =>
+      rust_style.editChangeShape(elementId: id, shapeId: shapeId);
+
+  @override
+  Future<rust.ProjectView> shapeToPath(String id, double atMs) =>
+      rust_style.editShapeToPath(elementId: id, atMs: atMs);
 
   @override
   Future<rust.ProjectView> addLibraryShape(String shapeId, int atMs) =>
