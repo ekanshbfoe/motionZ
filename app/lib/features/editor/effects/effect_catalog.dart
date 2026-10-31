@@ -12,7 +12,10 @@ class FxEntry {
       tags = [
         for (final t in (e['tags'] as List?) ?? const []) '$t'.toLowerCase(),
       ],
-      heavy = (e['passes'] as num? ?? 1) >= 4,
+      // Measured by the engine; the pass count stands in where it was not timed.
+      heavy = e['cost'] == null
+          ? (e['passes'] as num? ?? 1) >= 4
+          : e['cost'] == 'heavy',
       text = e['text'] == true;
 
   final String id;
@@ -28,7 +31,7 @@ class FxEntry {
   final String description;
   final List<String> tags;
 
-  /// Many passes: slower on low-end phones (the browser marks it).
+  /// Slow on low-end phones (the browser marks it).
   final bool heavy;
 
   /// Works on text only.

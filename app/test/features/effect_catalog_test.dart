@@ -22,6 +22,18 @@ void main() {
     },
   );
 
+  test('Heavy follows the measured cost, else the pass count', () {
+    FxEntry e(Map<String, Object?> m) => FxEntry({'id': 'a', ...m});
+    expect(e({'cost': 'heavy', 'passes': 1}).heavy, isTrue);
+    expect(e({'cost': 'medium', 'passes': 8}).heavy, isFalse);
+    expect(e({'passes': 8}).heavy, isTrue);
+  });
+
+  test('a translated name still matches its English name', () {
+    final t = FxEntry({'id': 'a', 'name': 'Desenfoque', 'english': 'Blur'});
+    expect(t.haystack, contains('blur'));
+  });
+
   test('brand prefixes are dropped from names', () {
     expect(displayName('GM Deep Glow'), 'Deep Glow');
     expect(displayName('un.VHS'), 'VHS');
