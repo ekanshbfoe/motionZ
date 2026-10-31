@@ -8,9 +8,33 @@ import 'media.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `decode_audio`, `edited`, `export_session`, `facts_for`, `finite`, `group_info`, `id`, `ids`, `kind_name`, `now_ms`, `pcm_cache`, `probe_av`, `property`, `push_preview`, `rebuild_missing_audio`, `view`, `with_session`, `with`
+// These functions are ignored because they are not marked as `pub`: `clip_source`, `decode_audio`, `edited`, `export_session`, `facts_for`, `finite`, `group_info`, `id`, `ids`, `kind_name`, `now_ms`, `pcm_cache`, `probe_av`, `property`, `push_preview`, `rebuild_missing_audio`, `view`, `with_session`, `with`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `State`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `fmt`
+
+/// The loudness of a clip's sound in `count` buckets over what it plays (0..1 peaks), for the
+/// timeline's waveform. Empty when the sound has not been decoded yet.
+Future<Float32List> clipWaveform({
+  required String elementId,
+  required int count,
+}) => RustLib.instance.api.crateApiProjectClipWaveform(
+  elementId: elementId,
+  count: count,
+);
+
+/// `count` frames across what a video clip plays, as top-down RGBA8 `width`×`height`, for the
+/// timeline's filmstrip.
+Future<List<Uint8List>> clipFilmstrip({
+  required String elementId,
+  required int count,
+  required int width,
+  required int height,
+}) => RustLib.instance.api.crateApiProjectClipFilmstrip(
+  elementId: elementId,
+  count: count,
+  width: width,
+  height: height,
+);
 
 /// Points the project store at the signed-in user's directory (`users/<id>`) and a cache directory.
 Future<void> projectsInit({

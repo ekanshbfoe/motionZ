@@ -558,6 +558,20 @@ class FakeBackend implements EditorBackend {
       : {'type': 'reverse', 'base': easing};
 
   @override
+  Future<List<double>> clipWaveform(String id, int count) async => [
+    for (var i = 0; i < count; i++) 0.2 + 0.7 * ((i * 7) % 10) / 10,
+  ];
+
+  /// No video decoder on the host, as with the engine there.
+  @override
+  Future<List<Uint8List>> clipFilmstrip(
+    String id,
+    int count,
+    int width,
+    int height,
+  ) async => const [];
+
+  @override
   Future<String> copyLayers(List<String> ids) async {
     calls.add('copy ${ids.length}');
     return jsonEncode(ids);

@@ -189,6 +189,80 @@ fn view(s: &Session) -> ProjectView {
     }
 }
 
+/// A media or audio clip's source: its file, its PCM cache, and the stretch of media it plays
+/// (start and length, ms).
+fn clip_source(element_id: &str) -> Result<(PathBuf, PathBuf, i64, i64)> {
+    use mz_model::Content;
+    let e = id(element_id)?;
+    with(|st| {
+        let s = st
+            .session
+            .as_ref()
+            .ok_or_else(|| anyhow!("no project open"))?;
+        let (_, el) = s
+            .document()
+            .root
+            .find_deep(e)
+            .ok_or_else(|| anyhow!("element not found"))?;
+        let (media, timing) = match &el.content {
+            Content::Media(m) => (m.media, &m.timing),
+            Content::Audio(a) => (a.media, &a.timing),
+            _ => bail!("not a media or audio clip"),
+        };
+        let item = s
+            .document()
+            .media
+            .get(&media)
+            .ok_or_else(|| anyhow!("media missing"))?;
+        let path = s
+            .media_path(media)
+            .ok_or_else(|| anyhow!("media missing"))?;
+        Ok((
+            path,
+            pcm_cache(&st.cache_dir, &item.sha256),
+            timing.in_point,
+            el.span.duration().max(1),
+        ))
+    })
+}
+
+/// The loudness of a clip's sound in `count` buckets over what it plays (0..1 peaks), for the
+/// timeline's waveform. Empty when the sound has not been decoded yet.
+pub fn clip_waveform(element_id: String, count: u32) -> Result<Vec<f32>> {
+    use mz_audio::source::PcmSource;
+    let (_, pcm, from, len) = clip_source(&element_id)?;
+    let Ok(mut f) = mz_audio::pcmfile::PcmFile::open(&pcm) else {
+        return Ok(Vec::new());
+    };
+    let (rate, ch) = (f.sample_rate() as i64, f.channels().max(1));
+    let n = count.clamp(1, 2048) as i64;
+    let first = from * rate / 1000;
+    let per = (len * rate / 1000 / n).max(1);
+    let mut buf = vec![0.0f32; per as usize * ch];
+    Ok((0..n)
+        .map(|i| {
+            f.read(first + i * per, &mut buf);
+            buf.iter().fold(0.0f32, |m, v| m.max(v.abs())).min(1.0)
+        })
+        .collect())
+}
+
+/// `count` frames across what a video clip plays, as top-down RGBA8 `width`×`height`, for the
+/// timeline's filmstrip.
+pub fn clip_filmstrip(
+    element_id: String,
+    count: u32,
+    width: u32,
+    height: u32,
+) -> Result<Vec<Vec<u8>>> {
+    let (path, _, from, len) = clip_source(&element_id)?;
+    let n = count.clamp(1, 32);
+    let times = (0..n)
+        .map(|i| from as f64 + (i as f64 + 0.5) * len as f64 / n as f64)
+        .collect();
+    super::media::decode_frames_rgba(path.to_string_lossy().into_owned(), times, width, height)
+}
+
 pub(crate) fn pcm_cache(cache: &Path, sha: &str) -> PathBuf {
     cache.join("pcm").join(format!("{sha}.pcm"))
 }

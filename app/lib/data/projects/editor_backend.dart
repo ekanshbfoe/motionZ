@@ -117,6 +117,17 @@ abstract interface class EditorBackend {
     required bool add,
   });
 
+  /// A clip's sound as `count` peaks (0..1); empty until its audio is decoded.
+  Future<List<double>> clipWaveform(String id, int count);
+
+  /// `count` RGBA8 frames (`width`×`height`) across a video clip, for the filmstrip.
+  Future<List<Uint8List>> clipFilmstrip(
+    String id,
+    int count,
+    int width,
+    int height,
+  );
+
   /// Layers copied as a clipboard document (JSON), for Paste or Save as element.
   Future<String> copyLayers(List<String> ids);
 
@@ -463,6 +474,23 @@ class EngineBackend implements EditorBackend {
     int atMs, {
     required bool add,
   }) => rust.editKeyframe(elementId: id, name: name, atMs: atMs, add: add);
+
+  @override
+  Future<List<double>> clipWaveform(String id, int count) async =>
+      (await rust.clipWaveform(elementId: id, count: count)).toList();
+
+  @override
+  Future<List<Uint8List>> clipFilmstrip(
+    String id,
+    int count,
+    int width,
+    int height,
+  ) => rust.clipFilmstrip(
+    elementId: id,
+    count: count,
+    width: width,
+    height: height,
+  );
 
   @override
   Future<String> copyLayers(List<String> ids) =>
