@@ -1023,6 +1023,22 @@ pub fn edit_set_easing(
     edited(|s| Ok(s.set_easing(e, p, at_ms, easing, all, gesture)?))
 }
 
+/// The curve of an easing (document JSON) sampled at `n` evenly spaced points over 0..1, for
+/// drawing it exactly as playback will use it.
+#[flutter_rust_bridge::frb(sync)]
+pub fn easing_sample(easing_json: String, n: u32) -> Result<Vec<f32>> {
+    let e: mz_model::Easing = serde_json::from_str(&easing_json)?;
+    let n = n.clamp(2, 1024);
+    Ok((0..n).map(|i| e.apply(i as f32 / (n - 1) as f32)).collect())
+}
+
+/// The easing played backwards (the ••• menu's Mirror), as document JSON.
+#[flutter_rust_bridge::frb(sync)]
+pub fn easing_reversed(easing_json: String) -> Result<String> {
+    let e: mz_model::Easing = serde_json::from_str(&easing_json)?;
+    Ok(serde_json::to_string(&e.reversed())?)
+}
+
 pub fn edit_undo() -> Result<ProjectView> {
     edited(|s| {
         s.undo();
@@ -1104,6 +1120,20 @@ pub(crate) mod tests {
 
     /// The project API is process-global: tests that open projects take turns.
     pub(crate) static SERIAL: Mutex<()> = Mutex::new(());
+
+    #[test]
+    fn easing_samples_and_mirror() {
+        let s = easing_sample(r#"{"type":"linear"}"#.into(), 5).unwrap();
+        assert_eq!(s, [0.0, 0.25, 0.5, 0.75, 1.0]);
+        let hold = easing_sample(r#"{"type":"hold"}"#.into(), 3).unwrap();
+        assert_eq!(hold, [0.0, 0.0, 1.0]);
+        let ease_in = r#"{"type":"cubicBezier","x1":0.42,"y1":0.0,"x2":1.0,"y2":1.0}"#;
+        let mirrored = easing_reversed(ease_in.into()).unwrap();
+        let a = easing_sample(ease_in.into(), 11).unwrap();
+        let b = easing_sample(mirrored, 11).unwrap();
+        assert!((b[3] - (1.0 - a[7])).abs() < 1e-4, "{} vs {}", b[3], a[7]);
+        assert!(easing_sample("{".into(), 3).is_err());
+    }
 
     #[test]
     fn outlines_of_selected_layers() {

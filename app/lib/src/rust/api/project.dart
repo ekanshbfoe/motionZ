@@ -338,6 +338,18 @@ Future<ProjectView> editSetEasing({
   gesture: gesture,
 );
 
+/// The curve of an easing (document JSON) sampled at `n` evenly spaced points over 0..1, for
+/// drawing it exactly as playback will use it.
+Float32List easingSample({required String easingJson, required int n}) =>
+    RustLib.instance.api.crateApiProjectEasingSample(
+      easingJson: easingJson,
+      n: n,
+    );
+
+/// The easing played backwards (the ••• menu's Mirror), as document JSON.
+String easingReversed({required String easingJson}) =>
+    RustLib.instance.api.crateApiProjectEasingReversed(easingJson: easingJson);
+
 Future<ProjectView> editUndo() =>
     RustLib.instance.api.crateApiProjectEditUndo();
 

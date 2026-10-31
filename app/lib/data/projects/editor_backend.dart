@@ -129,6 +129,12 @@ abstract interface class EditorBackend {
     bool all = false,
     bool gesture = false,
   });
+
+  /// An easing's curve at `n` points over 0..1, exactly as playback uses it.
+  List<double> sampleEasing(Map<String, Object?> easing, int n);
+
+  /// The easing played backwards.
+  Map<String, Object?> reversedEasing(Map<String, Object?> easing);
   Future<rust.ProjectView> undo();
   Future<rust.ProjectView> redo();
   void endGesture();
@@ -459,6 +465,15 @@ class EngineBackend implements EditorBackend {
     all: all,
     gesture: gesture,
   );
+
+  @override
+  List<double> sampleEasing(Map<String, Object?> easing, int n) =>
+      rust.easingSample(easingJson: jsonEncode(easing), n: n);
+
+  @override
+  Map<String, Object?> reversedEasing(Map<String, Object?> easing) =>
+      (jsonDecode(rust.easingReversed(easingJson: jsonEncode(easing))) as Map)
+          .cast<String, Object?>();
 
   @override
   Future<rust.ProjectView> undo() => rust.editUndo();

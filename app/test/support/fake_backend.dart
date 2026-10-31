@@ -511,6 +511,30 @@ class FakeBackend implements EditorBackend {
   }
 
   @override
+  List<double> sampleEasing(Map<String, Object?> easing, int n) => [
+    for (var i = 0; i < n; i++)
+      switch (easing['type']) {
+        'hold' => i == n - 1 ? 1.0 : 0.0,
+        'steps' =>
+          (i / (n - 1) * ((easing['count'] as num?) ?? 4)).floor() /
+              ((easing['count'] as num?) ?? 4),
+        _ => i / (n - 1),
+      },
+  ];
+
+  @override
+  Map<String, Object?> reversedEasing(Map<String, Object?> easing) =>
+      easing['type'] == 'cubicBezier'
+      ? {
+          'type': 'cubicBezier',
+          'x1': 1 - (easing['x2'] as num),
+          'y1': 1 - (easing['y2'] as num),
+          'x2': 1 - (easing['x1'] as num),
+          'y2': 1 - (easing['y1'] as num),
+        }
+      : {'type': 'reverse', 'base': easing};
+
+  @override
   Future<ProjectView> setEasing(
     String id,
     String name,
