@@ -1,0 +1,232 @@
+//! Effect presets (Gold's 265, ADR-0024): saved settings for one effect, applied in one tap.
+//! Keyframe times are fractions of the preset's own layer; [`Preset::retime`] fits them to
+//! another layer the way Gold's `VisualEffectKt.adjustForTiming` does.
+
+use std::collections::BTreeMap;
+use std::sync::OnceLock;
+
+use mz_model::Easing;
+use serde::Deserialize;
+
+/// How a preset's keyframes follow a layer of another length (Gold `EffectPresetTiming`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Timing {
+    /// Keyframes keep their place as fractions of the layer.
+    Stretch,
+    /// Keyframe values grow with the length, so a steady motion keeps its speed.
+    Extend,
+    ExtendMatch,
+    /// The intro keeps its length at the start and the outro at the end.
+    Split,
+    /// Keeps its length from the start of the layer.
+    Start,
+    /// Keeps its length up to the end of the layer.
+    End,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct PresetKey {
+    pub t: f64,
+    pub v: Vec<f32>,
+    /// The easing into this keyframe; linear when absent.
+    #[serde(default)]
+    pub e: Option<Easing>,
+}
+
+/// One parameter of a preset: Gold's type (`float`, `int`, `bool`, `color`, `vec2`, `vec3`,
+/// `quat`) and a fixed value or keyframes. Colours are straight RGBA 0..1.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct PresetValue {
+    #[serde(rename = "type")]
+    pub kind: String,
+    #[serde(default)]
+    pub value: Option<Vec<f32>>,
+    #[serde(default)]
+    pub keys: Vec<PresetKey>,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct Preset {
+    /// Unique within its effect.
+    pub id: String,
+    pub effect: String,
+    pub label: String,
+    /// Gold's short code (`SSR`), kept for reference.
+    #[serde(default)]
+    pub code: String,
+    pub timing: Timing,
+    /// The length of the layer the preset was made on, in ms.
+    pub duration: i64,
+    pub params: BTreeMap<String, PresetValue>,
+}
+
+impl Preset {
+    /// `self`'s keyframes fitted to a layer `layer_ms` long (Gold `adjustForTiming`).
+    pub fn retime(&self, layer_ms: i64) -> BTreeMap<String, PresetValue> {
+        self.params
+            .iter()
+            .map(|(k, v)| (k.clone(), retime(v, self.timing, self.duration, layer_ms)))
+            .collect()
+    }
+}
+
+fn retime(v: &PresetValue, timing: Timing, preset_ms: i64, layer_ms: i64) -> PresetValue {
+    if v.keys.is_empty() || preset_ms <= 0 || layer_ms <= 0 {
+        return v.clone();
+    }
+    let (pd, ld) = (preset_ms as f64, layer_ms as f64);
+    let to_ms = |t: f64| (pd * t).round();
+    // Within 10 ms of the start, middle or end, a key lands exactly there.
+    let snap = 10.0 / ld;
+    let fraction = |ms: f64| {
+        let f = ms / ld;
+        if f < snap {
+            0.0
+        } else if f > 1.0 - snap {
+            1.0
+        } else if (f - 0.5).abs() < snap {
+            0.5
+        } else {
+            f
+        }
+    };
+    // The intro ends at the last key before 45 %, the outro starts at the first after 55 %.
+    let intro = v
+        .keys
+        .iter()
+        .map(|k| k.t)
+        .filter(|t| *t <= 0.45)
+        .fold(0.0, f64::max);
+    let outro = v
+        .keys
+        .iter()
+        .map(|k| k.t)
+        .filter(|t| *t >= 0.55)
+        .fold(f64::INFINITY, f64::min);
+    let outro = if outro.is_finite() { outro } else { 0.0 };
+    let both = to_ms(intro) + (pd - to_ms(outro));
+    let timing = match timing {
+        Timing::Split | Timing::Start | Timing::End if ld <= both * 1.1 => Timing::Stretch,
+        t => t,
+    };
+    let mut out = v.clone();
+    match timing {
+        Timing::Stretch => {}
+        Timing::Extend | Timing::ExtendMatch => {
+            let ratio = (ld / pd) as f32;
+            for k in &mut out.keys {
+                for x in &mut k.v {
+                    *x *= ratio;
+                }
+            }
+        }
+        Timing::Split | Timing::Start | Timing::End => {
+            for k in &mut out.keys {
+                k.t = match timing {
+                    Timing::Start => fraction(to_ms(k.t)),
+                    Timing::End => fraction(ld - (pd - to_ms(k.t))),
+                    _ if k.t < 0.45 => fraction(to_ms(k.t)),
+                    _ if k.t > 0.55 => fraction(ld - (pd - to_ms(k.t))),
+                    _ => 0.5,
+                };
+            }
+        }
+    }
+    out
+}
+
+/// Every preset, by effect id, in Gold's order.
+pub fn presets() -> &'static BTreeMap<String, Vec<Preset>> {
+    static ALL: OnceLock<BTreeMap<String, Vec<Preset>>> = OnceLock::new();
+    ALL.get_or_init(|| {
+        let list: Vec<Preset> = serde_json::from_str(include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../effects/gm/presets/presets.json"
+        )))
+        .expect("presets.json is generated by tools/effects/gm_convert.py");
+        let mut by = BTreeMap::<String, Vec<Preset>>::new();
+        for p in list {
+            by.entry(p.effect.clone()).or_default().push(p);
+        }
+        by
+    })
+}
+
+/// The presets of one effect.
+pub fn presets_for(effect: &str) -> &'static [Preset] {
+    presets().get(effect).map_or(&[], Vec::as_slice)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn keyed(times: &[f64], timing: Timing) -> (PresetValue, Timing) {
+        (
+            PresetValue {
+                kind: "float".into(),
+                value: None,
+                keys: times
+                    .iter()
+                    .map(|t| PresetKey {
+                        t: *t,
+                        v: vec![10.0],
+                        e: None,
+                    })
+                    .collect(),
+            },
+            timing,
+        )
+    }
+
+    fn times(v: &PresetValue) -> Vec<f64> {
+        v.keys
+            .iter()
+            .map(|k| (k.t * 1000.0).round() / 1000.0)
+            .collect()
+    }
+
+    #[test]
+    fn every_preset_loads_and_names_a_known_effect() {
+        let n: usize = presets().values().map(Vec::len).sum();
+        assert_eq!(n, 265);
+        for list in presets().values() {
+            for p in list {
+                assert!(
+                    crate::registry().get(&p.effect).is_some(),
+                    "{} uses unknown {}",
+                    p.id,
+                    p.effect
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn split_keeps_intro_and_outro_lengths() {
+        // A 2 s preset: in over 0.4 s, out over the last 0.4 s; on a 10 s layer.
+        let (v, t) = keyed(&[0.0, 0.2, 0.8, 1.0], Timing::Split);
+        assert_eq!(times(&retime(&v, t, 2000, 10_000)), [0.0, 0.04, 0.96, 1.0]);
+        // Start keeps the whole animation at the start; End at the end.
+        assert_eq!(
+            times(&retime(&v, Timing::Start, 2000, 10_000)),
+            [0.0, 0.04, 0.16, 0.2]
+        );
+        assert_eq!(
+            times(&retime(&v, Timing::End, 2000, 10_000)),
+            [0.8, 0.84, 0.96, 1.0]
+        );
+    }
+
+    #[test]
+    fn short_layers_stretch_and_extend_scales_values() {
+        let (v, t) = keyed(&[0.0, 0.2, 0.8, 1.0], Timing::Split);
+        // 0.8 s of intro and outro need more than 0.88 s.
+        assert_eq!(times(&retime(&v, t, 2000, 850)), [0.0, 0.2, 0.8, 1.0]);
+        let (v, t) = keyed(&[0.0, 1.0], Timing::Extend);
+        let out = retime(&v, t, 2000, 6000);
+        assert_eq!(out.keys[1].v, [30.0]);
+        assert_eq!(times(&out), [0.0, 1.0]);
+    }
+}

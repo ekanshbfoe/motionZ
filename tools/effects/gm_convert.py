@@ -57,6 +57,107 @@ def strings(res: pathlib.Path, folder: str) -> dict:
     return out
 
 
+LABEL_SPLIT = re.compile(r';(?=(?:[^"]*"[^"]*")*[^"]*$)')
+FIELD_SPLIT = re.compile(r',(?=(?:[^"]*"[^"]*")*[^"]*$)')
+TIMINGS = {"stretch", "extend", "extend-match", "split", "start", "end"}
+
+
+def numbers(text: str, kind: str) -> list:
+    """A preset value as numbers: colours (#AARRGGBB) become straight RGBA 0..1."""
+    text = text.strip()
+    if kind == "color":
+        v = int(text.lstrip("#"), 16)
+        return [round(((v >> sh) & 255) / 255, 6) for sh in (16, 8, 0, 24)]
+    if kind == "bool":
+        return [1.0 if text == "true" else 0.0]
+    return [float(x) for x in text.split(",")]
+
+
+def easing(text):
+    """Alight's serialized easing (`cubicBezier a b c d`, `local …`, `cyclic …`) as ours."""
+    if not text:
+        return None
+    parts = text.split()
+    if parts[0] == "local":
+        parts = parts[1:]
+    name, args = parts[0], [float(x) for x in parts[1:]]
+    if name == "linear":
+        return None
+    if name == "cubicBezier":
+        return {"type": "cubicBezier", "x1": args[0], "y1": args[1], "x2": args[2], "y2": args[3]}
+    if name == "cyclic":
+        # stepLength, sharpness, skew, decay: one cycle per step.
+        return {"type": "oscillate", "cycles": round(1 / max(args[0], 0.001), 6),
+                "sharpness": args[1], "skew": args[2], "decay": args[3]}
+    raise ValueError(f"easing {text}")
+
+
+def presets(z, en: dict, used: set, report: list) -> list:
+    """Gold's preset scenes (assets/effects/presets/*.xml) as effect presets, read the way
+    VisualEffectKt.loadVisualEffectPresets does: one visible effect per layer, the layer label
+    `Name; t: timing, c: code` and the layer's length as the preset's own duration."""
+    out = []
+    for n in sorted(x for x in z.namelist() if x.startswith("assets/effects/presets/") and x.endswith(".xml")):
+        root = ET.fromstring(z.read(n))
+        for el in root:
+            if el.tag in ("media", "audio", "scene"):
+                continue
+            effs = [e for e in el.findall("effect") if e.get("hidden") != "true"]
+            if len(effs) != 1:
+                continue
+            label = el.get("label", "")
+            parts = LABEL_SPLIT.split(label, 1)
+            name, rest = (parts + [None])[:2]
+            if rest is None and ":" in name:
+                name, rest = None, name
+            fields = {}
+            for f in FIELD_SPLIT.split(rest or ""):
+                if f.strip():
+                    k, _, v = f.partition(":")
+                    fields[k.strip()] = v.strip()
+            slug = re.sub(r"[^A-Za-z0-9_]", "", name.replace(" ", "_").lower()) if name else None
+            pid = fields.get("id") or slug
+            if not pid:
+                report.append(f"preset without id in {n}: {label}")
+                continue
+            key = f"effectpreset_{slug}"
+            if key in en:
+                used.add(key)
+                text = en[key]
+            else:
+                text = name.strip() if name else pid
+            timing = fields.get("t", "stretch").strip().lower()
+            if timing not in TIMINGS:
+                report.append(f"preset {pid}: unknown timing {timing}")
+                continue
+            params = {}
+            for prop in effs[0].findall("property"):
+                kind = prop.get("type")
+                kfs = prop.findall("kf")
+                if kfs:
+                    keys = []
+                    for kf in kfs:
+                        k = {"t": float(kf.get("t")), "v": numbers(kf.get("v"), kind)}
+                        e = easing(kf.get("e"))
+                        if e:
+                            k["e"] = e
+                        keys.append(k)
+                    params[prop.get("name")] = {"type": kind, "keys": sorted(keys, key=lambda k: k["t"])}
+                elif prop.get("value") is not None:
+                    params[prop.get("name")] = {"type": kind, "value": numbers(prop.get("value"), kind)}
+            out.append({
+                "id": pid,
+                "effect": effs[0].get("id"),
+                "label": text,
+                "code": fields.get("c", ""),
+                "timing": timing,
+                "duration": int(el.get("endTime")) - int(el.get("startTime")),
+                "source": n[len("assets/effects/presets/"):],
+                "params": params,
+            })
+    return out
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--apk", default=str(ROOT / "apk/targets/gold-motion-7.0.2.apk"))
@@ -65,9 +166,14 @@ def main() -> int:
     res = pathlib.Path(args.res)
     en = strings(res, "values")
     tr = {lang: strings(res, folder) for lang, folder in LANGS.items()}
+    # known-issues.txt is kept by hand (the sweep test's expectations); everything else is ours.
+    issues = OUT / "known-issues.txt"
+    kept = issues.read_bytes() if issues.exists() else None
     if OUT.exists():
         shutil.rmtree(OUT)
     OUT.mkdir(parents=True)
+    if kept is not None:
+        issues.write_bytes(kept)
     seen, report, used, images = {}, [], set(), {}
     with zipfile.ZipFile(args.apk) as z:
         all_names = set(z.namelist())
@@ -120,6 +226,10 @@ def main() -> int:
             dst = OUT / rel
             dst.parent.mkdir(parents=True, exist_ok=True)
             dst.write_text(text, encoding="utf-8")
+        found = presets(z, en, used, report)
+        (OUT / "presets").mkdir()
+        (OUT / "presets/presets.json").write_text(
+            json.dumps(found, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
         textures = OUT / "textures"
         textures.mkdir()
         for name, path in sorted(images.items()):
@@ -138,6 +248,7 @@ def main() -> int:
         "original path, which is the effect's `origin` (ADR-0024). Third-party content: see "
         "ADR-0024 for the licensing note.\n\n"
         f"- Effects: {len(seen)}\n"
+        f"- Presets: {len(found)} (`presets/presets.json`)\n"
         f"- Translations: {', '.join(f'{k} ({len(json.loads((l10n / (k + '.json')).read_text()))})' for k in sorted(tr))}\n",
         encoding="utf-8")
     for line in report:

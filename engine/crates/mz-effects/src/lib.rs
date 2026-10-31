@@ -12,6 +12,7 @@ use serde::Deserialize;
 
 pub mod am;
 pub mod cube;
+pub mod presets;
 
 pub(crate) mod sources {
     include!(concat!(env!("OUT_DIR"), "/sources.rs"));

@@ -1102,6 +1102,7 @@ dependencies = [
  "png 0.18.1",
  "roxmltree",
  "serde",
+ "serde_json",
  "toml",
 ]
 
