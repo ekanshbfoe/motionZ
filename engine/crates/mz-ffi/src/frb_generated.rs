@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1375073944;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1461922772;
 
 // Section: executor
 
@@ -4974,6 +4974,38 @@ fn wire__crate__api__script__script_check_impl(
         },
     )
 }
+fn wire__crate__api__effects__set_effect_language_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "set_effect_language",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_lang = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let output_ok = Ok::<_, ()>({
+                    crate::api::effects::set_effect_language(api_lang);
+                })?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
 fn wire__crate__api__style__shape_outline_impl(
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
@@ -6288,15 +6320,15 @@ fn pde_ffi_dispatcher_primary_impl(
         131 => wire__crate__api__project__projects_list_impl(port, ptr, rust_vec_len, data_len),
         132 => wire__crate__api__project__projects_rename_impl(port, ptr, rust_vec_len, data_len),
         134 => wire__crate__api__script__script_benchmark_impl(port, ptr, rust_vec_len, data_len),
-        139 => wire__crate__api__media__tag_mp4_rotation_impl(port, ptr, rust_vec_len, data_len),
-        140 => wire__crate__api__project__templates_import_impl(port, ptr, rust_vec_len, data_len),
-        141 => wire__crate__api__project__templates_save_project_impl(
+        140 => wire__crate__api__media__tag_mp4_rotation_impl(port, ptr, rust_vec_len, data_len),
+        141 => wire__crate__api__project__templates_import_impl(port, ptr, rust_vec_len, data_len),
+        142 => wire__crate__api__project__templates_save_project_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        142 => wire__crate__api__project__templates_use_impl(port, ptr, rust_vec_len, data_len),
+        143 => wire__crate__api__project__templates_use_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -6350,9 +6382,10 @@ fn pde_ffi_dispatcher_sync_impl(
         122 => wire__crate__api__project__project_view_impl(ptr, rust_vec_len, data_len),
         133 => wire__crate__api__project__projects_starters_impl(ptr, rust_vec_len, data_len),
         135 => wire__crate__api__script__script_check_impl(ptr, rust_vec_len, data_len),
-        136 => wire__crate__api__style__shape_outline_impl(ptr, rust_vec_len, data_len),
-        137 => wire__crate__api__style__shapes_groups_impl(ptr, rust_vec_len, data_len),
-        138 => wire__crate__api__style__shapes_library_impl(ptr, rust_vec_len, data_len),
+        136 => wire__crate__api__effects__set_effect_language_impl(ptr, rust_vec_len, data_len),
+        137 => wire__crate__api__style__shape_outline_impl(ptr, rust_vec_len, data_len),
+        138 => wire__crate__api__style__shapes_groups_impl(ptr, rust_vec_len, data_len),
+        139 => wire__crate__api__style__shapes_library_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }

@@ -140,6 +140,11 @@ Future<ProjectView> editEffectKeyframe({
   add: add,
 );
 
+/// The language effect names, settings and presets are shown in (the app's locale, such as
+/// `es` or `pt-BR`; English when the engine has no translations for it).
+void setEffectLanguage({required String lang}) =>
+    RustLib.instance.api.crateApiEffectsSetEffectLanguage(lang: lang);
+
 /// Replaces an effect's settings with one of its presets (the `presets` of its view).
 Future<ProjectView> editApplyEffectPreset({
   required String elementId,

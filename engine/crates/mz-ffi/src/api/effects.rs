@@ -137,6 +137,13 @@ pub fn edit_effect_keyframe(
     edited(|s| Ok(s.effect_keyframe(e, fx, &name, at_ms, add)?))
 }
 
+/// The language effect names, settings and presets are shown in (the app's locale, such as
+/// `es` or `pt-BR`; English when the engine has no translations for it).
+#[flutter_rust_bridge::frb(sync)]
+pub fn set_effect_language(lang: String) {
+    mz_effects::l10n::set_language(&lang);
+}
+
 /// Replaces an effect's settings with one of its presets (the `presets` of its view).
 pub fn edit_apply_effect_preset(
     element_id: String,

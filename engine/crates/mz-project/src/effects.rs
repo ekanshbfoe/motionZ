@@ -2,6 +2,7 @@
 //! and the views the effect panel shows. Parameter values are document `Param`s; floats,
 //! colours and points are tracks and can be keyframed like any other property.
 
+use mz_effects::l10n::tr;
 use mz_effects::presets::{presets_for, PresetValue};
 use mz_effects::{registry, EffectDef, ParamKind, Unit};
 use mz_model::effect::{EffectInstance, Param};
@@ -417,6 +418,9 @@ pub struct ParamView {
     pub unit: Option<&'static str>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub options: Vec<String>,
+    /// The options as shown, in the app's language (empty when they read as `options`).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub option_labels: Vec<String>,
     /// Gold slider hints: step, how the number reads (`percent`, `angle`, `kelvin`…) and marks.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub step: Option<f32>,
@@ -479,7 +483,7 @@ pub fn effects_view(e: &Element, ctx: EvalCtx, tol: f64) -> Vec<EffectView> {
             Some(def) => EffectView {
                 id: inst.id,
                 effect: def.id.clone(),
-                name: def.name.clone(),
+                name: tr(&def.name),
                 category: def.category.clone(),
                 enabled: inst.enabled,
                 unknown: false,
@@ -492,7 +496,7 @@ pub fn effects_view(e: &Element, ctx: EvalCtx, tol: f64) -> Vec<EffectView> {
                     .iter()
                     .map(|p| PresetView {
                         id: p.id.clone(),
-                        label: p.label.clone(),
+                        label: tr(&p.label),
                     })
                     .collect(),
             },
@@ -521,7 +525,7 @@ fn param_view(
         label: if p.label.is_empty() {
             p.name.clone()
         } else {
-            p.label.clone()
+            tr(&p.label)
         },
         kind: "",
         value: ParamValue::Bool(false),
@@ -529,6 +533,7 @@ fn param_view(
         max: None,
         unit: None,
         options: Vec::new(),
+        option_labels: Vec::new(),
         step: p.ui.step,
         display: display_name(p.ui.display),
         ticks: p.ui.ticks.clone(),
@@ -663,6 +668,10 @@ fn param_view(
         } => {
             v.kind = "choice";
             v.options = options.clone();
+            let shown: Vec<String> = options.iter().map(|o| tr(o)).collect();
+            if shown != *options {
+                v.option_labels = shown;
+            }
             if !targets.is_empty() {
                 v.targets = targets.clone();
             }
@@ -694,7 +703,11 @@ fn param_view(
 #[serde(rename_all = "camelCase")]
 pub struct LibraryEntry {
     pub id: String,
+    /// In the app's language.
     pub name: String,
+    /// The English name when `name` is a translation (search matches both).
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub english: String,
     pub category: String,
     #[serde(skip_serializing_if = "String::is_empty")]
     pub description: String,
@@ -723,11 +736,17 @@ pub fn library() -> Vec<LibraryEntry> {
                 }
                 None => d.passes.len() as u32,
             };
+            let name = tr(&d.name);
             LibraryEntry {
                 id: d.id.clone(),
-                name: d.name.clone(),
+                english: if name == d.name {
+                    String::new()
+                } else {
+                    d.name.clone()
+                },
+                name,
                 category: d.category.clone(),
-                description: d.description.clone(),
+                description: tr(&d.description),
                 tags: d.tags.clone(),
                 passes,
                 text: am.is_some_and(|a| a.kind == "text"),
