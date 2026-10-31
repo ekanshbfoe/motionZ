@@ -120,3 +120,31 @@ fn radial_repeat_tints_copies_with_the_fill_colour() {
     }
     assert!(lit(&px, 160, 90) < 30, "nothing left in the middle");
 }
+
+#[test]
+fn echo_keyframes_shows_where_the_layer_was() {
+    let mut s = square(true);
+    s.effects = vec![effect(
+        "com.alightcreative.effects.repeat.echokf",
+        &[("seconds", f(0.5))],
+    )];
+    // At 0.5 s the square is at x 160; half a second earlier it was at 40.
+    let px = render(vec![s], 500.0);
+    assert!(lit(&px, 160, 90) > 200);
+    assert!(lit(&px, 40, 90) > 200, "echo");
+    assert!(lit(&px, 100, 90) < 30);
+}
+
+#[test]
+fn time_quantization_holds_each_step() {
+    let mut s = square(true);
+    s.effects = vec![effect(
+        "com.alightcreative.effects.timequant",
+        &[("stepsPerSecond", f(2.0))],
+    )];
+    // Two steps a second: anywhere in 0..500 ms shows 250 ms (x 100).
+    for t in [10.0, 300.0, 490.0] {
+        let px = render(vec![s.clone()], t);
+        assert!(lit(&px, 100, 90) > 200, "held at {t}");
+    }
+}

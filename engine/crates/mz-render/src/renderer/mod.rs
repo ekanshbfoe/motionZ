@@ -298,12 +298,29 @@ impl Renderer {
             if !el.is_active_at(t_ms) {
                 continue;
             }
+            // Time Quantization draws the element (and its effects) at a stepped time.
+            let quant = crate::native::quantized_time(el, req.time);
+            let stepped = quant.map(|q| world_matrices(scene, q));
+            let at_step;
+            let req = match quant {
+                Some(q) => {
+                    at_step = RenderRequest {
+                        document: req.document,
+                        scene: req.scene,
+                        time: q,
+                        output: req.output,
+                    };
+                    &at_step
+                }
+                None => req,
+            };
+            let world = stepped.as_ref().unwrap_or(&world);
             let w = world[&el.id];
             let o = w.opacity * opacity;
             let frame = Frame {
                 k,
                 viewport: base,
-                world: &world,
+                world,
                 clip_base: None,
             };
             if matches!(el.content, Content::Adjustment) {

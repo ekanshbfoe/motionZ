@@ -8,7 +8,8 @@
 use std::collections::BTreeMap;
 
 use mz_effects::Value;
-use mz_model::Affine2;
+use mz_model::effect::EffectInstance;
+use mz_model::{Affine2, Element, EvalCtx};
 
 pub(crate) mod stagger;
 
@@ -20,13 +21,77 @@ pub(crate) const REPEAT_LINE: &str = "com.alightcreative.effects.repeat.line";
 pub(crate) const REPEAT_RADIAL: &str = "com.alightcreative.effects.repeat.radial";
 pub(crate) const REPEAT_SCATTER: &str = "com.alightcreative.effects.repeat.scatter";
 pub(crate) const REPEAT_PATH: &str = "com.alightcreative.effects.repeat.path";
+pub(crate) const ECHO_KEYFRAMES: &str = "com.alightcreative.effects.repeat.echokf";
+pub(crate) const TIME_QUANT: &str = "com.alightcreative.effects.timequant";
 
-/// Effects that draw copies of the layer's image (run in the effect chain).
+/// Effects that draw copies of the layer (run in the effect chain).
 pub(crate) fn is_copies(id: &str) -> bool {
     matches!(
         id,
-        REPEAT | REPEAT_GRID | REPEAT_LINE | REPEAT_RADIAL | REPEAT_SCATTER | REPEAT_PATH
+        REPEAT
+            | REPEAT_GRID
+            | REPEAT_LINE
+            | REPEAT_RADIAL
+            | REPEAT_SCATTER
+            | REPEAT_PATH
+            | ECHO_KEYFRAMES
     )
+}
+
+/// Effects applied while the element is drawn, which leave the effect chain alone.
+pub(crate) fn is_element_fx(id: &str) -> bool {
+    matches!(id, TIME_QUANT)
+}
+
+/// The first enabled instance of effect `id` on `el` (Gold reads only the first).
+pub(crate) fn find<'a>(el: &'a Element, id: &str) -> Option<&'a EffectInstance> {
+    el.effects.iter().find(|e| e.enabled && e.effect == id)
+}
+
+/// The settings of `inst` at `ctx`, in project px.
+pub(crate) fn values(inst: &EffectInstance, ctx: EvalCtx) -> BTreeMap<String, Value> {
+    mz_effects::registry()
+        .get(&inst.effect)
+        .map(|d| d.values(inst, ctx, 1.0))
+        .unwrap_or_default()
+}
+
+/// Time Quantization: the time (ms) the element shows at `t`, stepping Steps/sec times a
+/// second and showing the middle of each step (`RenderEnvironmentTimeQuant.getTime`).
+pub(crate) fn quantized_time(el: &Element, t: f64) -> Option<f64> {
+    let inst = find(el, TIME_QUANT)?;
+    let v = values(inst, el.ctx_at(t));
+    let steps = Params(&v).f("stepsPerSecond", 5.0).max(1.0) as f64;
+    let step = 1000.0 / steps;
+    let q = (t / step).floor() * step + step / 2.0;
+    let (start, end) = (el.span.start as f64, el.span.end as f64);
+    Some(q.clamp(start, (end - 1.0).max(start)))
+}
+
+/// Echo Keyframes: the layer as it was (or will be) Seconds apart, Count times; Behind puts the
+/// echoes under the layer, Atop over it.
+pub(crate) fn echo_copies(p: &Params<'_>) -> Copies {
+    let seconds = p.f("seconds", 0.5);
+    let n = p.f("count", 1.0).round().clamp(0.0, 20.0) as usize;
+    let alpha = p.f("alpha", 1.0);
+    let behind = p.i("mode", 1) == 1;
+    let echo = |i: usize| Copy {
+        rel: Affine2::IDENTITY,
+        alpha: alpha.powi(i as i32),
+        tint: 0.0,
+        back: seconds * i as f32,
+    };
+    let mut list: Vec<Copy> = (1..=n).rev().map(echo).collect();
+    let layer = echo(0);
+    if behind {
+        list.push(layer);
+    } else {
+        list.insert(0, layer);
+    }
+    Copies {
+        list,
+        fill: [0.0; 3],
+    }
 }
 
 /// An effect's evaluated settings with Gold's defaults for anything missing.
@@ -388,6 +453,33 @@ mod tests {
             (p.x - 10.0).abs() < 1e-3 && (p.y - 10.0).abs() < 1e-3,
             "{p:?}"
         );
+    }
+
+    #[test]
+    fn echoes_go_behind_or_atop() {
+        let v = params(&[("count", Value::Float(2.0)), ("alpha", Value::Float(0.5))]);
+        let c = echo_copies(&Params(&v));
+        let backs: Vec<f32> = c.list.iter().map(|c| c.back).collect();
+        assert_eq!(backs, [1.0, 0.5, 0.0]);
+        assert_eq!(c.list[0].alpha, 0.25);
+        let v = params(&[("mode", Value::Int(0))]);
+        let c = echo_copies(&Params(&v));
+        assert_eq!(c.list[0].back, 0.0);
+    }
+
+    #[test]
+    fn time_quantization_steps_through_the_middle_of_each_step() {
+        use mz_model::content::Content;
+        use mz_time::Lifespan;
+        let mut e = Element::new("n", Lifespan::new(0, 5000), Content::Null);
+        let def = mz_effects::registry().get(TIME_QUANT).unwrap();
+        e.effects = vec![mz_effects::default_instance(def)];
+        // 5 steps a second: 0..200 ms shows 100 ms.
+        assert_eq!(quantized_time(&e, 0.0), Some(100.0));
+        assert_eq!(quantized_time(&e, 199.0), Some(100.0));
+        assert_eq!(quantized_time(&e, 230.0), Some(300.0));
+        e.effects[0].enabled = false;
+        assert_eq!(quantized_time(&e, 230.0), None);
     }
 
     #[test]

@@ -26,3 +26,12 @@ Where to look: string-literal effect ids survive in a few classes only. Most of 
   - **Repeat Along Path:** copies spread from Start to End (plus Phase, wrapping) along the outline of the layer immediately beneath. Tangent turns them with the path.
   - **Range Transform:** each copy's range amount *v* (above) scales the Offset and Angle and moves Scale and Alpha from 1 towards their values. The fill colour mixes in by `computeRepeatBlend` at *v*. Alternate Copies tints every other copy fully instead.
 - motionZ draws the copies from the layer's image as it reaches the effect, so earlier effects in the stack repeat too. Copies that show another time (Repeat's Time) are re-rendered at that time.
+
+## Echo Keyframes and Time Quantization
+
+`com.alightcreative.effects.repeat.echokf`, `com.alightcreative.effects.timequant`.
+
+- **Obs:** `scene/rendering/RenderEnvironmentTimeQuant` wraps the render environment with `stepsPerSecond`. `getTime()` and `getPreviousFrameTime()` return `t − (t mod step) + step / 2` in scene seconds, and `getCurrentFrame()` rounds the same way. Everything the layer draws, including its other effects, sees that stepped time. motionZ draws the element and its effect chain at the stepped time and stepped position (`native::quantized_time`, used in `Renderer::draw_scene`).
+- **Obs:** `scene/rendering/RenderEnvironmentTimeOffset` is the time-shifted environment AM uses for drawing a layer at another time. Its caller is not in the jadx output.
+- **Obs:** the XML tip (`effect_tip_echokf` in `com/goldmotion/pnkj/R.java`): echoes come from the layer's keyframe animation.
+- **Inf:** Echo Keyframes draws Count echoes of the layer as it was Seconds × *i* earlier (negative Seconds: later). Keyframes hold outside the layer's span, as `KeyableKt.valueAtTime` clamps. Echo *i* has opacity Alpha^*i*. Composite Behind puts the echoes under the layer and Atop over it.

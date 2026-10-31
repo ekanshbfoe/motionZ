@@ -27,7 +27,6 @@ com.alightcreative.effects.gm_text_glitch no-change
 com.alightcreative.effects.gm_text_marquee no-change
 com.alightcreative.effects.parenthelper no-change
 com.alightcreative.effects.qualityfixer no-change
-com.alightcreative.effects.repeat.echokf no-change
 com.alightcreative.effects.rockfield no-change
 com.alightcreative.effects.simplegrid no-change
 com.alightcreative.effects.starburst no-change
@@ -38,7 +37,6 @@ com.alightcreative.effects.textrand no-change
 com.alightcreative.effects.textspacing no-change
 com.alightcreative.effects.texttransform no-change
 com.alightcreative.effects.timecode no-change
-com.alightcreative.effects.timequant no-change
 com.alightcreative.effects.vshake no-change
 com.alightcreative.effects.vshakenew no-change
 com.goldmotion.effects.aetextbounce no-change

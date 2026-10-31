@@ -24,6 +24,9 @@ impl Renderer {
         let mut current = layer;
         for f in fx {
             if let Some(a) = &f.def.am {
+                if crate::native::is_element_fx(&f.def.id) {
+                    continue;
+                }
                 // Gold's native copy and time effects re-draw the element itself.
                 if let Some(sel) = subject {
                     if let Some(out) =

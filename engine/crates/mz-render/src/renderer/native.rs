@@ -67,7 +67,11 @@ impl Renderer {
             at: &at,
             closed: outline.as_ref().is_some_and(|o| o.2),
         };
-        let copies = native::repeat_copies(id, &p, anchor, path);
+        let copies = if id == native::ECHO_KEYFRAMES {
+            native::echo_copies(&p)
+        } else {
+            native::repeat_copies(id, &p, anchor, path)
+        };
         let out = self.draw_copies(&copies, input, sel, anchor, req, frame, area, images, stats)?;
         Ok(Some(out))
     }
@@ -120,7 +124,7 @@ impl Renderer {
         let out = self.gpu.acquire_target(w, h, Format::Rgba8)?;
         self.gpu.bind_target(Some(&out), (w, h));
         self.gpu.clear([0.0; 4]);
-        let start = sel.span.start as f64;
+        let (start, end) = (sel.span.start as f64, sel.span.end as f64);
         for c in &copies.list {
             if c.alpha <= 0.0 {
                 continue;
@@ -128,7 +132,8 @@ impl Renderer {
             let place = affine6(around(c.rel).then_after(full));
             // A copy from the past: the element drawn as it was then.
             let past = if c.back != 0.0 {
-                let t = (req.time - c.back as f64 * 1000.0).max(start);
+                // Keyframes hold before the first and after the last.
+                let t = (req.time - c.back as f64 * 1000.0).clamp(start, (end - 1.0).max(start));
                 let m = crate::layout::world_matrices(req.scene, t)
                     .get(&sel.id)
                     .map_or(Affine2::IDENTITY, |w| w.matrix);
