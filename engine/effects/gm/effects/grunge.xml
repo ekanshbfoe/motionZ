@@ -10,8 +10,8 @@ experimental="false">
 <params>
 <texture id="inputImg" srcType="content" />
 <texture id="blurBuf" srcType="buffer" />
-<texture id="grunge_a" srcType="image" src="resource/grunge_a.png" />
-<texture id="grunge_b" srcType="image" src="resource/grunge_b.png" />
+<texture id="grunge_a" srcType="image" src="textures/grunge_a.png" />
+<texture id="grunge_b" srcType="image" src="textures/grunge_b.png" />
 <spinner id="strength" default="0.35" min="0.0" max="2.0" step="0.01" label="Edge Size" />
 <section text="Texture 1" hintType="editFirst" />
 <switch id="t1active" default="true" label="Texture 1" enableTargets="t1region" />

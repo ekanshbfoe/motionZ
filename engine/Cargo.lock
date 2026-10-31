@@ -1099,6 +1099,7 @@ version = "0.1.0"
 dependencies = [
  "miniz_oxide 0.8.9",
  "mz-model",
+ "png 0.18.1",
  "roxmltree",
  "serde",
  "toml",

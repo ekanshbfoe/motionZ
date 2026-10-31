@@ -228,6 +228,19 @@ impl Renderer {
         }
     }
 
+    /// A bundled effect image as a texture (uploaded once).
+    fn am_image(&mut self, path: &str) -> Result<Option<Texture>, RenderError> {
+        if let Some(t) = self.am_images.get(path) {
+            return Ok(t.clone());
+        }
+        let t = match mz_effects::am::image(path) {
+            Some((w, h, px)) => Some(self.gpu.upload_rgba8(w, h, &px, false)?),
+            None => None,
+        };
+        self.am_images.insert(path.to_owned(), t.clone());
+        Ok(t)
+    }
+
     /// One shader group's pass chain.
     #[allow(clippy::too_many_arguments)]
     fn run_am_group(
@@ -323,7 +336,13 @@ impl Renderer {
                                     Some((_, b)) => (b.texture.clone(), (b.width(), b.height())),
                                     None => (cur.clone(), (w, h)),
                                 },
-                                TexSrc::Image(_) => (cur.clone(), (w, h)),
+                                TexSrc::Image(path) => match self.am_image(path)? {
+                                    Some(t) => {
+                                        let size = (t.width, t.height);
+                                        (t, size)
+                                    }
+                                    None => (cur.clone(), (w, h)),
+                                },
                             };
                             textures.push((format!("{}.texture", t.id), tex));
                             uniforms.push((

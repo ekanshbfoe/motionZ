@@ -93,6 +93,8 @@ pub struct Renderer {
     failed_images: std::collections::HashSet<Id>,
     /// Uploaded LUT strips and their sizes, by media id.
     luts: HashMap<Id, (Texture, u32)>,
+    /// Bundled images of Gold effects, uploaded on first use (None: missing or unreadable).
+    am_images: HashMap<String, Option<Texture>>,
     /// Tessellated drawing strokes per element, keyed by a hash of the strokes and tolerance.
     drawings: HashMap<Id, (u64, Vec<Mesh>)>,
     /// Multisampling for the composite (0 = off). Export keeps the default; preview follows the device policy.
@@ -128,6 +130,7 @@ impl Renderer {
             failed_images: Default::default(),
             drawings: HashMap::new(),
             luts: HashMap::new(),
+            am_images: HashMap::new(),
             msaa_samples: 4,
             msaa: None,
             groups: HashMap::new(),

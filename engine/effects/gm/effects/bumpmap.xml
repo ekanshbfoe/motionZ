@@ -3,8 +3,8 @@
 <params>
 <texture id="inputImg" srcType="content" />
 <texture id="comp" srcType="comp" />
-<texture id="bumpmap_a" srcType="image" src="resource/bumpmap_a.png" />
-<texture id="bumpmap_b" srcType="image" src="resource/bumpmap_b.png" />
+<texture id="bumpmap_a" srcType="image" src="textures/bumpmap_a.png" />
+<texture id="bumpmap_b" srcType="image" src="textures/bumpmap_b.png" />
 <selector id="imgNo" default="2" style="dropdown" label="Bump map" >
 <choice label="Layer Luminance" value="0" />
 <choice label="Background Luminance" value="1" />

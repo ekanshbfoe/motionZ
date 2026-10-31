@@ -13,7 +13,7 @@ use serde::Deserialize;
 pub mod am;
 pub mod cube;
 
-mod sources {
+pub(crate) mod sources {
     include!(concat!(env!("OUT_DIR"), "/sources.rs"));
 }
 

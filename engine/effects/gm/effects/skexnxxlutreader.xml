@@ -8,7 +8,7 @@ tags="other"
 thumb="thumb/SKEXNXX/lutreader.png"
 experimental="false">
 <params>
-<texture id="RAWT" srcType="image" src="textures/LUT/R.png" />
+<texture id="RAWT" srcType="image" src="textures/R.png" />
 <switch id="enableLut" default="false" label="Enabled" />
 <switch id="RAW" default="false" label="RAW Mode" />
 <spinner id="lutLevel" default="1.0" min="0.0" max="1.0" step="0.01" label="Alpha" type="percent" />

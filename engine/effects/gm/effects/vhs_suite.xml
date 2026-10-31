@@ -2,7 +2,7 @@
 <effect id="com.alightcreative.effects.vhs_suite" name="VHS Suite" desc="Combined VHS and Glitch effects suite" category="distort" tags="vhs,glitch,camera,shadertoy" thumb="thumb/vhssuit.png">
 <params>
 <texture id="inputImg" srcType="content" />
-<texture id="vhsTex" srcType="image" src="assets/effects/textures/vhstexture.png" />
+<texture id="vhsTex" srcType="image" src="textures/vhstexture.png" />
 <texture id="fontTex" srcType="content" label="Font Texture (16x16 Grid)" />
 <texture id="bufferA" srcType="buffer" />
 <texture id="bufferB" srcType="buffer" />

@@ -10,7 +10,7 @@
 </strings>
 <params>
 <texture id="content" srcType="content" />
-<texture id="inputImg" src="testimg.png" />
+<texture id="inputImg" src="textures/testimg.png" />
 </params>
 <shader type="fragment"><![CDATA[void main() {
 vec2 st = ((vec2(acScreenNorm.x,1.0-acScreenNorm.y)*acScreenSize)-acLayerCenter)/acLayerSize;

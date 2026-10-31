@@ -51,8 +51,9 @@ def main() -> int:
     if OUT.exists():
         shutil.rmtree(OUT)
     OUT.mkdir(parents=True)
-    seen, report, used = {}, [], set()
+    seen, report, used, images = {}, [], set(), {}
     with zipfile.ZipFile(args.apk) as z:
+        all_names = set(z.namelist())
         names = sorted(n for n in z.namelist()
                        if re.match(r"assets/effects[^/]*/.*\.xml$", n))
         for n in names:
@@ -79,11 +80,28 @@ def main() -> int:
                 return html.escape(en[key], quote=True)
 
             text = REF.sub(sub, raw)
+            folder = n.split("/")[1]
+
+            def image(m):
+                src = m.group(2)
+                for cand in (src, f"assets/{src}", f"assets/{folder}/{src}", f"assets/effects/{src}"):
+                    if cand in all_names:
+                        name = pathlib.PurePosixPath(cand).name
+                        images[name] = cand
+                        return f'{m.group(1)}src="textures/{name}"'
+                report.append(f"missing image {src} in {n}")
+                return m.group(0)
+
+            text = re.sub(r'(<texture\b[^>]*?)src="([^"]+)"', image, text)
             text = re.sub(r"<!--.*?-->", "", text, flags=re.S)
             rel = n[len("assets/"):]
             dst = OUT / rel
             dst.parent.mkdir(parents=True, exist_ok=True)
             dst.write_text(text, encoding="utf-8")
+        textures = OUT / "textures"
+        textures.mkdir()
+        for name, path in sorted(images.items()):
+            (textures / name).write_bytes(z.read(path))
     l10n = OUT / "l10n"
     l10n.mkdir()
     for lang, table in sorted(tr.items()):

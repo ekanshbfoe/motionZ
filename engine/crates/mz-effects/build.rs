@@ -42,6 +42,24 @@ fn main() {
         blob.push(0);
     }
     let packed = miniz_oxide::deflate::compress_to_vec(&blob, 9);
+    // Images Gold effects sample (`srcType="image"`), by their path in the effect XMLs.
+    let mut images = String::from("pub static IMAGES: &[(&str, &[u8])] = &[\n");
+    let textures = root.join("gm/textures");
+    if let Ok(entries) = std::fs::read_dir(&textures) {
+        println!("cargo:rerun-if-changed={}", textures.display());
+        let mut files: Vec<PathBuf> = entries.flatten().map(|e| e.path()).collect();
+        files.sort();
+        for f in files {
+            let name = f.file_name().unwrap().to_string_lossy().to_string();
+            writeln!(
+                images,
+                "    (\"textures/{name}\", include_bytes!({:?})),",
+                f.canonicalize().unwrap().display().to_string()
+            )
+            .unwrap();
+        }
+    }
+    images.push_str("];\n");
     let out_dir = PathBuf::from(std::env::var("OUT_DIR").unwrap());
     std::fs::write(out_dir.join("am.deflate"), packed).unwrap();
     let mut src = String::from("pub static SOURCES: &[(&str, &str)] = &[\n");
@@ -61,6 +79,7 @@ fn main() {
         .unwrap();
     }
     src.push_str("];\n");
+    src.push_str(&images);
     src.push_str(
         "pub static AM: &[u8] = include_bytes!(concat!(env!(\"OUT_DIR\"), \"/am.deflate\"));\n",
     );
