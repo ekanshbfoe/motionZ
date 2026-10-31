@@ -509,9 +509,15 @@ impl Loop {
             self.size = (w as u32, h as u32);
         }
         let started = Instant::now();
-        // Playing: the governor's scale. Paused: full resolution ("refine on idle").
+        // Playing: the governor's scale, capped by the effect LOD while a heavy effect is in
+        // the frame. Paused: full resolution ("refine on idle").
         let scale = if self.playing {
-            self.governor.scale()
+            let s = self.governor.scale();
+            if self.knobs.effect_lod < 1.0 && has_heavy_effect(&doc, t) {
+                s.min(self.knobs.effect_lod.max(0.33))
+            } else {
+                s
+            }
         } else {
             1.0
         };
@@ -782,10 +788,38 @@ fn loop_offset_ms(t: f64, heard: f64, duration: f64) -> f64 {
     d.min(duration - d)
 }
 
+/// Whether a layer on screen at `t` (ms) carries an effect measured as heavy.
+fn has_heavy_effect(doc: &Document, t: f64) -> bool {
+    let mut heavy = false;
+    doc.root.walk(&mut |e, depth| {
+        // Nested layers run on their group's clock; any heavy one counts.
+        let on = depth > 0 || (e.span.start as f64 <= t && t < e.span.end as f64);
+        heavy |= on
+            && e.effects.iter().any(|fx| {
+                fx.enabled && mz_effects::cost::tier(&fx.effect) == mz_effects::cost::Tier::Heavy
+            });
+    });
+    heavy
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use mz_model::fixtures::sample_document;
+
+    #[test]
+    fn heavy_effects_are_found_only_while_on_screen() {
+        let mut doc = sample_document();
+        assert!(!has_heavy_effect(&doc, 0.0));
+        let def = mz_effects::registry()
+            .get("com.alightcreative.effects.3d_point_cloud")
+            .unwrap();
+        let e = std::sync::Arc::make_mut(&mut doc.root.elements[0]);
+        e.effects.push(mz_effects::default_instance(def));
+        let span = e.span;
+        assert!(has_heavy_effect(&doc, span.start as f64));
+        assert!(!has_heavy_effect(&doc, span.end as f64 + 1.0));
+    }
 
     #[test]
     fn offscreen_loop_renders_and_reports() {

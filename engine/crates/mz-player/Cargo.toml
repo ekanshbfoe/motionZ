@@ -12,6 +12,7 @@ mz-audio = { path = "../mz-audio" }
 rtrb = "0.3"
 mz-gpu = { path = "../mz-gpu" }
 mz-media = { path = "../mz-media" }
+mz-effects = { path = "../mz-effects" }
 mz-model = { path = "../mz-model" }
 mz-perf = { path = "../mz-perf" }
 mz-render = { path = "../mz-render" }
