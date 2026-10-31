@@ -12,7 +12,7 @@ import 'timeline_headers.dart';
 import 'timeline_layout.dart';
 import 'timeline_painter.dart';
 
-enum _Mode { none, scrub, scroll, move, trimStart, trimEnd, zoom }
+enum _Mode { none, scrub, scroll, move, trimStart, trimEnd, keyframe, zoom }
 
 /// Dragging rows up or down starts once the finger has gone this far more vertically than
 /// sideways.
@@ -86,6 +86,11 @@ class _TimelineViewState extends State<TimelineView> {
 
   /// A long-press is driving the drag (it ends in onLongPressEnd, not onScaleEnd).
   bool _pressing = false;
+
+  /// A dragged keyframe: where the layer's keys sit now, where the finger wants them, and the
+  /// moves on their way to the engine.
+  int _keyAt = 0, _keyWant = 0;
+  Future<void>? _keyPump;
 
   /// The moved clip's span, shown while moving.
   (int, int)? _moveLabel;
@@ -473,6 +478,12 @@ class _TimelineViewState extends State<TimelineView> {
     switch (hit.region) {
       // Only a picked (or ticked) clip moves: a slide on any other clip scrolls, so
       // scrolling never moves things by accident.
+      // A picked clip's keyframe slides along the clip.
+      case TimelineRegion.keyframe
+          when hit.element!.selected && !widget.selecting:
+        _mode = _Mode.keyframe;
+        _dragId = hit.element!.id;
+        _keyAt = _keyWant = hit.keyframeMs!;
       case TimelineRegion.body || TimelineRegion.keyframe
           when hit.element!.selected:
         _startMove(l, hit.element!.id, origin);
@@ -557,8 +568,39 @@ class _TimelineViewState extends State<TimelineView> {
           c.trim(_dragId!, start: _mode == _Mode.trimStart, atMs: t);
         }
         _autoScrollNear(at, width);
+      case _Mode.keyframe:
+        _keyframeTo(at, l);
+        _autoScrollNear(at, width);
       case _Mode.none || _Mode.zoom:
         break;
+    }
+  }
+
+  /// Slides the dragged keyframe to the finger, inside its clip, snapping to the playhead and
+  /// the layer's other keyframes.
+  void _keyframeTo(Offset at, TimelineLayout l) {
+    final e = c.elements.firstWhere((x) => x.id == _dragId);
+    final (t, snapped) = snapToTargets(snapToFrame(l.ms(at.dx), c.fps), [
+      c.playheadMs,
+      e.startMs,
+      e.endMs,
+      for (final k in e.keyframesMs)
+        if (k.toInt() != _keyAt) k.toInt(),
+    ], c.pxPerSecond);
+    final to = t.clamp(e.startMs, e.endMs);
+    if (to == _keyWant) return;
+    if (snapped) HapticFeedback.selectionClick();
+    _keyWant = to;
+    setState(() => _trimLabelMs = to);
+    _keyPump ??= _pumpKeyframe(e.id).whenComplete(() => _keyPump = null);
+  }
+
+  /// Sends keyframe moves one at a time until the keys sit where the finger is.
+  Future<void> _pumpKeyframe(String id) async {
+    while (_keyAt != _keyWant) {
+      final to = _keyWant;
+      if (!await c.moveKeyframes(id, _keyAt, to)) break;
+      _keyAt = to;
     }
   }
 
@@ -636,6 +678,12 @@ class _TimelineViewState extends State<TimelineView> {
     final id = _dragId;
     final target = _targetRow;
     final from = _fromRow;
+    if (_mode == _Mode.keyframe) {
+      // The undo step closes once the last move has landed.
+      final pending = _keyPump;
+      pending == null ? c.endGesture() : pending.whenComplete(c.endGesture);
+      HapticFeedback.lightImpact();
+    }
     if (_mode == _Mode.move ||
         _mode == _Mode.trimStart ||
         _mode == _Mode.trimEnd) {

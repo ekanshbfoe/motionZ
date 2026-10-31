@@ -560,4 +560,33 @@ void main() {
     expect(c.playheadMs, 2000);
     expect(c.single?.id, c.elements.first.id);
   });
+
+  testWidgets('dragging a picked clip\'s keyframe slides it along the clip', (
+    tester,
+  ) async {
+    final c = await pumpRows(tester);
+    final b = c.backend as FakeBackend;
+    final media = c.elements.first.id;
+    c.select([media]);
+    c.seek(2000);
+    await tester.pump();
+    final clips = tester.getRect(find.byKey(const Key('timeline')));
+    final y = TimelineLayout.rulerHeight + TimelineLayout.rowHeight * 3.5;
+    // The 2000 ms keyframe sits under the playhead; 60 px right is 500 ms later.
+    final g = await tester.startGesture(clips.topCenter + Offset(0, y));
+    for (var i = 0; i < 6; i++) {
+      await g.moveBy(const Offset(10, 0));
+      await tester.pump();
+    }
+    await g.up();
+    await settle(tester);
+    expect(c.elements.first.keyframesMs.map((k) => k.toInt()), [500, 2500]);
+    expect(c.elements.first.startMs, 0, reason: 'the clip stays put');
+    final moves = b.calls.where((x) => x.startsWith('moveKeyframes'));
+    expect(
+      b.calls.lastIndexOf('endGesture'),
+      greaterThan(b.calls.lastIndexOf(moves.last)),
+      reason: 'one undo step for the whole drag',
+    );
+  });
 }

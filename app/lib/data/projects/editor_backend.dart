@@ -118,6 +118,15 @@ abstract interface class EditorBackend {
     required bool add,
   });
 
+  /// Moves every keyframe a layer has at `fromMs` to `toMs`; a `gesture` merges into one undo
+  /// step until [endGesture].
+  Future<rust.ProjectView> moveKeyframes(
+    String id,
+    int fromMs,
+    int toMs, {
+    bool gesture = false,
+  });
+
   /// A clip's sound as `count` peaks (0..1); empty until its audio is decoded.
   Future<List<double>> clipWaveform(String id, int count);
 
@@ -148,15 +157,18 @@ abstract interface class EditorBackend {
     required String reframe,
   });
 
-  /// A property's keyframes on a layer, in time order, with the easing into each.
-  List<rust.KeyframeEasing> keyframes(String id, String name);
+  /// A property's keyframes on a layer, in time order, with the easing into each; with `fx`,
+  /// those of that effect's parameter `name`.
+  List<rust.KeyframeEasing> keyframes(String id, String name, {String? fx});
 
-  /// Sets the easing (document JSON) into the keyframe at `atMs`, or into all of them.
+  /// Sets the easing (document JSON) into the keyframe at `atMs`, or into all of them; with
+  /// `fx`, into that effect's parameter `name`.
   Future<rust.ProjectView> setEasing(
     String id,
     String name,
     int atMs,
     Map<String, Object?> easing, {
+    String? fx,
     bool all = false,
     bool gesture = false,
   });
@@ -519,6 +531,19 @@ class EngineBackend implements EditorBackend {
   }) => rust.editKeyframe(elementId: id, name: name, atMs: atMs, add: add);
 
   @override
+  Future<rust.ProjectView> moveKeyframes(
+    String id,
+    int fromMs,
+    int toMs, {
+    bool gesture = false,
+  }) => rust.editMoveKeyframes(
+    elementId: id,
+    fromMs: fromMs,
+    toMs: toMs,
+    gesture: gesture,
+  );
+
+  @override
   Future<List<double>> clipWaveform(String id, int count) async =>
       (await rust.clipWaveform(elementId: id, count: count)).toList();
 
@@ -563,8 +588,14 @@ class EngineBackend implements EditorBackend {
   );
 
   @override
-  List<rust.KeyframeEasing> keyframes(String id, String name) =>
-      rust.editKeyframes(elementId: id, name: name);
+  List<rust.KeyframeEasing> keyframes(String id, String name, {String? fx}) =>
+      fx == null
+      ? rust.editKeyframes(elementId: id, name: name)
+      : rust_fx.editEffectKeyframes(
+          elementId: id,
+          effectInstance: fx,
+          name: name,
+        );
 
   @override
   Future<rust.ProjectView> setEasing(
@@ -572,16 +603,27 @@ class EngineBackend implements EditorBackend {
     String name,
     int atMs,
     Map<String, Object?> easing, {
+    String? fx,
     bool all = false,
     bool gesture = false,
-  }) => rust.editSetEasing(
-    elementId: id,
-    name: name,
-    atMs: atMs,
-    easingJson: jsonEncode(easing),
-    all: all,
-    gesture: gesture,
-  );
+  }) => fx != null
+      ? rust_fx.editSetEffectEasing(
+          elementId: id,
+          effectInstance: fx,
+          name: name,
+          atMs: atMs,
+          easingJson: jsonEncode(easing),
+          all: all,
+          gesture: gesture,
+        )
+      : rust.editSetEasing(
+          elementId: id,
+          name: name,
+          atMs: atMs,
+          easingJson: jsonEncode(easing),
+          all: all,
+          gesture: gesture,
+        );
 
   @override
   List<double> sampleEasing(Map<String, Object?> easing, int n) =>

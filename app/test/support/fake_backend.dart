@@ -510,14 +510,19 @@ class FakeBackend implements EditorBackend {
     return _view();
   }
 
+  /// Effect parameters' keyframes, by `fx/name`.
+  final effectKeys = <String, Set<int>>{};
+
   @override
-  List<KeyframeEasing> keyframes(String id, String name) {
+  List<KeyframeEasing> keyframes(String id, String name, {String? fx}) {
     final e = p.elements.firstWhere((e) => e.id == id);
+    final key = fx == null ? name : '$fx/$name';
+    final times = fx == null ? e.keyframes : (effectKeys[key] ?? <int>{});
     return [
-      for (final at in e.keyframes.toList()..sort())
+      for (final at in times.toList()..sort())
         KeyframeEasing(
           atMs: at,
-          easingJson: e.easings['$name@$at'] ?? '{"type":"linear"}',
+          easingJson: e.easings['$key@$at'] ?? '{"type":"linear"}',
         ),
     ];
   }
@@ -622,14 +627,17 @@ class FakeBackend implements EditorBackend {
     String name,
     int atMs,
     Map<String, Object?> easing, {
+    String? fx,
     bool all = false,
     bool gesture = false,
   }) async {
     final json = jsonEncode(easing);
-    calls.add('easing $name $atMs $json${all ? ' all' : ''}');
+    final key = fx == null ? name : '$fx/$name';
+    calls.add('easing $key $atMs $json${all ? ' all' : ''}');
     final e = p.elements.firstWhere((e) => e.id == id);
-    for (final at in all ? e.keyframes : {atMs}) {
-      e.easings['$name@$at'] = json;
+    final times = fx == null ? e.keyframes : effectKeys[key] ?? <int>{};
+    for (final at in all ? times : {atMs}) {
+      e.easings['$key@$at'] = json;
     }
     return _view();
   }
@@ -643,6 +651,20 @@ class FakeBackend implements EditorBackend {
   }) async {
     final e = p.elements.firstWhere((e) => e.id == id);
     add ? e.keyframes.add(atMs) : e.keyframes.remove(atMs);
+    return _view();
+  }
+
+  @override
+  Future<ProjectView> moveKeyframes(
+    String id,
+    int fromMs,
+    int toMs, {
+    bool gesture = false,
+  }) async {
+    calls.add('moveKeyframes $fromMs->$toMs');
+    final e = p.elements.firstWhere((e) => e.id == id);
+    if (!e.keyframes.remove(fromMs)) throw StateError('no keyframe here');
+    e.keyframes.add(toMs);
     return _view();
   }
 
@@ -1113,6 +1135,8 @@ class FakeBackend implements EditorBackend {
     required bool add,
   }) async {
     calls.add('effectKeyframe $name $add');
+    final keys = effectKeys.putIfAbsent('$fx/$name', () => <int>{});
+    add ? keys.add(atMs) : keys.remove(atMs);
     return _view();
   }
 

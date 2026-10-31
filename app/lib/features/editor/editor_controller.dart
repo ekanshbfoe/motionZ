@@ -546,6 +546,11 @@ class EditorController extends ChangeNotifier {
   Future<void> toggleKeyframe(String id, String name, bool present) =>
       _run(() => backend.keyframe(id, name, playheadMs, add: !present));
 
+  /// Moves a layer's keyframes at `fromMs` to `toMs` (a timeline drag, one undo step until
+  /// [endGesture]).
+  Future<bool> moveKeyframes(String id, int fromMs, int toMs) =>
+      _run(() => backend.moveKeyframes(id, fromMs, toMs, gesture: true));
+
   /// Project settings: size, frame rate and background in one undo step; layers follow the
   /// frame as `reframe` says (`fit`, `fill` or `keep`).
   Future<void> setCanvas({
@@ -568,11 +573,12 @@ class EditorController extends ChangeNotifier {
   /// order; empty when the property has none or cannot be read.
   List<({int atMs, Map<String, Object?> easing})> keyframesOf(
     String id,
-    String name,
-  ) {
+    String name, {
+    String? fx,
+  }) {
     try {
       return [
-        for (final k in backend.keyframes(id, name))
+        for (final k in backend.keyframes(id, name, fx: fx))
           (
             atMs: k.atMs,
             easing: (jsonDecode(k.easingJson) as Map).cast<String, Object?>(),
@@ -583,16 +589,26 @@ class EditorController extends ChangeNotifier {
     }
   }
 
-  /// Sets the easing into `name`'s keyframe at `atMs`, or into all of its keyframes.
+  /// Sets the easing into `name`'s keyframe at `atMs`, or into all of its keyframes; with
+  /// `fx`, `name` is that effect's parameter.
   Future<void> setEasing(
     String id,
     String name,
     int atMs,
     Map<String, Object?> easing, {
+    String? fx,
     bool all = false,
     bool gesture = false,
   }) => _run(
-    () => backend.setEasing(id, name, atMs, easing, all: all, gesture: gesture),
+    () => backend.setEasing(
+      id,
+      name,
+      atMs,
+      easing,
+      fx: fx,
+      all: all,
+      gesture: gesture,
+    ),
   );
 
   Future<void> setText(String id, String text) =>
