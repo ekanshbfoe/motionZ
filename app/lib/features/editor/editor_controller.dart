@@ -1,6 +1,9 @@
 import 'dart:convert';
 import 'dart:async';
 
+import 'dart:math' as math;
+import 'dart:ui' show Offset, Rect;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge.dart'
     show AnyhowException;
@@ -201,6 +204,159 @@ class EditorController extends ChangeNotifier {
       _run(() => backend.delete_(selected.map((e) => e.id).toList()));
   Future<void> duplicateSelected() =>
       _run(() => backend.duplicate_(selected.map((e) => e.id).toList()));
+
+  // ------------------------------------------------------------ selection tools
+
+  /// Layers copied with Copy, kept for Paste in this or another project.
+  static String? clipboard;
+
+  /// A layer's look copied with Copy style.
+  static Map<String, Object?>? styleClipboard;
+
+  /// The style keys Paste style carries: the look, never the shape or the layout.
+  static const styleKeys = [
+    'fill',
+    'stroke',
+    'shadow',
+    'glow',
+    'borders',
+    'font',
+    'blend',
+  ];
+
+  void selectAll() => select([for (final e in elements) e.id]);
+
+  Future<void> copySelected() async {
+    final ids = [for (final e in selected) e.id];
+    if (ids.isEmpty) return;
+    try {
+      clipboard = await backend.copyLayers(ids);
+    } catch (e) {
+      error = describeError(e);
+    }
+    notifyListeners();
+  }
+
+  Future<void> paste() async {
+    final clip = clipboard;
+    if (clip != null) await _run(() => backend.pasteLayers(clip, playheadMs));
+  }
+
+  void copyStyle() {
+    final s = single == null ? null : styleOf(single!.id);
+    if (s == null) return;
+    styleClipboard = {
+      for (final k in styleKeys)
+        if (s.containsKey(k)) k: s[k],
+    };
+    notifyListeners();
+  }
+
+  Future<void> pasteStyle() async {
+    final s = styleClipboard;
+    if (s == null) return;
+    for (final e in selected) {
+      await setStyle(e.id, {
+        for (final MapEntry(:key, :value) in s.entries)
+          // A font only means something to text.
+          if (key != 'font' || e.kind == 'text') key: value,
+      });
+    }
+  }
+
+  /// Saves the selected layers as a new element; returns its id, or null on failure.
+  Future<String?> saveSelectedAsElement(String title) async {
+    final ids = [for (final e in selected) e.id];
+    if (ids.isEmpty) return null;
+    try {
+      return await backend.createElement(await backend.copyLayers(ids), title);
+    } catch (e) {
+      error = describeError(e);
+      notifyListeners();
+      return null;
+    }
+  }
+
+  /// The selected layers' frames on the canvas at the playhead, as rectangles.
+  Map<String, Rect> _bounds() => {
+    for (final e in selected)
+      if (backend.outline(e.id, playheadMs.toDouble()) case final o?
+          when o.length >= 8)
+        e.id: Rect.fromPoints(
+          Offset(
+            [o[0], o[2], o[4], o[6]].reduce(math.min),
+            [o[1], o[3], o[5], o[7]].reduce(math.min),
+          ),
+          Offset(
+            [o[0], o[2], o[4], o[6]].reduce(math.max),
+            [o[1], o[3], o[5], o[7]].reduce(math.max),
+          ),
+        ),
+  };
+
+  /// Lines the selected layers up: `left`, `hcenter`, `right`, `top`, `vcenter` or `bottom`,
+  /// against the selection's bounds or the canvas. One undo step.
+  Future<void> align(String how, {bool toCanvas = false}) async {
+    final b = _bounds();
+    final v = view;
+    if (b.isEmpty || v == null) return;
+    final ref = toCanvas || b.length == 1
+        ? Rect.fromLTWH(0, 0, v.width.toDouble(), v.height.toDouble())
+        : b.values.reduce((a, c) => a.expandToInclude(c));
+    for (final MapEntry(key: id, value: r) in b.entries) {
+      final d = switch (how) {
+        'left' => Offset(ref.left - r.left, 0),
+        'hcenter' => Offset(ref.center.dx - r.center.dx, 0),
+        'right' => Offset(ref.right - r.right, 0),
+        'top' => Offset(0, ref.top - r.top),
+        'vcenter' => Offset(0, ref.center.dy - r.center.dy),
+        _ => Offset(0, ref.bottom - r.bottom),
+      };
+      await _nudge(id, d);
+    }
+    endGesture();
+  }
+
+  /// Spaces the selected layers' centres evenly between the outermost two.
+  Future<void> distribute({bool vertical = false}) async {
+    final b = _bounds().entries.toList()
+      ..sort(
+        (a, c) => vertical
+            ? a.value.center.dy.compareTo(c.value.center.dy)
+            : a.value.center.dx.compareTo(c.value.center.dx),
+      );
+    if (b.length < 3) return;
+    final first = b.first.value.center, last = b.last.value.center;
+    for (var i = 1; i < b.length - 1; i++) {
+      final t = i / (b.length - 1);
+      final want = Offset.lerp(first, last, t)!;
+      final now = b[i].value.center;
+      await _nudge(
+        b[i].key,
+        vertical ? Offset(0, want.dy - now.dy) : Offset(want.dx - now.dx, 0),
+      );
+    }
+    endGesture();
+  }
+
+  Future<void> _nudge(String id, Offset d) async {
+    final p = propsOf(id);
+    if (p == null || d == Offset.zero) return;
+    await setProperty(id, 'position', [p.x + d.dx, p.y + d.dy]);
+  }
+
+  /// Plays the selected clips one after another, in their current order in time.
+  Future<void> lineUp() async {
+    final clips = [...selected]..sort((a, b) => a.startMs.compareTo(b.startMs));
+    if (clips.length < 2) return;
+    var at = clips.first.endMs;
+    for (final e in clips.skip(1)) {
+      final d = at - e.startMs;
+      if (d != 0) await moveBy([e.id], d);
+      at += e.endMs - e.startMs;
+    }
+    endGesture();
+  }
 
   Future<void> splitSelected() async {
     final e = single;
