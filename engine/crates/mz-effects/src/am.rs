@@ -493,10 +493,298 @@ fn uniforms(def: &EffectDef, am: &AmEffect, s: &mut String) {
     }
 }
 
+/// Words GLSL ES 1.00 reserves that effects use as names; they become `mz_<word>`.
+const RESERVED: [&str; 4] = ["active", "input", "output", "filter"];
+
+fn ident_char(c: char) -> bool {
+    c.is_ascii_alphanumeric() || c == '_'
+}
+
+/// Replaces the whole word `word` in `s` with `with`.
+fn replace_word(s: &str, word: &str, with: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut last = 0;
+    for (i, _) in s.match_indices(word) {
+        let end = i + word.len();
+        let whole = !s[..i].ends_with(ident_char) && !s[end..].starts_with(ident_char);
+        if whole && i >= last {
+            out.push_str(&s[last..i]);
+            out.push_str(with);
+            last = end;
+        }
+    }
+    out.push_str(&s[last..]);
+    out
+}
+
+/// A variable declared in a shader body: its name, whether it is an `int`, and the byte
+/// range of `body` it is visible in.
+struct Decl {
+    name: String,
+    int: bool,
+    scope: std::ops::Range<usize>,
+}
+
+const TYPES: [&str; 13] = [
+    "int",
+    "float",
+    "vec2",
+    "vec3",
+    "vec4",
+    "bool",
+    "mat2",
+    "mat3",
+    "mat4",
+    "ivec2",
+    "ivec3",
+    "ivec4",
+    "sampler2D",
+];
+
+/// Identifiers in `s` with their byte offsets.
+fn words(s: &str) -> Vec<(usize, &str)> {
+    let mut out = Vec::new();
+    let mut start = None;
+    for (i, c) in s.char_indices().chain(std::iter::once((s.len(), ' '))) {
+        match (ident_char(c), start) {
+            (true, None) => start = Some(i),
+            (false, Some(st)) => {
+                out.push((st, &s[st..i]));
+                start = None;
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
+/// Index just past the `close` matching the `open` bracket at `at`.
+fn matching(s: &str, at: usize, open: char, close: char) -> Option<usize> {
+    let mut depth = 0;
+    for (i, c) in s[at..].char_indices() {
+        if c == open {
+            depth += 1;
+        } else if c == close {
+            depth -= 1;
+            if depth == 0 {
+                return Some(at + i + 1);
+            }
+        }
+    }
+    None
+}
+
+/// The innermost `open` bracket before `pos` that is still open there.
+fn enclosing(s: &str, pos: usize, open: char, close: char) -> Option<usize> {
+    let mut depth = 0;
+    for (i, c) in s[..pos].char_indices().rev() {
+        if c == close {
+            depth += 1;
+        } else if c == open {
+            if depth == 0 {
+                return Some(i);
+            }
+            depth -= 1;
+        }
+    }
+    None
+}
+
+/// Where a declaration at `at` stops being visible: the end of its block, or for a loop
+/// counter or a parameter, the end of the loop body or function body that follows the `(…)`.
+fn scope_end(body: &str, at: usize) -> usize {
+    if let Some(paren) = enclosing(body, at, '(', ')') {
+        if let Some(close) = matching(body, paren, '(', ')') {
+            let next = close + body[close..].len() - body[close..].trim_start().len();
+            return if body[next..].starts_with('{') {
+                matching(body, next, '{', '}').unwrap_or(body.len())
+            } else {
+                body[next..].find(';').map_or(body.len(), |i| next + i + 1)
+            };
+        }
+    }
+    enclosing(body, at, '{', '}')
+        .and_then(|b| matching(body, b, '{', '}'))
+        .unwrap_or(body.len())
+}
+
+/// Every variable `body` declares, including the later names of `int a = 1, b;`.
+fn declarations(body: &str) -> Vec<Decl> {
+    let ws = words(body);
+    let mut out = Vec::new();
+    for (k, w) in ws.windows(2).enumerate() {
+        let ((_, ty), (at, name)) = (w[0], w[1]);
+        if !TYPES.contains(&ty) || name.starts_with(|c: char| c.is_ascii_digit()) {
+            continue;
+        }
+        let after = body[at + name.len()..].trim_start();
+        if after.starts_with('(') {
+            continue; // a function
+        }
+        let int = ty == "int";
+        let end = scope_end(body, at);
+        out.push(Decl {
+            name: name.to_string(),
+            int,
+            scope: at..end,
+        });
+        // `, b` at the same depth until the statement ends.
+        let mut depth = 0;
+        let mut i = at + name.len();
+        while let Some(c) = body[i..].chars().next() {
+            match c {
+                '(' => depth += 1,
+                ')' if depth == 0 => break,
+                ')' => depth -= 1,
+                ';' | '{' => break,
+                ',' if depth == 0 => {
+                    if let Some(&(nat, n)) = ws[k + 2..].iter().find(|(p, _)| *p > i) {
+                        out.push(Decl {
+                            name: n.to_string(),
+                            int,
+                            scope: nat..end,
+                        });
+                    }
+                }
+                _ => {}
+            }
+            i += c.len_utf8();
+        }
+    }
+    out
+}
+
+/// Whether `name` is an `int` at `pos`: the latest declaration visible there says so.
+fn int_at(decls: &[Decl], name: &str, pos: usize) -> bool {
+    decls
+        .iter()
+        .filter(|d| d.name == name && d.scope.contains(&pos))
+        .max_by_key(|d| d.scope.start)
+        .is_some_and(|d| d.int)
+}
+
+/// Whether the expression `arg`, used at `pos`, is an `int`: no float literals, and every
+/// name in it is an `int` there once `int(…)` casts and calls to the int built-ins are taken out.
+fn is_int(arg: &str, decls: &[Decl], pos: usize) -> bool {
+    let mut a = arg.to_string();
+    let casts = ["int"].into_iter().chain(INT_FNS.iter().map(|f| f.2));
+    for cast in casts {
+        let call = format!("{cast}(");
+        while let Some(i) = a.find(&call).filter(|&i| !a[..i].ends_with(ident_char)) {
+            let Some(end) = matching(&a, i + cast.len(), '(', ')') else {
+                return false;
+            };
+            a.replace_range(i..end, "0");
+        }
+    }
+    if a.contains('.') || a.trim().is_empty() {
+        return false;
+    }
+    words(&a)
+        .iter()
+        .all(|(_, w)| w.starts_with(|c: char| c.is_ascii_digit()) || int_at(decls, w, pos))
+}
+
+/// Built-ins GLSL ES 1.00 has only for floats, with their argument counts and the int
+/// versions that replace them.
+const INT_FNS: [(&str, usize, &str, &str); 4] = [
+    (
+        "min",
+        2,
+        "mzMinI",
+        "int mzMinI(int a, int b) { return a < b ? a : b; }",
+    ),
+    (
+        "max",
+        2,
+        "mzMaxI",
+        "int mzMaxI(int a, int b) { return a > b ? a : b; }",
+    ),
+    (
+        "abs",
+        1,
+        "mzAbsI",
+        "int mzAbsI(int a) { return a < 0 ? -a : a; }",
+    ),
+    (
+        "clamp",
+        3,
+        "mzClampI",
+        "int mzClampI(int a, int lo, int hi) { return a < lo ? lo : (a > hi ? hi : a); }",
+    ),
+];
+
+/// GLSL ES 1.00 has only float `min`, `max`, `abs` and `clamp`. AM effects call them with
+/// ints, which Mesa and Adreno accept but Mali and glslang reject; those calls get int versions.
+fn int_builtins(src: &str, decls: &[Decl], range: std::ops::Range<usize>) -> String {
+    let body = &src[..range.end];
+    let mut out = String::with_capacity(range.len());
+    let mut i = range.start;
+    while i < body.len() {
+        let rest = &body[i..];
+        let call = INT_FNS
+            .iter()
+            .find(|f| rest.starts_with(f.0) && rest[f.0.len()..].starts_with('('));
+        let boundary = !body[..i].ends_with(|c: char| ident_char(c) || c == '.');
+        if let (Some(&(name, n, int_name, _)), true) = (call, boundary) {
+            let open = i + name.len();
+            if let Some(end) = matching(body, open, '(', ')') {
+                let inner = int_builtins(src, decls, open + 1..end - 1);
+                let args = top_level_args(&inner);
+                let int = args.len() == n && args.iter().all(|a| is_int(a, decls, i));
+                out.push_str(if int { int_name } else { name });
+                out.push('(');
+                out.push_str(&inner);
+                out.push(')');
+                i = end;
+                continue;
+            }
+        }
+        let c = rest.chars().next().unwrap();
+        out.push(c);
+        i += c.len_utf8();
+    }
+    out
+}
+
+fn top_level_args(s: &str) -> Vec<&str> {
+    let mut args = Vec::new();
+    let (mut depth, mut start) = (0, 0);
+    for (i, c) in s.char_indices() {
+        match c {
+            '(' => depth += 1,
+            ')' => depth -= 1,
+            ',' if depth == 0 => {
+                args.push(&s[start..i]);
+                start = i + 1;
+            }
+            _ => {}
+        }
+    }
+    args.push(&s[start..]);
+    args
+}
+
+/// An AM shader body made to compile on strict GLSL ES 1.00 drivers.
+fn portable(body: &str) -> String {
+    let mut body = int_builtins(body, &declarations(body), 0..body.len());
+    for w in RESERVED {
+        body = replace_word(&body, w, &format!("mz_{w}"));
+    }
+    body
+}
+
 /// Helpers AM's header provides that effects call without defining (`saturate`), added only
-/// when a shader uses one and does not define it itself.
+/// when a shader uses one and does not define it itself, and the int built-ins that
+/// [`portable`] calls.
 fn helpers(body: &str) -> String {
     let mut out = String::new();
+    for (_, _, name, def) in INT_FNS {
+        if body.contains(&format!("{name}(")) {
+            out.push_str(def);
+            out.push('\n');
+        }
+    }
     let defines = |name: &str| {
         ["float ", "vec2 ", "vec3 ", "vec4 "].iter().any(|t| {
             body.contains(&format!("{t}{name}(")) || body.contains(&format!("{t}{name} ("))
@@ -527,9 +815,10 @@ vec2 getTexSize(vec2 size) {
 "#,
     );
     uniforms(def, am, &mut s);
-    s.push_str(&helpers(&shader.fragment));
+    let body = portable(&shader.fragment);
+    s.push_str(&helpers(&body));
     s.push_str("#line 1\n");
-    s.push_str(&shader.fragment);
+    s.push_str(&body);
     s.push('\n');
     s
 }
@@ -551,8 +840,10 @@ pub fn vertex_source(def: &EffectDef, am: &AmEffect, shader: &AmShader) -> Strin
     ));
     match &shader.vertex {
         Some(v) => {
+            let body = portable(v);
+            s.push_str(&helpers(&body));
             s.push_str("#line 1\n");
-            s.push_str(v);
+            s.push_str(&body);
             s.push('\n');
         }
         None => s.push_str("void main() {\n    vertShaderInit();\n}\n"),
@@ -563,6 +854,29 @@ pub fn vertex_source(def: &EffectDef, am: &AmEffect, shader: &AmShader) -> Strin
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn int_builtins_become_portable_and_floats_stay() {
+        let body = "int from = -max(1,int(radius));\nint n = 4, cap;\nn = min(n, cap);\nfloat d = min(a, max(0.5, b));\nint k = clamp(abs(n - cap) / 30, 1, 3);\nfloat active = 1.0;\nx = activeX * active;";
+        let p = portable(body);
+        assert!(p.contains("-mzMaxI(1,int(radius))"), "{p}");
+        assert!(p.contains("n = mzMinI(n, cap)"), "{p}");
+        assert!(p.contains("min(a, max(0.5, b))"), "{p}");
+        assert!(p.contains("mzClampI(mzAbsI(n - cap) / 30, 1, 3)"), "{p}");
+        assert!(p.contains("float mz_active = 1.0;"), "{p}");
+        assert!(p.contains("activeX * mz_active"), "{p}");
+        assert!(helpers(&p).contains("int mzMaxI(int a, int b)"));
+    }
+
+    #[test]
+    fn int_builtins_follow_scope() {
+        let body = "float f(float s) { return abs(s); }\nvoid main() {\nfloat s = 0.5;\nfor (int s = 0; s < 8; s++) { k = abs(s); }\ng = abs(s);\nint m = 1, n;\nn = min(m, n);\n}";
+        let p = portable(body);
+        assert!(p.contains("return abs(s)"), "{p}");
+        assert!(p.contains("k = mzAbsI(s)"), "{p}");
+        assert!(p.contains("g = abs(s)"), "{p}");
+        assert!(p.contains("n = mzMinI(m, n)"), "{p}");
+    }
 
     const BLUR: &str = r##"<?xml version='1.0' encoding='UTF-8' ?>
 <effect id="com.alightcreative.effects.camera_lens_blur" name="Camera Lens Blur" desc="Blur"
