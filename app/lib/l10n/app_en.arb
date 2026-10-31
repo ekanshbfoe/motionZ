@@ -1127,5 +1127,49 @@
     }
   },
   "timelineFit": "Fit",
-  "splitHere": "Split here"
+  "splitHere": "Split here",
+  "alignTop": "Top",
+  "alignMiddle": "Middle",
+  "alignBottom": "Bottom",
+  "alignToCanvas": "To canvas",
+  "alignToSelection": "To selection",
+  "distribute": "Distribute",
+  "distributeVertically": "Distribute vertically",
+  "selectedCount": "{count} selected",
+  "selectAll": "Select all",
+  "copyLayers": "Copy layers",
+  "lineUp": "Line up in time",
+  "selectLayers": "Select layers…",
+  "layerCount": "{count, plural, =1{1 layer} other{{count} layers}}",
+  "withKeyframes": "with keyframes",
+  "pasteLayers": "Paste layers",
+  "atThePlayhead": "at the playhead",
+  "copyStyle": "Copy style",
+  "pasteStyle": "Paste style",
+  "pasteStyleHint": "fill, outline, shadow",
+  "saveAsElement": "Save as element",
+  "saveAsElementHint": "reuse in any project",
+  "savedAsElement": "Saved “{name}” to your elements",
+  "layersMenu": "Layers menu",
+  "@selectedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@layerCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@savedAsElement": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  }
 }

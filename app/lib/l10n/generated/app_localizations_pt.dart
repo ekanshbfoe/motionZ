@@ -2102,4 +2102,85 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get splitHere => 'Dividir aqui';
+
+  @override
+  String get alignTop => 'Topo';
+
+  @override
+  String get alignMiddle => 'Meio';
+
+  @override
+  String get alignBottom => 'Base';
+
+  @override
+  String get alignToCanvas => 'À tela';
+
+  @override
+  String get alignToSelection => 'À seleção';
+
+  @override
+  String get distribute => 'Distribuir';
+
+  @override
+  String get distributeVertically => 'Distribuir verticalmente';
+
+  @override
+  String selectedCount(int count) {
+    return '$count selecionadas';
+  }
+
+  @override
+  String get selectAll => 'Selecionar tudo';
+
+  @override
+  String get copyLayers => 'Copiar camadas';
+
+  @override
+  String get lineUp => 'Alinhar no tempo';
+
+  @override
+  String get selectLayers => 'Selecionar camadas…';
+
+  @override
+  String layerCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count camadas',
+      one: '1 camada',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get withKeyframes => 'com quadros-chave';
+
+  @override
+  String get pasteLayers => 'Colar camadas';
+
+  @override
+  String get atThePlayhead => 'no cursor';
+
+  @override
+  String get copyStyle => 'Copiar estilo';
+
+  @override
+  String get pasteStyle => 'Colar estilo';
+
+  @override
+  String get pasteStyleHint => 'preenchimento, contorno, sombra';
+
+  @override
+  String get saveAsElement => 'Salvar como elemento';
+
+  @override
+  String get saveAsElementHint => 'use em qualquer projeto';
+
+  @override
+  String savedAsElement(String name) {
+    return '“$name” salvo nos seus elementos';
+  }
+
+  @override
+  String get layersMenu => 'Menu de camadas';
 }

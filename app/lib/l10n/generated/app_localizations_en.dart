@@ -2095,4 +2095,85 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get splitHere => 'Split here';
+
+  @override
+  String get alignTop => 'Top';
+
+  @override
+  String get alignMiddle => 'Middle';
+
+  @override
+  String get alignBottom => 'Bottom';
+
+  @override
+  String get alignToCanvas => 'To canvas';
+
+  @override
+  String get alignToSelection => 'To selection';
+
+  @override
+  String get distribute => 'Distribute';
+
+  @override
+  String get distributeVertically => 'Distribute vertically';
+
+  @override
+  String selectedCount(int count) {
+    return '$count selected';
+  }
+
+  @override
+  String get selectAll => 'Select all';
+
+  @override
+  String get copyLayers => 'Copy layers';
+
+  @override
+  String get lineUp => 'Line up in time';
+
+  @override
+  String get selectLayers => 'Select layers…';
+
+  @override
+  String layerCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count layers',
+      one: '1 layer',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get withKeyframes => 'with keyframes';
+
+  @override
+  String get pasteLayers => 'Paste layers';
+
+  @override
+  String get atThePlayhead => 'at the playhead';
+
+  @override
+  String get copyStyle => 'Copy style';
+
+  @override
+  String get pasteStyle => 'Paste style';
+
+  @override
+  String get pasteStyleHint => 'fill, outline, shadow';
+
+  @override
+  String get saveAsElement => 'Save as element';
+
+  @override
+  String get saveAsElementHint => 'reuse in any project';
+
+  @override
+  String savedAsElement(String name) {
+    return 'Saved “$name” to your elements';
+  }
+
+  @override
+  String get layersMenu => 'Layers menu';
 }

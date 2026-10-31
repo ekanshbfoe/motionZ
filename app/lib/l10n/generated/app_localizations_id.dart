@@ -2103,4 +2103,85 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get splitHere => 'Potong di sini';
+
+  @override
+  String get alignTop => 'Atas';
+
+  @override
+  String get alignMiddle => 'Tengah';
+
+  @override
+  String get alignBottom => 'Bawah';
+
+  @override
+  String get alignToCanvas => 'Ke kanvas';
+
+  @override
+  String get alignToSelection => 'Ke pilihan';
+
+  @override
+  String get distribute => 'Sebarkan';
+
+  @override
+  String get distributeVertically => 'Sebarkan vertikal';
+
+  @override
+  String selectedCount(int count) {
+    return '$count dipilih';
+  }
+
+  @override
+  String get selectAll => 'Pilih semua';
+
+  @override
+  String get copyLayers => 'Salin lapisan';
+
+  @override
+  String get lineUp => 'Urutkan dalam waktu';
+
+  @override
+  String get selectLayers => 'Pilih lapisan…';
+
+  @override
+  String layerCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count lapisan',
+      one: '1 lapisan',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get withKeyframes => 'dengan keyframe';
+
+  @override
+  String get pasteLayers => 'Tempel lapisan';
+
+  @override
+  String get atThePlayhead => 'di playhead';
+
+  @override
+  String get copyStyle => 'Salin gaya';
+
+  @override
+  String get pasteStyle => 'Tempel gaya';
+
+  @override
+  String get pasteStyleHint => 'isi, garis, bayangan';
+
+  @override
+  String get saveAsElement => 'Simpan sebagai elemen';
+
+  @override
+  String get saveAsElementHint => 'pakai di proyek mana pun';
+
+  @override
+  String savedAsElement(String name) {
+    return '“$name” disimpan ke elemen Anda';
+  }
+
+  @override
+  String get layersMenu => 'Menu lapisan';
 }

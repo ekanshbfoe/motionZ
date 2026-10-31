@@ -32,8 +32,12 @@ class TimelineHeaders extends StatefulWidget {
     required this.controller,
     required this.layout,
     required this.onScroll,
+    this.selecting = false,
   });
   final EditorController controller;
+
+  /// Select mode: a tick box instead of the grip; a tap ticks or unticks the row.
+  final bool selecting;
   final TimelineLayout layout;
 
   /// Rows dragged up or down by `dy` on the column (not on a grip).
@@ -171,8 +175,9 @@ class _TimelineHeadersState extends State<TimelineHeaders> {
         child: _HeaderRow(
           element: e,
           lifted: dragging,
+          selecting: widget.selecting,
           onTap: () {
-            c.select([e.id]);
+            widget.selecting ? c.toggleSelected(e.id) : c.select([e.id]);
             HapticFeedback.selectionClick();
           },
           onLongPress: () => _menu(e),
@@ -270,6 +275,7 @@ class _HeaderRow extends StatelessWidget {
   const _HeaderRow({
     required this.element,
     required this.lifted,
+    this.selecting = false,
     required this.onTap,
     required this.onLongPress,
     required this.onEye,
@@ -279,6 +285,7 @@ class _HeaderRow extends StatelessWidget {
   });
   final ElementInfo element;
   final bool lifted;
+  final bool selecting;
   final VoidCallback onTap;
   final VoidCallback onLongPress;
   final VoidCallback onEye;
@@ -307,22 +314,48 @@ class _HeaderRow extends StatelessWidget {
             width: 3,
             color: e.selected ? p.accent : Colors.transparent,
           ),
-          GestureDetector(
-            key: Key('layerGrip-${e.id}'),
-            behavior: HitTestBehavior.opaque,
-            onVerticalDragStart: (_) => onDragStart(),
-            onVerticalDragUpdate: onDragUpdate,
-            onVerticalDragEnd: (_) => onDragEnd(),
-            onVerticalDragCancel: onDragEnd,
-            child: Semantics(
-              label: l.layerReorder,
-              child: SizedBox(
-                width: 24,
-                height: TimelineLayout.rowHeight,
-                child: Icon(Icons.drag_indicator, size: 18, color: p.textMuted),
+          if (selecting)
+            GestureDetector(
+              key: Key('layerTick-${e.id}'),
+              behavior: HitTestBehavior.opaque,
+              onTap: onTap,
+              child: Semantics(
+                checked: e.selected,
+                label: name,
+                child: SizedBox(
+                  width: 24,
+                  height: TimelineLayout.rowHeight,
+                  child: Icon(
+                    e.selected
+                        ? Icons.check_box
+                        : Icons.check_box_outline_blank,
+                    size: 20,
+                    color: e.selected ? p.accent : p.textMuted,
+                  ),
+                ),
+              ),
+            )
+          else
+            GestureDetector(
+              key: Key('layerGrip-${e.id}'),
+              behavior: HitTestBehavior.opaque,
+              onVerticalDragStart: (_) => onDragStart(),
+              onVerticalDragUpdate: onDragUpdate,
+              onVerticalDragEnd: (_) => onDragEnd(),
+              onVerticalDragCancel: onDragEnd,
+              child: Semantics(
+                label: l.layerReorder,
+                child: SizedBox(
+                  width: 24,
+                  height: TimelineLayout.rowHeight,
+                  child: Icon(
+                    Icons.drag_indicator,
+                    size: 18,
+                    color: p.textMuted,
+                  ),
+                ),
               ),
             ),
-          ),
           Expanded(
             child: GestureDetector(
               key: Key('layerName-${e.id}'),

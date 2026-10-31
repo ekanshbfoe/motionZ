@@ -19,6 +19,7 @@ import 'effects/effect_browser_page.dart';
 import '../../app/settings_scope.dart';
 import '../../data/settings/app_settings.dart';
 import 'project_settings_sheet.dart';
+import 'selection_panel.dart';
 import 'transform/transform_panel.dart';
 import 'pen/pen_overlay.dart';
 import '../preview/engine_preview.dart';
@@ -396,6 +397,10 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
   final _editing = Stopwatch()..start();
   AppSettings? _settings;
 
+  /// Select mode: tick boxes on the layer rows and the selection panel.
+  bool _selecting = false;
+  bool get _selectPanel => _selecting || c.selected.length > 1;
+
   void _saveEditTime() {
     _editing.stop();
     _settings?.addEditTime(widget.projectId, _editing.elapsedMilliseconds);
@@ -458,6 +463,18 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
             id: _textId!,
             onPickFont: widget.fonts == null ? null : _pickFont,
           ),
+        ),
+      );
+    }
+    if (_selectPanel) {
+      return fit(
+        172,
+        SelectionPanel(
+          c: c,
+          onClose: () {
+            setState(() => _selecting = false);
+            c.select(const []);
+          },
         ),
       );
     }
@@ -738,6 +755,14 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
                     onClose: () => Navigator.of(context).pop(),
                     onExport: v == null ? null : _export,
                     onSettings: v == null ? null : _openSettings,
+                    onLayers: v == null
+                        ? null
+                        : () => showLayersMenu(
+                            context,
+                            c,
+                            onSelectMode: () =>
+                                setState(() => _selecting = true),
+                          ),
                   ),
             body: v == null
                 ? Center(
@@ -859,6 +884,7 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
                                         controller: c,
                                         onAddMedia: _addMedia,
                                         onAddAudio: _addAudio,
+                                        selecting: _selectPanel,
                                         coveredBottom: panel is SizedBox
                                             ? panel.height ?? 0
                                             : 0,

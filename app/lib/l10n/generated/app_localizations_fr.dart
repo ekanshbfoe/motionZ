@@ -2112,4 +2112,85 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get splitHere => 'Couper ici';
+
+  @override
+  String get alignTop => 'Haut';
+
+  @override
+  String get alignMiddle => 'Milieu';
+
+  @override
+  String get alignBottom => 'Bas';
+
+  @override
+  String get alignToCanvas => 'Au canevas';
+
+  @override
+  String get alignToSelection => 'À la sélection';
+
+  @override
+  String get distribute => 'Répartir';
+
+  @override
+  String get distributeVertically => 'Répartir verticalement';
+
+  @override
+  String selectedCount(int count) {
+    return '$count sélectionnés';
+  }
+
+  @override
+  String get selectAll => 'Tout sélectionner';
+
+  @override
+  String get copyLayers => 'Copier les calques';
+
+  @override
+  String get lineUp => 'Aligner dans le temps';
+
+  @override
+  String get selectLayers => 'Sélectionner des calques…';
+
+  @override
+  String layerCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count calques',
+      one: '1 calque',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get withKeyframes => 'avec images clés';
+
+  @override
+  String get pasteLayers => 'Coller les calques';
+
+  @override
+  String get atThePlayhead => 'à la tête de lecture';
+
+  @override
+  String get copyStyle => 'Copier le style';
+
+  @override
+  String get pasteStyle => 'Coller le style';
+
+  @override
+  String get pasteStyleHint => 'remplissage, contour, ombre';
+
+  @override
+  String get saveAsElement => 'Enregistrer comme élément';
+
+  @override
+  String get saveAsElementHint => 'réutilisable partout';
+
+  @override
+  String savedAsElement(String name) {
+    return '« $name » enregistré dans vos éléments';
+  }
+
+  @override
+  String get layersMenu => 'Menu des calques';
 }

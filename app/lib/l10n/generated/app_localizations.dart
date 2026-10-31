@@ -3989,6 +3989,144 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Split here'**
   String get splitHere;
+
+  /// No description provided for @alignTop.
+  ///
+  /// In en, this message translates to:
+  /// **'Top'**
+  String get alignTop;
+
+  /// No description provided for @alignMiddle.
+  ///
+  /// In en, this message translates to:
+  /// **'Middle'**
+  String get alignMiddle;
+
+  /// No description provided for @alignBottom.
+  ///
+  /// In en, this message translates to:
+  /// **'Bottom'**
+  String get alignBottom;
+
+  /// No description provided for @alignToCanvas.
+  ///
+  /// In en, this message translates to:
+  /// **'To canvas'**
+  String get alignToCanvas;
+
+  /// No description provided for @alignToSelection.
+  ///
+  /// In en, this message translates to:
+  /// **'To selection'**
+  String get alignToSelection;
+
+  /// No description provided for @distribute.
+  ///
+  /// In en, this message translates to:
+  /// **'Distribute'**
+  String get distribute;
+
+  /// No description provided for @distributeVertically.
+  ///
+  /// In en, this message translates to:
+  /// **'Distribute vertically'**
+  String get distributeVertically;
+
+  /// No description provided for @selectedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} selected'**
+  String selectedCount(int count);
+
+  /// No description provided for @selectAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Select all'**
+  String get selectAll;
+
+  /// No description provided for @copyLayers.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy layers'**
+  String get copyLayers;
+
+  /// No description provided for @lineUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Line up in time'**
+  String get lineUp;
+
+  /// No description provided for @selectLayers.
+  ///
+  /// In en, this message translates to:
+  /// **'Select layers…'**
+  String get selectLayers;
+
+  /// No description provided for @layerCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 layer} other{{count} layers}}'**
+  String layerCount(int count);
+
+  /// No description provided for @withKeyframes.
+  ///
+  /// In en, this message translates to:
+  /// **'with keyframes'**
+  String get withKeyframes;
+
+  /// No description provided for @pasteLayers.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste layers'**
+  String get pasteLayers;
+
+  /// No description provided for @atThePlayhead.
+  ///
+  /// In en, this message translates to:
+  /// **'at the playhead'**
+  String get atThePlayhead;
+
+  /// No description provided for @copyStyle.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy style'**
+  String get copyStyle;
+
+  /// No description provided for @pasteStyle.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste style'**
+  String get pasteStyle;
+
+  /// No description provided for @pasteStyleHint.
+  ///
+  /// In en, this message translates to:
+  /// **'fill, outline, shadow'**
+  String get pasteStyleHint;
+
+  /// No description provided for @saveAsElement.
+  ///
+  /// In en, this message translates to:
+  /// **'Save as element'**
+  String get saveAsElement;
+
+  /// No description provided for @saveAsElementHint.
+  ///
+  /// In en, this message translates to:
+  /// **'reuse in any project'**
+  String get saveAsElementHint;
+
+  /// No description provided for @savedAsElement.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved “{name}” to your elements'**
+  String savedAsElement(String name);
+
+  /// No description provided for @layersMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'Layers menu'**
+  String get layersMenu;
 }
 
 class _AppLocalizationsDelegate

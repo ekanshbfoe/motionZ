@@ -28,11 +28,15 @@ class TimelineView extends StatefulWidget {
     this.onAddMedia,
     this.onAddAudio,
     this.coveredBottom = 0,
+    this.selecting = false,
   });
   final EditorController controller;
 
   /// How much of the timeline's bottom a panel covers: the selected row is kept above it.
   final double coveredBottom;
+
+  /// Select mode: the rows show tick boxes.
+  final bool selecting;
 
   /// The empty project's ghost rows.
   final VoidCallback? onAddMedia;
@@ -318,6 +322,7 @@ class _TimelineViewState extends State<TimelineView> {
                   child: TimelineHeaders(
                     controller: c,
                     layout: layout,
+                    selecting: widget.selecting,
                     onScroll: (dy) => setState(() {
                       _rowScroll = (_rowScroll - dy).clamp(
                         0,

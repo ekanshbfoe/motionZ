@@ -2101,4 +2101,85 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get splitHere => 'यहाँ काटें';
+
+  @override
+  String get alignTop => 'ऊपर';
+
+  @override
+  String get alignMiddle => 'बीच';
+
+  @override
+  String get alignBottom => 'नीचे';
+
+  @override
+  String get alignToCanvas => 'कैनवास से';
+
+  @override
+  String get alignToSelection => 'चयन से';
+
+  @override
+  String get distribute => 'बराबर फैलाएँ';
+
+  @override
+  String get distributeVertically => 'लंबवत फैलाएँ';
+
+  @override
+  String selectedCount(int count) {
+    return '$count चुने गए';
+  }
+
+  @override
+  String get selectAll => 'सभी चुनें';
+
+  @override
+  String get copyLayers => 'लेयर कॉपी करें';
+
+  @override
+  String get lineUp => 'समय में क्रम से लगाएँ';
+
+  @override
+  String get selectLayers => 'लेयर चुनें…';
+
+  @override
+  String layerCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count लेयर',
+      one: '1 लेयर',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get withKeyframes => 'कीफ़्रेम सहित';
+
+  @override
+  String get pasteLayers => 'लेयर पेस्ट करें';
+
+  @override
+  String get atThePlayhead => 'प्लेहेड पर';
+
+  @override
+  String get copyStyle => 'स्टाइल कॉपी करें';
+
+  @override
+  String get pasteStyle => 'स्टाइल पेस्ट करें';
+
+  @override
+  String get pasteStyleHint => 'फ़िल, आउटलाइन, छाया';
+
+  @override
+  String get saveAsElement => 'एलिमेंट के रूप में सहेजें';
+
+  @override
+  String get saveAsElementHint => 'किसी भी प्रोजेक्ट में उपयोग करें';
+
+  @override
+  String savedAsElement(String name) {
+    return '“$name” आपके एलिमेंट में सहेजा गया';
+  }
+
+  @override
+  String get layersMenu => 'लेयर मेनू';
 }

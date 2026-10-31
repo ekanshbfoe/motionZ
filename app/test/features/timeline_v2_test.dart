@@ -47,7 +47,7 @@ void main() {
       final t = tester.getRect(find.byKey(const Key('timeline')));
       await tester.tapAt(Offset(t.center.dx + 60, t.top + 10));
       await tester.pumpAndSettle();
-    expect(find.byKey(const Key('splitHere')), findsOneWidget);
+      expect(find.byKey(const Key('splitHere')), findsOneWidget);
       await tester.tap(find.byKey(const Key('splitHere')));
       await tester.pumpAndSettle();
       expect(b.calls.where((c) => c.startsWith('split ')), hasLength(1));
@@ -61,6 +61,38 @@ void main() {
                 .length,
         1,
       );
+    },
+  );
+
+  testWidgets(
+    'layers menu: select mode ticks rows, aligns, copies and pastes',
+    (tester) async {
+      final b = await editor(tester);
+      await addFromDock(tester, 'add-rectangle', inspect: false);
+      await addFromDock(tester, 'add-ellipse', inspect: false);
+      await tester.tap(find.byKey(const Key('layersMenu')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('menu-select')));
+      await tester.pumpAndSettle();
+      final [a, e] = b.p.elements;
+    e.x = 800;
+      await tester.tap(find.byKey(Key('layerTick-${a.id}')));
+      await tester.pumpAndSettle();
+      expect(find.text('2 selected'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('align-left')));
+      await tester.pumpAndSettle();
+      expect(b.calls.where((c) => c.startsWith('set position')), isNotEmpty);
+      await tester.tap(find.byKey(const Key('selCopy')));
+      await tester.pumpAndSettle();
+      expect(b.calls, contains('copy 2'));
+      await tester.tap(find.byKey(const Key('selectDone')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(Key('layerTick-${e.id}')), findsNothing);
+      await tester.tap(find.byKey(const Key('layersMenu')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('menu-paste')));
+      await tester.pumpAndSettle();
+      expect(b.p.elements, hasLength(4));
     },
   );
 

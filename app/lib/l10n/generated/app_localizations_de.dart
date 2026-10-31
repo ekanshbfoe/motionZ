@@ -2107,4 +2107,85 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get splitHere => 'Hier teilen';
+
+  @override
+  String get alignTop => 'Oben';
+
+  @override
+  String get alignMiddle => 'Mitte';
+
+  @override
+  String get alignBottom => 'Unten';
+
+  @override
+  String get alignToCanvas => 'An Leinwand';
+
+  @override
+  String get alignToSelection => 'An Auswahl';
+
+  @override
+  String get distribute => 'Verteilen';
+
+  @override
+  String get distributeVertically => 'Vertikal verteilen';
+
+  @override
+  String selectedCount(int count) {
+    return '$count ausgewählt';
+  }
+
+  @override
+  String get selectAll => 'Alle auswählen';
+
+  @override
+  String get copyLayers => 'Ebenen kopieren';
+
+  @override
+  String get lineUp => 'Zeitlich aneinanderreihen';
+
+  @override
+  String get selectLayers => 'Ebenen auswählen…';
+
+  @override
+  String layerCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Ebenen',
+      one: '1 Ebene',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get withKeyframes => 'mit Keyframes';
+
+  @override
+  String get pasteLayers => 'Ebenen einfügen';
+
+  @override
+  String get atThePlayhead => 'am Abspielkopf';
+
+  @override
+  String get copyStyle => 'Stil kopieren';
+
+  @override
+  String get pasteStyle => 'Stil einfügen';
+
+  @override
+  String get pasteStyleHint => 'Füllung, Kontur, Schatten';
+
+  @override
+  String get saveAsElement => 'Als Element speichern';
+
+  @override
+  String get saveAsElementHint => 'in jedem Projekt nutzbar';
+
+  @override
+  String savedAsElement(String name) {
+    return '„$name“ in deinen Elementen gespeichert';
+  }
+
+  @override
+  String get layersMenu => 'Ebenenmenü';
 }
