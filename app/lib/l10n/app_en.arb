@@ -1289,7 +1289,7 @@
   "fxNoFavourites": "Tap ★ on an effect to keep it here.",
   "fxNoRecent": "Effects you add show up here.",
   "fxFavourite": "Favourite",
-  "fxResults": "{n} results",
+  "fxResults": "{n, plural, =1{1 result} other{{n} results}}",
   "@fxResults": {
     "placeholders": {
       "n": {

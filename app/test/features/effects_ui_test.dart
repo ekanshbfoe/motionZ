@@ -70,8 +70,11 @@ void main() {
       await reveal(find.byKey(const Key('addEffect')));
       await tester.tap(find.byKey(const Key('addEffect')));
       await tester.pumpAndSettle();
+      expect(find.byKey(const Key('effectLooks')), findsOneWidget);
+      await tester.tap(find.text('Categories'));
+      await tester.pumpAndSettle();
       expect(find.byKey(const Key('effectCategories')), findsOneWidget);
-      await tester.tap(find.byKey(const Key('effectCategory-Blur')));
+      await tester.tap(find.byKey(const Key('effectCategory-blur')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('effect-color.invert')), findsNothing);
       await tester.tap(find.byKey(const Key('effect-blur.gaussian')));

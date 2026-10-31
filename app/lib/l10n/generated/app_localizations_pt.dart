@@ -2507,7 +2507,13 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String fxResults(int n) {
-    return '$n resultados';
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n resultados',
+      one: '1 resultado',
+    );
+    return '$_temp0';
   }
 
   @override

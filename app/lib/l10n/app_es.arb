@@ -773,6 +773,6 @@
   "fxNoFavourites": "Toca ★ en un efecto para guardarlo aquí.",
   "fxNoRecent": "Los efectos que añadas aparecen aquí.",
   "fxFavourite": "Favorito",
-  "fxResults": "{n} resultados",
+  "fxResults": "{n, plural, =1{1 resultado} other{{n} resultados}}",
   "fxAlsoMatching": "también: {words}"
 }

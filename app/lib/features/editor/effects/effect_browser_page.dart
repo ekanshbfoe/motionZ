@@ -7,7 +7,9 @@ import 'package:flutter/material.dart';
 import '../../../data/projects/editor_backend.dart';
 import '../../../design/components/components.dart';
 import '../../../design/tokens.dart';
+import '../../../app/settings_scope.dart';
 import '../../../l10n/l10n.dart';
+import 'effect_catalog.dart';
 
 /// Thumbnails rendered this session, by effect id.
 final _thumbs = <String, Future<ui.Image?>>{};
@@ -47,9 +49,11 @@ class EffectThumb extends StatelessWidget {
   );
 }
 
-/// The effect browser (P15): picture tiles per category, then the category's effects. Tapping
-/// an effect previews it live on the canvas (`onPreview`); Add keeps it. Pops with the effect
-/// id that was added, or null.
+/// The effect browser (Effects v3, canvas row 22). It opens on Looks (Popular, then Gold's
+/// themed families) for beginners; Categories, Favourites and Recent are one tap away, and
+/// search understands everyday words. Opening a Look or a category shows its effects; tapping
+/// one previews it live on the canvas (`onPreview`), Add keeps it. Pops with the effect id that
+/// was added, or null.
 class EffectBrowser extends StatefulWidget {
   const EffectBrowser({
     super.key,
@@ -86,15 +90,28 @@ class EffectBrowser extends StatefulWidget {
   State<EffectBrowser> createState() => _EffectBrowserState();
 }
 
-class _EffectBrowserState extends State<EffectBrowser> {
-  late final _all = widget.backend.effectsLibrary();
-  late final _categories = {for (final e in _all) e['category'] as String}
-      .toList();
-  final _query = TextEditingController();
+enum _Tab { looks, categories, favourites, recent }
 
-  /// The open category, or null for the category tiles.
-  String? _category;
+class _EffectBrowserState extends State<EffectBrowser> {
+  late final _all = [
+    for (final e in widget.backend.effectsLibrary()) FxEntry(e),
+  ];
+  late final _byId = {for (final e in _all) e.id: e};
+  late final _looks = [
+    for (final k in looks)
+      if (_all.any((e) => e.look == k)) k,
+  ];
+  late final _groups = [
+    for (final g in groups)
+      if (_all.any((e) => e.group == g)) g,
+  ];
+  final _query = TextEditingController();
+  var _tab = _Tab.looks;
+
+  /// The open Look or category (`look:glowUp`, `group:blur`), or null for the tabs.
+  String? _open;
   String? _previewing;
+  bool _textOnly = false, _lightOnly = false;
 
   @override
   void dispose() {
@@ -107,215 +124,526 @@ class _EffectBrowserState extends State<EffectBrowser> {
     await widget.onPreview?.call(id);
   }
 
-  List<Map<String, Object?>> get _shown {
-    final q = _query.text.trim().toLowerCase();
+  void _add() {
+    final id = _previewing;
+    if (id == null) return;
+    SettingsScope.maybeOf(context)?.usedEffect(id);
+    Navigator.of(context).pop(id);
+  }
+
+  List<FxEntry> _in(String open) {
+    final (kind, key) = (open.split(':').first, open.split(':').last);
     return [
       for (final e in _all)
-        if ((q.isNotEmpty || e['category'] == _category) &&
-            (q.isEmpty || (e['name'] as String).toLowerCase().contains(q)))
-          e,
+        if (kind == 'look' ? e.look == key : e.group == key)
+          if ((!_textOnly || e.text) && (!_lightOnly || !e.heavy)) e,
     ];
+  }
+
+  String _openTitle(String open) {
+    final l = context.l10n;
+    final key = open.split(':').last;
+    return open.startsWith('look:') ? lookLabel(l, key) : groupLabel(l, key);
   }
 
   @override
   Widget build(BuildContext context) {
     final p = MzPalette.of(context);
     final l = context.l10n;
-    final browsing = _category != null || _query.text.trim().isNotEmpty;
-    final previewName = _previewing == null
+    final q = _query.text.trim();
+    final open = _open;
+    final previewName = _byId[_previewing]?.name;
+    // Inside a Look or category, its siblings are tabs; otherwise the browser's own tabs.
+    final siblings = open == null
         ? null
-        : _all.firstWhere((e) => e['id'] == _previewing)['name'] as String;
+        : open.startsWith('look:')
+        ? [for (final k in _looks) 'look:$k']
+        : [for (final g in _groups) 'group:$g'];
     return MzSheet(
-      title: _category ?? l.propEffects,
-      onBack: _category == null ? null : () => setState(() => _category = null),
+      title: open == null ? l.propEffects : _openTitle(open),
+      onBack: open == null ? null : () => setState(() => _open = null),
       search: MzSearchField(
         key: const Key('effectSearch'),
         hint: l.fxSearchEffects(_all.length),
         controller: _query,
         onChanged: (_) => setState(() {}),
       ),
-      tabs: browsing && _query.text.trim().isEmpty
-          ? MzCategoryTabs(
-              labels: _categories,
-              selected: _categories.indexOf(_category!),
-              onSelected: (i) => setState(() => _category = _categories[i]),
-            )
-          : null,
-      footer: _previewing == null
+      tabs: q.isNotEmpty
           ? null
-          : Row(
-              children: [
-                Expanded(
-                  child: Container(
-                    height: MzSize.prominent,
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    decoration: BoxDecoration(
-                      color: p.card,
-                      borderRadius: const BorderRadius.all(MzRadius.l),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.visibility,
-                          size: MzSize.iconM,
-                          color: p.accent,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            l.fxPreviewingLive(previewName!),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: MzType.body(
-                              size: 12,
-                              color: p.text,
-                              weight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                SizedBox(
-                  width: 112,
-                  child: MzSlabButton(
-                    key: const Key('effectAdd'),
-                    label: l.add,
-                    icon: Icons.add,
-                    onTap: () => Navigator.of(context).pop(_previewing),
-                  ),
-                ),
+          : siblings != null
+          ? MzCategoryTabs(
+              labels: [for (final s in siblings) _openTitle(s)],
+              selected: siblings.indexOf(open!),
+              onSelected: (i) => setState(() => _open = siblings[i]),
+            )
+          : MzCategoryTabs(
+              key: const Key('effectTabs'),
+              labels: [
+                l.fxTabLooks,
+                l.fxTabCategories,
+                '★ ${l.fxTabFavourites}',
+                l.fxTabRecent,
               ],
+              selected: _tab.index,
+              onSelected: (i) => setState(() => _tab = _Tab.values[i]),
             ),
-      body: browsing ? _grid(p) : _categoryTiles(p),
+      footer: _previewing == null ? null : _footer(p, l, previewName!),
+      body: q.isNotEmpty
+          ? _results(p, l, q)
+          : open != null
+          ? _grid(_in(open))
+          : switch (_tab) {
+              _Tab.looks => _looksHome(p, l),
+              _Tab.categories => _categoryList(p, l),
+              _Tab.favourites => _saved(
+                SettingsScope.maybeOf(context)?.favouriteEffects ?? const [],
+                l.fxNoFavourites,
+              ),
+              _Tab.recent => _saved(
+                SettingsScope.maybeOf(context)?.recentEffects ?? const [],
+                l.fxNoRecent,
+              ),
+            },
     );
   }
 
-  Widget _categoryTiles(MzPalette p) => GridView.builder(
-    key: const Key('effectCategories'),
-    controller: widget.scroll,
-    padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-      crossAxisCount: 2,
-      mainAxisSpacing: 8,
-      crossAxisSpacing: 8,
-      childAspectRatio: 2.4,
-    ),
-    itemCount: _categories.length,
-    itemBuilder: (context, i) {
-      final cat = _categories[i];
-      final inCat = [
-        for (final e in _all)
-          if (e['category'] == cat) e,
-      ];
-      return GestureDetector(
-        key: Key('effectCategory-$cat'),
-        onTap: () => setState(() => _category = cat),
-        child: ClipRRect(
-          borderRadius: const BorderRadius.all(Radius.circular(18)),
-          child: Stack(
-            fit: StackFit.expand,
+  Widget _footer(MzPalette p, AppLocalizations l, String name) => Row(
+    children: [
+      Expanded(
+        child: Container(
+          height: MzSize.prominent,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          decoration: BoxDecoration(
+            color: p.card,
+            borderRadius: const BorderRadius.all(MzRadius.l),
+          ),
+          child: Row(
             children: [
-              EffectThumb(
-                backend: widget.backend,
-                id: inCat.first['id'] as String,
-              ),
-              const DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [MzColors.scrimClear, MzColors.scrimDeep],
+              Icon(Icons.visibility, size: MzSize.iconM, color: p.accent),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  l.fxPreviewingLive(name),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: MzType.body(
+                    size: 12,
+                    color: p.text,
+                    weight: FontWeight.w700,
                   ),
-                ),
-              ),
-              Positioned(
-                left: 12,
-                right: 12,
-                bottom: 10,
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        cat.toUpperCase(),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: MzType.display(14, color: MzColors.onImage),
-                      ),
-                    ),
-                    Text(
-                      '${inCat.length}',
-                      style: MzType.body(
-                        size: 12,
-                        color: MzColors.onImage,
-                        weight: FontWeight.w800,
-                      ),
-                    ),
-                  ],
                 ),
               ),
             ],
           ),
         ),
-      );
-    },
+      ),
+      const SizedBox(width: 8),
+      SizedBox(
+        width: 112,
+        child: MzSlabButton(
+          key: const Key('effectAdd'),
+          label: l.add,
+          icon: Icons.add,
+          onTap: _add,
+        ),
+      ),
+    ],
   );
 
-  Widget _grid(MzPalette p) {
-    final shown = _shown;
-    return GridView.builder(
-      key: const Key('effectGrid'),
+  Widget _heading(MzPalette p, String text) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+    child: Text(
+      text.toUpperCase(),
+      style: MzType.body(
+        size: 11,
+        color: p.textMuted,
+        weight: FontWeight.w800,
+      ).copyWith(letterSpacing: 1.2),
+    ),
+  );
+
+  Widget _looksHome(MzPalette p, AppLocalizations l) {
+    final pop = [for (final id in popular) ?_byId[id]];
+    return ListView(
+      key: const Key('effectLooks'),
       controller: widget.scroll,
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 3,
-        mainAxisSpacing: 12,
-        crossAxisSpacing: 8,
-        childAspectRatio: 0.78,
-      ),
-      itemCount: shown.length,
-      itemBuilder: (context, i) {
-        final e = shown[i];
-        final id = e['id'] as String;
-        final on = id == _previewing;
-        return GestureDetector(
-          key: Key('effect-$id'),
-          onTap: () => _preview(id),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: Container(
-                  decoration: BoxDecoration(
-                    borderRadius: const BorderRadius.all(MzRadius.l),
-                    border: Border.all(
-                      color: on ? p.accent : Colors.transparent,
-                      width: 2.5,
-                    ),
-                  ),
-                  child: ClipRRect(
-                    borderRadius: const BorderRadius.all(Radius.circular(14)),
-                    child: EffectThumb(backend: widget.backend, id: id),
-                  ),
-                ),
+      padding: const EdgeInsets.only(bottom: 24),
+      children: [
+        if (pop.isNotEmpty) ...[
+          _heading(p, l.fxPopular),
+          SizedBox(
+            height: 112,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              itemCount: pop.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 10),
+              itemBuilder: (_, i) =>
+                  SizedBox(width: 118, child: _card(pop[i], height: 84)),
+            ),
+          ),
+        ],
+        _heading(p, l.fxLooksHint),
+        GridView.count(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          crossAxisCount: 2,
+          mainAxisSpacing: 8,
+          crossAxisSpacing: 8,
+          childAspectRatio: 2.2,
+          children: [
+            for (final k in _looks)
+              _bigTile(
+                key: Key('effectLook-$k'),
+                label: lookLabel(l, k),
+                count: _all.where((e) => e.look == k).length,
+                thumbId: _all.firstWhere((e) => e.look == k).id,
+                onTap: () => setState(() => _open = 'look:$k'),
               ),
-              const SizedBox(height: 6),
-              Text(
-                e['name'] as String,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: MzType.body(
-                  size: 12,
-                  color: on ? p.text : p.textMuted,
-                  weight: FontWeight.w700,
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _bigTile({
+    required Key key,
+    required String label,
+    required int count,
+    required String thumbId,
+    required VoidCallback onTap,
+  }) => GestureDetector(
+    key: key,
+    onTap: onTap,
+    child: ClipRRect(
+      borderRadius: const BorderRadius.all(Radius.circular(18)),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          EffectThumb(backend: widget.backend, id: thumbId),
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [MzColors.scrimClear, MzColors.scrimDeep],
+              ),
+            ),
+          ),
+          Positioned(
+            left: 12,
+            right: 10,
+            bottom: 9,
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    label.toUpperCase(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: MzType.display(14, color: MzColors.onImage),
+                  ),
                 ),
+                Text(
+                  '$count',
+                  style: MzType.body(
+                    size: 11,
+                    color: MzColors.onImage,
+                    weight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  Widget _categoryList(MzPalette p, AppLocalizations l) {
+    final l10n = l;
+    return ListView(
+      key: const Key('effectCategories'),
+      controller: widget.scroll,
+      padding: const EdgeInsets.only(bottom: 24),
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          child: Wrap(
+            spacing: 6,
+            children: [
+              MzChip(
+                key: const Key('effectFilterText'),
+                label: l10n.fxFilterText,
+                selected: _textOnly,
+                onTap: () => setState(() => _textOnly = !_textOnly),
+              ),
+              MzChip(
+                key: const Key('effectFilterLight'),
+                label: l10n.fxFilterLight,
+                selected: _lightOnly,
+                onTap: () => setState(() => _lightOnly = !_lightOnly),
               ),
             ],
           ),
-        );
-      },
+        ),
+        for (final g in _groups)
+          if (_in('group:$g') case final inGroup when inGroup.isNotEmpty)
+            _row(
+              key: Key('effectCategory-$g'),
+              thumbId: inGroup.first.id,
+              title: groupLabel(l, g),
+              trailing: '${inGroup.length}',
+              onTap: () => setState(() => _open = 'group:$g'),
+              chevron: true,
+            ),
+      ],
     );
   }
+
+  Widget _row({
+    required Key key,
+    required String thumbId,
+    required String title,
+    String? subtitle,
+    String? trailing,
+    String? highlight,
+    Widget? end,
+    bool chevron = false,
+    required VoidCallback onTap,
+  }) {
+    final p = MzPalette.of(context);
+    final style = MzType.body(size: 14, color: p.text, weight: FontWeight.w800);
+    return InkWell(
+      key: key,
+      onTap: onTap,
+      child: Container(
+        height: 60,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: p.line)),
+        ),
+        child: Row(
+          children: [
+            ClipRRect(
+              borderRadius: const BorderRadius.all(Radius.circular(10)),
+              child: SizedBox(
+                width: 64,
+                height: 44,
+                child: EffectThumb(backend: widget.backend, id: thumbId),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text.rich(
+                    _highlight(title, highlight, style, p.accent),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  if (subtitle != null)
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      style: MzType.body(size: 11, color: p.textMuted),
+                    ),
+                ],
+              ),
+            ),
+            if (trailing != null)
+              Text(
+                trailing,
+                style: MzType.body(
+                  size: 12,
+                  color: p.textMuted,
+                  weight: FontWeight.w700,
+                ),
+              ),
+            ?end,
+            if (chevron)
+              Icon(Icons.chevron_right, size: MzSize.iconM, color: p.textMuted),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// `text` with the first match of `q` in the accent colour.
+  static TextSpan _highlight(String text, String? q, TextStyle s, Color c) {
+    final at = q == null || q.isEmpty
+        ? -1
+        : text.toLowerCase().indexOf(q.toLowerCase());
+    if (at < 0) return TextSpan(text: text, style: s);
+    return TextSpan(
+      style: s,
+      children: [
+        TextSpan(text: text.substring(0, at)),
+        TextSpan(
+          text: text.substring(at, at + q!.length),
+          style: s.copyWith(color: c),
+        ),
+        TextSpan(text: text.substring(at + q.length)),
+      ],
+    );
+  }
+
+  Widget _star(FxEntry e, {double size = 20}) {
+    final settings = SettingsScope.maybeOf(context);
+    final on = settings?.favouriteEffects.contains(e.id) ?? false;
+    final p = MzPalette.of(context);
+    return IconButton(
+      key: Key('effectStar-${e.id}'),
+      tooltip: context.l10n.fxFavourite,
+      iconSize: size,
+      onPressed: settings == null
+          ? null
+          : () async {
+              await settings.toggleFavouriteEffect(e.id);
+              if (mounted) setState(() {});
+            },
+      icon: Icon(
+        on ? Icons.star_rounded : Icons.star_outline_rounded,
+        color: on ? p.accent : p.textMuted,
+      ),
+    );
+  }
+
+  Widget _results(MzPalette p, AppLocalizations l, String q) {
+    final found = search(_all, q);
+    final also = expand(q).skip(1).take(3).join(', ');
+    return ListView(
+      key: const Key('effectResults'),
+      controller: widget.scroll,
+      padding: const EdgeInsets.only(bottom: 24),
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          child: Text(
+            also.isEmpty
+                ? l.fxResults(found.length)
+                : '${l.fxResults(found.length)} · ${l.fxAlsoMatching(also)}',
+            style: MzType.body(size: 12, color: p.textMuted),
+          ),
+        ),
+        for (final e in found)
+          _row(
+            key: Key('effect-${e.id}'),
+            thumbId: e.id,
+            title: e.name,
+            subtitle: e.look != null
+                ? lookLabel(l, e.look!)
+                : groupLabel(l, e.group),
+            highlight: q,
+            end: _star(e),
+            onTap: () => _preview(e.id),
+          ),
+      ],
+    );
+  }
+
+  Widget _saved(List<String> ids, String empty) {
+    final p = MzPalette.of(context);
+    final items = [for (final id in ids) ?_byId[id]];
+    if (items.isEmpty) {
+      return ListView(
+        controller: widget.scroll,
+        padding: const EdgeInsets.all(32),
+        children: [
+          Text(
+            empty,
+            textAlign: TextAlign.center,
+            style: MzType.body(color: p.textMuted),
+          ),
+        ],
+      );
+    }
+    return _grid(items);
+  }
+
+  Widget _card(FxEntry e, {double? height}) {
+    final p = MzPalette.of(context);
+    final on = e.id == _previewing;
+    final thumb = Container(
+      height: height,
+      decoration: BoxDecoration(
+        borderRadius: const BorderRadius.all(MzRadius.l),
+        border: Border.all(
+          color: on ? p.accent : Colors.transparent,
+          width: 2.5,
+        ),
+      ),
+      child: ClipRRect(
+        borderRadius: const BorderRadius.all(Radius.circular(14)),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            EffectThumb(backend: widget.backend, id: e.id),
+            if (e.heavy)
+              Positioned(
+                left: 6,
+                top: 6,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
+                  decoration: const BoxDecoration(
+                    color: MzColors.scrimDeep,
+                    borderRadius: BorderRadius.all(Radius.circular(9)),
+                  ),
+                  child: Text(
+                    context.l10n.fxHeavy,
+                    style: MzType.body(
+                      size: 9.5,
+                      color: MzColors.onImage,
+                      weight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ),
+            Positioned(right: -4, top: -4, child: _star(e, size: 18)),
+          ],
+        ),
+      ),
+    );
+    return GestureDetector(
+      key: Key('effect-${e.id}'),
+      onTap: () => _preview(e.id),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (height == null) Expanded(child: thumb) else thumb,
+          const SizedBox(height: 6),
+          Text(
+            e.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: MzType.body(
+              size: 12,
+              color: on ? p.text : p.textMuted,
+              weight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _grid(List<FxEntry> shown) => GridView.builder(
+    key: const Key('effectGrid'),
+    controller: widget.scroll,
+    padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+      crossAxisCount: 3,
+      mainAxisSpacing: 12,
+      crossAxisSpacing: 8,
+      childAspectRatio: 0.78,
+    ),
+    itemCount: shown.length,
+    itemBuilder: (context, i) => _card(shown[i]),
+  );
 }

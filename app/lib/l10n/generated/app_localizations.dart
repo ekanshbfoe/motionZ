@@ -4749,7 +4749,7 @@ abstract class AppLocalizations {
   /// No description provided for @fxResults.
   ///
   /// In en, this message translates to:
-  /// **'{n} results'**
+  /// **'{n, plural, =1{1 result} other{{n} results}}'**
   String fxResults(int n);
 
   /// No description provided for @fxAlsoMatching.
