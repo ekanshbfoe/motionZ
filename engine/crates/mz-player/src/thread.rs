@@ -83,6 +83,7 @@ impl Player {
         let (ready_tx, ready_rx) = mpsc::channel();
         let out = SendOutput(output);
         let st = stats.clone();
+        let crashed = stats.clone();
         let thread = std::thread::Builder::new()
             .name("mz-render".into())
             .spawn(move || {
@@ -90,7 +91,18 @@ impl Player {
                 match Loop::new(out.0, size, st) {
                     Ok(mut l) => {
                         let _ = ready_tx.send(Ok(()));
-                        l.run(rx);
+                        // A panic would end the thread silently and freeze the preview: keep
+                        // its message for the UI and test reports.
+                        let run = std::panic::AssertUnwindSafe(|| l.run(rx));
+                        if let Err(p) = std::panic::catch_unwind(run) {
+                            let msg = p
+                                .downcast_ref::<&str>()
+                                .map(|s| s.to_string())
+                                .or_else(|| p.downcast_ref::<String>().cloned())
+                                .unwrap_or_default();
+                            let mut s = crashed.lock().unwrap_or_else(|e| e.into_inner());
+                            s.last_error = Some(format!("render thread stopped: {msg}"));
+                        }
                     }
                     Err(e) => {
                         let _ = ready_tx.send(Err(e));

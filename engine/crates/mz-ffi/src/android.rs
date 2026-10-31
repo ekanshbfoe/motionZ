@@ -10,6 +10,31 @@ use jni::objects::JString;
 
 use crate::{perf_state, preview_state};
 
+/// Sends Rust panics (message and source line) to logcat under the tag `motionz`, after the
+/// hook already installed: Android drops stderr, so they would otherwise leave no trace.
+pub fn log_panics() {
+    #[link(name = "log")]
+    extern "C" {}
+    let prev = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        let thread = std::thread::current().name().unwrap_or("?").to_owned();
+        let text = format!("panic on {thread}: {info}");
+        if let (Ok(tag), Ok(msg)) = (
+            std::ffi::CString::new("motionz"),
+            std::ffi::CString::new(text.replace('\0', " ")),
+        ) {
+            unsafe {
+                ndk_sys::__android_log_write(
+                    ndk_sys::android_LogPriority::ANDROID_LOG_ERROR.0 as i32,
+                    tag.as_ptr(),
+                    msg.as_ptr(),
+                )
+            };
+        }
+        prev(info);
+    }));
+}
+
 /// Takes the player and its window out of the preview state. Stopping a player joins its
 /// render thread, which can be busy for a while (a stalled decoder), so that happens after the
 /// preview lock is released: every preview call from the UI waits on that lock.
