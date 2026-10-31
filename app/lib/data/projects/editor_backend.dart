@@ -117,6 +117,15 @@ abstract interface class EditorBackend {
     required bool add,
   });
 
+  /// Layers copied as a clipboard document (JSON), for Paste or Save as element.
+  Future<String> copyLayers(List<String> ids);
+
+  /// Pastes clipboard layers on top at `atMs`, selecting them.
+  Future<rust.ProjectView> pasteLayers(String clip, int atMs);
+
+  /// Saves clipboard layers as a new element; returns its id.
+  Future<String> createElement(String clip, String title);
+
   /// Project settings: canvas size, frame rate and background as one undo step; `reframe` is
   /// `fit`, `fill` or `keep` (how layers follow a change of frame).
   Future<rust.ProjectView> setCanvas({
@@ -454,6 +463,18 @@ class EngineBackend implements EditorBackend {
     int atMs, {
     required bool add,
   }) => rust.editKeyframe(elementId: id, name: name, atMs: atMs, add: add);
+
+  @override
+  Future<String> copyLayers(List<String> ids) =>
+      rust.editCopyLayers(elementIds: ids);
+
+  @override
+  Future<rust.ProjectView> pasteLayers(String clip, int atMs) =>
+      rust.editPasteLayers(clipJson: clip, atMs: atMs);
+
+  @override
+  Future<String> createElement(String clip, String title) =>
+      rust.projectsCreateElement(clipJson: clip, title: title);
 
   @override
   Future<rust.ProjectView> setCanvas({

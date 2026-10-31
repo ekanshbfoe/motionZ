@@ -558,6 +558,33 @@ class FakeBackend implements EditorBackend {
       : {'type': 'reverse', 'base': easing};
 
   @override
+  Future<String> copyLayers(List<String> ids) async {
+    calls.add('copy ${ids.length}');
+    return jsonEncode(ids);
+  }
+
+  @override
+  Future<ProjectView> pasteLayers(String clip, int atMs) async {
+    final ids = (jsonDecode(clip) as List).cast<String>();
+    calls.add('paste ${ids.length} $atMs');
+    _snapshot();
+    for (final e in p.elements) {
+      e.selected = false;
+    }
+    for (final id in ids) {
+      final src = p.elements.firstWhere((e) => e.id == id);
+      _add('${src.name} copy', src.kind, atMs).selected = true;
+    }
+    return _view();
+  }
+
+  @override
+  Future<String> createElement(String clip, String title) async {
+    calls.add('element $title');
+    return 'el-$title';
+  }
+
+  @override
   Future<ProjectView> setCanvas({
     required int width,
     required int height,

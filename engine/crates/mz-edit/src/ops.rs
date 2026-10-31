@@ -354,6 +354,51 @@ pub fn duplicate(doc: &mut Document, ids: &[Id]) -> Result<Vec<Id>, EditError> {
     Ok(out)
 }
 
+/// Copies of the root layers `ids` (in layer order) as a standalone document: the clipboard,
+/// and the body of a saved element. Times start at 0; only the media they use come along.
+pub fn clip_document(doc: &Document, ids: &[Id]) -> Result<Document, EditError> {
+    let mut d = doc.clone();
+    d.root.elements.retain(|e| ids.contains(&e.id));
+    let Some(start) = d.root.elements.iter().map(|e| e.span.start).min() else {
+        return Err(EditError::Invalid("no layers to copy".into()));
+    };
+    let all: BTreeSet<Id> = d.root.elements.iter().map(|e| e.id).collect();
+    move_by(&mut d, &all, -start)?;
+    for e in &mut d.root.elements {
+        // A parent left behind is not in the copy.
+        if e.parent.is_some_and(|p| !all.contains(&p)) {
+            Arc::make_mut(e).parent = None;
+        }
+    }
+    let used = d.referenced_media();
+    d.media.retain(|id, _| used.contains(id));
+    fit_duration(&mut d, None);
+    Ok(d)
+}
+
+/// Pastes a clipboard document's layers on top of the root scene, starting at `at`, with fresh
+/// ids. Returns the new layers' ids.
+pub fn paste(doc: &mut Document, clip: &Document, at: Ms) -> Result<Vec<Id>, EditError> {
+    for (id, m) in &clip.media {
+        doc.media.entry(*id).or_insert_with(|| m.clone());
+    }
+    let mut remap = HashMap::new();
+    let copies: Vec<Element> = clip
+        .root
+        .elements
+        .iter()
+        .map(|e| fresh_copy(e, &mut remap))
+        .collect();
+    let ids: Vec<Id> = copies.iter().map(|e| e.id).collect();
+    for mut e in copies {
+        remap_links(&mut e, &remap);
+        e.lane = e.lane.and_then(|l| remap.get(&l).copied());
+        doc.root.elements.push(Arc::new(e));
+    }
+    move_by(doc, &ids.iter().copied().collect(), at)?;
+    Ok(ids)
+}
+
 /// Points a copy's parent and followed path at the copies of those layers, when they were
 /// copied too: a copied rider follows the copied path, not the original.
 fn remap_links(e: &mut Element, remap: &HashMap<Id, Id>) {

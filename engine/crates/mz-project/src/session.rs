@@ -1150,6 +1150,20 @@ impl Session {
         Ok(())
     }
 
+    /// The root layers `ids` as a clipboard document (see [`ops::clip_document`]).
+    pub fn copy_layers(&self, ids: &[Id]) -> Result<Document> {
+        Ok(ops::clip_document(self.document(), ids)?)
+    }
+
+    /// Pastes a clipboard document's layers on top at `at`, selecting them.
+    pub fn paste_layers(&mut self, clip: &Document, at: Ms) -> Result<Vec<Id>> {
+        Ok(self.editor.transact("Paste", None, |d, sel| {
+            let ids = ops::paste(d, clip, at)?;
+            sel.elements = ids.iter().copied().collect();
+            Ok(ids)
+        })?)
+    }
+
     /// Changes the canvas (size, frame rate, background) as one undo step. (The length follows
     /// the content.) Top-level
     /// layers move with the frame centre and, for Fit and Fill, scale by the frame's change, so
@@ -1624,6 +1638,27 @@ mod tests {
         assert_ne!(again, id);
         assert!(s.undo() && s.undo());
         assert!(s.document().root.get(id).is_none());
+    }
+
+    #[test]
+    fn copy_and_paste_layers() {
+        let mut s = session("clip");
+        let a = s.add_shape(ShapeKind::Rectangle, 500).unwrap();
+        let b = s.add_text("Hi", 1500).unwrap();
+        let clip = s.copy_layers(&[a, b]).unwrap();
+        assert_eq!(clip.root.elements.len(), 2);
+        assert_eq!(clip.root.elements[0].span.start, 0, "times start at 0");
+        let before = s.document().root.elements.len();
+        let pasted = s.paste_layers(&clip, 2000).unwrap();
+        let r = &s.document().root;
+        assert_eq!(r.elements.len(), before + 2);
+        assert!(!pasted.contains(&a) && !pasted.contains(&b), "fresh ids");
+        assert_eq!(r.get(pasted[0]).unwrap().span.start, 2000);
+        assert_eq!(r.get(pasted[1]).unwrap().span.start, 3000);
+        assert_eq!(r.elements.last().unwrap().id, pasted[1], "on top");
+        s.undo();
+        assert_eq!(s.document().root.elements.len(), before);
+        assert!(s.copy_layers(&[]).is_err());
     }
 
     #[test]

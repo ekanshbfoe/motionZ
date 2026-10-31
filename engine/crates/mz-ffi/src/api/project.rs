@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use anyhow::{anyhow, bail, Result};
-use mz_model::{Color, Id, MediaKind, ProjectKind, Vec2};
+use mz_model::{Color, Document, Id, MediaKind, ProjectKind, Vec2};
 use mz_project::session::{MediaFacts, Property, ShapeKind, Value};
 use mz_project::view::{doc_view, parse_ids};
 use mz_project::{NewProject, ProjectStore, Session, TemplateSource};
@@ -1062,6 +1062,46 @@ pub fn edit_set_canvas(
         _ => bail!("unknown reframe {reframe}"),
     };
     edited(|s| Ok(s.set_canvas(width, height, fps, Color::from_rgba_u32(background_rgba), r)?))
+}
+
+/// The layers `element_ids` copied as a clipboard document (JSON), for Paste or Save as element.
+pub fn edit_copy_layers(element_ids: Vec<String>) -> Result<String> {
+    let ids = element_ids
+        .iter()
+        .map(|e| id(e))
+        .collect::<Result<Vec<_>>>()?;
+    with_session(|s, _| Ok(serde_json::to_string(&s.copy_layers(&ids)?)?))
+}
+
+/// Pastes clipboard layers on top of the open project at `at_ms`.
+pub fn edit_paste_layers(clip_json: String, at_ms: i64) -> Result<ProjectView> {
+    let clip: Document = serde_json::from_str(&clip_json)?;
+    edited(|s| {
+        s.paste_layers(&clip, at_ms)?;
+        Ok(())
+    })
+}
+
+/// Saves clipboard layers as a new element (a reusable piece for any project). Returns its id.
+pub fn projects_create_element(clip_json: String, title: String) -> Result<String> {
+    let clip: Document = serde_json::from_str(&clip_json)?;
+    with(|st| {
+        let p = NewProject {
+            title,
+            width: clip.root.width,
+            height: clip.root.height,
+            frame_rate: clip.root.frame_rate,
+            duration_ms: clip.root.duration.max(100),
+            background: Color::from_rgba_u32(0),
+        };
+        let mut doc = st.store.create(&p, now_ms())?;
+        doc.header.kind = ProjectKind::Element;
+        doc.root.elements = clip.root.elements;
+        doc.root.duration = clip.root.duration.max(100);
+        doc.media = clip.media;
+        st.store.save(&doc)?;
+        Ok(doc.header.id.to_string())
+    })
 }
 
 pub fn edit_undo() -> Result<ProjectView> {

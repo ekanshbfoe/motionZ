@@ -366,6 +366,28 @@ Future<ProjectView> editSetCanvas({
   reframe: reframe,
 );
 
+/// The layers `element_ids` copied as a clipboard document (JSON), for Paste or Save as element.
+Future<String> editCopyLayers({required List<String> elementIds}) =>
+    RustLib.instance.api.crateApiProjectEditCopyLayers(elementIds: elementIds);
+
+/// Pastes clipboard layers on top of the open project at `at_ms`.
+Future<ProjectView> editPasteLayers({
+  required String clipJson,
+  required PlatformInt64 atMs,
+}) => RustLib.instance.api.crateApiProjectEditPasteLayers(
+  clipJson: clipJson,
+  atMs: atMs,
+);
+
+/// Saves clipboard layers as a new element (a reusable piece for any project). Returns its id.
+Future<String> projectsCreateElement({
+  required String clipJson,
+  required String title,
+}) => RustLib.instance.api.crateApiProjectProjectsCreateElement(
+  clipJson: clipJson,
+  title: title,
+);
+
 Future<ProjectView> editUndo() =>
     RustLib.instance.api.crateApiProjectEditUndo();
 
