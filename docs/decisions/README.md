@@ -25,3 +25,4 @@
 | [0021](0021-design-system-v2.md) | Design system v2: orange tokens, dark and light, Archivo, springs |
 | [0022](0022-your-templates.md) | Your templates: an import library for .mzp packages |
 | [0023](0023-length-follows-content.md) | A project's length follows its content |
+| [0024](0024-effect-manifests-v2.md) | Effect manifests v2: Gold Motion compatible effects |
