@@ -10,6 +10,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `decode_audio`, `edited`, `export_session`, `facts_for`, `finite`, `group_info`, `id`, `ids`, `kind_name`, `now_ms`, `pcm_cache`, `probe_av`, `property`, `push_preview`, `rebuild_missing_audio`, `view`, `with_session`, `with`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `State`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `fmt`
 
 /// Points the project store at the signed-in user's directory (`users/<id>`) and a cache directory.
 Future<void> projectsInit({
@@ -311,6 +312,32 @@ Future<ProjectView> editKeyframe({
   add: add,
 );
 
+/// The keyframes of a property on a layer, in time order.
+List<KeyframeEasing> editKeyframes({
+  required String elementId,
+  required String name,
+}) => RustLib.instance.api.crateApiProjectEditKeyframes(
+  elementId: elementId,
+  name: name,
+);
+
+/// Sets the easing into the keyframe at `at_ms` (or into all of the property's keyframes).
+Future<ProjectView> editSetEasing({
+  required String elementId,
+  required String name,
+  required PlatformInt64 atMs,
+  required String easingJson,
+  required bool all,
+  required bool gesture,
+}) => RustLib.instance.api.crateApiProjectEditSetEasing(
+  elementId: elementId,
+  name: name,
+  atMs: atMs,
+  easingJson: easingJson,
+  all: all,
+  gesture: gesture,
+);
+
 Future<ProjectView> editUndo() =>
     RustLib.instance.api.crateApiProjectEditUndo();
 
@@ -564,6 +591,26 @@ class GroupInfo {
           id == other.id &&
           name == other.name &&
           createdAt == other.createdAt;
+}
+
+/// One keyframe of a property: its timeline time and the easing into it, as the document's
+/// JSON (`{"type":"cubicBezier","x1":…}`, spec 06 §3).
+class KeyframeEasing {
+  final PlatformInt64 atMs;
+  final String easingJson;
+
+  const KeyframeEasing({required this.atMs, required this.easingJson});
+
+  @override
+  int get hashCode => atMs.hashCode ^ easingJson.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is KeyframeEasing &&
+          runtimeType == other.runtimeType &&
+          atMs == other.atMs &&
+          easingJson == other.easingJson;
 }
 
 class ProjectInfo {

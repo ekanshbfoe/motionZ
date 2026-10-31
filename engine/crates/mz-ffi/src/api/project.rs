@@ -982,6 +982,47 @@ pub fn edit_keyframe(
     })
 }
 
+/// One keyframe of a property: its timeline time and the easing into it, as the document's
+/// JSON (`{"type":"cubicBezier","x1":…}`, spec 06 §3).
+#[derive(Clone, Debug)]
+pub struct KeyframeEasing {
+    pub at_ms: i64,
+    pub easing_json: String,
+}
+
+/// The keyframes of a property on a layer, in time order.
+#[flutter_rust_bridge::frb(sync)]
+pub fn edit_keyframes(element_id: String, name: String) -> Result<Vec<KeyframeEasing>> {
+    let e = id(&element_id)?;
+    let p = property(&name)?;
+    with_session(|s, _| {
+        s.keyframes(e, p)?
+            .into_iter()
+            .map(|(at_ms, easing)| {
+                Ok(KeyframeEasing {
+                    at_ms,
+                    easing_json: serde_json::to_string(&easing)?,
+                })
+            })
+            .collect()
+    })
+}
+
+/// Sets the easing into the keyframe at `at_ms` (or into all of the property's keyframes).
+pub fn edit_set_easing(
+    element_id: String,
+    name: String,
+    at_ms: i64,
+    easing_json: String,
+    all: bool,
+    gesture: bool,
+) -> Result<ProjectView> {
+    let e = id(&element_id)?;
+    let p = property(&name)?;
+    let easing: mz_model::Easing = serde_json::from_str(&easing_json)?;
+    edited(|s| Ok(s.set_easing(e, p, at_ms, easing, all, gesture)?))
+}
+
 pub fn edit_undo() -> Result<ProjectView> {
     edited(|s| {
         s.undo();

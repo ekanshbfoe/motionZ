@@ -9,7 +9,8 @@ use mz_model::content::{
 };
 use mz_model::paint::{Fill, Fit};
 use mz_model::{
-    ClipTiming, Color, Document, Element, Id, MediaItem, MediaKind, Track, Transform, Vec2, Vec3,
+    ClipTiming, Color, Document, Easing, Element, Id, MediaItem, MediaKind, Track, Transform, Vec2,
+    Vec3,
 };
 use mz_time::{Lifespan, Ms};
 
@@ -1099,6 +1100,45 @@ impl Session {
         Ok(())
     }
 
+    /// The keyframes of `prop` on a layer: timeline time and the easing into each, in order.
+    pub fn keyframes(&self, id: Id, prop: Property) -> Result<Vec<(Ms, Easing)>> {
+        let doc = self.document();
+        let (_, e) = doc.root.find_deep(id).ok_or(EditError::NotFound(id))?;
+        let mut copy = Element::clone(e);
+        let mut keys = Vec::new();
+        with_track(&mut copy, prop, &mut |t| keys = t.easings())?;
+        Ok(keys
+            .into_iter()
+            .map(|(p, easing)| (e.span.time_at(p), easing))
+            .collect())
+    }
+
+    /// Sets the easing into `prop`'s keyframe at `at`, or into all of its keyframes with `all`.
+    /// A `gesture` (dragging a curve handle) merges into one undo step until [`Self::end_gesture`].
+    pub fn set_easing(
+        &mut self,
+        id: Id,
+        prop: Property,
+        at: Ms,
+        easing: Easing,
+        all: bool,
+        gesture: bool,
+    ) -> Result<()> {
+        let (p, tol) = self.local(id, at)?;
+        self.editor
+            .transact("Change easing", gesture.then_some("easing"), |d, _| {
+                let e = ops::element_mut(d, id)?;
+                let mut found = false;
+                with_track(e, prop, &mut |t| found = t.ease(p, tol, &easing, all))?;
+                if found {
+                    Ok(())
+                } else {
+                    Err(EditError::Invalid("no keyframe here".into()))
+                }
+            })?;
+        Ok(())
+    }
+
     pub fn undo(&mut self) -> bool {
         self.editor.undo()
     }
@@ -1122,6 +1162,11 @@ trait KeyOps {
     fn remove(&mut self, p: f64, tol: f64);
     fn expression(&self) -> Option<String>;
     fn set_expression(&mut self, e: Option<String>);
+    /// Each keyframe's lifespan fraction and the easing into it, in time order.
+    fn easings(&self) -> Vec<(f64, Easing)>;
+    /// Sets the easing into the keyframe near `p` (or into every keyframe with `all`).
+    /// False when there is no keyframe near `p`.
+    fn ease(&mut self, p: f64, tol: f64, easing: &Easing, all: bool) -> bool;
 }
 
 impl<T: mz_model::Interpolate + mz_model::track::Modulate> KeyOps for Track<T> {
@@ -1136,6 +1181,22 @@ impl<T: mz_model::Interpolate + mz_model::track::Modulate> KeyOps for Track<T> {
     }
     fn set_expression(&mut self, e: Option<String>) {
         self.expression = e.filter(|e| !e.trim().is_empty());
+    }
+    fn easings(&self) -> Vec<(f64, Easing)> {
+        self.keys()
+            .iter()
+            .map(|k| (k.t, k.easing.clone()))
+            .collect()
+    }
+    fn ease(&mut self, p: f64, tol: f64, easing: &Easing, all: bool) -> bool {
+        let Some(i) = self.key_near(p, tol) else {
+            return false;
+        };
+        let targets = if all { 0..self.keys().len() } else { i..i + 1 };
+        for k in targets {
+            self.set_easing(k, easing.clone());
+        }
+        true
     }
 }
 
@@ -1930,6 +1991,63 @@ mod tests {
         .unwrap();
         let skew = s.document().root.get(a).unwrap().transform.skew.value;
         assert_eq!((skew.x, skew.y), (-21.0, 85.0));
+
+        // Easing: read per keyframe, set on one or on all, undone as one step per gesture.
+        s.add_keyframe(a, Property::Rotation, 0).unwrap();
+        s.set_property(
+            a,
+            Property::Rotation,
+            Value::Scalar(90.0),
+            1000,
+            true,
+            false,
+        )
+        .unwrap();
+        s.set_property(a, Property::Rotation, Value::Scalar(0.0), 2000, true, false)
+            .unwrap();
+        let keys = s.keyframes(a, Property::Rotation).unwrap();
+        assert_eq!(
+            keys.iter().map(|k| k.0).collect::<Vec<_>>(),
+            [0, 1000, 2000]
+        );
+        assert!(keys.iter().all(|k| k.1 == Easing::Linear));
+        for x in [0.1, 0.2, 0.3] {
+            let e = Easing::CubicBezier {
+                x1: x,
+                y1: 0.0,
+                x2: 0.2,
+                y2: 1.0,
+            };
+            s.set_easing(a, Property::Rotation, 1000, e, false, true)
+                .unwrap();
+        }
+        s.end_gesture();
+        let keys = s.keyframes(a, Property::Rotation).unwrap();
+        assert_eq!(
+            keys[1].1,
+            Easing::CubicBezier {
+                x1: 0.3,
+                y1: 0.0,
+                x2: 0.2,
+                y2: 1.0
+            }
+        );
+        assert_eq!(keys[2].1, Easing::Linear);
+        s.undo();
+        assert_eq!(
+            s.keyframes(a, Property::Rotation).unwrap()[1].1,
+            Easing::Linear
+        );
+        s.set_easing(a, Property::Rotation, 2000, Easing::Hold, true, false)
+            .unwrap();
+        assert!(s
+            .keyframes(a, Property::Rotation)
+            .unwrap()
+            .iter()
+            .all(|k| k.1 == Easing::Hold));
+        assert!(s
+            .set_easing(a, Property::Rotation, 1500, Easing::Hold, false, false)
+            .is_err());
         assert_eq!(ae.transform.tilt.value, Vec2::new(20.0, 0.0));
 
         let null = s.add_null(0).unwrap();
