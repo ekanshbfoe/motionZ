@@ -95,4 +95,21 @@ void main() {
     await bad.load();
     expect(bad.interfaceScale, 1);
   });
+
+  test('favourite and recent effects persist; Recent keeps 20', () async {
+    final f = File('${dir.path}/settings.json');
+    final s = AppSettings(file: f);
+    await s.toggleFavouriteEffect('a');
+    await s.toggleFavouriteEffect('b');
+    await s.toggleFavouriteEffect('a');
+    for (var i = 0; i < 25; i++) {
+      await s.usedEffect('fx$i');
+    }
+    await s.usedEffect('fx3');
+    final again = AppSettings(file: f);
+    await again.load();
+    expect(again.favouriteEffects, ['b']);
+    expect(again.recentEffects.length, 20);
+    expect(again.recentEffects.take(2), ['fx3', 'fx24']);
+  });
 }

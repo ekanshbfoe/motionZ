@@ -92,6 +92,8 @@ class AppSettings extends ChangeNotifier {
   bool _onboardingSeen = false;
   bool _timelineTipsSeen = false;
   List<String> _recentShapes = const [];
+  List<String> _favouriteEffects = const [];
+  List<String> _recentEffects = const [];
   List<ExportPreset> _exportPresets = const [];
   Map<String, Object?>? _lastExport;
   List<int> _savedColors = const [];
@@ -136,6 +138,12 @@ class AppSettings extends ChangeNotifier {
 
   /// Shapes added lately, newest first (the shape picker's Recent group).
   List<String> get recentShapes => _recentShapes;
+
+  /// Effects starred in the browser, newest first.
+  List<String> get favouriteEffects => _favouriteEffects;
+
+  /// Effects added lately, newest first (the browser's Recent tab).
+  List<String> get recentEffects => _recentEffects;
   List<ExportPreset> get exportPresets => _exportPresets;
 
   /// The options of the last export, offered as "Last used".
@@ -184,6 +192,14 @@ class AppSettings extends ChangeNotifier {
           for (final x in read<List<Object?>>('recentShapes', const []))
             if (x is String) x,
         ];
+        _favouriteEffects = [
+          for (final x in read<List<Object?>>('favouriteEffects', const []))
+            if (x is String) x,
+        ];
+        _recentEffects = [
+          for (final x in read<List<Object?>>('recentEffects', const []))
+            if (x is String) x,
+        ];
         _exportPresets = [
           for (final p in read<List<Object?>>('exportPresets', const []))
             ?ExportPreset.fromJson(p),
@@ -225,6 +241,8 @@ class AppSettings extends ChangeNotifier {
     'onboardingSeen': _onboardingSeen,
     'timelineTipsSeen': _timelineTipsSeen,
     'recentShapes': _recentShapes,
+    'favouriteEffects': _favouriteEffects,
+    'recentEffects': _recentEffects,
     'exportPresets': [for (final p in _exportPresets) p.toJson()],
     'lastExport': _lastExport,
     'savedColors': _savedColors,
@@ -295,6 +313,28 @@ class AppSettings extends ChangeNotifier {
       ].take(9),
     ],
   );
+
+  /// Stars or unstars effect `id`.
+  Future<void> toggleFavouriteEffect(String id) => _change(
+    () => _favouriteEffects = _favouriteEffects.contains(id)
+        ? [
+            for (final x in _favouriteEffects)
+              if (x != id) x,
+          ]
+        : [id, ..._favouriteEffects],
+  );
+
+  /// Effect `id` was just added: it moves to the front of Recent, which keeps 20.
+  Future<void> usedEffect(String id) => _change(
+    () => _recentEffects = [
+      id,
+      ...[
+        for (final x in _recentEffects)
+          if (x != id) x,
+      ].take(19),
+    ],
+  );
+
   Future<void> addExportPreset(ExportPreset p) => _change(
     () => _exportPresets = [
       for (final x in _exportPresets)
