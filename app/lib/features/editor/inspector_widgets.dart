@@ -20,7 +20,7 @@ class PropSlider extends StatelessWidget {
     required this.max,
     required this.props,
     required this.pack,
-    this.showKey = true,
+    this.secondAxis = false,
   });
 
   final EditorController c;
@@ -32,7 +32,9 @@ class PropSlider extends StatelessWidget {
   final double max;
   final ElementProps props;
   final List<double> Function(double) pack;
-  final bool showKey;
+  /// The second value of a pair (Y of X/Y): it shares the first row's track, so its ◆ and ƒ
+  /// act on the same property; they are shown on both rows so the rows line up.
+  final bool secondAxis;
 
   Future<void> _editExpression(BuildContext context) async {
     final src = await ExpressionSheet.show(
@@ -62,13 +64,13 @@ class PropSlider extends StatelessWidget {
       // A scripted property is computed each frame; its slider would have no effect.
       expression: scripted ? (c.expressionOf(id, prop) ?? 'ƒ') : null,
       sliderKey: Key('slider-$prop-$label'),
-      expressionKey: Key('expr-$prop'),
-      keyframeKey: Key('key-$prop'),
+      expressionKey: Key('expr-$prop${secondAxis ? '-2' : ''}'),
+      keyframeKey: Key('key-$prop${secondAxis ? '-2' : ''}'),
       valueKey: Key('value-$prop-$label'),
       onChanged: (x) => c.setProperty(id, prop, pack(x)),
       onChangeEnd: (_) => c.endGesture(),
-      onExpression: showKey ? () => _editExpression(context) : null,
-      onKeyframe: showKey ? () => c.toggleKeyframe(id, prop, keyed) : null,
+      onExpression: () => _editExpression(context),
+      onKeyframe: () => c.toggleKeyframe(id, prop, keyed),
       onValueTap: () async {
         // Previews are one gesture; OK keeps it as one undo step, while Cancel or an unchanged
         // value takes it back out of the history.

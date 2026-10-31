@@ -113,7 +113,7 @@ class Inspector extends StatelessWidget {
                 max: v.height * 2.0,
                 props: p,
                 pack: (y) => [p.x, y],
-                showKey: false,
+                secondAxis: true,
               ),
               PropSlider(
                 c: controller,

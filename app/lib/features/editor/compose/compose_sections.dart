@@ -222,7 +222,7 @@ class _ThreeD extends StatelessWidget {
           max: 180,
           props: p,
           pack: (y) => [tilt[0], y],
-          showKey: false,
+          secondAxis: true,
         ),
       ],
     );
