@@ -117,6 +117,16 @@ abstract interface class EditorBackend {
     required bool add,
   });
 
+  /// Project settings: canvas size, frame rate and background as one undo step; `reframe` is
+  /// `fit`, `fill` or `keep` (how layers follow a change of frame).
+  Future<rust.ProjectView> setCanvas({
+    required int width,
+    required int height,
+    required double fps,
+    required int backgroundRgba,
+    required String reframe,
+  });
+
   /// A property's keyframes on a layer, in time order, with the easing into each.
   List<rust.KeyframeEasing> keyframes(String id, String name);
 
@@ -444,6 +454,21 @@ class EngineBackend implements EditorBackend {
     int atMs, {
     required bool add,
   }) => rust.editKeyframe(elementId: id, name: name, atMs: atMs, add: add);
+
+  @override
+  Future<rust.ProjectView> setCanvas({
+    required int width,
+    required int height,
+    required double fps,
+    required int backgroundRgba,
+    required String reframe,
+  }) => rust.editSetCanvas(
+    width: width,
+    height: height,
+    fps: fps,
+    backgroundRgba: backgroundRgba,
+    reframe: reframe,
+  );
 
   @override
   List<rust.KeyframeEasing> keyframes(String id, String name) =>

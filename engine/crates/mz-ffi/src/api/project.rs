@@ -111,6 +111,8 @@ pub struct ProjectView {
     pub height: u32,
     pub fps: f64,
     pub duration_ms: i64,
+    /// The canvas background, RGBA8 packed as 0xRRGGBBAA.
+    pub background_rgba: u32,
     pub elements: Vec<ElementInfo>,
     pub undo_label: Option<String>,
     pub redo_label: Option<String>,
@@ -160,6 +162,7 @@ fn view(s: &Session) -> ProjectView {
         height: v.height,
         fps: v.fps,
         duration_ms: v.duration_ms,
+        background_rgba: s.document().root.background.to_rgba_u32(),
         elements: v
             .elements
             .into_iter()
@@ -1037,6 +1040,25 @@ pub fn easing_sample(easing_json: String, n: u32) -> Result<Vec<f32>> {
 pub fn easing_reversed(easing_json: String) -> Result<String> {
     let e: mz_model::Easing = serde_json::from_str(&easing_json)?;
     Ok(serde_json::to_string(&e.reversed())?)
+}
+
+/// Project settings: canvas size, frame rate and background as one undo step. `reframe` is
+/// `fit`, `fill` or `keep`: how layers follow a change of frame.
+pub fn edit_set_canvas(
+    width: u32,
+    height: u32,
+    fps: f64,
+    background_rgba: u32,
+    reframe: String,
+) -> Result<ProjectView> {
+    use mz_project::session::Reframe;
+    let r = match reframe.as_str() {
+        "fit" => Reframe::Fit,
+        "fill" => Reframe::Fill,
+        "keep" => Reframe::Keep,
+        _ => bail!("unknown reframe {reframe}"),
+    };
+    edited(|s| Ok(s.set_canvas(width, height, fps, Color::from_rgba_u32(background_rgba), r)?))
 }
 
 pub fn edit_undo() -> Result<ProjectView> {

@@ -397,6 +397,17 @@ impl<T: Interpolate + Modulate> Track<T> {
         !self.keys.is_empty() || !self.modifiers.is_empty() || self.expression.is_some()
     }
 
+    /// Applies `f` to the static value and to every keyframe's value.
+    pub fn map_values(&mut self, f: impl Fn(T) -> T)
+    where
+        T: Clone,
+    {
+        self.value = f(self.value.clone());
+        for k in &mut self.keys {
+            k.value = f(k.value.clone());
+        }
+    }
+
     pub fn keys(&self) -> &[Keyframe<T>] {
         &self.keys
     }

@@ -350,6 +350,22 @@ Float32List easingSample({required String easingJson, required int n}) =>
 String easingReversed({required String easingJson}) =>
     RustLib.instance.api.crateApiProjectEasingReversed(easingJson: easingJson);
 
+/// Project settings: canvas size, frame rate and background as one undo step. `reframe` is
+/// `fit`, `fill` or `keep`: how layers follow a change of frame.
+Future<ProjectView> editSetCanvas({
+  required int width,
+  required int height,
+  required double fps,
+  required int backgroundRgba,
+  required String reframe,
+}) => RustLib.instance.api.crateApiProjectEditSetCanvas(
+  width: width,
+  height: height,
+  fps: fps,
+  backgroundRgba: backgroundRgba,
+  reframe: reframe,
+);
+
 Future<ProjectView> editUndo() =>
     RustLib.instance.api.crateApiProjectEditUndo();
 
@@ -721,6 +737,9 @@ class ProjectView {
   final int height;
   final double fps;
   final PlatformInt64 durationMs;
+
+  /// The canvas background, RGBA8 packed as 0xRRGGBBAA.
+  final int backgroundRgba;
   final List<ElementInfo> elements;
   final String? undoLabel;
   final String? redoLabel;
@@ -733,6 +752,7 @@ class ProjectView {
     required this.height,
     required this.fps,
     required this.durationMs,
+    required this.backgroundRgba,
     required this.elements,
     this.undoLabel,
     this.redoLabel,
@@ -747,6 +767,7 @@ class ProjectView {
       height.hashCode ^
       fps.hashCode ^
       durationMs.hashCode ^
+      backgroundRgba.hashCode ^
       elements.hashCode ^
       undoLabel.hashCode ^
       redoLabel.hashCode ^
@@ -763,6 +784,7 @@ class ProjectView {
           height == other.height &&
           fps == other.fps &&
           durationMs == other.durationMs &&
+          backgroundRgba == other.backgroundRgba &&
           elements == other.elements &&
           undoLabel == other.undoLabel &&
           redoLabel == other.redoLabel &&

@@ -53,9 +53,10 @@ class FakeProject {
   );
   final String id;
   String title;
-  final int width;
-  final int height;
-  final double fps;
+  int width;
+  int height;
+  double fps;
+  int backgroundRgba = 0x000000ff;
   final int durationMs;
   String kind = 'project';
   String? group;
@@ -85,6 +86,7 @@ class FakeBackend implements EditorBackend {
     width: p.width,
     height: p.height,
     fps: p.fps,
+    backgroundRgba: p.backgroundRgba,
     // The length follows the content, as in the engine (ADR-0023).
     durationMs: p.elements.isEmpty
         ? p.durationMs
@@ -544,6 +546,24 @@ class FakeBackend implements EditorBackend {
           'y2': 1 - (easing['y1'] as num),
         }
       : {'type': 'reverse', 'base': easing};
+
+  @override
+  Future<ProjectView> setCanvas({
+    required int width,
+    required int height,
+    required double fps,
+    required int backgroundRgba,
+    required String reframe,
+  }) async {
+    calls.add('canvas $width×$height ${fps.round()} $backgroundRgba $reframe');
+    p.history.add([for (final e in p.elements) e]);
+    p
+      ..width = width
+      ..height = height
+      ..fps = fps
+      ..backgroundRgba = backgroundRgba;
+    return _view();
+  }
 
   @override
   Future<ProjectView> setEasing(

@@ -307,6 +307,24 @@ class EditorController extends ChangeNotifier {
   Future<void> toggleKeyframe(String id, String name, bool present) =>
       _run(() => backend.keyframe(id, name, playheadMs, add: !present));
 
+  /// Project settings: size, frame rate and background in one undo step; layers follow the
+  /// frame as `reframe` says (`fit`, `fill` or `keep`).
+  Future<void> setCanvas({
+    required int width,
+    required int height,
+    required double fps,
+    required int backgroundRgba,
+    String reframe = 'fit',
+  }) => _run(
+    () => backend.setCanvas(
+      width: width,
+      height: height,
+      fps: fps,
+      backgroundRgba: backgroundRgba,
+      reframe: reframe,
+    ),
+  );
+
   /// A property's keyframes on a layer with the easing into each (document JSON), in time
   /// order; empty when the property has none or cannot be read.
   List<({int atMs, Map<String, Object?> easing})> keyframesOf(

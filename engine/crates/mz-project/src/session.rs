@@ -81,6 +81,17 @@ pub enum ShapeKind {
     Ellipse,
 }
 
+/// How layers follow a change of canvas size (Project settings).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Reframe {
+    /// The whole layout scales to fit inside the new frame, centred: nothing is lost.
+    Fit,
+    /// The layout scales to cover the new frame, centred: edges may be cropped.
+    Fill,
+    /// Layers keep their pixel size and are re-centred.
+    Keep,
+}
+
 /// Properties the inspector can set (and keyframe).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Property {
@@ -1139,6 +1150,57 @@ impl Session {
         Ok(())
     }
 
+    /// Changes the canvas (size, frame rate, background) as one undo step. (The length follows
+    /// the content.) Top-level
+    /// layers move with the frame centre and, for Fit and Fill, scale by the frame's change, so
+    /// nothing is left pinned to a corner; keyframed positions and scales are remapped too.
+    pub fn set_canvas(
+        &mut self,
+        width: u32,
+        height: u32,
+        fps: f64,
+        background: Color,
+        reframe: Reframe,
+    ) -> Result<()> {
+        if width < 2 || height < 2 || width > 8192 || height > 8192 {
+            return Err(EditError::Invalid("canvas size out of range".into()).into());
+        }
+        let rate = mz_time::FrameRate::from_f64(fps)
+            .map_err(|e| EditError::Invalid(format!("frame rate: {e:?}")))
+            .map_err(SessionError::from)?;
+        self.editor.transact("Project settings", None, |d, _| {
+            let r = &mut d.root;
+            let (w0, h0) = (r.width.max(1) as f32, r.height.max(1) as f32);
+            let (w1, h1) = (width as f32, height as f32);
+            let k = match reframe {
+                Reframe::Fit => (w1 / w0).min(h1 / h0),
+                Reframe::Fill => (w1 / w0).max(h1 / h0),
+                Reframe::Keep => 1.0,
+            };
+            let (c0, c1) = (Vec2::new(w0 / 2.0, h0 / 2.0), Vec2::new(w1 / 2.0, h1 / 2.0));
+            for e in r.elements.iter_mut() {
+                if e.parent.is_some() {
+                    continue; // children follow their parent
+                }
+                let e = Arc::make_mut(e);
+                e.transform.position.map_values(|p| {
+                    Vec3::new((p.x - c0.x) * k + c1.x, (p.y - c0.y) * k + c1.y, p.z)
+                });
+                if k != 1.0 {
+                    e.transform
+                        .scale
+                        .map_values(|s| Vec2::new(s.x * k, s.y * k));
+                }
+            }
+            r.width = width;
+            r.height = height;
+            r.frame_rate = rate;
+            r.background = background;
+            Ok(())
+        })?;
+        Ok(())
+    }
+
     pub fn undo(&mut self) -> bool {
         self.editor.undo()
     }
@@ -1562,6 +1624,90 @@ mod tests {
         assert_ne!(again, id);
         assert!(s.undo() && s.undo());
         assert!(s.document().root.get(id).is_none());
+    }
+
+    #[test]
+    fn canvas_changes_keep_layers_in_place() {
+        let mut s = session("canvas");
+        let (w0, h0) = {
+            let r = &s.document().root;
+            (r.width as f32, r.height as f32)
+        };
+        let id = s.add_shape(ShapeKind::Rectangle, 0).unwrap();
+        // A layer at the centre and one keyed a quarter in from the top-left.
+        let (cx, cy) = (w0 / 2.0, h0 / 2.0);
+        s.set_property(
+            id,
+            Property::Position,
+            Value::Vec2(Vec2::new(cx, cy)),
+            0,
+            true,
+            false,
+        )
+        .unwrap();
+        s.set_property(
+            id,
+            Property::Position,
+            Value::Vec2(Vec2::new(w0 / 4.0, h0 / 4.0)),
+            1000,
+            true,
+            false,
+        )
+        .unwrap();
+        let get = |s: &Session| s.document().root.get(id).unwrap().clone();
+        let scale0 = get(&s).transform.scale.value;
+
+        // Square frame of the short side, Fit: the centre stays the centre, the quarter point
+        // keeps its place relative to the centre, scaled by the frame's change.
+        let side = w0.min(h0) as u32;
+        s.set_canvas(
+            side,
+            side,
+            30.0,
+            Color::rgba(0.0, 1.0, 0.0, 1.0),
+            Reframe::Fit,
+        )
+        .unwrap();
+        let e = get(&s);
+        let k = (side as f32 / w0).min(side as f32 / h0);
+        let c = side as f32 / 2.0;
+        let keys = e.transform.position.keys();
+        assert_eq!((keys[0].value.x, keys[0].value.y), (c, c));
+        assert!((keys[1].value.x - (c - w0 / 4.0 * k)).abs() < 0.01);
+        assert!((keys[1].value.y - (c - h0 / 4.0 * k)).abs() < 0.01);
+        assert!((e.transform.scale.value.x - scale0.x * k).abs() < 1e-5);
+        let r = &s.document().root;
+        assert_eq!((r.width, r.height), (side, side));
+        assert_eq!(r.frame_rate.as_f64(), 30.0);
+
+        // One undo step puts it all back.
+        s.undo();
+        let r = &s.document().root;
+        assert_eq!((r.width as f32, r.height as f32), (w0, h0));
+        assert_eq!(get(&s).transform.position.keys()[0].value.x, cx);
+
+        // Keep size: same pixels, re-centred; resolution-only change scales exactly.
+        s.set_canvas(
+            side,
+            side,
+            30.0,
+            Color::rgba(0.0, 0.0, 0.0, 1.0),
+            Reframe::Keep,
+        )
+        .unwrap();
+        assert_eq!(get(&s).transform.scale.value, scale0);
+        s.set_canvas(
+            side * 2,
+            side * 2,
+            30.0,
+            Color::rgba(0.0, 0.0, 0.0, 1.0),
+            Reframe::Fit,
+        )
+        .unwrap();
+        assert_eq!(get(&s).transform.position.keys()[0].value.x, side as f32);
+        assert!(s
+            .set_canvas(1, 1, 30.0, Color::rgba(0.0, 0.0, 0.0, 1.0), Reframe::Fit)
+            .is_err());
     }
 
     #[test]
