@@ -279,6 +279,13 @@ abstract interface class EditorBackend {
     int atMs, {
     required bool add,
   });
+
+  /// Replaces effect `fx`'s settings with one of its presets (its view's `presets`).
+  Future<rust.ProjectView> applyEffectPreset(
+    String id,
+    String fx,
+    String preset,
+  );
   Future<rust.ProjectView> setBlend(String id, String mode);
   Future<rust.ProjectView> setClip(String id, bool clip);
   Future<rust.ProjectView> addAdjustment(int atMs);
@@ -825,6 +832,17 @@ class EngineBackend implements EditorBackend {
     name: name,
     atMs: atMs,
     add: add,
+  );
+
+  @override
+  Future<rust.ProjectView> applyEffectPreset(
+    String id,
+    String fx,
+    String preset,
+  ) => rust_fx.editApplyEffectPreset(
+    elementId: id,
+    effectInstance: fx,
+    preset: preset,
   );
 
   @override

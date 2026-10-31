@@ -254,4 +254,47 @@ void main() {
     expect(b.effectsOf(id, 0), hasLength(3));
     await tester.pump(const Duration(seconds: 2)); // the autosave timer
   });
+
+  testWidgets('a preset chip applies that preset to its effect', (
+    tester,
+  ) async {
+    final b = FakeBackend();
+    final pid = await b.create(
+      title: 'P',
+      width: 1080,
+      height: 1920,
+      fps: 30,
+      durationMs: 4000,
+      backgroundRgba: 0,
+    );
+    final c = EditorController(
+      backend: b,
+      projectId: pid,
+      playback: FakePlayback(),
+    );
+    await c.open();
+    await c.addShape('rectangle');
+    final id = c.single!.id;
+    await c.addEffect(id, 'blur.gaussian');
+    b.effects[id]!.first['presets'] = [
+      {'id': 'soft', 'label': 'Soft'},
+      {'id': 'strong', 'label': 'Strong'},
+    ];
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: motionZTheme(),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: EffectsSection(c: c, id: id),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Soft'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('fxPreset-0-strong')));
+    await tester.pumpAndSettle();
+    expect(b.calls.last, 'applyEffectPreset fx-0 strong');
+    await tester.pump(const Duration(seconds: 2)); // the autosave timer
+  });
 }

@@ -729,6 +729,10 @@ class EditorController extends ChangeNotifier {
     () => backend.effectKeyframe(id, fx, name, playheadMs, add: !present),
   );
 
+  /// Replaces effect `fx`'s settings with one of its presets, in one undo step.
+  Future<bool> applyEffectPreset(String id, String fx, String preset) =>
+      _run(() => backend.applyEffectPreset(id, fx, preset));
+
   Future<void> setBlend(String id, String mode) =>
       _run(() => backend.setBlend(id, mode));
 

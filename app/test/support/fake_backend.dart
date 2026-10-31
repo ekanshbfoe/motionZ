@@ -1141,6 +1141,16 @@ class FakeBackend implements EditorBackend {
   }
 
   @override
+  Future<ProjectView> applyEffectPreset(
+    String id,
+    String fx,
+    String preset,
+  ) async {
+    calls.add('applyEffectPreset $fx $preset');
+    return _view();
+  }
+
+  @override
   Future<ProjectView> setBlend(String id, String mode) async {
     calls.add('setBlend $mode');
     p.elements.firstWhere((e) => e.id == id).style['blend'] = mode;

@@ -246,6 +246,9 @@ class _EffectCardState extends State<_EffectCard> {
   /// Every setting, not just the essentials.
   bool _all = false;
 
+  /// The preset tapped last, shown picked until another is.
+  String? _preset;
+
   String get fxId => widget.fx['id']! as String;
 
   /// The effect's Look or category, as the browser names it.
@@ -400,7 +403,35 @@ class _EffectCardState extends State<_EffectCard> {
                 final shown = visibleParams(params);
                 final essentials = essentialParams(shown);
                 final more = shown.length > essentials.length;
+                final presets = (widget.fx['presets'] as List? ?? const [])
+                    .cast<Json>();
                 return [
+                  if (presets.isNotEmpty)
+                    SingleChildScrollView(
+                      key: Key('fxPresets-$index'),
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.fromLTRB(8, 2, 8, 6),
+                      child: Row(
+                        children: [
+                          for (final pr in presets) ...[
+                            MzChip(
+                              key: Key('fxPreset-$index-${pr['id']}'),
+                              label: pr['label'] as String,
+                              selected: _preset == pr['id'],
+                              onTap: () {
+                                setState(() => _preset = pr['id'] as String);
+                                c.applyEffectPreset(
+                                  widget.id,
+                                  fxId,
+                                  pr['id'] as String,
+                                );
+                              },
+                            ),
+                            const SizedBox(width: 6),
+                          ],
+                        ],
+                      ),
+                    ),
                   for (final param in _all || !more ? shown : essentials)
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 8),
