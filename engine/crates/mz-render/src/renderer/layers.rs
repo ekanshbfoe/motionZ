@@ -61,6 +61,7 @@ impl Renderer {
                 Some(ActiveEffect {
                     def,
                     values: def.values(e, ctx, k),
+                    groups: mz_effects::am::groups(e),
                 })
             })
             .collect();
@@ -173,12 +174,26 @@ impl Renderer {
                 h: lh,
             };
             let subject = Some(el);
-            let am_layer = AmLayer {
-                local,
-                m: to_layer,
-                start: el.span.start as f32 / 1000.0,
-                end: el.span.end as f32 / 1000.0,
+            // Where the layer was a frame ago, for the velocity uniforms.
+            let fps = req.scene.frame_rate.as_f64().max(1.0);
+            let prev = if fx.iter().any(|f| f.def.am.is_some()) {
+                crate::layout::world_matrices(req.scene, req.time - 1000.0 / fps)
+                    .get(&el.id)
+                    .map_or(to_layer, |w| {
+                        Affine2::translate(-(x0 as f32), -(y0 as f32))
+                            .then_after(frame.viewport)
+                            .then_after(w.matrix)
+                    })
+            } else {
+                to_layer
             };
+            let am_layer = AmLayer::new(
+                local,
+                to_layer,
+                prev,
+                k,
+                (el.span.start as f32 / 1000.0, el.span.end as f32 / 1000.0),
+            );
             let wants_backdrop = fx.iter().any(|f| {
                 f.def.am.as_ref().is_some_and(|a| {
                     a.textures
@@ -300,6 +315,7 @@ impl Renderer {
                 Some(ActiveEffect {
                     def,
                     values: def.values(e, ctx, frame.k),
+                    groups: mz_effects::am::groups(e),
                 })
             })
             .collect();

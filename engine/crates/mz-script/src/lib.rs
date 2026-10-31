@@ -7,6 +7,7 @@
 //! and the built-ins of [`PRELUDE`]. [`resolve::resolve_document`] runs every expression of a
 //! frame and hands the renderer a document with plain values in their place.
 
+pub mod am_effects;
 pub mod bench;
 pub mod resolve;
 
@@ -201,11 +202,21 @@ impl ScriptHost {
             )
             .map_err(js_err)?;
             g.set(
+                "__noise3",
+                Function::new(ctx.clone(), |x: f64, y: f64, z: f64| {
+                    mz_model::noise::simplex3(x, y, z)
+                })
+                .map_err(js_err)?,
+            )
+            .map_err(js_err)?;
+            g.set(
                 "__valueAt",
                 Function::new(ctx.clone(), value_at).map_err(js_err)?,
             )
             .map_err(js_err)?;
             ctx.eval::<(), _>(PRELUDE)
+                .map_err(|e| ScriptError(exception(&ctx, e)))?;
+            ctx.eval::<(), _>(AM_PRELUDE)
                 .map_err(|e| ScriptError(exception(&ctx, e)))?;
             Ok(())
         })?;
@@ -328,6 +339,64 @@ impl ScriptHost {
                 *self = fresh;
             }
         }
+        out
+    }
+}
+
+/// The `AM` helpers Gold effect scripts call (ADR-0024): original implementations.
+const AM_PRELUDE: &str = r#"
+var AM = {
+  simplexNoise: function (x, y, z) { return __noise3(x, y, z || 0); },
+  triangle: function (u) { var f = u + 0.25 - Math.floor(u + 0.25); return 1 - 4 * Math.abs(f - 0.5); }
+};
+"#;
+
+impl ScriptHost {
+    /// Runs a Gold effect script's `animate(env, el, p)` (ADR-0024). The three arguments and the
+    /// result are JSON; the result is the `el` it returned (or changed).
+    pub fn animate(
+        &mut self,
+        source: &str,
+        env: &str,
+        el: &str,
+        p: &str,
+    ) -> Result<String, ScriptError> {
+        self.deadline
+            .set(Some(Instant::now() + self.limits.per_call));
+        let key = format!("\u{0}am\u{0}{source}");
+        let program = match self.programs.get(&key) {
+            Some(p) => p.clone(),
+            None => {
+                if self.programs.len() >= MAX_PROGRAMS {
+                    self.programs.clear();
+                }
+                let wrapped = format!(
+                    "(function () {{\n{source}\n;return function (e, l, p) {{ var el = JSON.parse(l); var r = animate(JSON.parse(e), el, JSON.parse(p)); return JSON.stringify(r === undefined ? el : r); }}; }})()"
+                );
+                let p = self
+                    .ctx
+                    .with(|ctx| match ctx.eval::<Function, _>(wrapped.as_str()) {
+                        Ok(f) => Ok(Persistent::save(&ctx, f)),
+                        Err(e) => Err(exception(&ctx, e)),
+                    });
+                self.programs.insert(key, p.clone());
+                p
+            }
+        };
+        let out = program.map_err(ScriptError).and_then(|program| {
+            self.ctx.with(|ctx| {
+                let f = program.restore(&ctx).map_err(js_err)?;
+                f.call::<_, String>((env, el, p)).map_err(|e| {
+                    let m = exception(&ctx, e);
+                    ScriptError(if m.contains("interrupted") {
+                        format!("took longer than {} ms", self.limits.per_call.as_millis())
+                    } else {
+                        m
+                    })
+                })
+            })
+        });
+        self.deadline.set(None);
         out
     }
 }

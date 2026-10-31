@@ -75,6 +75,13 @@ fn scene(effect: Option<EffectInstance>) -> Document {
 }
 
 fn render(r: &mut Renderer, doc: &Document) -> Result<Vec<u8>, String> {
+    // Effect scripts run before the frame renders, as in the player and export.
+    thread_local! {
+        static SCRIPTS: std::cell::RefCell<mz_script::resolve::FrameResolver> =
+            std::cell::RefCell::new(mz_script::resolve::FrameResolver::new(Default::default()).unwrap());
+    }
+    let resolved = SCRIPTS.with(|s| s.borrow_mut().resolve(doc, 1000.0).document);
+    let doc = resolved.as_ref().unwrap_or(doc);
     let req = RenderRequest {
         document: doc,
         scene: &doc.root,

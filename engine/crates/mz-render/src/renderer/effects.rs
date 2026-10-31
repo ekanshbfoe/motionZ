@@ -32,7 +32,7 @@ impl Renderer {
                     layer: am.0,
                     backdrop: am.1,
                 };
-                let out = self.run_am(f.def, a, &f.values, &current.texture, &fr, 0)?;
+                let out = self.run_am(f.def, a, &f.values, &f.groups, &current.texture, &fr, 0)?;
                 self.gpu.release_target(current);
                 current = out;
                 continue;
@@ -315,4 +315,6 @@ impl Renderer {
 pub(super) struct ActiveEffect<'a> {
     pub(super) def: &'a mz_effects::EffectDef,
     pub(super) values: std::collections::BTreeMap<String, mz_effects::Value>,
+    /// The shader groups a Gold effect's script picked this frame.
+    pub(super) groups: Vec<i32>,
 }

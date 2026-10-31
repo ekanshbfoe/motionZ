@@ -1267,6 +1267,7 @@ dependencies = [
  "mz-effects",
  "mz-gpu",
  "mz-model",
+ "mz-script",
  "mz-testkit",
  "mz-text",
  "mz-time",
@@ -1277,10 +1278,12 @@ dependencies = [
 name = "mz-script"
 version = "0.1.0"
 dependencies = [
+ "mz-effects",
  "mz-model",
  "mz-time",
  "rquickjs",
  "serde",
+ "serde_json",
 ]
 
 [[package]]

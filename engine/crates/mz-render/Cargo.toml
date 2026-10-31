@@ -16,4 +16,5 @@ mz-text = { path = "../mz-text" }
 mz-vector = { path = "../mz-vector" }
 
 [dev-dependencies]
+mz-script = { path = "../mz-script" }
 mz-testkit = { path = "../mz-testkit" }

@@ -44,7 +44,7 @@ fn index(scene: &Scene, out: &mut HashSet<Id>) -> bool {
             Content::Group(g) => index(&g.scene, out),
             _ => false,
         };
-        if nested || has_expression(el) {
+        if nested || has_expression(el) || crate::am_effects::has_script(el) {
             out.insert(el.id);
             found = true;
         }
@@ -127,6 +127,9 @@ impl FrameResolver {
                 }
             }
             self.element(&mut e, index, time_ms, fps, errors);
+            if crate::am_effects::has_script(&e) {
+                crate::am_effects::run(&mut self.host, &mut e, time_ms, fps, errors);
+            }
             out.get_or_insert_with(|| scene.clone()).elements[index] = Arc::new(e);
         }
         out

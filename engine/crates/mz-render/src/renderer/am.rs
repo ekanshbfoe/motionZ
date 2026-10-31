@@ -24,6 +24,42 @@ pub(super) struct AmLayer {
     /// The element's span in seconds.
     pub(super) start: f32,
     pub(super) end: f32,
+    /// Movement since the previous frame: project px (y up), degrees, and scale.
+    pub(super) velocity: [f32; 2],
+    pub(super) angular: f32,
+    pub(super) scale_velocity: f32,
+}
+
+impl AmLayer {
+    /// The layer at `local` placed by `m` now and by `prev` one frame earlier (both local →
+    /// output px); `k` is output px per project px.
+    pub(super) fn new(
+        local: [f32; 4],
+        m: Affine2,
+        prev: Affine2,
+        k: f32,
+        span: (f32, f32),
+    ) -> Self {
+        let c = Vec2::new((local[0] + local[2]) / 2.0, (local[1] + local[3]) / 2.0);
+        let (now, before) = (m.apply(c), prev.apply(c));
+        let turn = |a: Affine2| a.b.atan2(a.a).to_degrees();
+        let mut angular = turn(m) - turn(prev);
+        if angular > 180.0 {
+            angular -= 360.0;
+        } else if angular < -180.0 {
+            angular += 360.0;
+        }
+        let size = |a: Affine2| a.determinant().abs().sqrt() / k;
+        AmLayer {
+            local,
+            m,
+            start: span.0,
+            end: span.1,
+            velocity: [(now.x - before.x) / k, -(now.y - before.y) / k],
+            angular,
+            scale_velocity: size(m) - size(prev),
+        }
+    }
 }
 
 /// Everything an AM effect run needs besides its definition.
@@ -107,6 +143,9 @@ impl AmFrame<'_> {
             Affine2::IDENTITY
         };
         let (start, end) = self.layer.map_or((0.0, 0.0), |l| (l.start, l.end));
+        let (vel, ang, svel) = self.layer.map_or(([0.0; 2], 0.0, 0.0), |l| {
+            (l.velocity, l.angular, l.scale_velocity)
+        });
         vec![
             ("acProjectSize".into(), Uniform::V2([vw, vh])),
             ("acScreenSize".into(), Uniform::V2([vw, vh])),
@@ -129,9 +168,9 @@ impl AmFrame<'_> {
                 "acLayerSizeNorm".into(),
                 Uniform::V2([size[0] / vw, size[1] / vh]),
             ),
-            ("acVelocity".into(), Uniform::V2([0.0, 0.0])),
-            ("acAngularVelocity".into(), Uniform::F(0.0)),
-            ("acScaleVelocity".into(), Uniform::F(0.0)),
+            ("acVelocity".into(), Uniform::V2(vel)),
+            ("acAngularVelocity".into(), Uniform::F(ang)),
+            ("acScaleVelocity".into(), Uniform::F(svel)),
             ("acTime".into(), Uniform::F(self.seconds)),
             ("acStartTime".into(), Uniform::F(start)),
             ("acEndTime".into(), Uniform::F(end)),
@@ -162,11 +201,41 @@ fn param_uniform(v: &Value) -> Option<Uniform> {
 impl Renderer {
     /// Runs one AM effect over `content` (the frame-sized layer); returns a frame-sized result
     /// and leaves `content` to the caller.
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn run_am(
         &mut self,
         def: &EffectDef,
         am: &AmEffect,
         values: &BTreeMap<String, Value>,
+        groups: &[i32],
+        content: &Texture,
+        fr: &AmFrame<'_>,
+        depth: u32,
+    ) -> Result<RenderTarget, RenderError> {
+        // Each picked shader group runs in turn on the previous one's result; a script that
+        // picks none leaves the layer as it is.
+        let mut out: Option<RenderTarget> = None;
+        for &g in groups {
+            let src = out.as_ref().map_or(content, |t| &t.texture).clone();
+            let next = self.run_am_group(def, am, values, g, &src, fr, depth)?;
+            if let Some(old) = out.replace(next) {
+                self.gpu.release_target(old);
+            }
+        }
+        match out {
+            Some(o) => Ok(o),
+            None => Ok(self.gpu.resample(content, fr.w, fr.h)?),
+        }
+    }
+
+    /// One shader group's pass chain.
+    #[allow(clippy::too_many_arguments)]
+    fn run_am_group(
+        &mut self,
+        def: &EffectDef,
+        am: &AmEffect,
+        values: &BTreeMap<String, Value>,
+        group: i32,
         content: &Texture,
         fr: &AmFrame<'_>,
         depth: u32,
@@ -188,7 +257,7 @@ impl Renderer {
         } else {
             &am.passes
         };
-        let Some(shader) = am.shader(0) else {
+        let Some(shader) = am.shader(group) else {
             return Ok(self.gpu.resample(content, w, h)?);
         };
         let key = format!("am:{}:{}", def.id, shader.group);
@@ -230,7 +299,7 @@ impl Renderer {
                                 for (name, x) in &pass.values {
                                     v.insert(name.clone(), Value::Float(*x));
                                 }
-                                let out = self.run_am(d, &a, &v, &cur, fr, depth + 1)?;
+                                let out = self.run_am(d, &a, &v, &[0], &cur, fr, depth + 1)?;
                                 if (tw, th) == (w, h) {
                                     out
                                 } else {
@@ -332,6 +401,17 @@ mod tests {
     use super::*;
 
     #[test]
+    fn velocity_is_per_frame_in_project_px_y_up() {
+        let local = [-10.0, -10.0, 10.0, 10.0];
+        let now = Affine2::translate(110.0, 50.0).then_after(Affine2::rotate_deg(10.0));
+        let prev = Affine2::translate(100.0, 60.0);
+        let l = AmLayer::new(local, now, prev, 2.0, (0.0, 1.0));
+        assert_eq!(l.velocity, [5.0, 5.0]);
+        assert!((l.angular - 10.0).abs() < 1e-4);
+        assert!(l.scale_velocity.abs() < 1e-6);
+    }
+
+    #[test]
     fn layer_norm_maps_onto_the_layer_in_screen_norm() {
         // A 100×50 layer whose local origin is its centre, placed at (300, 200) in a 400×400
         // frame at k = 1.
@@ -345,6 +425,9 @@ mod tests {
                 m: Affine2::translate(300.0, 200.0),
                 start: 0.0,
                 end: 1.0,
+                velocity: [0.0; 2],
+                angular: 0.0,
+                scale_velocity: 0.0,
             }),
             backdrop: None,
         };

@@ -245,6 +245,7 @@ impl Renderer {
                 Some(ActiveEffect {
                     def,
                     values: def.values(e, ctx, d),
+                    groups: mz_effects::am::groups(e),
                 })
             })
             .collect();

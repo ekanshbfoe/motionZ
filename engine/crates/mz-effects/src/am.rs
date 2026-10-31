@@ -6,6 +6,19 @@ use std::sync::Arc;
 
 use crate::{Display, EffectDef, Margin, ParamDef, ParamKind, ParamUi, Unit};
 
+/// The instance parameter carrying the shader groups a script picked this frame, as `"0,2"`.
+pub const GROUPS: &str = "__groups";
+
+/// The shader groups to run for `inst`: what its script picked, else group 0.
+pub fn groups(inst: &mz_model::EffectInstance) -> Vec<i32> {
+    match inst.params.get(GROUPS) {
+        Some(mz_model::effect::Param::Text(s)) => {
+            s.split(',').filter_map(|x| x.trim().parse().ok()).collect()
+        }
+        _ => vec![0],
+    }
+}
+
 /// What an AM effect needs beyond its parameters.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct AmEffect {
