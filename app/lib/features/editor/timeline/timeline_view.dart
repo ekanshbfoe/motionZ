@@ -49,6 +49,9 @@ class _TimelineViewState extends State<TimelineView> {
   double _dragStartX = 0;
   int _sentDeltaMs = 0;
   int? _lastTrimMs;
+
+  /// The edge's time, shown while trimming.
+  int? _trimLabelMs;
   double _lastScale = 1;
 
   /// Rows scrolled up when there are more layers than fit; see [TimelineLayout.rowScroll].
@@ -262,9 +265,21 @@ class _TimelineViewState extends State<TimelineView> {
           c.moveBy(ids.isEmpty ? [_dragId!] : ids, step);
         }
       case _Mode.trimStart || _Mode.trimEnd:
-        final at = snapToFrame(l.ms(d.localFocalPoint.dx), c.fps);
+        // Edges snap to the playhead, the project's ends and other clips' edges.
+        final (at, snapped) = snapToTargets(
+          snapToFrame(l.ms(d.localFocalPoint.dx), c.fps),
+          [
+            c.playheadMs,
+            0,
+            for (final e in c.elements)
+              if (e.id != _dragId) ...[e.startMs, e.endMs],
+          ],
+          c.pxPerSecond,
+        );
         if (at != _lastTrimMs) {
+          if (snapped) HapticFeedback.selectionClick();
           _lastTrimMs = at;
+          setState(() => _trimLabelMs = at);
           c.trim(_dragId!, start: _mode == _Mode.trimStart, atMs: at);
         }
       case _Mode.none:
@@ -281,6 +296,7 @@ class _TimelineViewState extends State<TimelineView> {
     }
     _mode = _Mode.none;
     _dragId = null;
+    if (_trimLabelMs != null) setState(() => _trimLabelMs = null);
   }
 
   @override
@@ -347,6 +363,34 @@ class _TimelineViewState extends State<TimelineView> {
                               ),
                             ),
                             ?_splitHere(context, layout, width),
+                            if (_trimLabelMs case final t?)
+                              Positioned(
+                                left: layout.x(t),
+                                top: TimelineLayout.rulerHeight + 2,
+                                child: FractionalTranslation(
+                                  translation: const Offset(-0.5, 0),
+                                  child: Container(
+                                    key: const Key('trimTime'),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: MzPalette.of(context).text,
+                                      borderRadius: const BorderRadius.all(
+                                        MzRadius.s,
+                                      ),
+                                    ),
+                                    child: Text(
+                                      formatTimecode(t, c.fps),
+                                      style: MzType.mono(
+                                        size: 11,
+                                        color: MzPalette.of(context).background,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
                           ],
                         ),
                       ),

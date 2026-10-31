@@ -108,6 +108,25 @@ class TimelineHit {
   final int? keyframeMs;
 }
 
+/// `at` moved onto the nearest of `targets` (clip edges, the playhead) when it lies within
+/// `px` screen pixels of it; otherwise unchanged. Returns the time and whether it snapped.
+(int, bool) snapToTargets(
+  int at,
+  Iterable<int> targets,
+  double pxPerSecond, {
+  double px = 10,
+}) {
+  final reach = px * 1000 / pxPerSecond;
+  int? best;
+  for (final t in targets) {
+    if ((t - at).abs() <= reach &&
+        (best == null || (t - at).abs() < (best - at).abs())) {
+      best = t;
+    }
+  }
+  return best == null ? (at, false) : (best, true);
+}
+
 /// Snaps a time to the start of its frame.
 int snapToFrame(double ms, double fps) {
   final frame = (ms * fps / 1000).floor();

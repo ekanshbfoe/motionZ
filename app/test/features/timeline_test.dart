@@ -411,6 +411,13 @@ void main() {
     expect(l.hit(l.x(2000) + 2, y).region, TimelineRegion.startEdge);
   });
 
+  test('trim edges snap to nearby targets only', () {
+    // 100 px per second: 10 px = 100 ms.
+    expect(snapToTargets(1040, [1000, 3000], 100), (1000, true));
+    expect(snapToTargets(1150, [1000, 3000], 100), (1150, false));
+    expect(snapToTargets(2930, [1000, 3000, 2900], 100), (2900, true));
+  });
+
   test('very narrow clips can still be hit', () {
     final e = ElementInfo(
       id: 'a',
