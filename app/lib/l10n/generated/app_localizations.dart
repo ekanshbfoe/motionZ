@@ -4769,6 +4769,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'All settings · {n}'**
   String fxAllSettings(int n);
+
+  /// No description provided for @fxSolo.
+  ///
+  /// In en, this message translates to:
+  /// **'Solo (only this)'**
+  String get fxSolo;
+
+  /// No description provided for @fxCopyEffect.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy effect'**
+  String get fxCopyEffect;
+
+  /// No description provided for @fxResetSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset settings'**
+  String get fxResetSettings;
+
+  /// No description provided for @fxPasteEffects.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste effects'**
+  String get fxPasteEffects;
 }
 
 class _AppLocalizationsDelegate

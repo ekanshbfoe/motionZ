@@ -2523,4 +2523,16 @@ class AppLocalizationsId extends AppLocalizations {
   String fxAllSettings(int n) {
     return 'Semua pengaturan · $n';
   }
+
+  @override
+  String get fxSolo => 'Solo (hanya ini)';
+
+  @override
+  String get fxCopyEffect => 'Salin efek';
+
+  @override
+  String get fxResetSettings => 'Atur ulang';
+
+  @override
+  String get fxPasteEffects => 'Tempel efek';
 }

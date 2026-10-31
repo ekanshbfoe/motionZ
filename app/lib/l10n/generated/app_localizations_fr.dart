@@ -2539,4 +2539,16 @@ class AppLocalizationsFr extends AppLocalizations {
   String fxAllSettings(int n) {
     return 'Tous les réglages · $n';
   }
+
+  @override
+  String get fxSolo => 'Solo (seulement lui)';
+
+  @override
+  String get fxCopyEffect => 'Copier l’effet';
+
+  @override
+  String get fxResetSettings => 'Réinitialiser';
+
+  @override
+  String get fxPasteEffects => 'Coller les effets';
 }

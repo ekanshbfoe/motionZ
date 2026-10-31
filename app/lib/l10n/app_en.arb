@@ -1313,5 +1313,9 @@
         "type": "int"
       }
     }
-  }
+  },
+  "fxSolo": "Solo (only this)",
+  "fxCopyEffect": "Copy effect",
+  "fxResetSettings": "Reset settings",
+  "fxPasteEffects": "Paste effects"
 }

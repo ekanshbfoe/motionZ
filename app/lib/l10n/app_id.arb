@@ -776,5 +776,9 @@
   "fxResults": "{n} hasil",
   "fxAlsoMatching": "juga: {words}",
   "fxEssentials": "Inti",
-  "fxAllSettings": "Semua pengaturan · {n}"
+  "fxAllSettings": "Semua pengaturan · {n}",
+  "fxSolo": "Solo (hanya ini)",
+  "fxCopyEffect": "Salin efek",
+  "fxResetSettings": "Atur ulang",
+  "fxPasteEffects": "Tempel efek"
 }

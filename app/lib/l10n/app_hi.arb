@@ -776,5 +776,9 @@
   "fxResults": "{n} परिणाम",
   "fxAlsoMatching": "यह भी: {words}",
   "fxEssentials": "ज़रूरी",
-  "fxAllSettings": "सभी सेटिंग्स · {n}"
+  "fxAllSettings": "सभी सेटिंग्स · {n}",
+  "fxSolo": "सोलो (सिर्फ़ यह)",
+  "fxCopyEffect": "इफ़ेक्ट कॉपी करें",
+  "fxResetSettings": "सेटिंग्स रीसेट करें",
+  "fxPasteEffects": "इफ़ेक्ट पेस्ट करें"
 }

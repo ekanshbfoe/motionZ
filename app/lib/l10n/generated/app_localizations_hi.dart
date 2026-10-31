@@ -2521,4 +2521,16 @@ class AppLocalizationsHi extends AppLocalizations {
   String fxAllSettings(int n) {
     return 'सभी सेटिंग्स · $n';
   }
+
+  @override
+  String get fxSolo => 'सोलो (सिर्फ़ यह)';
+
+  @override
+  String get fxCopyEffect => 'इफ़ेक्ट कॉपी करें';
+
+  @override
+  String get fxResetSettings => 'सेटिंग्स रीसेट करें';
+
+  @override
+  String get fxPasteEffects => 'इफ़ेक्ट पेस्ट करें';
 }

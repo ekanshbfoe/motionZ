@@ -776,5 +776,9 @@
   "fxResults": "{n, plural, =1{1 resultado} other{{n} resultados}}",
   "fxAlsoMatching": "también: {words}",
   "fxEssentials": "Esenciales",
-  "fxAllSettings": "Todos los ajustes · {n}"
+  "fxAllSettings": "Todos los ajustes · {n}",
+  "fxSolo": "Solo (solo este)",
+  "fxCopyEffect": "Copiar efecto",
+  "fxResetSettings": "Restablecer ajustes",
+  "fxPasteEffects": "Pegar efectos"
 }

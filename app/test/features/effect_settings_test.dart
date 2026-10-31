@@ -197,4 +197,61 @@ void main() {
     expect(back.dx, closeTo(50, 1e-9));
     expect(back.dy, closeTo(10, 1e-9));
   });
+
+  testWidgets('the card menu duplicates, solos and copies; Paste adds them', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(tester.view.reset);
+    final b = FakeBackend();
+    final pid = await b.create(
+      title: 'P',
+      width: 1080,
+      height: 1920,
+      fps: 30,
+      durationMs: 4000,
+      backgroundRgba: 0,
+    );
+    final c = EditorController(
+      backend: b,
+      projectId: pid,
+      playback: FakePlayback(),
+    );
+    await c.open();
+    await c.addShape('rectangle');
+    final id = c.single!.id;
+    await c.addEffect(id, 'blur.gaussian');
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: motionZTheme(),
+        home: Scaffold(
+          body: ListenableBuilder(
+            listenable: c,
+            builder: (_, _) => SingleChildScrollView(
+              child: EffectsSection(c: c, id: id),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    Future<void> menu(String item) async {
+      await tester.tap(find.byKey(const Key('effectMenu-0')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(Key('$item-0')));
+      await tester.pumpAndSettle();
+    }
+
+    await menu('effectDuplicate');
+    expect(b.effectsOf(id, 0), hasLength(2));
+    await menu('effectSolo');
+    expect([for (final e in b.effectsOf(id, 0)) e['enabled']], [true, false]);
+    expect(find.byKey(const Key('effectsPaste')), findsNothing);
+    await menu('effectCopy');
+    await tester.tap(find.byKey(const Key('effectsPaste')));
+    await tester.pumpAndSettle();
+    expect(b.effectsOf(id, 0), hasLength(3));
+    await tester.pump(const Duration(seconds: 2)); // the autosave timer
+  });
 }

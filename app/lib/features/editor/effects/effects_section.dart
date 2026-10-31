@@ -176,9 +176,22 @@ class EffectsSection extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.only(top: MzSpace.m, bottom: MzSpace.s),
-          child: Text(
-            context.l10n.fxEffectsCount(stack.length),
-            style: MzType.label(color: p.textMuted),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  context.l10n.fxEffectsCount(stack.length),
+                  style: MzType.label(color: p.textMuted),
+                ),
+              ),
+              if (c.copiedEffects != null)
+                TextButton.icon(
+                  key: const Key('effectsPaste'),
+                  icon: const Icon(Icons.content_paste, size: 18),
+                  label: Text(context.l10n.fxPasteEffects),
+                  onPressed: () => c.pasteEffects([id]),
+                ),
+            ],
           ),
         ),
         for (final (i, fx) in stack.indexed)
@@ -329,6 +342,10 @@ class _EffectCardState extends State<_EffectCard> {
                   onSelected: (a) => switch (a) {
                     'up' => c.moveEffect(widget.id, fxId, index - 1),
                     'down' => c.moveEffect(widget.id, fxId, index + 1),
+                    'solo' => c.soloEffect(widget.id, fxId),
+                    'duplicate' => c.duplicateEffect(widget.id, fxId),
+                    'copy' => c.copyEffects(widget.id, fxId),
+                    'reset' => c.resetEffect(widget.id, fxId),
                     _ => c.removeEffect(widget.id, fxId),
                   },
                   itemBuilder: (_) => [
@@ -342,6 +359,26 @@ class _EffectCardState extends State<_EffectCard> {
                         value: 'down',
                         child: _menuRow(Icons.arrow_downward, l.fxMoveDown),
                       ),
+                    PopupMenuItem(
+                      key: Key('effectSolo-$index'),
+                      value: 'solo',
+                      child: _menuRow(Icons.center_focus_strong, l.fxSolo),
+                    ),
+                    PopupMenuItem(
+                      key: Key('effectDuplicate-$index'),
+                      value: 'duplicate',
+                      child: _menuRow(Icons.content_copy, l.duplicate),
+                    ),
+                    PopupMenuItem(
+                      key: Key('effectCopy-$index'),
+                      value: 'copy',
+                      child: _menuRow(Icons.copy_all, l.fxCopyEffect),
+                    ),
+                    PopupMenuItem(
+                      key: Key('effectReset-$index'),
+                      value: 'reset',
+                      child: _menuRow(Icons.restart_alt, l.fxResetSettings),
+                    ),
                     PopupMenuItem(
                       key: Key('effectRemove-$index'),
                       value: 'remove',
