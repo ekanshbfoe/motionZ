@@ -4,6 +4,10 @@
 //! entries that can be removed. `MZ_SWEEP_WRITE=1` rewrites the file; `MZ_SWEEP_ONLY=<substring>`
 //! limits the run to matching ids; `MZ_SWEEP_PNG=<dir>` also writes each frame there (contact
 //! sheets: `tools/effects/sheets.py`).
+//!
+//! Effects without a shader (Gold's native ones) go on the kind of layer they are made for: a
+//! text layer for text effects, a stroked shape for stroke effects, a freehand drawing for
+//! drawing effects.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -12,9 +16,12 @@ use std::sync::Arc;
 use mz_effects::{default_instance, registry};
 use mz_gpu::egl::{EglContext, Target};
 use mz_gpu::Gpu;
-use mz_model::content::{Content, Geometry, MediaContent, ShapeContent};
+use mz_model::content::{
+    BrushPoint, BrushStroke, BrushTool, Content, DrawingContent, Geometry, MediaContent,
+    ShapeContent, TextContent, TextStyle,
+};
 use mz_model::effect::EffectInstance;
-use mz_model::paint::{Fill, Fit};
+use mz_model::paint::{Fill, Fit, Stroke};
 use mz_model::*;
 use mz_render::{ImageProvider, RenderRequest, Renderer};
 use mz_testkit::image::Rgba8Image;
@@ -42,13 +49,37 @@ impl ImageProvider for Card {
     }
 }
 
-fn scene(effect: Option<EffectInstance>) -> Document {
-    let mut doc = Document::new("sweep", 1920, 1080, FrameRate::FPS_30, 2000, 0, "test");
-    doc.root.background = Color::rgba(0.1, 0.1, 0.12, 1.0);
-    let mut photo = Element::new(
-        "photo",
-        Lifespan::new(0, 2000),
-        Content::Media(MediaContent {
+/// The layer the effect goes on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Subject {
+    Photo,
+    Text,
+    Stroke,
+    Drawing,
+}
+
+fn subject(def: &mz_effects::EffectDef) -> Subject {
+    let Some(am) = &def.am else {
+        return Subject::Photo;
+    };
+    if !am.shaders.is_empty() {
+        return Subject::Photo;
+    }
+    let aff = am.affinity.as_str();
+    if am.kind == "text" || aff.starts_with("text") {
+        Subject::Text
+    } else if am.kind == "drawing" || aff.starts_with("freehand") {
+        Subject::Drawing
+    } else if aff.starts_with("stroke") || def.category == "drawing" {
+        Subject::Stroke
+    } else {
+        Subject::Photo
+    }
+}
+
+fn content(subject: Subject) -> Content {
+    match subject {
+        Subject::Photo => Content::Media(MediaContent {
             media: MEDIA,
             size: Vec2::new(1000.0, 667.0),
             fit: Fit::Fill,
@@ -56,8 +87,51 @@ fn scene(effect: Option<EffectInstance>) -> Document {
             volume: Track::fixed(1.0),
             muted: true,
         }),
-    );
-    // Moving and turning, so effects driven by the layer's motion (motion blur, shakes) act.
+        Subject::Text => Content::Text(TextContent {
+            text: "Gold Motion\nnative".into(),
+            style: TextStyle {
+                size: Track::fixed(220.0),
+                ..Default::default()
+            },
+            fill: Fill::solid(Color::rgba(0.9, 0.95, 1.0, 1.0)),
+            animators: Vec::new(),
+        }),
+        Subject::Stroke => Content::Shape(ShapeContent {
+            geometry: Geometry::Rect {
+                size: Track::fixed(Vec2::new(900.0, 560.0)),
+                radius: Track::fixed(80.0),
+            },
+            fill: Fill::None,
+        }),
+        Subject::Drawing => Content::Drawing(DrawingContent {
+            strokes: (0..3)
+                .map(|k| BrushStroke {
+                    tool: BrushTool::Pen,
+                    color: Color::rgba(0.95, 0.9, 0.3, 1.0),
+                    width: 60.0,
+                    points: (0..40)
+                        .map(|i| {
+                            let t = i as f32 / 39.0;
+                            BrushPoint {
+                                x: -450.0 + 900.0 * t,
+                                y: -200.0 + 200.0 * k as f32 + 80.0 * (t * 9.0).sin(),
+                                pressure: 1.0,
+                            }
+                        })
+                        .collect(),
+                })
+                .collect(),
+        }),
+    }
+}
+
+fn scene(effect: Option<EffectInstance>, subject: Subject) -> Document {
+    let mut doc = Document::new("sweep", 1920, 1080, FrameRate::FPS_30, 2000, 0, "test");
+    doc.root.background = Color::rgba(0.1, 0.1, 0.12, 1.0);
+    let mut photo = Element::new("photo", Lifespan::new(0, 2000), content(subject));
+    if subject == Subject::Stroke {
+        photo.decorations.stroke = Some(Stroke::solid(Color::rgba(0.3, 1.0, 0.6, 1.0), 40.0));
+    }
     photo.transform.position = Track::keyed(vec![
         Keyframe::new(0.0, Vec3::new(200.0, 540.0, 0.0)),
         Keyframe::new(1.0, Vec3::new(1720.0, 540.0, 0.0)),
@@ -134,7 +208,7 @@ fn problem(base: &[u8], px: &[u8]) -> Option<&'static str> {
 
 /// Whether moving any one setting to an end of its range (or flipping a switch) changes the
 /// frame.
-fn responds(r: &mut Renderer, def: &mz_effects::EffectDef, base: &[u8]) -> bool {
+fn responds(r: &mut Renderer, def: &mz_effects::EffectDef, base: &[u8], subject: Subject) -> bool {
     use mz_effects::ParamKind;
     use mz_model::effect::Param;
     for p in &def.params {
@@ -160,7 +234,7 @@ fn responds(r: &mut Renderer, def: &mz_effects::EffectDef, base: &[u8]) -> bool 
         for v in tries {
             let mut inst = default_instance(def);
             inst.params.insert(p.name.clone(), v);
-            if let Ok(px) = render(r, &scene(Some(inst))) {
+            if let Ok(px) = render(r, &scene(Some(inst), subject)) {
                 if problem(base, &px).is_none() {
                     return true;
                 }
@@ -184,7 +258,7 @@ fn every_gold_effect_renders() {
     if let Some(dir) = &png {
         std::fs::create_dir_all(dir).unwrap();
     }
-    let base = render(&mut r, &scene(None)).unwrap();
+    let mut bases: BTreeMap<String, Vec<u8>> = BTreeMap::new();
     let mut found: BTreeMap<String, String> = BTreeMap::new();
     let started = std::time::Instant::now();
     let mut count = 0;
@@ -193,7 +267,13 @@ fn every_gold_effect_renders() {
             continue;
         }
         count += 1;
-        let result = render(&mut r, &scene(Some(default_instance(def))));
+        let sub = subject(def);
+        let key = format!("{sub:?}");
+        if !bases.contains_key(&key) {
+            bases.insert(key.clone(), render(&mut r, &scene(None, sub)).unwrap());
+        }
+        let base = bases[&key].clone();
+        let result = render(&mut r, &scene(Some(default_instance(def)), sub));
         if let (Some(dir), Ok(px)) = (&png, &result) {
             let img = Rgba8Image {
                 width: W,
@@ -222,7 +302,7 @@ fn every_gold_effect_renders() {
             Ok(px) => match problem(&base, &px) {
                 // Neutral at its defaults (colour tools, transitions at 0 %): fine if any
                 // setting moved to an end of its range changes the frame.
-                Some("no-change") if responds(&mut r, def, &base) => continue,
+                Some("no-change") if responds(&mut r, def, &base, sub) => continue,
                 Some(k) => k.to_owned(),
                 None => continue,
             },

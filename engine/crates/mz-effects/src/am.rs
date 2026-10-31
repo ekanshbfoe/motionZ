@@ -63,6 +63,8 @@ pub struct AmEffect {
     pub flip_y: bool,
     /// `shader` (the default), `text`, `drawing` or `video`.
     pub kind: String,
+    /// What the effect is meant for (`text!`, `stroke!`, `freehand!`, ...), as Gold declares it.
+    pub affinity: String,
     /// Fixed values for parameters without UI (`<float id value>`, `<param>`).
     pub constants: Vec<(String, f32)>,
 }
@@ -185,6 +187,7 @@ pub fn parse(xml: &str, path: &str) -> Result<EffectDef, String> {
     let mut am = AmEffect {
         flip_y: a("compat").is_some_and(|c| c.contains("acScreenNorm-y")),
         kind: a("type").unwrap_or("shader").to_owned(),
+        affinity: a("affinity").unwrap_or("").to_owned(),
         ..Default::default()
     };
     let mut params = Vec::new();

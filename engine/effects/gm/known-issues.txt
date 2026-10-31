@@ -12,7 +12,6 @@ com.alightcreative.effects.colorize no-change
 com.alightcreative.effects.colortint no-change
 com.alightcreative.effects.colortune no-change
 com.alightcreative.effects.colortune2 no-change
-com.alightcreative.effects.counter no-change
 com.alightcreative.effects.drawing.progress no-change
 com.alightcreative.effects.drawing.strokecolor no-change
 com.alightcreative.effects.drawing.stroketaper no-change
@@ -21,10 +20,6 @@ com.alightcreative.effects.fade no-change
 com.alightcreative.effects.featherfalls no-change
 com.alightcreative.effects.freepalette no-change
 com.alightcreative.effects.ghost no-change
-com.alightcreative.effects.gm_text_cascade no-change
-com.alightcreative.effects.gm_text_casewave no-change
-com.alightcreative.effects.gm_text_glitch no-change
-com.alightcreative.effects.gm_text_marquee no-change
 com.alightcreative.effects.parenthelper no-change
 com.alightcreative.effects.qualityfixer no-change
 com.alightcreative.effects.rockfield no-change
@@ -32,11 +27,8 @@ com.alightcreative.effects.simplegrid no-change
 com.alightcreative.effects.starburst no-change
 com.alightcreative.effects.starglowparticle no-change
 com.alightcreative.effects.synthwave no-change
-com.alightcreative.effects.textprogress no-change
-com.alightcreative.effects.textrand no-change
 com.alightcreative.effects.textspacing no-change
 com.alightcreative.effects.texttransform no-change
-com.alightcreative.effects.timecode no-change
 com.alightcreative.effects.vshake no-change
 com.alightcreative.effects.vshakenew no-change
 com.goldmotion.effects.aetextbounce no-change
