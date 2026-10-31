@@ -1,0 +1,194 @@
+//! Renders every Gold effect (ADR-0024) on a test card and records what goes wrong: shaders
+//! the driver rejects, broken pixels, effects that draw nothing or change nothing. Known issues
+//! live in `engine/effects/gm/known-issues.txt`; the test fails on anything new and on fixed
+//! entries that can be removed. `MZ_SWEEP_WRITE=1` rewrites the file; `MZ_SWEEP_ONLY=<substring>`
+//! limits the run to matching ids.
+
+use std::collections::BTreeMap;
+use std::path::Path;
+use std::sync::Arc;
+
+use mz_effects::{default_instance, registry};
+use mz_gpu::egl::{EglContext, Target};
+use mz_gpu::Gpu;
+use mz_model::content::{Content, Geometry, MediaContent, ShapeContent};
+use mz_model::effect::EffectInstance;
+use mz_model::paint::{Fill, Fit};
+use mz_model::*;
+use mz_render::{ImageProvider, RenderRequest, Renderer};
+use mz_testkit::image::Rgba8Image;
+use mz_time::{FrameRate, Lifespan};
+
+const W: u32 = 192;
+const H: u32 = 108;
+const MEDIA: Id = Id::from_u128(9);
+
+struct Card;
+
+impl ImageProvider for Card {
+    fn image(&mut self, _media: Id) -> Option<(u32, u32, Vec<u8>)> {
+        let img = Rgba8Image::from_fn(96, 64, |x, y| {
+            let (fx, fy) = (x as f32 / 95.0, y as f32 / 63.0);
+            let check = ((x / 8 + y / 8) % 2) as f32 * 0.25;
+            [
+                (255.0 * fx) as u8,
+                (255.0 * (1.0 - fy) * 0.8 + 40.0 * check) as u8,
+                (255.0 * (0.3 + 0.7 * fy * (1.0 - fx)) - 50.0 * check) as u8,
+                255,
+            ]
+        });
+        Some((96, 64, img.pixels))
+    }
+}
+
+fn scene(effect: Option<EffectInstance>) -> Document {
+    let mut doc = Document::new("sweep", 1920, 1080, FrameRate::FPS_30, 2000, 0, "test");
+    doc.root.background = Color::rgba(0.1, 0.1, 0.12, 1.0);
+    let mut photo = Element::new(
+        "photo",
+        Lifespan::new(0, 2000),
+        Content::Media(MediaContent {
+            media: MEDIA,
+            size: Vec2::new(1000.0, 667.0),
+            fit: Fit::Fill,
+            timing: ClipTiming::default(),
+            volume: Track::fixed(1.0),
+            muted: true,
+        }),
+    );
+    photo.transform.position = Track::fixed(Vec3::new(960.0, 540.0, 0.0));
+    photo.effects = effect.into_iter().collect();
+    let mut dot = Element::new(
+        "dot",
+        Lifespan::new(0, 2000),
+        Content::Shape(ShapeContent {
+            geometry: Geometry::Ellipse {
+                size: Track::fixed(Vec2::new(300.0, 300.0)),
+            },
+            fill: Fill::solid(Color::rgba(1.0, 0.85, 0.2, 1.0)),
+        }),
+    );
+    dot.transform.position = Track::fixed(Vec3::new(1500.0, 300.0, 0.0));
+    doc.root.elements = vec![Arc::new(dot), Arc::new(photo)];
+    doc
+}
+
+fn render(r: &mut Renderer, doc: &Document) -> Result<Vec<u8>, String> {
+    let req = RenderRequest {
+        document: doc,
+        scene: &doc.root,
+        time: 1000.0,
+        output: (W, H),
+    };
+    let px = r
+        .render_to_rgba8(&req, &mut Card)
+        .map_err(|e| e.to_string())?;
+    r.gpu.check_error("sweep").map_err(|e| e.to_string())?;
+    Ok(px)
+}
+
+/// One line per problem: `<id> <kind>`.
+fn problem(base: &[u8], px: &[u8]) -> Option<&'static str> {
+    if px.len() != base.len() {
+        return Some("size");
+    }
+    let diff: u64 = px
+        .iter()
+        .zip(base)
+        .map(|(a, b)| (*a as i32 - *b as i32).unsigned_abs() as u64)
+        .sum();
+    if diff == 0 {
+        return Some("no-change");
+    }
+    None
+}
+
+fn known_path() -> std::path::PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../effects/gm/known-issues.txt")
+}
+
+#[test]
+fn every_gold_effect_renders() {
+    let ctx = EglContext::new(Target::Headless).unwrap();
+    let gpu = unsafe { Gpu::new(|n| ctx.get_proc_address(n)) }.unwrap();
+    let mut r = Renderer::new(gpu);
+    let only = std::env::var("MZ_SWEEP_ONLY").ok();
+    let base = render(&mut r, &scene(None)).unwrap();
+    let mut found: BTreeMap<String, String> = BTreeMap::new();
+    let started = std::time::Instant::now();
+    let mut count = 0;
+    for def in registry().effects.iter().filter(|d| d.am.is_some()) {
+        if only.as_ref().is_some_and(|o| !def.id.contains(o.as_str())) {
+            continue;
+        }
+        count += 1;
+        let kind = match render(&mut r, &scene(Some(default_instance(def)))) {
+            Err(e) if e.contains("shader") || e.contains("link") => "compile".to_owned(),
+            Err(e) => format!(
+                "error {}",
+                e.lines()
+                    .next()
+                    .unwrap_or("")
+                    .chars()
+                    .take(60)
+                    .collect::<String>()
+            ),
+            Ok(px) => match problem(&base, &px) {
+                Some(k) => k.to_owned(),
+                None => continue,
+            },
+        };
+        found.insert(def.id.clone(), kind);
+    }
+    eprintln!(
+        "swept {count} Gold effects in {:.1} s: {} with issues",
+        started.elapsed().as_secs_f32(),
+        found.len()
+    );
+    let lines: Vec<String> = found.iter().map(|(id, k)| format!("{id} {k}")).collect();
+    if std::env::var("MZ_SWEEP_WRITE").is_ok() {
+        let mut text = String::from(
+            "# Gold effects with known issues (tests/am_sweep.rs); regenerate with MZ_SWEEP_WRITE=1.\n",
+        );
+        for l in &lines {
+            text.push_str(l);
+            text.push('\n');
+        }
+        std::fs::write(known_path(), text).unwrap();
+        return;
+    }
+    if only.is_some() {
+        for l in &lines {
+            eprintln!("{l}");
+        }
+        return;
+    }
+    let known: BTreeMap<String, String> = std::fs::read_to_string(known_path())
+        .unwrap_or_default()
+        .lines()
+        .filter(|l| !l.starts_with('#') && !l.trim().is_empty())
+        .filter_map(|l| l.split_once(' '))
+        .map(|(a, b)| (a.to_owned(), b.to_owned()))
+        .collect();
+    let new: Vec<&String> = lines
+        .iter()
+        .filter(|l| {
+            let (id, k) = l.split_once(' ').unwrap();
+            known.get(id).map(String::as_str) != Some(k)
+        })
+        .collect();
+    let fixed: Vec<&String> = known.keys().filter(|id| !found.contains_key(*id)).collect();
+    assert!(
+        new.is_empty() && fixed.is_empty(),
+        "new issues:\n{}\nfixed (remove from known-issues.txt):\n{}",
+        new.iter()
+            .map(|s| s.as_str())
+            .collect::<Vec<_>>()
+            .join("\n"),
+        fixed
+            .iter()
+            .map(|s| s.as_str())
+            .collect::<Vec<_>>()
+            .join("\n")
+    );
+}
