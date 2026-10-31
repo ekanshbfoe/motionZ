@@ -27,13 +27,7 @@ com.alightcreative.effects.gm_text_glitch no-change
 com.alightcreative.effects.gm_text_marquee no-change
 com.alightcreative.effects.parenthelper no-change
 com.alightcreative.effects.qualityfixer no-change
-com.alightcreative.effects.repeat no-change
 com.alightcreative.effects.repeat.echokf no-change
-com.alightcreative.effects.repeat.grid no-change
-com.alightcreative.effects.repeat.line no-change
-com.alightcreative.effects.repeat.path no-change
-com.alightcreative.effects.repeat.radial no-change
-com.alightcreative.effects.repeat.scatter no-change
 com.alightcreative.effects.rockfield no-change
 com.alightcreative.effects.simplegrid no-change
 com.alightcreative.effects.starburst no-change

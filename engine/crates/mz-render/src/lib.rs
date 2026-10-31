@@ -7,6 +7,7 @@
 
 pub mod bench;
 mod layout;
+mod native;
 pub(crate) mod renderer;
 
 pub use layout::{world_matrices, WorldTransform};

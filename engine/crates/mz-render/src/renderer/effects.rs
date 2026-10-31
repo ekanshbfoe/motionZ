@@ -24,6 +24,16 @@ impl Renderer {
         let mut current = layer;
         for f in fx {
             if let Some(a) = &f.def.am {
+                // Gold's native copy and time effects re-draw the element itself.
+                if let Some(sel) = subject {
+                    if let Some(out) =
+                        self.run_native(f, &current, sel, req, frame, area, images, stats)?
+                    {
+                        self.gpu.release_target(current);
+                        current = out;
+                        continue;
+                    }
+                }
                 let fr = AmFrame {
                     w,
                     h,

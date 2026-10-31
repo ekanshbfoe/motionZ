@@ -114,6 +114,7 @@ mod camera;
 pub(crate) mod content;
 mod effects;
 mod layers;
+mod native;
 
 use am::*;
 use content::*;
