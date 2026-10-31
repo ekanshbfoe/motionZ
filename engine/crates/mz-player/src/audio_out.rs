@@ -44,19 +44,23 @@ pub struct AudioOut {
     guard: Mutex<StallGuard>,
 }
 
+// `c_long` is already `i64` on 64-bit targets; the conversion is for 32-bit ones.
+#[allow(clippy::useless_conversion)]
 fn monotonic_ns() -> i64 {
     let mut ts = libc_timespec {
         tv_sec: 0,
         tv_nsec: 0,
     };
     unsafe { clock_gettime(1, &mut ts) };
-    ts.tv_sec * 1_000_000_000 + ts.tv_nsec
+    i64::from(ts.tv_sec) * 1_000_000_000 + i64::from(ts.tv_nsec)
 }
 
+/// Bionic's `timespec`: `time_t` and `long` are both C `long`, 32 bits on armeabi-v7a, so
+/// fixed 64-bit fields there read seconds and nanoseconds as one garbled number.
 #[repr(C)]
 struct libc_timespec {
-    tv_sec: i64,
-    tv_nsec: i64,
+    tv_sec: std::ffi::c_long,
+    tv_nsec: std::ffi::c_long,
 }
 
 extern "C" {
