@@ -56,6 +56,9 @@ Collected from your phone tests; acted on in the P15 UI redesign, apart from rea
 | 2026-10-23 | 9 | 4 | P4 preview: timed out, failed (report JSON), then passed. P5: failed (API 28 symbol), export passed on API 26 / decode failed. Physical pair ×2: deadlock at launch (fixed). Quota reached; smoke, smoke-min and physical-pair queued; a daily session job drains the queue at ~07:43 UTC |
 
 ## Session log
+### 2026-10-31
+- Timeline v3 (canvas row 19) and row moving (row 20): hold a row's empty part, its icon or the ≡ grip to lift the whole layer; user-tested on a phone build.
+- Shapes v2 (canvas row 21, 8 commits): 45 adjustable shapes and 92 picture shapes (Material Symbols, Apache-2.0) in eight groups; the picker draws every tile from the engine's own outline, with search and Recent; drag dots on the canvas reshape a shape; Shape swaps a layer's shape in place; Points turns any shape into an editable path.
 ### 2026-10-29
 - Editor v3 (approved mockups, design canvas row 15) on the branch `feat/editor-v3`, 8 commits:
   - layers reorder, rename and hide from the controller;
