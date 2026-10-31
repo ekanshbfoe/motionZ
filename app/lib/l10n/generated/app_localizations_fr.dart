@@ -1973,4 +1973,107 @@ class AppLocalizationsFr extends AppLocalizations {
     );
     return '$_temp0 + $rest°';
   }
+
+  @override
+  String get easeButton => 'Lissage';
+
+  @override
+  String easeInto(int index, int count) {
+    return 'Vers ◆ $index sur $count';
+  }
+
+  @override
+  String get easeNeedsTwo =>
+      'Ajoutez une deuxième image clé pour façonner le trajet entre les deux.';
+
+  @override
+  String get easePlaySegment => 'Lire ce segment';
+
+  @override
+  String get easeApplyAll => 'Appliquer à toutes les images clés';
+
+  @override
+  String get easeCopy => 'Copier le lissage';
+
+  @override
+  String get easePaste => 'Coller le lissage';
+
+  @override
+  String get easeMirror => 'Inverser';
+
+  @override
+  String get easeCurve => 'Courbe';
+
+  @override
+  String get easeSpring => 'Ressort';
+
+  @override
+  String get easeSteps => 'Paliers';
+
+  @override
+  String get easeHold => 'Maintien';
+
+  @override
+  String get easeBounce => 'Rebond';
+
+  @override
+  String get easeElastic => 'Élastique';
+
+  @override
+  String get easeSwing => 'Balancier';
+
+  @override
+  String get easeWiggle => 'Tremblement';
+
+  @override
+  String get easeLinear => 'Linéaire';
+
+  @override
+  String get easeIn => 'Accélération';
+
+  @override
+  String get easeOut => 'Décélération';
+
+  @override
+  String get easeInOut => 'Accélération-décélération';
+
+  @override
+  String get easeGraph =>
+      'Courbe de lissage : faites glisser les poignées pour la modifier';
+
+  @override
+  String get easeBounces => 'Rebonds';
+
+  @override
+  String get easeBounciness => 'Élasticité';
+
+  @override
+  String get easeOscillations => 'Oscillations';
+
+  @override
+  String get easeDecay => 'Amortissement';
+
+  @override
+  String get easeAmplitude => 'Amplitude';
+
+  @override
+  String get easeCycles => 'Cycles';
+
+  @override
+  String get easeSharpness => 'Netteté';
+
+  @override
+  String get easeFrequency => 'Fréquence';
+
+  @override
+  String get easeMagnitude => 'Intensité';
+
+  @override
+  String get easeSeed => 'Graine';
+
+  @override
+  String get easeStepCount => 'Paliers';
+
+  @override
+  String get easeSmoothing => 'Adoucissement';
 }

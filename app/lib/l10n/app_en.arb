@@ -1043,5 +1043,49 @@
         "type": "int"
       }
     }
+  },
+  "easeButton": "Ease",
+  "easeInto": "Into ◆ {index} of {count}",
+  "easeNeedsTwo": "Add a second keyframe to shape how the value travels between them.",
+  "easePlaySegment": "Play this segment",
+  "easeApplyAll": "Apply to all keyframes",
+  "easeCopy": "Copy easing",
+  "easePaste": "Paste easing",
+  "easeMirror": "Mirror",
+  "easeCurve": "Curve",
+  "easeSpring": "Spring",
+  "easeSteps": "Steps",
+  "easeHold": "Hold",
+  "easeBounce": "Bounce",
+  "easeElastic": "Elastic",
+  "easeSwing": "Swing",
+  "easeWiggle": "Wiggle",
+  "easeLinear": "Linear",
+  "easeIn": "Ease in",
+  "easeOut": "Ease out",
+  "easeInOut": "Ease in-out",
+  "easeGraph": "Easing curve: drag the handles to reshape it",
+  "easeBounces": "Bounces",
+  "easeBounciness": "Bounciness",
+  "easeOscillations": "Oscillations",
+  "easeDecay": "Decay",
+  "easeAmplitude": "Amplitude",
+  "easeCycles": "Cycles",
+  "easeSharpness": "Sharpness",
+  "easeFrequency": "Frequency",
+  "easeMagnitude": "Strength",
+  "easeSeed": "Seed",
+  "easeStepCount": "Steps",
+  "easeSmoothing": "Smoothing",
+  "@easeInto": {
+    "description": "Which keyframe's incoming easing is being edited",
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
   }
 }

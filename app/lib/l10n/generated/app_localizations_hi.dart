@@ -1963,4 +1963,106 @@ class AppLocalizationsHi extends AppLocalizations {
     );
     return '$_temp0 + $rest°';
   }
+
+  @override
+  String get easeButton => 'ईज़िंग';
+
+  @override
+  String easeInto(int index, int count) {
+    return '◆ $index / $count तक';
+  }
+
+  @override
+  String get easeNeedsTwo =>
+      'बीच की चाल को आकार देने के लिए दूसरा कीफ़्रेम जोड़ें।';
+
+  @override
+  String get easePlaySegment => 'यह हिस्सा चलाएँ';
+
+  @override
+  String get easeApplyAll => 'सभी कीफ़्रेम पर लागू करें';
+
+  @override
+  String get easeCopy => 'ईज़िंग कॉपी करें';
+
+  @override
+  String get easePaste => 'ईज़िंग पेस्ट करें';
+
+  @override
+  String get easeMirror => 'उलटें';
+
+  @override
+  String get easeCurve => 'कर्व';
+
+  @override
+  String get easeSpring => 'स्प्रिंग';
+
+  @override
+  String get easeSteps => 'सीढ़ियाँ';
+
+  @override
+  String get easeHold => 'रोकें';
+
+  @override
+  String get easeBounce => 'उछाल';
+
+  @override
+  String get easeElastic => 'लचीला';
+
+  @override
+  String get easeSwing => 'झूला';
+
+  @override
+  String get easeWiggle => 'कंपन';
+
+  @override
+  String get easeLinear => 'सीधा';
+
+  @override
+  String get easeIn => 'धीमी शुरुआत';
+
+  @override
+  String get easeOut => 'धीमा अंत';
+
+  @override
+  String get easeInOut => 'धीमी शुरुआत और अंत';
+
+  @override
+  String get easeGraph => 'ईज़िंग कर्व: बदलने के लिए हैंडल खींचें';
+
+  @override
+  String get easeBounces => 'उछाल';
+
+  @override
+  String get easeBounciness => 'उछाल की ताक़त';
+
+  @override
+  String get easeOscillations => 'दोलन';
+
+  @override
+  String get easeDecay => 'क्षय';
+
+  @override
+  String get easeAmplitude => 'आयाम';
+
+  @override
+  String get easeCycles => 'चक्र';
+
+  @override
+  String get easeSharpness => 'तीखापन';
+
+  @override
+  String get easeFrequency => 'आवृत्ति';
+
+  @override
+  String get easeMagnitude => 'ताक़त';
+
+  @override
+  String get easeSeed => 'सीड';
+
+  @override
+  String get easeStepCount => 'सीढ़ियाँ';
+
+  @override
+  String get easeSmoothing => 'चिकनापन';
 }

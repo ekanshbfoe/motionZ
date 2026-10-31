@@ -7,6 +7,7 @@ import '../../../design/components/components.dart';
 import '../../../design/tokens.dart';
 import '../../../l10n/l10n.dart';
 import '../editor_controller.dart';
+import 'easing_editor.dart';
 import 'gesture_controls.dart';
 
 /// The tabs of the Transform panel, in order.
@@ -56,6 +57,9 @@ class TransformPanel extends StatefulWidget {
 class _TransformPanelState extends State<TransformPanel> {
   TransformTab get _tab => TransformPanel.lastTab;
   bool _linked = true;
+
+  /// The property whose easing is being edited, or null.
+  String? _easing;
   bool _snapMove = false;
   bool _snapRotate = false;
 
@@ -115,6 +119,15 @@ class _TransformPanelState extends State<TransformPanel> {
     final view = c.view;
     if (props == null || view == null) return const SizedBox.shrink();
     final canvas = Size(view.width.toDouble(), view.height.toDouble());
+    if (_easing != null) {
+      return EasingEditor(
+        key: ValueKey('easing-$_easing'),
+        c: c,
+        id: id,
+        property: _easing!,
+        onClose: () => setState(() => _easing = null),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
       child: Column(
@@ -165,6 +178,14 @@ class _TransformPanelState extends State<TransformPanel> {
             ),
           ),
           for (final x in extras) ...[x, const SizedBox(width: 6)],
+          // Easing needs a segment: two keyframes or more.
+          if (name != null && props.animated.contains(name))
+            MzChip(
+              key: const Key('tr-ease'),
+              label: l.easeButton,
+              icon: Icons.show_chart,
+              onTap: () => setState(() => _easing = name),
+            ),
           if (name != null)
             _KeyButton(
               keyed: keyed,

@@ -1970,4 +1970,107 @@ class AppLocalizationsEs extends AppLocalizations {
     );
     return '$_temp0 + $rest°';
   }
+
+  @override
+  String get easeButton => 'Suavizado';
+
+  @override
+  String easeInto(int index, int count) {
+    return 'Hacia ◆ $index de $count';
+  }
+
+  @override
+  String get easeNeedsTwo =>
+      'Añade un segundo fotograma clave para dar forma al recorrido entre ellos.';
+
+  @override
+  String get easePlaySegment => 'Reproducir este tramo';
+
+  @override
+  String get easeApplyAll => 'Aplicar a todos los fotogramas clave';
+
+  @override
+  String get easeCopy => 'Copiar suavizado';
+
+  @override
+  String get easePaste => 'Pegar suavizado';
+
+  @override
+  String get easeMirror => 'Invertir';
+
+  @override
+  String get easeCurve => 'Curva';
+
+  @override
+  String get easeSpring => 'Resorte';
+
+  @override
+  String get easeSteps => 'Pasos';
+
+  @override
+  String get easeHold => 'Mantener';
+
+  @override
+  String get easeBounce => 'Rebote';
+
+  @override
+  String get easeElastic => 'Elástico';
+
+  @override
+  String get easeSwing => 'Vaivén';
+
+  @override
+  String get easeWiggle => 'Temblor';
+
+  @override
+  String get easeLinear => 'Lineal';
+
+  @override
+  String get easeIn => 'Entrada suave';
+
+  @override
+  String get easeOut => 'Salida suave';
+
+  @override
+  String get easeInOut => 'Entrada y salida suaves';
+
+  @override
+  String get easeGraph =>
+      'Curva de suavizado: arrastra los tiradores para cambiarla';
+
+  @override
+  String get easeBounces => 'Rebotes';
+
+  @override
+  String get easeBounciness => 'Rebote';
+
+  @override
+  String get easeOscillations => 'Oscilaciones';
+
+  @override
+  String get easeDecay => 'Amortiguación';
+
+  @override
+  String get easeAmplitude => 'Amplitud';
+
+  @override
+  String get easeCycles => 'Ciclos';
+
+  @override
+  String get easeSharpness => 'Nitidez';
+
+  @override
+  String get easeFrequency => 'Frecuencia';
+
+  @override
+  String get easeMagnitude => 'Intensidad';
+
+  @override
+  String get easeSeed => 'Semilla';
+
+  @override
+  String get easeStepCount => 'Pasos';
+
+  @override
+  String get easeSmoothing => 'Suavidad';
 }

@@ -1965,4 +1965,106 @@ class AppLocalizationsId extends AppLocalizations {
     );
     return '$_temp0 + $rest°';
   }
+
+  @override
+  String get easeButton => 'Pelandaian';
+
+  @override
+  String easeInto(int index, int count) {
+    return 'Menuju ◆ $index dari $count';
+  }
+
+  @override
+  String get easeNeedsTwo =>
+      'Tambahkan keyframe kedua untuk membentuk gerak di antaranya.';
+
+  @override
+  String get easePlaySegment => 'Putar segmen ini';
+
+  @override
+  String get easeApplyAll => 'Terapkan ke semua keyframe';
+
+  @override
+  String get easeCopy => 'Salin pelandaian';
+
+  @override
+  String get easePaste => 'Tempel pelandaian';
+
+  @override
+  String get easeMirror => 'Cerminkan';
+
+  @override
+  String get easeCurve => 'Kurva';
+
+  @override
+  String get easeSpring => 'Pegas';
+
+  @override
+  String get easeSteps => 'Anak tangga';
+
+  @override
+  String get easeHold => 'Tahan';
+
+  @override
+  String get easeBounce => 'Pantul';
+
+  @override
+  String get easeElastic => 'Elastis';
+
+  @override
+  String get easeSwing => 'Ayun';
+
+  @override
+  String get easeWiggle => 'Goyang';
+
+  @override
+  String get easeLinear => 'Linear';
+
+  @override
+  String get easeIn => 'Masuk halus';
+
+  @override
+  String get easeOut => 'Keluar halus';
+
+  @override
+  String get easeInOut => 'Masuk-keluar halus';
+
+  @override
+  String get easeGraph => 'Kurva pelandaian: seret pegangan untuk mengubahnya';
+
+  @override
+  String get easeBounces => 'Pantulan';
+
+  @override
+  String get easeBounciness => 'Kepantulan';
+
+  @override
+  String get easeOscillations => 'Osilasi';
+
+  @override
+  String get easeDecay => 'Peredaman';
+
+  @override
+  String get easeAmplitude => 'Amplitudo';
+
+  @override
+  String get easeCycles => 'Siklus';
+
+  @override
+  String get easeSharpness => 'Ketajaman';
+
+  @override
+  String get easeFrequency => 'Frekuensi';
+
+  @override
+  String get easeMagnitude => 'Kekuatan';
+
+  @override
+  String get easeSeed => 'Seed';
+
+  @override
+  String get easeStepCount => 'Anak tangga';
+
+  @override
+  String get easeSmoothing => 'Kehalusan';
 }

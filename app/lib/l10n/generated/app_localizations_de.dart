@@ -1969,4 +1969,106 @@ class AppLocalizationsDe extends AppLocalizations {
     );
     return '$_temp0 + $rest°';
   }
+
+  @override
+  String get easeButton => 'Easing';
+
+  @override
+  String easeInto(int index, int count) {
+    return 'Zu ◆ $index von $count';
+  }
+
+  @override
+  String get easeNeedsTwo =>
+      'Füge einen zweiten Keyframe hinzu, um den Verlauf dazwischen zu formen.';
+
+  @override
+  String get easePlaySegment => 'Diesen Abschnitt abspielen';
+
+  @override
+  String get easeApplyAll => 'Auf alle Keyframes anwenden';
+
+  @override
+  String get easeCopy => 'Easing kopieren';
+
+  @override
+  String get easePaste => 'Easing einfügen';
+
+  @override
+  String get easeMirror => 'Spiegeln';
+
+  @override
+  String get easeCurve => 'Kurve';
+
+  @override
+  String get easeSpring => 'Feder';
+
+  @override
+  String get easeSteps => 'Stufen';
+
+  @override
+  String get easeHold => 'Halten';
+
+  @override
+  String get easeBounce => 'Abprallen';
+
+  @override
+  String get easeElastic => 'Elastisch';
+
+  @override
+  String get easeSwing => 'Schwingen';
+
+  @override
+  String get easeWiggle => 'Wackeln';
+
+  @override
+  String get easeLinear => 'Linear';
+
+  @override
+  String get easeIn => 'Ease-in';
+
+  @override
+  String get easeOut => 'Ease-out';
+
+  @override
+  String get easeInOut => 'Ease-in-out';
+
+  @override
+  String get easeGraph => 'Easing-Kurve: Griffe ziehen, um sie zu formen';
+
+  @override
+  String get easeBounces => 'Sprünge';
+
+  @override
+  String get easeBounciness => 'Sprungkraft';
+
+  @override
+  String get easeOscillations => 'Schwingungen';
+
+  @override
+  String get easeDecay => 'Dämpfung';
+
+  @override
+  String get easeAmplitude => 'Amplitude';
+
+  @override
+  String get easeCycles => 'Zyklen';
+
+  @override
+  String get easeSharpness => 'Schärfe';
+
+  @override
+  String get easeFrequency => 'Frequenz';
+
+  @override
+  String get easeMagnitude => 'Stärke';
+
+  @override
+  String get easeSeed => 'Startwert';
+
+  @override
+  String get easeStepCount => 'Stufen';
+
+  @override
+  String get easeSmoothing => 'Glättung';
 }

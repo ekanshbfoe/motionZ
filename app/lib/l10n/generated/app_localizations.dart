@@ -3731,6 +3731,204 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{turns, plural, =1{1 turn} other{{turns} turns}} + {rest}°'**
   String trTurns(int turns, int rest);
+
+  /// No description provided for @easeButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Ease'**
+  String get easeButton;
+
+  /// Which keyframe's incoming easing is being edited
+  ///
+  /// In en, this message translates to:
+  /// **'Into ◆ {index} of {count}'**
+  String easeInto(int index, int count);
+
+  /// No description provided for @easeNeedsTwo.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a second keyframe to shape how the value travels between them.'**
+  String get easeNeedsTwo;
+
+  /// No description provided for @easePlaySegment.
+  ///
+  /// In en, this message translates to:
+  /// **'Play this segment'**
+  String get easePlaySegment;
+
+  /// No description provided for @easeApplyAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply to all keyframes'**
+  String get easeApplyAll;
+
+  /// No description provided for @easeCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy easing'**
+  String get easeCopy;
+
+  /// No description provided for @easePaste.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste easing'**
+  String get easePaste;
+
+  /// No description provided for @easeMirror.
+  ///
+  /// In en, this message translates to:
+  /// **'Mirror'**
+  String get easeMirror;
+
+  /// No description provided for @easeCurve.
+  ///
+  /// In en, this message translates to:
+  /// **'Curve'**
+  String get easeCurve;
+
+  /// No description provided for @easeSpring.
+  ///
+  /// In en, this message translates to:
+  /// **'Spring'**
+  String get easeSpring;
+
+  /// No description provided for @easeSteps.
+  ///
+  /// In en, this message translates to:
+  /// **'Steps'**
+  String get easeSteps;
+
+  /// No description provided for @easeHold.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold'**
+  String get easeHold;
+
+  /// No description provided for @easeBounce.
+  ///
+  /// In en, this message translates to:
+  /// **'Bounce'**
+  String get easeBounce;
+
+  /// No description provided for @easeElastic.
+  ///
+  /// In en, this message translates to:
+  /// **'Elastic'**
+  String get easeElastic;
+
+  /// No description provided for @easeSwing.
+  ///
+  /// In en, this message translates to:
+  /// **'Swing'**
+  String get easeSwing;
+
+  /// No description provided for @easeWiggle.
+  ///
+  /// In en, this message translates to:
+  /// **'Wiggle'**
+  String get easeWiggle;
+
+  /// No description provided for @easeLinear.
+  ///
+  /// In en, this message translates to:
+  /// **'Linear'**
+  String get easeLinear;
+
+  /// No description provided for @easeIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Ease in'**
+  String get easeIn;
+
+  /// No description provided for @easeOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Ease out'**
+  String get easeOut;
+
+  /// No description provided for @easeInOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Ease in-out'**
+  String get easeInOut;
+
+  /// No description provided for @easeGraph.
+  ///
+  /// In en, this message translates to:
+  /// **'Easing curve: drag the handles to reshape it'**
+  String get easeGraph;
+
+  /// No description provided for @easeBounces.
+  ///
+  /// In en, this message translates to:
+  /// **'Bounces'**
+  String get easeBounces;
+
+  /// No description provided for @easeBounciness.
+  ///
+  /// In en, this message translates to:
+  /// **'Bounciness'**
+  String get easeBounciness;
+
+  /// No description provided for @easeOscillations.
+  ///
+  /// In en, this message translates to:
+  /// **'Oscillations'**
+  String get easeOscillations;
+
+  /// No description provided for @easeDecay.
+  ///
+  /// In en, this message translates to:
+  /// **'Decay'**
+  String get easeDecay;
+
+  /// No description provided for @easeAmplitude.
+  ///
+  /// In en, this message translates to:
+  /// **'Amplitude'**
+  String get easeAmplitude;
+
+  /// No description provided for @easeCycles.
+  ///
+  /// In en, this message translates to:
+  /// **'Cycles'**
+  String get easeCycles;
+
+  /// No description provided for @easeSharpness.
+  ///
+  /// In en, this message translates to:
+  /// **'Sharpness'**
+  String get easeSharpness;
+
+  /// No description provided for @easeFrequency.
+  ///
+  /// In en, this message translates to:
+  /// **'Frequency'**
+  String get easeFrequency;
+
+  /// No description provided for @easeMagnitude.
+  ///
+  /// In en, this message translates to:
+  /// **'Strength'**
+  String get easeMagnitude;
+
+  /// No description provided for @easeSeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Seed'**
+  String get easeSeed;
+
+  /// No description provided for @easeStepCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Steps'**
+  String get easeStepCount;
+
+  /// No description provided for @easeSmoothing.
+  ///
+  /// In en, this message translates to:
+  /// **'Smoothing'**
+  String get easeSmoothing;
 }
 
 class _AppLocalizationsDelegate

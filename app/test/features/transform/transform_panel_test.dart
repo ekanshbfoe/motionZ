@@ -99,6 +99,85 @@ void main() {
     expect(sets(b, 'tilt').last, 'set tilt 0.00,0.00');
   });
 
+  testWidgets('Ease edits the easing into a keyframe, preset, family, mirror', (
+    tester,
+  ) async {
+    final b = await editor(tester);
+    b.p.elements.last.keyframes.addAll([0, 1000, 2000]);
+    await tab(tester, 'rotate');
+    await tab(tester, 'move');
+    await tester.tap(find.byKey(const Key('tr-ease')));
+    await tester.pumpAndSettle();
+    expect(find.text('Into ◆ 2 of 3'), findsOneWidget);
+    List<String> eases() =>
+        b.calls.where((c) => c.startsWith('easing ')).toList();
+
+    await tester.tap(find.byKey(const Key('ease-preset-1')));
+    await tester.pumpAndSettle();
+    expect(eases().last, contains('position 1000'));
+    expect(eases().last, contains('"x1":0.42'));
+
+    await tester.tap(find.byKey(const Key('ease-next')));
+    await tester.pumpAndSettle();
+    expect(find.text('Into ◆ 3 of 3'), findsOneWidget);
+    // The playhead landing on a keyframe (a ◆ tapped on the timeline, or ⏮) picks it.
+    await tester.tap(find.byKey(const Key('prevKey')));
+    await tester.pumpAndSettle();
+    expect(find.text('Into ◆ 2 of 3'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('ease-next')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('ease-family-spring')));
+    await tester.pumpAndSettle();
+    expect(eases().last, startsWith('easing position 2000 {"type":"bounce"'));
+    expect(find.byKey(const Key('ease-param-bounces')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('ease-kind-elastic')));
+    await tester.pumpAndSettle();
+    expect(eases().last, contains('"type":"elastic"'));
+
+    await tester.tap(find.byKey(const Key('ease-more')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('ease-mirror')));
+    await tester.pumpAndSettle();
+    expect(eases().last, contains('"type":"reverse"'));
+    expect(find.byKey(const Key('ease-kind-elastic')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('ease-more')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('ease-all')));
+    await tester.pumpAndSettle();
+    expect(eases().last, endsWith(' all'));
+
+    await tester.tap(find.byKey(const Key('ease-back')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('tr-movePad')), findsOneWidget);
+  });
+
+  testWidgets('dragging a Bézier handle reshapes the curve as one gesture', (
+    tester,
+  ) async {
+    final b = await editor(tester);
+    b.p.elements.last.keyframes.addAll([0, 1000]);
+    // Keys added behind the editor's back: switch tabs to read them.
+    await tab(tester, 'rotate');
+    await tab(tester, 'move');
+    await tester.tap(find.byKey(const Key('tr-ease')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('ease-preset-3')));
+    await tester.tap(find.byKey(const Key('ease-preset-3')));
+    await tester.pumpAndSettle();
+    final graph = tester.getRect(find.byKey(const Key('ease-graph')));
+    // The second handle of ease in-out sits near (0.58, 1).
+    final from = Offset(
+      graph.left + graph.width * 0.58,
+      graph.top + graph.height * 0.1,
+    );
+    await tester.dragFrom(from, const Offset(-60, 30));
+    await tester.pumpAndSettle();
+    final last = b.calls.where((c) => c.startsWith('easing ')).last;
+    expect(last, contains('"type":"cubicBezier"'));
+    expect(last, isNot(contains('"x2":0.58')));
+  });
+
   testWidgets('the ◆ keys the tab property; Sliders keeps every slider', (
     tester,
   ) async {

@@ -1957,4 +1957,106 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0 + $rest°';
   }
+
+  @override
+  String get easeButton => 'Ease';
+
+  @override
+  String easeInto(int index, int count) {
+    return 'Into ◆ $index of $count';
+  }
+
+  @override
+  String get easeNeedsTwo =>
+      'Add a second keyframe to shape how the value travels between them.';
+
+  @override
+  String get easePlaySegment => 'Play this segment';
+
+  @override
+  String get easeApplyAll => 'Apply to all keyframes';
+
+  @override
+  String get easeCopy => 'Copy easing';
+
+  @override
+  String get easePaste => 'Paste easing';
+
+  @override
+  String get easeMirror => 'Mirror';
+
+  @override
+  String get easeCurve => 'Curve';
+
+  @override
+  String get easeSpring => 'Spring';
+
+  @override
+  String get easeSteps => 'Steps';
+
+  @override
+  String get easeHold => 'Hold';
+
+  @override
+  String get easeBounce => 'Bounce';
+
+  @override
+  String get easeElastic => 'Elastic';
+
+  @override
+  String get easeSwing => 'Swing';
+
+  @override
+  String get easeWiggle => 'Wiggle';
+
+  @override
+  String get easeLinear => 'Linear';
+
+  @override
+  String get easeIn => 'Ease in';
+
+  @override
+  String get easeOut => 'Ease out';
+
+  @override
+  String get easeInOut => 'Ease in-out';
+
+  @override
+  String get easeGraph => 'Easing curve: drag the handles to reshape it';
+
+  @override
+  String get easeBounces => 'Bounces';
+
+  @override
+  String get easeBounciness => 'Bounciness';
+
+  @override
+  String get easeOscillations => 'Oscillations';
+
+  @override
+  String get easeDecay => 'Decay';
+
+  @override
+  String get easeAmplitude => 'Amplitude';
+
+  @override
+  String get easeCycles => 'Cycles';
+
+  @override
+  String get easeSharpness => 'Sharpness';
+
+  @override
+  String get easeFrequency => 'Frequency';
+
+  @override
+  String get easeMagnitude => 'Strength';
+
+  @override
+  String get easeSeed => 'Seed';
+
+  @override
+  String get easeStepCount => 'Steps';
+
+  @override
+  String get easeSmoothing => 'Smoothing';
 }
