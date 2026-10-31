@@ -3,7 +3,7 @@
 <params>
 <texture id="inputImg" srcType="content" />
 <spinner id="radius" default="10.0" min="1.0" max="50.0" step="1.0" label="Bloom Radius" />
-<spinner id="mix" default="0.5" min="0.0" max="1.0" step="0.01" label="Bloom Mix" />
+<spinner id="mixAmount" default="0.5" min="0.0" max="1.0" step="0.01" label="Bloom Mix" />
   <section text="MOD BY PNKJ" />
 </params>
 <shader type="fragment" precision="high"><![CDATA[void main() {
@@ -19,6 +19,6 @@ total += 1.0;
 }
 }
 bloom /= total;
-gl_FragColor = mix(base, max(base, bloom), mix);
+gl_FragColor = mix(base, max(base, bloom), mixAmount);
 }]]></shader>
 </effect>

@@ -50,7 +50,7 @@ vec2 fragCoord = acScreenNorm * res;
 vec2 uv = fragCoord / res;
 float modifiedTime = workingPow3(fract(time / max(timeDiv, 0.0001)) - 0.5) * 4.0;
 float timeB = time / max(timeScale, 0.0001);
-(void)timeB;
+
 float verticalDisp   = clamp(fbm(fragCoord / fbmScale)    * modifiedTime, -1.0, 1.0) / max(dispClamp, 0.0001);
 float horizontalDisp = clamp(fbm(fragCoord.yx / fbmScale) * modifiedTime, -1.0, 1.0) / max(dispClamp, 0.0001);
 vec2 offsetCoords = uv - vec2(horizontalDisp, verticalDisp);

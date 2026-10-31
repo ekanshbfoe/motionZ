@@ -49,6 +49,7 @@ c *= 1.0 - edgeDark * edge * 0.55;
 float grain = gmVnoise(uv * getTexSize(inputImg.size) * 0.35 * grainScale);
 c += (grain - 0.5) * paperGrain * 0.22;
 c = mix(c, vec3(1.0), paperLift * (0.4 + 0.6 * grain) * 0.35);
+vec4 src = texture2DCv(inputImg.texture, acScreenNorm);
 gl_FragColor = vec4(clamp(c, 0.0, 1.0) * src.a, src.a);
 }]]></shader>
 </effect>

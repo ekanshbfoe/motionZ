@@ -28,6 +28,7 @@ off.x = off.x - floor(off.x + 0.5);
 float d = length(off * vec2(1.0, aspect));
 float rad = (0.05 + 0.16 * h3) * sizePx;
 float flake = (1.0 - smoothstep(rad * (1.0 - soft * 0.6), rad, d));
+float fall = fract(-t * speed * (0.5 + h2));
 flake *= smoothstep(0.0, 0.18, fall) * smoothstep(1.0, 0.82, fall);
 return flake;
 }

@@ -25,6 +25,23 @@ LANGS = {"es": "values-es", "pt": "values-pt", "fr": "values-fr", "de": "values-
          "id": "values-in", "hi": "values-hi"}
 REF = re.compile(r"@am:string/([A-Za-z0-9_.]+)")
 
+# Fixes for shaders that do not compile as shipped (GLSL errors lenient drivers accept, or bugs
+# that break them in Gold too): (file, old, new, why). Applied after string resolution.
+PATCHES = [
+    ("effects_gm3/gm_velvet_bloom.xml", r"\bmix\b(?!\s*\()", "mixAmount",
+     "a uniform named mix hides the mix() built-in"),
+    ("effects/Triangle_blur.xml", r"\bmix\b(?!\s*\()", "mixAmount",
+     "a uniform named mix hides the mix() built-in"),
+    ("effects/s_pixelsort.xml", r"abs\((sortDirection|sortMode) - ", r"abs(float(\1) - ",
+     "int minus float"),
+    ("effects/fbm_time_displace_fade.xml", r"\(void\)timeB;", "", "C cast is not GLSL"),
+    ("effects/gmsnowfall.xml", r"(float flake = [^\n]*\n)",
+     r"\1float fall = fract(-t * speed * (0.5 + h2));\n", "fall was never declared"),
+    ("effects/gmwatercolor.xml", r"gl_FragColor = vec4\(clamp\(c, 0.0, 1.0\) \* src.a, src.a\);",
+     "vec4 src = texture2DCv(inputImg.texture, acScreenNorm);\n"
+     "gl_FragColor = vec4(clamp(c, 0.0, 1.0) * src.a, src.a);", "src was never declared"),
+]
+
 
 def strings(res: pathlib.Path, folder: str) -> dict:
     f = res / folder / "strings.xml"
@@ -95,6 +112,11 @@ def main() -> int:
             text = re.sub(r'(<texture\b[^>]*?)src="([^"]+)"', image, text)
             text = re.sub(r"<!--.*?-->", "", text, flags=re.S)
             rel = n[len("assets/"):]
+            for f, old, new, _why in PATCHES:
+                if f == rel:
+                    text, k = re.subn(old, new, text)
+                    if not k:
+                        report.append(f"patch did not apply: {f}: {old}")
             dst = OUT / rel
             dst.parent.mkdir(parents=True, exist_ok=True)
             dst.write_text(text, encoding="utf-8")

@@ -35,7 +35,6 @@ com.alightcreative.effects.repeat.path no-change
 com.alightcreative.effects.repeat.radial no-change
 com.alightcreative.effects.repeat.scatter no-change
 com.alightcreative.effects.rockfield no-change
-com.alightcreative.effects.s_pixelsort_v4 compile
 com.alightcreative.effects.simplegrid no-change
 com.alightcreative.effects.starburst no-change
 com.alightcreative.effects.starglowparticle no-change
@@ -46,11 +45,6 @@ com.alightcreative.effects.textspacing no-change
 com.alightcreative.effects.texttransform no-change
 com.alightcreative.effects.timecode no-change
 com.alightcreative.effects.timequant no-change
-com.alightcreative.effects.triangleblur compile
 com.alightcreative.effects.vshake no-change
 com.alightcreative.effects.vshakenew no-change
-com.gmfx.effects.snowfall compile
-com.gmfx.effects.watercolor compile
 com.goldmotion.effects.aetextbounce no-change
-com.goldmotion.effects.gm.velvetbloom compile
-custom.fbm_time_displace_fade compile
