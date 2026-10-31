@@ -272,6 +272,18 @@ pub fn set_effect_param(
     Ok(())
 }
 
+/// A parameter of an effect on the layer, as stored (absent until it is first changed).
+pub fn effect_param_mut<'a>(
+    e: &'a mut Element,
+    fx: Id,
+    name: &str,
+) -> Result<&'a mut Param, String> {
+    instance_mut(e, fx)?
+        .params
+        .get_mut(name)
+        .ok_or_else(|| format!("{name} has no keyframes"))
+}
+
 /// Adds or removes a keyframe on a keyframeable parameter at `p`.
 pub fn effect_keyframe(
     e: &mut Element,

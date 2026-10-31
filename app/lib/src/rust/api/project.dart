@@ -361,6 +361,20 @@ Future<ProjectView> editKeyframe({
   add: add,
 );
 
+/// Moves every keyframe the layer has at `from_ms` to `to_ms` (a drag on the timeline merges
+/// into one undo step while `gesture` is set, until `edit_end_gesture`).
+Future<ProjectView> editMoveKeyframes({
+  required String elementId,
+  required PlatformInt64 fromMs,
+  required PlatformInt64 toMs,
+  required bool gesture,
+}) => RustLib.instance.api.crateApiProjectEditMoveKeyframes(
+  elementId: elementId,
+  fromMs: fromMs,
+  toMs: toMs,
+  gesture: gesture,
+);
+
 /// The keyframes of a property on a layer, in time order.
 List<KeyframeEasing> editKeyframes({
   required String elementId,

@@ -140,6 +140,36 @@ Future<ProjectView> editEffectKeyframe({
   add: add,
 );
 
+/// The keyframes of an effect parameter with the easing into each, like `edit_keyframes`.
+List<KeyframeEasing> editEffectKeyframes({
+  required String elementId,
+  required String effectInstance,
+  required String name,
+}) => RustLib.instance.api.crateApiEffectsEditEffectKeyframes(
+  elementId: elementId,
+  effectInstance: effectInstance,
+  name: name,
+);
+
+/// Sets the easing into an effect parameter's keyframe at `at_ms`, like `edit_set_easing`.
+Future<ProjectView> editSetEffectEasing({
+  required String elementId,
+  required String effectInstance,
+  required String name,
+  required PlatformInt64 atMs,
+  required String easingJson,
+  required bool all,
+  required bool gesture,
+}) => RustLib.instance.api.crateApiEffectsEditSetEffectEasing(
+  elementId: elementId,
+  effectInstance: effectInstance,
+  name: name,
+  atMs: atMs,
+  easingJson: easingJson,
+  all: all,
+  gesture: gesture,
+);
+
 /// `mode` is a blend mode name as the document stores it (`normal`, `multiply`, `softLight`, …).
 Future<ProjectView> editSetBlend({
   required String elementId,

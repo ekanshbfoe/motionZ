@@ -21,6 +21,9 @@ pub trait AnyTrack {
     fn keyframed_components(&self, p: f64) -> Vec<f64>;
     /// Keyframe positions (lifespan fractions).
     fn key_times(&self) -> Vec<f64>;
+    /// Moves the keyframe within `tol` of `from` to `to`, replacing one already near `to`;
+    /// false when no keyframe is near `from`.
+    fn shift_key(&mut self, from: f64, to: f64, tol: f64) -> bool;
     /// Makes the track this fixed value (keys, modifiers and expression dropped); false when
     /// `c` has too few components.
     fn freeze(&mut self, c: &[f64]) -> bool;
@@ -44,6 +47,24 @@ impl<T: Interpolate + Modulate + Components> AnyTrack for Track<T> {
     }
     fn key_times(&self) -> Vec<f64> {
         self.keys().iter().map(|k| k.t).collect()
+    }
+    fn shift_key(&mut self, from: f64, to: f64, tol: f64) -> bool {
+        let Some(i) = self.key_near(from, tol) else {
+            return false;
+        };
+        let i = match self.key_near(to, tol) {
+            Some(j) if j != i => {
+                self.remove_key(to, tol);
+                if j < i {
+                    i - 1
+                } else {
+                    i
+                }
+            }
+            _ => i,
+        };
+        self.move_key(i, to);
+        true
     }
     fn freeze(&mut self, c: &[f64]) -> bool {
         match T::from_components(c) {

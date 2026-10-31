@@ -1118,6 +1118,18 @@ pub fn edit_keyframe(
     })
 }
 
+/// Moves every keyframe the layer has at `from_ms` to `to_ms` (a drag on the timeline merges
+/// into one undo step while `gesture` is set, until `edit_end_gesture`).
+pub fn edit_move_keyframes(
+    element_id: String,
+    from_ms: i64,
+    to_ms: i64,
+    gesture: bool,
+) -> Result<ProjectView> {
+    let e = id(&element_id)?;
+    edited(|s| Ok(s.move_keyframes(e, from_ms, to_ms, gesture)?))
+}
+
 /// One keyframe of a property: its timeline time and the easing into it, as the document's
 /// JSON (`{"type":"cubicBezier","x1":…}`, spec 06 §3).
 #[derive(Clone, Debug)]

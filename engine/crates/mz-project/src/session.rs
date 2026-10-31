@@ -7,6 +7,7 @@ use mz_model::content::{
     AudioContent, BrushStroke, Content, DrawingContent, FontRef, Geometry, MediaContent,
     ShapeContent, TextContent, TextStyle,
 };
+use mz_model::effect::Param;
 use mz_model::paint::{Fill, Fit};
 use mz_model::{
     ClipTiming, Color, Document, Easing, Element, Id, MediaItem, MediaKind, Track, Transform, Vec2,
@@ -1258,6 +1259,27 @@ impl Session {
         Ok(())
     }
 
+    /// Moves every keyframe a layer has at `from` (all of its tracks, as the timeline shows
+    /// them) to `to`, kept inside the clip. A `gesture` (dragging a keyframe) merges into one
+    /// undo step until [`Self::end_gesture`].
+    pub fn move_keyframes(&mut self, id: Id, from: Ms, to: Ms, gesture: bool) -> Result<()> {
+        let (p, tol) = self.local(id, from)?;
+        let (q, _) = self.local(id, to)?;
+        let q = q.clamp(0.0, 1.0);
+        self.editor
+            .transact("Move keyframe", gesture.then_some("keyframe"), |d, _| {
+                let e = ops::element_mut(d, id)?;
+                let mut found = false;
+                mz_model::visit::visit_tracks(e, &mut |t| found |= t.shift_key(p, q, tol));
+                if found {
+                    Ok(())
+                } else {
+                    Err(EditError::Invalid("no keyframe here".into()))
+                }
+            })?;
+        Ok(())
+    }
+
     /// The keyframes of `prop` on a layer: timeline time and the easing into each, in order.
     pub fn keyframes(&self, id: Id, prop: Property) -> Result<Vec<(Ms, Easing)>> {
         let doc = self.document();
@@ -1288,6 +1310,46 @@ impl Session {
                 let e = ops::element_mut(d, id)?;
                 let mut found = false;
                 with_track(e, prop, &mut |t| found = t.ease(p, tol, &easing, all))?;
+                if found {
+                    Ok(())
+                } else {
+                    Err(EditError::Invalid("no keyframe here".into()))
+                }
+            })?;
+        Ok(())
+    }
+
+    /// The keyframes of effect `fx`'s parameter `name`: timeline time and the easing into each.
+    pub fn effect_keyframes(&self, id: Id, fx: Id, name: &str) -> Result<Vec<(Ms, Easing)>> {
+        let doc = self.document();
+        let (_, e) = doc.root.find_deep(id).ok_or(EditError::NotFound(id))?;
+        let mut copy = Element::clone(e);
+        let mut keys = Vec::new();
+        with_param_track(&mut copy, fx, name, &mut |t| keys = t.easings())?;
+        Ok(keys
+            .into_iter()
+            .map(|(p, easing)| (e.span.time_at(p), easing))
+            .collect())
+    }
+
+    /// [`Self::set_easing`] for an effect parameter.
+    #[allow(clippy::too_many_arguments)]
+    pub fn set_effect_easing(
+        &mut self,
+        id: Id,
+        fx: Id,
+        name: &str,
+        at: Ms,
+        easing: Easing,
+        all: bool,
+        gesture: bool,
+    ) -> Result<()> {
+        let (p, tol) = self.local(id, at)?;
+        self.editor
+            .transact("Change easing", gesture.then_some("easing"), |d, _| {
+                let e = ops::element_mut(d, id)?;
+                let mut found = false;
+                with_param_track(e, fx, name, &mut |t| found = t.ease(p, tol, &easing, all))?;
                 if found {
                     Ok(())
                 } else {
@@ -1421,6 +1483,24 @@ impl<T: mz_model::Interpolate + mz_model::track::Modulate> KeyOps for Track<T> {
         }
         true
     }
+}
+
+fn with_param_track(
+    e: &mut Element,
+    fx: Id,
+    name: &str,
+    f: &mut dyn FnMut(&mut dyn KeyOps),
+) -> std::result::Result<(), EditError> {
+    match effects::effect_param_mut(e, fx, name).map_err(EditError::Invalid)? {
+        Param::Float(t) => f(t),
+        Param::Color(t) => f(t),
+        Param::Vec2(t) => f(t),
+        Param::Vec3(t) => f(t),
+        Param::Vec4(t) => f(t),
+        Param::Quat(t) => f(t),
+        _ => return Err(EditError::Invalid(format!("{name} cannot be keyframed"))),
+    }
+    Ok(())
 }
 
 fn with_track(
@@ -1952,6 +2032,36 @@ mod tests {
     }
 
     #[test]
+    fn keyframes_move_together_and_replace() {
+        let mut s = session("movekeys");
+        let id = s.add_text("Hello", 1000).unwrap();
+        let times = |s: &Session, p| -> Vec<Ms> {
+            s.keyframes(id, p)
+                .unwrap()
+                .into_iter()
+                .map(|k| k.0)
+                .collect()
+        };
+        s.add_keyframe(id, Property::Rotation, 1000).unwrap();
+        s.add_keyframe(id, Property::Rotation, 2000).unwrap();
+        s.add_keyframe(id, Property::Opacity, 2000).unwrap();
+        // A drag: two steps, one undo.
+        s.move_keyframes(id, 2000, 2200, true).unwrap();
+        s.move_keyframes(id, 2200, 2500, true).unwrap();
+        s.end_gesture();
+        assert_eq!(times(&s, Property::Rotation), vec![1000, 2500]);
+        assert_eq!(times(&s, Property::Opacity), vec![2500]);
+        // Dropped onto another keyframe, it takes that one's place.
+        s.move_keyframes(id, 2500, 1000, false).unwrap();
+        assert_eq!(times(&s, Property::Rotation), vec![1000]);
+        assert!(s.move_keyframes(id, 4000, 1500, false).is_err());
+        assert!(s.undo());
+        assert!(s.undo());
+        assert_eq!(times(&s, Property::Rotation), vec![1000, 2000]);
+        assert_eq!(times(&s, Property::Opacity), vec![2000]);
+    }
+
+    #[test]
     fn static_edits_and_keyframe_toggle() {
         let mut s = session("static");
         let id = s.add_text("Hello", 1000).unwrap();
@@ -2433,6 +2543,31 @@ mod tests {
             crate::effects::effect_expression(&e, fx, "radius").as_deref(),
             Some("wiggle(1, 5)")
         );
+        std::fs::remove_dir_all(s.store.root()).unwrap();
+    }
+
+    #[test]
+    fn effect_parameters_have_easing_like_properties() {
+        let mut s = session("fxease");
+        let id = s.add_shape(ShapeKind::Ellipse, 0).unwrap();
+        let fx = s.add_effect(id, "blur.gaussian").unwrap();
+        assert!(
+            s.effect_keyframes(id, fx, "radius").is_err(),
+            "not changed yet"
+        );
+        s.effect_keyframe(id, fx, "radius", 0, true).unwrap();
+        s.effect_keyframe(id, fx, "radius", 1000, true).unwrap();
+        let ease: Easing =
+            serde_json::from_str(r#"{"type":"cubicBezier","x1":0.4,"y1":0.0,"x2":0.2,"y2":1.0}"#)
+                .unwrap();
+        s.set_effect_easing(id, fx, "radius", 1000, ease.clone(), false, false)
+            .unwrap();
+        let keys = s.effect_keyframes(id, fx, "radius").unwrap();
+        assert_eq!(keys.iter().map(|k| k.0).collect::<Vec<_>>(), [0, 1000]);
+        assert_eq!(keys[1].1, ease);
+        assert!(s
+            .set_effect_easing(id, fx, "radius", 500, ease, false, false)
+            .is_err());
         std::fs::remove_dir_all(s.store.root()).unwrap();
     }
 

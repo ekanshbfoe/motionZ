@@ -12,7 +12,7 @@ use mz_project::effects::{effects_view, library, ParamValue};
 use mz_render::{ImageProvider, RenderRequest, Renderer};
 use mz_time::{FrameRate, Lifespan};
 
-use super::project::{edited, id, with_session, ProjectView};
+use super::project::{edited, id, with_session, KeyframeEasing, ProjectView};
 
 /// The effect library as JSON: `[{id, name, category}]`, sorted by category and name.
 #[flutter_rust_bridge::frb(sync)]
@@ -135,6 +135,42 @@ pub fn edit_effect_keyframe(
 ) -> Result<ProjectView> {
     let (e, fx) = (id(&element_id)?, id(&effect_instance)?);
     edited(|s| Ok(s.effect_keyframe(e, fx, &name, at_ms, add)?))
+}
+
+/// The keyframes of an effect parameter with the easing into each, like `edit_keyframes`.
+#[flutter_rust_bridge::frb(sync)]
+pub fn edit_effect_keyframes(
+    element_id: String,
+    effect_instance: String,
+    name: String,
+) -> Result<Vec<KeyframeEasing>> {
+    let (e, fx) = (id(&element_id)?, id(&effect_instance)?);
+    with_session(|s, _| {
+        s.effect_keyframes(e, fx, &name)?
+            .into_iter()
+            .map(|(at_ms, easing)| {
+                Ok(KeyframeEasing {
+                    at_ms,
+                    easing_json: serde_json::to_string(&easing)?,
+                })
+            })
+            .collect()
+    })
+}
+
+/// Sets the easing into an effect parameter's keyframe at `at_ms`, like `edit_set_easing`.
+pub fn edit_set_effect_easing(
+    element_id: String,
+    effect_instance: String,
+    name: String,
+    at_ms: i64,
+    easing_json: String,
+    all: bool,
+    gesture: bool,
+) -> Result<ProjectView> {
+    let (e, fx) = (id(&element_id)?, id(&effect_instance)?);
+    let easing: mz_model::Easing = serde_json::from_str(&easing_json)?;
+    edited(|s| Ok(s.set_effect_easing(e, fx, &name, at_ms, easing, all, gesture)?))
 }
 
 /// `mode` is a blend mode name as the document stores it (`normal`, `multiply`, `softLight`, …).
