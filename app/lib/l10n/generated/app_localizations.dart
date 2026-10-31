@@ -4469,6 +4469,294 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Shape'**
   String get toolShape;
+
+  /// No description provided for @fxLookGlowUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Glow Up'**
+  String get fxLookGlowUp;
+
+  /// No description provided for @fxLookGlitchWorld.
+  ///
+  /// In en, this message translates to:
+  /// **'Glitch World'**
+  String get fxLookGlitchWorld;
+
+  /// No description provided for @fxLookRetroWave.
+  ///
+  /// In en, this message translates to:
+  /// **'Retro Wave'**
+  String get fxLookRetroWave;
+
+  /// No description provided for @fxLookMovieLooks.
+  ///
+  /// In en, this message translates to:
+  /// **'Movie Looks'**
+  String get fxLookMovieLooks;
+
+  /// No description provided for @fxLookFireSmoke.
+  ///
+  /// In en, this message translates to:
+  /// **'Fire & Smoke'**
+  String get fxLookFireSmoke;
+
+  /// No description provided for @fxLookGalaxyStars.
+  ///
+  /// In en, this message translates to:
+  /// **'Galaxy & Stars'**
+  String get fxLookGalaxyStars;
+
+  /// No description provided for @fxLookLensFlares.
+  ///
+  /// In en, this message translates to:
+  /// **'Lens Flares'**
+  String get fxLookLensFlares;
+
+  /// No description provided for @fxLookKaleidoscope.
+  ///
+  /// In en, this message translates to:
+  /// **'Kaleidoscope'**
+  String get fxLookKaleidoscope;
+
+  /// No description provided for @fxLookNorthernLights.
+  ///
+  /// In en, this message translates to:
+  /// **'Northern Lights'**
+  String get fxLookNorthernLights;
+
+  /// No description provided for @fxLookWaterRipples.
+  ///
+  /// In en, this message translates to:
+  /// **'Water Ripples'**
+  String get fxLookWaterRipples;
+
+  /// No description provided for @fxLookLiquidFlow.
+  ///
+  /// In en, this message translates to:
+  /// **'Liquid Flow'**
+  String get fxLookLiquidFlow;
+
+  /// No description provided for @fxLookHeatVision.
+  ///
+  /// In en, this message translates to:
+  /// **'Heat Vision'**
+  String get fxLookHeatVision;
+
+  /// No description provided for @fxLookMirrorSplit.
+  ///
+  /// In en, this message translates to:
+  /// **'Mirror Split'**
+  String get fxLookMirrorSplit;
+
+  /// No description provided for @fxLookPixelKingdom.
+  ///
+  /// In en, this message translates to:
+  /// **'Pixel Kingdom'**
+  String get fxLookPixelKingdom;
+
+  /// No description provided for @fxLookComicDots.
+  ///
+  /// In en, this message translates to:
+  /// **'Comic Dots'**
+  String get fxLookComicDots;
+
+  /// No description provided for @fxLookStainedGlass.
+  ///
+  /// In en, this message translates to:
+  /// **'Stained Glass'**
+  String get fxLookStainedGlass;
+
+  /// No description provided for @fxLookGodRays.
+  ///
+  /// In en, this message translates to:
+  /// **'God Rays'**
+  String get fxLookGodRays;
+
+  /// No description provided for @fxLookSpeedBlur.
+  ///
+  /// In en, this message translates to:
+  /// **'Speed Blur'**
+  String get fxLookSpeedBlur;
+
+  /// No description provided for @fxLookPrismLight.
+  ///
+  /// In en, this message translates to:
+  /// **'Prism Light'**
+  String get fxLookPrismLight;
+
+  /// No description provided for @fxLookGlitterShine.
+  ///
+  /// In en, this message translates to:
+  /// **'Glitter Shine'**
+  String get fxLookGlitterShine;
+
+  /// No description provided for @fxGroupBlur.
+  ///
+  /// In en, this message translates to:
+  /// **'Blur'**
+  String get fxGroupBlur;
+
+  /// No description provided for @fxGroupColor.
+  ///
+  /// In en, this message translates to:
+  /// **'Colour'**
+  String get fxGroupColor;
+
+  /// No description provided for @fxGroupDistort.
+  ///
+  /// In en, this message translates to:
+  /// **'Distort'**
+  String get fxGroupDistort;
+
+  /// No description provided for @fxGroupGenerate.
+  ///
+  /// In en, this message translates to:
+  /// **'Generate'**
+  String get fxGroupGenerate;
+
+  /// No description provided for @fxGroup3d.
+  ///
+  /// In en, this message translates to:
+  /// **'3D'**
+  String get fxGroup3d;
+
+  /// No description provided for @fxGroupDrawing.
+  ///
+  /// In en, this message translates to:
+  /// **'Drawing & edges'**
+  String get fxGroupDrawing;
+
+  /// No description provided for @fxGroupStylize.
+  ///
+  /// In en, this message translates to:
+  /// **'Stylize & light'**
+  String get fxGroupStylize;
+
+  /// No description provided for @fxGroupTransform.
+  ///
+  /// In en, this message translates to:
+  /// **'Move & shake'**
+  String get fxGroupTransform;
+
+  /// No description provided for @fxGroupMatte.
+  ///
+  /// In en, this message translates to:
+  /// **'Matte & opacity'**
+  String get fxGroupMatte;
+
+  /// No description provided for @fxGroupText.
+  ///
+  /// In en, this message translates to:
+  /// **'Text'**
+  String get fxGroupText;
+
+  /// No description provided for @fxGroupRepeat.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat'**
+  String get fxGroupRepeat;
+
+  /// No description provided for @fxGroupTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Time'**
+  String get fxGroupTime;
+
+  /// No description provided for @fxGroupTransition.
+  ///
+  /// In en, this message translates to:
+  /// **'Transition'**
+  String get fxGroupTransition;
+
+  /// No description provided for @fxGroupOther.
+  ///
+  /// In en, this message translates to:
+  /// **'More'**
+  String get fxGroupOther;
+
+  /// No description provided for @fxTabLooks.
+  ///
+  /// In en, this message translates to:
+  /// **'Looks'**
+  String get fxTabLooks;
+
+  /// No description provided for @fxTabCategories.
+  ///
+  /// In en, this message translates to:
+  /// **'Categories'**
+  String get fxTabCategories;
+
+  /// No description provided for @fxTabFavourites.
+  ///
+  /// In en, this message translates to:
+  /// **'Favourites'**
+  String get fxTabFavourites;
+
+  /// No description provided for @fxTabRecent.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent'**
+  String get fxTabRecent;
+
+  /// No description provided for @fxPopular.
+  ///
+  /// In en, this message translates to:
+  /// **'Popular'**
+  String get fxPopular;
+
+  /// No description provided for @fxLooksHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Looks · tap to open'**
+  String get fxLooksHint;
+
+  /// No description provided for @fxHeavy.
+  ///
+  /// In en, this message translates to:
+  /// **'Heavy'**
+  String get fxHeavy;
+
+  /// No description provided for @fxFilterText.
+  ///
+  /// In en, this message translates to:
+  /// **'Works on text'**
+  String get fxFilterText;
+
+  /// No description provided for @fxFilterLight.
+  ///
+  /// In en, this message translates to:
+  /// **'Light only'**
+  String get fxFilterLight;
+
+  /// No description provided for @fxNoFavourites.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap ★ on an effect to keep it here.'**
+  String get fxNoFavourites;
+
+  /// No description provided for @fxNoRecent.
+  ///
+  /// In en, this message translates to:
+  /// **'Effects you add show up here.'**
+  String get fxNoRecent;
+
+  /// No description provided for @fxFavourite.
+  ///
+  /// In en, this message translates to:
+  /// **'Favourite'**
+  String get fxFavourite;
+
+  /// No description provided for @fxResults.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} results'**
+  String fxResults(int n);
+
+  /// No description provided for @fxAlsoMatching.
+  ///
+  /// In en, this message translates to:
+  /// **'also matching {words}'**
+  String fxAlsoMatching(String words);
 }
 
 class _AppLocalizationsDelegate

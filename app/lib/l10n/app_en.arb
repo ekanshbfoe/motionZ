@@ -1242,5 +1242,67 @@
     }
   },
   "changeShape": "Change shape",
-  "toolShape": "Shape"
+  "toolShape": "Shape",
+  "fxLookGlowUp": "Glow Up",
+  "fxLookGlitchWorld": "Glitch World",
+  "fxLookRetroWave": "Retro Wave",
+  "fxLookMovieLooks": "Movie Looks",
+  "fxLookFireSmoke": "Fire & Smoke",
+  "fxLookGalaxyStars": "Galaxy & Stars",
+  "fxLookLensFlares": "Lens Flares",
+  "fxLookKaleidoscope": "Kaleidoscope",
+  "fxLookNorthernLights": "Northern Lights",
+  "fxLookWaterRipples": "Water Ripples",
+  "fxLookLiquidFlow": "Liquid Flow",
+  "fxLookHeatVision": "Heat Vision",
+  "fxLookMirrorSplit": "Mirror Split",
+  "fxLookPixelKingdom": "Pixel Kingdom",
+  "fxLookComicDots": "Comic Dots",
+  "fxLookStainedGlass": "Stained Glass",
+  "fxLookGodRays": "God Rays",
+  "fxLookSpeedBlur": "Speed Blur",
+  "fxLookPrismLight": "Prism Light",
+  "fxLookGlitterShine": "Glitter Shine",
+  "fxGroupBlur": "Blur",
+  "fxGroupColor": "Colour",
+  "fxGroupDistort": "Distort",
+  "fxGroupGenerate": "Generate",
+  "fxGroup3d": "3D",
+  "fxGroupDrawing": "Drawing & edges",
+  "fxGroupStylize": "Stylize & light",
+  "fxGroupTransform": "Move & shake",
+  "fxGroupMatte": "Matte & opacity",
+  "fxGroupText": "Text",
+  "fxGroupRepeat": "Repeat",
+  "fxGroupTime": "Time",
+  "fxGroupTransition": "Transition",
+  "fxGroupOther": "More",
+  "fxTabLooks": "Looks",
+  "fxTabCategories": "Categories",
+  "fxTabFavourites": "Favourites",
+  "fxTabRecent": "Recent",
+  "fxPopular": "Popular",
+  "fxLooksHint": "Looks · tap to open",
+  "fxHeavy": "Heavy",
+  "fxFilterText": "Works on text",
+  "fxFilterLight": "Light only",
+  "fxNoFavourites": "Tap ★ on an effect to keep it here.",
+  "fxNoRecent": "Effects you add show up here.",
+  "fxFavourite": "Favourite",
+  "fxResults": "{n} results",
+  "@fxResults": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "fxAlsoMatching": "also matching {words}",
+  "@fxAlsoMatching": {
+    "placeholders": {
+      "words": {
+        "type": "String"
+      }
+    }
+  }
 }

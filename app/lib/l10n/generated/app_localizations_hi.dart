@@ -2365,4 +2365,152 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get toolShape => 'आकार';
+
+  @override
+  String get fxLookGlowUp => 'ग्लो अप';
+
+  @override
+  String get fxLookGlitchWorld => 'ग्लिच वर्ल्ड';
+
+  @override
+  String get fxLookRetroWave => 'रेट्रो वेव';
+
+  @override
+  String get fxLookMovieLooks => 'फ़िल्मी लुक';
+
+  @override
+  String get fxLookFireSmoke => 'आग और धुआँ';
+
+  @override
+  String get fxLookGalaxyStars => 'आकाशगंगा और तारे';
+
+  @override
+  String get fxLookLensFlares => 'लेंस फ़्लेयर';
+
+  @override
+  String get fxLookKaleidoscope => 'बहुरूपदर्शी';
+
+  @override
+  String get fxLookNorthernLights => 'उत्तरी रोशनी';
+
+  @override
+  String get fxLookWaterRipples => 'पानी की लहरें';
+
+  @override
+  String get fxLookLiquidFlow => 'तरल प्रवाह';
+
+  @override
+  String get fxLookHeatVision => 'हीट विज़न';
+
+  @override
+  String get fxLookMirrorSplit => 'मिरर स्प्लिट';
+
+  @override
+  String get fxLookPixelKingdom => 'पिक्सेल किंगडम';
+
+  @override
+  String get fxLookComicDots => 'कॉमिक डॉट्स';
+
+  @override
+  String get fxLookStainedGlass => 'रंगीन कांच';
+
+  @override
+  String get fxLookGodRays => 'प्रकाश किरणें';
+
+  @override
+  String get fxLookSpeedBlur => 'स्पीड ब्लर';
+
+  @override
+  String get fxLookPrismLight => 'प्रिज़्म लाइट';
+
+  @override
+  String get fxLookGlitterShine => 'ग्लिटर शाइन';
+
+  @override
+  String get fxGroupBlur => 'ब्लर';
+
+  @override
+  String get fxGroupColor => 'रंग';
+
+  @override
+  String get fxGroupDistort => 'विकृति';
+
+  @override
+  String get fxGroupGenerate => 'जनरेट';
+
+  @override
+  String get fxGroup3d => '3D';
+
+  @override
+  String get fxGroupDrawing => 'ड्रॉइंग और किनारे';
+
+  @override
+  String get fxGroupStylize => 'स्टाइल और रोशनी';
+
+  @override
+  String get fxGroupTransform => 'हिलाना और झटका';
+
+  @override
+  String get fxGroupMatte => 'मैट और अपारदर्शिता';
+
+  @override
+  String get fxGroupText => 'टेक्स्ट';
+
+  @override
+  String get fxGroupRepeat => 'दोहराएँ';
+
+  @override
+  String get fxGroupTime => 'समय';
+
+  @override
+  String get fxGroupTransition => 'ट्रांज़िशन';
+
+  @override
+  String get fxGroupOther => 'और';
+
+  @override
+  String get fxTabLooks => 'लुक';
+
+  @override
+  String get fxTabCategories => 'श्रेणियाँ';
+
+  @override
+  String get fxTabFavourites => 'पसंदीदा';
+
+  @override
+  String get fxTabRecent => 'हाल के';
+
+  @override
+  String get fxPopular => 'लोकप्रिय';
+
+  @override
+  String get fxLooksHint => 'लुक · खोलने के लिए टैप करें';
+
+  @override
+  String get fxHeavy => 'भारी';
+
+  @override
+  String get fxFilterText => 'टेक्स्ट पर';
+
+  @override
+  String get fxFilterLight => 'केवल हल्के';
+
+  @override
+  String get fxNoFavourites => 'किसी इफ़ेक्ट पर ★ टैप करके उसे यहाँ रखें।';
+
+  @override
+  String get fxNoRecent => 'जोड़े गए इफ़ेक्ट यहाँ दिखते हैं।';
+
+  @override
+  String get fxFavourite => 'पसंदीदा';
+
+  @override
+  String fxResults(int n) {
+    return '$n परिणाम';
+  }
+
+  @override
+  String fxAlsoMatching(String words) {
+    return 'यह भी: $words';
+  }
 }

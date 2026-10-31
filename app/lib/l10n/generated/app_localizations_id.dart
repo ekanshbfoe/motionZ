@@ -2367,4 +2367,152 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get toolShape => 'Bentuk';
+
+  @override
+  String get fxLookGlowUp => 'Kilau';
+
+  @override
+  String get fxLookGlitchWorld => 'Dunia Glitch';
+
+  @override
+  String get fxLookRetroWave => 'Gelombang Retro';
+
+  @override
+  String get fxLookMovieLooks => 'Gaya Film';
+
+  @override
+  String get fxLookFireSmoke => 'Api & Asap';
+
+  @override
+  String get fxLookGalaxyStars => 'Galaksi & Bintang';
+
+  @override
+  String get fxLookLensFlares => 'Kilau Lensa';
+
+  @override
+  String get fxLookKaleidoscope => 'Kaleidoskop';
+
+  @override
+  String get fxLookNorthernLights => 'Aurora';
+
+  @override
+  String get fxLookWaterRipples => 'Riak Air';
+
+  @override
+  String get fxLookLiquidFlow => 'Aliran Cair';
+
+  @override
+  String get fxLookHeatVision => 'Penglihatan Panas';
+
+  @override
+  String get fxLookMirrorSplit => 'Cermin Terbelah';
+
+  @override
+  String get fxLookPixelKingdom => 'Kerajaan Piksel';
+
+  @override
+  String get fxLookComicDots => 'Titik Komik';
+
+  @override
+  String get fxLookStainedGlass => 'Kaca Patri';
+
+  @override
+  String get fxLookGodRays => 'Sinar Cahaya';
+
+  @override
+  String get fxLookSpeedBlur => 'Blur Kecepatan';
+
+  @override
+  String get fxLookPrismLight => 'Cahaya Prisma';
+
+  @override
+  String get fxLookGlitterShine => 'Kilau Glitter';
+
+  @override
+  String get fxGroupBlur => 'Blur';
+
+  @override
+  String get fxGroupColor => 'Warna';
+
+  @override
+  String get fxGroupDistort => 'Distorsi';
+
+  @override
+  String get fxGroupGenerate => 'Buat';
+
+  @override
+  String get fxGroup3d => '3D';
+
+  @override
+  String get fxGroupDrawing => 'Gambar & Tepi';
+
+  @override
+  String get fxGroupStylize => 'Gaya & Cahaya';
+
+  @override
+  String get fxGroupTransform => 'Gerak & Guncang';
+
+  @override
+  String get fxGroupMatte => 'Matte & Opasitas';
+
+  @override
+  String get fxGroupText => 'Teks';
+
+  @override
+  String get fxGroupRepeat => 'Ulangi';
+
+  @override
+  String get fxGroupTime => 'Waktu';
+
+  @override
+  String get fxGroupTransition => 'Transisi';
+
+  @override
+  String get fxGroupOther => 'Lainnya';
+
+  @override
+  String get fxTabLooks => 'Gaya';
+
+  @override
+  String get fxTabCategories => 'Kategori';
+
+  @override
+  String get fxTabFavourites => 'Favorit';
+
+  @override
+  String get fxTabRecent => 'Terbaru';
+
+  @override
+  String get fxPopular => 'Populer';
+
+  @override
+  String get fxLooksHint => 'Gaya · ketuk untuk membuka';
+
+  @override
+  String get fxHeavy => 'Berat';
+
+  @override
+  String get fxFilterText => 'Untuk teks';
+
+  @override
+  String get fxFilterLight => 'Ringan saja';
+
+  @override
+  String get fxNoFavourites => 'Ketuk ★ pada efek untuk menyimpannya di sini.';
+
+  @override
+  String get fxNoRecent => 'Efek yang kamu tambahkan muncul di sini.';
+
+  @override
+  String get fxFavourite => 'Favorit';
+
+  @override
+  String fxResults(int n) {
+    return '$n hasil';
+  }
+
+  @override
+  String fxAlsoMatching(String words) {
+    return 'juga: $words';
+  }
 }

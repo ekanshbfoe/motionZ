@@ -2373,4 +2373,152 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get toolShape => 'Forma';
+
+  @override
+  String get fxLookGlowUp => 'Brillo';
+
+  @override
+  String get fxLookGlitchWorld => 'Mundo glitch';
+
+  @override
+  String get fxLookRetroWave => 'Ola retro';
+
+  @override
+  String get fxLookMovieLooks => 'Cine';
+
+  @override
+  String get fxLookFireSmoke => 'Fuego y humo';
+
+  @override
+  String get fxLookGalaxyStars => 'Galaxia y estrellas';
+
+  @override
+  String get fxLookLensFlares => 'Destellos';
+
+  @override
+  String get fxLookKaleidoscope => 'Caleidoscopio';
+
+  @override
+  String get fxLookNorthernLights => 'Auroras';
+
+  @override
+  String get fxLookWaterRipples => 'Ondas de agua';
+
+  @override
+  String get fxLookLiquidFlow => 'Flujo líquido';
+
+  @override
+  String get fxLookHeatVision => 'Visión térmica';
+
+  @override
+  String get fxLookMirrorSplit => 'Espejo dividido';
+
+  @override
+  String get fxLookPixelKingdom => 'Reino píxel';
+
+  @override
+  String get fxLookComicDots => 'Puntos de cómic';
+
+  @override
+  String get fxLookStainedGlass => 'Vitral';
+
+  @override
+  String get fxLookGodRays => 'Rayos de luz';
+
+  @override
+  String get fxLookSpeedBlur => 'Desenfoque de velocidad';
+
+  @override
+  String get fxLookPrismLight => 'Luz de prisma';
+
+  @override
+  String get fxLookGlitterShine => 'Brillo de purpurina';
+
+  @override
+  String get fxGroupBlur => 'Desenfoque';
+
+  @override
+  String get fxGroupColor => 'Color';
+
+  @override
+  String get fxGroupDistort => 'Distorsión';
+
+  @override
+  String get fxGroupGenerate => 'Generar';
+
+  @override
+  String get fxGroup3d => '3D';
+
+  @override
+  String get fxGroupDrawing => 'Dibujo y bordes';
+
+  @override
+  String get fxGroupStylize => 'Estilo y luz';
+
+  @override
+  String get fxGroupTransform => 'Mover y sacudir';
+
+  @override
+  String get fxGroupMatte => 'Mate y opacidad';
+
+  @override
+  String get fxGroupText => 'Texto';
+
+  @override
+  String get fxGroupRepeat => 'Repetir';
+
+  @override
+  String get fxGroupTime => 'Tiempo';
+
+  @override
+  String get fxGroupTransition => 'Transición';
+
+  @override
+  String get fxGroupOther => 'Más';
+
+  @override
+  String get fxTabLooks => 'Looks';
+
+  @override
+  String get fxTabCategories => 'Categorías';
+
+  @override
+  String get fxTabFavourites => 'Favoritos';
+
+  @override
+  String get fxTabRecent => 'Recientes';
+
+  @override
+  String get fxPopular => 'Populares';
+
+  @override
+  String get fxLooksHint => 'Looks · toca para abrir';
+
+  @override
+  String get fxHeavy => 'Pesado';
+
+  @override
+  String get fxFilterText => 'Para texto';
+
+  @override
+  String get fxFilterLight => 'Solo ligeros';
+
+  @override
+  String get fxNoFavourites => 'Toca ★ en un efecto para guardarlo aquí.';
+
+  @override
+  String get fxNoRecent => 'Los efectos que añadas aparecen aquí.';
+
+  @override
+  String get fxFavourite => 'Favorito';
+
+  @override
+  String fxResults(int n) {
+    return '$n resultados';
+  }
+
+  @override
+  String fxAlsoMatching(String words) {
+    return 'también: $words';
+  }
 }

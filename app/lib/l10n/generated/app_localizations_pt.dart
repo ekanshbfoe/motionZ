@@ -2366,4 +2366,152 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get toolShape => 'Forma';
+
+  @override
+  String get fxLookGlowUp => 'Brilho';
+
+  @override
+  String get fxLookGlitchWorld => 'Mundo glitch';
+
+  @override
+  String get fxLookRetroWave => 'Onda retrô';
+
+  @override
+  String get fxLookMovieLooks => 'Cinema';
+
+  @override
+  String get fxLookFireSmoke => 'Fogo e fumaça';
+
+  @override
+  String get fxLookGalaxyStars => 'Galáxia e estrelas';
+
+  @override
+  String get fxLookLensFlares => 'Reflexos de lente';
+
+  @override
+  String get fxLookKaleidoscope => 'Caleidoscópio';
+
+  @override
+  String get fxLookNorthernLights => 'Aurora boreal';
+
+  @override
+  String get fxLookWaterRipples => 'Ondas na água';
+
+  @override
+  String get fxLookLiquidFlow => 'Fluxo líquido';
+
+  @override
+  String get fxLookHeatVision => 'Visão térmica';
+
+  @override
+  String get fxLookMirrorSplit => 'Espelho dividido';
+
+  @override
+  String get fxLookPixelKingdom => 'Reino pixel';
+
+  @override
+  String get fxLookComicDots => 'Pontos de quadrinho';
+
+  @override
+  String get fxLookStainedGlass => 'Vitral';
+
+  @override
+  String get fxLookGodRays => 'Raios de luz';
+
+  @override
+  String get fxLookSpeedBlur => 'Desfoque de velocidade';
+
+  @override
+  String get fxLookPrismLight => 'Luz de prisma';
+
+  @override
+  String get fxLookGlitterShine => 'Brilho de glitter';
+
+  @override
+  String get fxGroupBlur => 'Desfoque';
+
+  @override
+  String get fxGroupColor => 'Cor';
+
+  @override
+  String get fxGroupDistort => 'Distorção';
+
+  @override
+  String get fxGroupGenerate => 'Gerar';
+
+  @override
+  String get fxGroup3d => '3D';
+
+  @override
+  String get fxGroupDrawing => 'Desenho e bordas';
+
+  @override
+  String get fxGroupStylize => 'Estilo e luz';
+
+  @override
+  String get fxGroupTransform => 'Mover e tremer';
+
+  @override
+  String get fxGroupMatte => 'Matte e opacidade';
+
+  @override
+  String get fxGroupText => 'Texto';
+
+  @override
+  String get fxGroupRepeat => 'Repetir';
+
+  @override
+  String get fxGroupTime => 'Tempo';
+
+  @override
+  String get fxGroupTransition => 'Transição';
+
+  @override
+  String get fxGroupOther => 'Mais';
+
+  @override
+  String get fxTabLooks => 'Looks';
+
+  @override
+  String get fxTabCategories => 'Categorias';
+
+  @override
+  String get fxTabFavourites => 'Favoritos';
+
+  @override
+  String get fxTabRecent => 'Recentes';
+
+  @override
+  String get fxPopular => 'Populares';
+
+  @override
+  String get fxLooksHint => 'Looks · toque para abrir';
+
+  @override
+  String get fxHeavy => 'Pesado';
+
+  @override
+  String get fxFilterText => 'Para texto';
+
+  @override
+  String get fxFilterLight => 'Só leves';
+
+  @override
+  String get fxNoFavourites => 'Toque ★ num efeito para guardá-lo aqui.';
+
+  @override
+  String get fxNoRecent => 'Os efeitos que você adicionar aparecem aqui.';
+
+  @override
+  String get fxFavourite => 'Favorito';
+
+  @override
+  String fxResults(int n) {
+    return '$n resultados';
+  }
+
+  @override
+  String fxAlsoMatching(String words) {
+    return 'também: $words';
+  }
 }
