@@ -104,6 +104,44 @@ fn problem(base: &[u8], px: &[u8]) -> Option<&'static str> {
     None
 }
 
+/// Whether moving any one setting to an end of its range (or flipping a switch) changes the
+/// frame.
+fn responds(r: &mut Renderer, def: &mz_effects::EffectDef, base: &[u8]) -> bool {
+    use mz_effects::ParamKind;
+    use mz_model::effect::Param;
+    for p in &def.params {
+        let tries: Vec<Param> = match &p.kind {
+            // The ends, and a point inside (a full number of turns lands back where it began).
+            ParamKind::Float { min, max, .. } => [0.0, 1.0, 0.13]
+                .iter()
+                .map(|t| Param::Float(Track::fixed(min + (max - min) * t)))
+                .collect(),
+            ParamKind::Offset { .. } | ParamKind::Point { .. } => {
+                vec![Param::Vec2(Track::fixed(Vec2::new(120.0, -80.0)))]
+            }
+            ParamKind::Vec3 { .. } => vec![Param::Vec3(Track::fixed(Vec3::new(30.0, 40.0, 20.0)))],
+            ParamKind::Bool { default } => vec![Param::Bool(!default)],
+            ParamKind::Choice { options, .. } => {
+                options.iter().map(|o| Param::Choice(o.clone())).collect()
+            }
+            ParamKind::Color { .. } => {
+                vec![Param::Color(Track::fixed(Color::rgba(1.0, 0.0, 0.5, 1.0)))]
+            }
+            _ => Vec::new(),
+        };
+        for v in tries {
+            let mut inst = default_instance(def);
+            inst.params.insert(p.name.clone(), v);
+            if let Ok(px) = render(r, &scene(Some(inst))) {
+                if problem(base, &px).is_none() {
+                    return true;
+                }
+            }
+        }
+    }
+    false
+}
+
 fn known_path() -> std::path::PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../effects/gm/known-issues.txt")
 }
@@ -154,6 +192,9 @@ fn every_gold_effect_renders() {
                     .collect::<String>()
             ),
             Ok(px) => match problem(&base, &px) {
+                // Neutral at its defaults (colour tools, transitions at 0 %): fine if any
+                // setting moved to an end of its range changes the frame.
+                Some("no-change") if responds(&mut r, def, &base) => continue,
                 Some(k) => k.to_owned(),
                 None => continue,
             },
