@@ -438,7 +438,16 @@ impl VideoDecoder {
         if let Some((_, i)) = self.pending.take() {
             self.codec.release_output(i, false);
         }
-        self.codec.flush()?;
+        if let Err(e) = self.codec.flush() {
+            // Some vendor decoders fail a flush now and then (the S24's HEVC Main10 decoder,
+            // status -10000); a fresh codec with the same setup starts clean.
+            let (path, stall, produced) = (self.path.clone(), self.stall, self.produced);
+            let reopened =
+                Self::open_setup(&path, self.setup)?.ok_or_else(|| MediaError(e.0.clone()))?;
+            *self = reopened;
+            self.stall = stall;
+            self.produced = produced;
+        }
         self.extractor.seek(t_us.max(0), Seek::PreviousSync)?;
         self.input_done = false;
         self.last_pts = None;
