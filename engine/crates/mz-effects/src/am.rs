@@ -765,9 +765,100 @@ fn top_level_args(s: &str) -> Vec<&str> {
     args
 }
 
+/// Each `AC_ImageInfo name` function parameter at or after `from`, as (start, end, name).
+fn image_params(body: &str) -> Vec<(usize, usize, String)> {
+    const T: &str = "AC_ImageInfo";
+    let mut out = Vec::new();
+    for (at, _) in body.match_indices(T) {
+        let rest = &body[at + T.len()..];
+        let name: String = rest
+            .trim_start()
+            .chars()
+            .take_while(|&c| ident_char(c))
+            .collect();
+        let inside = enclosing(body, at, '(', ')').is_some();
+        if !inside || name.is_empty() || body[..at].ends_with(ident_char) {
+            continue;
+        }
+        let end = at + T.len() + (rest.len() - rest.trim_start().len()) + name.len();
+        out.push((at, end, name));
+    }
+    out
+}
+
+/// Adreno drivers lose function parameters next to an `AC_ImageInfo` parameter (a struct
+/// holding a sampler): `img` and the other parameters come out undeclared. Such parameters
+/// become a `sampler2D` and a `vec2`, and calls pass a uniform's or parameter's fields.
+fn flatten_images(body: &str) -> String {
+    // Functions taking images, and which argument positions are images.
+    let mut takes: Vec<(String, usize)> = Vec::new();
+    for (at, _, _) in image_params(body) {
+        let open = enclosing(body, at, '(', ')').unwrap();
+        let fname = words(&body[..open]).last().map(|w| w.1.to_string());
+        let index = top_level_args(&body[open + 1..at]).len() - 1;
+        if let Some(f) = fname {
+            takes.push((f, index));
+        }
+    }
+    if takes.is_empty() {
+        return body.to_string();
+    }
+    // Calls: an image argument (a plain name) becomes its two fields.
+    let mut out = String::with_capacity(body.len() + 64);
+    let mut i = 0;
+    while i < body.len() {
+        let boundary = !body[..i].ends_with(ident_char);
+        let call = takes.iter().find(|(f, _)| {
+            boundary && body[i..].starts_with(f.as_str()) && body[i + f.len()..].starts_with('(')
+        });
+        if let Some((f, _)) = call {
+            let open = i + f.len();
+            if let Some(end) = matching(body, open, '(', ')') {
+                let inner = flatten_images(&body[open + 1..end - 1]);
+                let args: Vec<String> = top_level_args(&inner)
+                    .iter()
+                    .enumerate()
+                    .map(|(k, a)| {
+                        let t = a.trim();
+                        let image = takes.iter().any(|(g, n)| g == f && *n == k);
+                        if image && !t.is_empty() && t.chars().all(ident_char) {
+                            format!("{t}.texture, {t}.size")
+                        } else {
+                            a.to_string()
+                        }
+                    })
+                    .collect();
+                out.push_str(f);
+                out.push('(');
+                out.push_str(&args.join(","));
+                out.push(')');
+                i = end;
+                continue;
+            }
+        }
+        let c = body[i..].chars().next().unwrap();
+        out.push(c);
+        i += c.len_utf8();
+    }
+    // Parameters, last first so earlier offsets hold: the declaration and its fields' uses.
+    for (at, end, name) in image_params(&out).into_iter().rev() {
+        let scope = scope_end(&out, at);
+        let used = out[end..scope]
+            .replace(&format!("{name}.texture"), &format!("{name}_texture"))
+            .replace(&format!("{name}.size"), &format!("{name}_size"));
+        out = format!(
+            "{}sampler2D {name}_texture, highp vec2 {name}_size{used}{}",
+            &out[..at],
+            &out[scope..]
+        );
+    }
+    out
+}
+
 /// An AM shader body made to compile on strict GLSL ES 1.00 drivers.
 fn portable(body: &str) -> String {
-    let mut body = int_builtins(body, &declarations(body), 0..body.len());
+    let body = flatten_images(body);
+    let mut body = int_builtins(&body, &declarations(&body), 0..body.len());
     for w in RESERVED {
         body = replace_word(&body, w, &format!("mz_{w}"));
     }
@@ -866,6 +957,22 @@ mod tests {
         assert!(p.contains("float mz_active = 1.0;"), "{p}");
         assert!(p.contains("activeX * mz_active"), "{p}");
         assert!(helpers(&p).contains("int mzMaxI(int a, int b)"));
+    }
+
+    #[test]
+    fn image_parameters_become_a_sampler_and_a_size() {
+        let body = "vec4 sampleImg(AC_ImageInfo img, vec2 uv){ return texture2DCv(img.texture, uv); }\nfloat f(AC_ImageInfo img, vec2 uv, float k){ return sampleImg(img, uv).a * k + img.size.x; }\nvoid main(){ gl_FragColor = vec4(f(src, uv, 2.0)); }";
+        let p = portable(body);
+        assert!(p.contains("vec4 sampleImg(sampler2D img_texture, highp vec2 img_size, vec2 uv){ return texture2DCv(img_texture, uv); }"), "{p}");
+        assert!(
+            p.contains("float f(sampler2D img_texture, highp vec2 img_size, vec2 uv, float k)"),
+            "{p}"
+        );
+        assert!(
+            p.contains("sampleImg(img_texture, img_size, uv).a * k + img_size.x"),
+            "{p}"
+        );
+        assert!(p.contains("f(src.texture, src.size, uv, 2.0)"), "{p}");
     }
 
     #[test]
