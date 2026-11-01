@@ -407,6 +407,10 @@ class _TimelineViewState extends State<TimelineView> {
       ?..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
+          // A snackbar with an action stays until dismissed unless told otherwise, covering
+          // the bottom toolbar.
+          persist: false,
+          duration: const Duration(seconds: 3),
           content: Text(l.layerMoved),
           action: SnackBarAction(
             label: l.undo,

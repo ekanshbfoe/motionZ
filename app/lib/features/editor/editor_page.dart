@@ -445,6 +445,9 @@ class _EditorPageState extends State<EditorPage> with WidgetsBindingObserver {
     m.showSnackBar(
       SnackBar(
         content: Text(text),
+        // A snackbar with an action stays until dismissed unless told otherwise, covering
+        // the bottom toolbar.
+        persist: false,
         duration: const Duration(seconds: 3),
         action: action == null
             ? null

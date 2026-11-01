@@ -529,6 +529,11 @@ void main() {
     await settle(tester);
     expect(b.calls, contains('reorder $top 1'));
     expect(c.elements[1].id, top);
+    // The undo bar goes away by itself instead of covering the toolbar.
+    expect(find.text('Layer moved'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+    expect(find.text('Layer moved'), findsNothing);
   });
 
   testWidgets('tapping a name selects; long-press renames', (tester) async {
