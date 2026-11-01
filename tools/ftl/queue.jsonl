@@ -1,2 +1,2 @@
-{"devices": [{"model": "RMX3231", "version": "30"}], "matrix": "gpu-spread", "note": "rerun: 32-bit clock fix, measured grip drag, 30-minute limit (not started 2026-11-01)", "priority": 2, "queued": "2026-10-31", "tries": 1}
-{"devices": [{"model": "SC-51E", "version": "36"}], "matrix": "gpu-spread", "note": "effects library: on-device compile of every effect, effect flows", "priority": 0, "queued": "2026-10-31"}
+{"devices": [{"model": "SC-51E", "version": "36"}], "matrix": "gpu-spread", "note": "rerun: image parameters flattened for Adreno, decoder reopens after a failed flush, undo bar", "priority": 3, "queued": "2026-11-01"}
+{"devices": [{"model": "RMX3231", "version": "30"}], "matrix": "gpu-spread", "note": "rerun: 32-bit clock fix, measured grip drag, 30-minute limit (not started 2026-11-01)", "priority": 2, "queued": "2026-10-31", "tries": 2}

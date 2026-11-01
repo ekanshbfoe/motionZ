@@ -72,3 +72,5 @@
 {"day": "2026-10-31", "exit": 10, "form": "PHYSICAL", "matrix": "gpu-spread", "model": "a10", "results_dir": "motionz/20261031-142249-gpu-spread", "version": "29"}
 {"day": "2026-10-31", "exit": 10, "form": "PHYSICAL", "matrix": "gpu-spread", "model": "RMX3231", "results_dir": "motionz/20261031-142249-gpu-spread", "version": "30"}
 {"day": "2026-11-01", "exit": 10, "form": "PHYSICAL", "matrix": "gpu-spread", "model": "a10", "results_dir": "motionz/20261101-074750-gpu-spread", "version": "29"}
+{"day": "2026-11-01", "exit": 20, "form": "PHYSICAL", "matrix": "gpu-spread", "model": "TECNO-BF6", "results_dir": "motionz/20261101-085007-gpu-spread", "version": "31"}
+{"day": "2026-11-01", "exit": 10, "form": "PHYSICAL", "matrix": "gpu-spread", "model": "SC-51E", "results_dir": "motionz/20261101-085708-gpu-spread", "version": "36"}
