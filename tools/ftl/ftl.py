@@ -17,6 +17,7 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.error
 import urllib.request
 from zoneinfo import ZoneInfo
 
@@ -101,7 +102,12 @@ def run_devices(devices: list, label: str, note: str) -> dict:
         time.sleep(30)
         m = re.search(r"\[(matrix-[a-z0-9]+)\]", "".join(err))
         if m and time.monotonic() - start > START_LIMIT_S and not not_started:
-            states = execution_states(api("GET", m.group(1)))
+            try:
+                states = execution_states(api("GET", m.group(1)))
+            except (urllib.error.URLError, TimeoutError) as e:
+                # A network blip must not kill the run: gcloud is still watching the matrix.
+                print(f"status check failed ({e}); trying again in 30 s", flush=True)
+                continue
             if stalled(states):
                 not_started = [d["model"] for d in devices]
                 print(f"no device started within {START_LIMIT_S // 60} min: cancelling {m.group(1)}", flush=True)
